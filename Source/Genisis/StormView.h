@@ -1,0 +1,25 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "GameFramework/HUD.h"
+#include "GameFramework/GameModeBase.h"
+#include "Storm.h"
+#include "StormView.generated.h"
+
+UCLASS()
+class AStormView : public AHUD
+{
+    GENERATED_BODY()
+    Storm Sim;
+    double Seconds=0,Zoom=14;
+    Clearing::Point Focus;
+    int Rate=1,Selected=0;
+    virtual void DrawHUD() override;
+};
+
+UCLASS()
+class AStormMode : public AGameModeBase
+{
+    GENERATED_BODY()
+public:
+    AStormMode();
+};
