@@ -20,7 +20,7 @@ Axiom Core v2 d15781e31eddd539d9e4401082613640931a6444. Empty master renamed mai
 
 ## First Storm
 
-Launch with the editor command above plus -game -windowed -ResX=1280 -ResY=720. Click a letter to inspect. Use arrows to pan, scroll to zoom, Space to pause, 1/2/3 for 1x/4x/16x. D immediately resets to seed 731 and R starts random weather and terrain. Gold counts show loose wood. Six units and 180 work seconds finish a roof. A pole counts for three units.
+Launch with the editor command above plus -game -windowed -ResX=1280 -ResY=720. Click a person to inspect. Use arrows to pan, scroll to zoom, Space to pause, 1/2/3 for 1x/4x/16x. D immediately resets to seed 731 and R starts random weather and terrain. F3 shows the detailed work and material counts. Six units and 180 work seconds finish a roof. A pole counts for three units.
 
 Run from a VS 2022 x64 developer prompt after building:
 
@@ -57,3 +57,26 @@ The camera uses a top-down HUD over passable ground. The observer sees the whole
 [2026.12.24-10.53.27:069][846]LogTemp: Display: Observer frame=10008 t=600 rate=0 focus=0.87 zoom=16.80 selected=D target=3 helped=2 at=25 last=drank
 [2026.12.24-10.53.30:865][496]LogTemp: Display: Storm t=660 roofs=5 pairs=2 wetA=0.43
 [2026.12.24-10.53.34:616][167]LogTemp: Display: Storm t=720 roofs=5 pairs=2 wetA=0.19
+
+## Visual review · Milestone 1.5
+
+Play in the editor or launch from the repository root with the PowerShell engine variable above.
+
+    & "$engine/Binaries/Win64/UnrealEditor.exe" "$pwd/Genisis.uproject" -game -windowed -ResX=1280 -ResY=800 -NoLiveCoding
+
+Use the arrows to pan, Q/E to orbit, Page Up/Down to tilt and the wheel to zoom. Hover or click a person to inspect them. Click open ground to clear the selection. Space pauses. H hides everything, including the inspector. F3 toggles the detailed observer. D and R still restart the world.
+
+### Recreate the visual review
+
+Append -GroveReview to the launch command. The game advances a fresh seed 731 simulation to 595 seconds for daylight and 361 seconds for rain, pauses and captures three distances for each, then the HUD and debug views. Look in Saved/Screenshots/WindowsEditor for GroveSun and GroveRain numbered 0 (close), 1 (middle), 2 (wide), plus GroveHUD.png and GroveDebug.png. The two weather states have different shelter progress. Use -StormCheck instead for continuous play with scripted pause, pan, zoom and helper selection.
+
+The runtime generates flat-shaded meshes from Source/Genisis/Facets.h and Grove.cpp. The material lives in Content/Art/Meadow.uasset. Tools/Meadow.py regenerates this asset in the Unreal Python editor. Keep the material in the cook when packaging. Vegetation uses instanced meshes with distance culling. The eight settlers share a boot mesh and use individual clothing and hair. The pond is visual geometry. Movement still uses the original open-ground simulation, so scenery can intersect travel routes.
+
+### Review notes
+
+The six 1280 × 800 game captures use the same simulation code as regular play. Compare the pale clearing, faceted green crowns, teal water, soft shadows and charcoal/mint controls with the supplied town image. Here there is a small woodland camp with fewer human-made landmarks. Distant shelter silhouettes repeat. Character joints and eye shapes look angular up close. The pond has a stone bank and static highlights. Rain streaks are more legible from above than at face height. Tree crowns automatically clear the central sightline at close zoom and can pop back into view.
+
+The Win64 Development Editor build and standalone StormTest passed. At 1920 × 1080 the eight-settler -StormCheck run selected D at 600s, retained the haul with C at 25s and ended with five roofs and two pairs at 720s. The local CSV profile (13,209 positive frame samples, 100% requested screen percentage, VSync off, 16x play with pauses) averaged 291 FPS, p95 4.21 ms, p99 4.67 ms, maximum 237.47 ms. Frames over 100 ms included screenshot readbacks. This short editor smoke predates close-camera tree clearance. The packaged 30-person controlled inference benchmark remains outstanding. Do not extrapolate these figures to that workload.
+
+Visual review is the gate for Milestone 2.
+

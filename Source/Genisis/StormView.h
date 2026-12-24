@@ -10,7 +10,11 @@ class AStormView : public AHUD
 {
     GENERATED_BODY()
     Storm Sim;
-    double Seconds=0,Zoom=14;
+    double Seconds=0,Zoom=14,Desired=14,Angle=0,Tilt=55;
+    bool Debug=false,HiddenUI=false,Inspect=false;
+    UPROPERTY() TObjectPtr<class AGrove> Grove;
+    UPROPERTY() TObjectPtr<class ACameraActor> Eye;
+    virtual void BeginPlay() override;
     Clearing::Point Focus;
     int Rate=1,Selected=0;
     int CheckFrame=0,Helper=-1;
