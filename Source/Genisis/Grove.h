@@ -15,9 +15,9 @@ class AGrove : public AActor
     TMap<FName,UInstancedStaticMeshComponent*> Batches;
     UDirectionalLightComponent* Sun=nullptr;
     UExponentialHeightFogComponent* Mist=nullptr;
-    FVector Last[8]{};
-    double Heading[8]{};
-    int Stage[8]{};
+    FVector Last[30]{};
+    double Heading[30]{};
+    int Stage[30]{};
     int LastTime=-1;
     double Clock=0;
     struct Canopy {
@@ -28,14 +28,16 @@ class AGrove : public AActor
     };
     TArray<Canopy> Trees;
     FVector PreviousEye=FVector::ZeroVector;
+    Clearing::Watershed Map;
     void Landscape(const Clearing::Storm& S);
-    void Shelter(int Index,int Phase,FVector Origin);
+    void Shelter(int Index,int Phase,FVector Origin,const Clearing::Person& Resident);
 public:
     AGrove();
+    void Refresh(int i){Stage[i]=-1;}
     FVector Character(int index) const {return Last[index]+FVector(0,0,85);}
     void Create(const Clearing::Storm& S);
     void ClearSight(FVector Eye,FVector Aim);
     void Sync(const Clearing::Storm& S,double Delta,FVector Target);
-    static FVector Ground(Clearing::Point P);
-    static double Height(double X,double Y);
+    FVector Ground(Clearing::Point P) const;
+    double Height(double X,double Y) const;
 };

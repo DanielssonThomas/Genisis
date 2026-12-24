@@ -1,0 +1,66 @@
+static void profile(Record& r,Identity& p){
+    r(p.id,p.style,p.rolls,p.name,p.female,p.locked,p.strength,p.dexterity,p.stamina,p.skill,
+      p.colour,p.giving,p.forgive);
+}
+static void individual(Record& r,Person& p){
+    profile(r,p);
+    r(p.pos.x,p.pos.y,p.site.x,p.site.y,p.wet,p.cold,p.task,p.helped,p.helpedAt,p.wood,
+      p.source,p.partner,p.bed,p.until,p.retry,p.memory,p.work,p.seen,p.known,p.discovered,
+      p.guest,p.priorityUntil,p.firstUse,p.mealAt,p.taste,p.reason,p.last);
+    r(p.thirst,p.hunger,p.tired,p.social,p.trust,p.load,p.slowUntil,p.provisions,p.divert,p.bankSide,
+      p.skills,p.clues,p.trials,p.failures,p.teacher,p.stone,p.fibre,p.sticks,p.injury,p.collapse,
+      p.detours,p.visits,p.house,p.host,p.proposal,p.trip,p.nextTalk,p.nextStudy,p.obligation,
+      p.roomTime,p.riverTrips,p.styleRoof,p.styleWall,p.styleFloor,p.styleTrim,p.pack,p.tool,
+      p.consent,p.localRain,p.mood,p.comfort,p.protection,p.crowding,p.joy,p.furniture,
+      p.job.type,p.job.other,p.job.skill,p.job.remaining,p.story,p.status,p.goal,p.symptom);
+    for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
+}
+void archive(Record& r){
+    r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
+    for(auto& def:kit) r(def.id,def.wood,def.stone,def.fibre,def.capacity,def.footprint,def.protection,def.comfort,def.tag);
+    for(auto& site:resources) r(site.x,site.y);
+    r.list(trees,[&](Tree& t){r(t.pos.x,t.pos.y,t.stock,t.owner);});
+    r.list(agreements,[&](Agreement& a){r(a.id,a.kind,a.from,a.to,a.started,a.finished,a.outcome);});
+    r.list(people,[&](Person& p){individual(r,p);});
+}
+std::string snapshot(){
+    Record out;
+    out.data<<"Genisis 2 1 0 0 ";
+    archive(out);
+    return out.data.str()+" EndOfCamp";
+}
+bool restore(const std::string& raw){
+    Record in(raw);
+    std::string title;
+    int version=0;
+    in(title,version);
+    if(title!="Genisis" || version<1 || version>2) return false;
+    if(version==2){
+        int schema=0,optimized=0,graph=0;
+        in(schema,optimized,graph);
+        if(schema!=1 || optimized || graph) return false;
+    }
+    if(!raw.ends_with(" EndOfCamp")) return false;
+    Storm next;
+    next.archive(in);
+    if(!in.data || next.size()<1 || next.size()>30 || next.trees.size()<90 ||
+       next.biome>Marsh || next.weather>Frost) return false;
+    auto valid=[&](int j){return j>=-1 && j<next.size();};
+    for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>Lesson || evt.outcome< -2 || evt.outcome>1 ||
+       evt.from<0 || evt.to<0 || !valid(evt.from) || !valid(evt.to)) return false;
+    for(int i=0;i<next.size();i++){
+        auto& p=next.people[i];
+        if(p.id!=i+1 || p.style<0 || p.style>7 || p.task<Think || p.task>Study || p.work<0 || p.work>180 || p.house<Lean || p.house>Cabin ||
+           !valid(p.partner)||!valid(p.guest)||!valid(p.bed)||!valid(p.job.other)||
+           p.source< -1 || p.source>=int(next.trees.size()) || p.obligation<0 ||
+           p.obligation>int(next.agreements.size()) || p.story.size()>12) return false;
+        if(p.trip<0||p.trip>4 || (p.trip==4 && p.task==Study && p.source<0)) return false;
+        if(p.job.other>=0 && (p.obligation<=0 || next.people[p.job.other].job.other!=i)) return false;
+        if(p.job.type>=100+ItemCount || p.job.skill< -1 || p.job.skill>=TechniqueCount) return false;
+        if(p.partner>=0 && next.people[p.partner].partner!=i) return false;
+        if(p.source>=0 && next.trees[p.source].owner!=i) return false;
+        for(int k:p.discovered) if(k<0 || k>=int(next.trees.size())) return false;
+    }
+    *this=std::move(next);
+    return true;
+}

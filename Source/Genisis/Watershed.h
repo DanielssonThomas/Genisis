@@ -1,0 +1,66 @@
+#pragma once
+#include "Life.h"
+
+namespace Clearing {
+struct Point {
+    double x=0,y=0;
+    double distance(Point b) const {return std::hypot(x-b.x,y-b.y);}
+    bool walk(Point goal,double speed){
+        double d=distance(goal);
+        if(d<=speed){*this=goal;return true;}
+        x+=(goal.x-x)*speed/d;
+        y+=(goal.y-y)*speed/d;
+        return false;
+    }
+};
+struct Watershed {
+    unsigned seed=731;
+    Biome biome=Forest;
+    std::string regeneration;
+    double phase() const {return (seed%731)*.012;}
+    double channel(double x) const {
+        return 45+8*sin(x*.047+phase())+14*sin(x*.019)+5*std::cos(x*.08);
+    }
+    bool ford(double x) const {return fabs(std::remainder(x,48.))<4;}
+    Biome region(Point a) const {
+        if(a.distance({0,0})<32) return biome;
+        double h=sin(a.x*.018+phase())+.64*cos(a.y*.023+phase());
+        return std::abs(a.y-channel(a.x))<10?Marsh:h>.66?Ridge:h<-.54?Marsh:Forest;
+    }
+    double relief(double x,double y) const {
+        double base=sin(x*.14)*65+cos(y*.16)*72+sin((x+y)*.32)*23+sin(x*.044)*310;
+        double blend=std::clamp((hypot(x,y)-27)/40,0.,1.);
+        double high=std::max(0.,sin(x*.018+phase())+.64*cos(y*.023+phase())-.56);
+        return base+blend*(high*1680+sin(y*.05+phase())*235);
+    }
+    bool reachable(Point a) const {
+        return fabs(a.x)<=500 && fabs(a.y)<=500 &&
+               (fabs(a.y-channel(a.x))>2.8 || ford(a.x));
+    }
+    double waterWidth(double y) const {
+        double taper=std::min({1.,(y+9)*.35,(7-y)*.34});
+        return std::max(0.,taper*(2.25+.29*sin(y*1.6)+.19*cos(y*2.9)));
+    }
+    bool low(Point a) const {
+        return region(a)==Marsh && fabs(a.x)<waterWidth(a.y);
+    }
+    bool flooded(Point a) const {return low(a)&&rain()&&intensity>=.7;}
+    int time=0,start=300,end=540;
+    Climate weather=Shower;
+    double intensity=1,mud=0;
+    bool active() const {return time>=start && time<end;}
+    bool rain() const {return active() && weather==Shower;}
+    bool windy() const {return active() && weather==Gale;}
+    bool freeze() const {return active() && weather==Frost;}
+    void stormNow(){weather=Shower;start=time;end=time+240;}
+    void advanceWeather(){
+        ++time;
+        if(time>end+180){
+            start=time+120;
+            weather=Climate(1+(seed+time/60)%3);
+            end=start+240;
+        }
+        mud=std::clamp(mud+(rain()?.006*intensity:-.003),0.,1.);
+    }
+};
+}

@@ -1,0 +1,207 @@
+#include "../Source/Genisis/Storm.h"
+#include <cassert>
+#include <cstdio>
+using namespace Clearing;
+int main(){
+    Storm world(731,true,30,Marsh);
+    assert(world.people.size()==30);
+    auto& a=world.people[0];
+    auto& b=world.people[1];
+    for(int k=2;k<30;k++) world.people[k].pos={30,30};
+    a.colour=1; b.colour=-1;
+    a.furniture.set(Hanging);
+    assert(a.beauty(a)>0 && b.beauty(a)<0);
+    double before=b.assist(0);
+    world.interact(1,0,Kept);
+    assert(b.assist(0)>before);
+    a.skills.set(Rope);
+    b.fibre=4;
+    b.social=1;
+    assert(world.beginLesson(0,1,Rope));
+    world.step();
+    b.pos={40,40};
+    world.step();
+    assert(!b.skills[Rope] && b.trials[Rope]>0);
+    b.pos=a.pos;
+    assert(world.beginLesson(0,1,Rope));
+    for(int t=0;t<45;t++) world.step();
+    assert(b.skills[Rope] && b.teacher[Rope]==0);
+    a.skills.set(Timber);
+    b.skills.set(Masonry);
+    a.pos=b.pos={0,0};
+    a.stone=2; b.stone=2;
+    if(a.source>=0) world.release(0);
+    if(b.source>=0) world.release(1);
+    world.cancelJob(0);
+    world.cancelJob(1);
+    world.release(0);
+    world.release(1);
+    a.task=b.task=Think;
+    assert(world.design(0,1));
+    world.step();
+    auto save=world.snapshot();
+    Storm copy;
+    assert(copy.restore(save));
+    assert(copy.people[0].job.remaining==a.job.remaining);
+    assert(copy.people[0].story==a.story && copy.people[0].id==a.id);
+    for(int i=0;i<60;i++) copy.step();
+    assert(copy.people[0].skills[Footings] && copy.people[1].skills[Footings]);
+    assert(!copy.people[0].skills[Masonry] && !copy.people[1].skills[Timber] && !copy.people[2].skills[Footings]);
+    Storm flood(731,true,1,Marsh);
+    auto& walker=flood.people[0];
+    walker.pos={-3,0};
+    walker.task=Eat;
+    walker.hunger=.93;
+    flood.stormNow();
+    for(int t=0;t<6 && !walker.detours;t++){
+        flood.step();
+        assert(!flood.flooded(walker.pos));
+    }
+    assert(walker.detours && walker.pos.y>-2 && walker.bankSide==-1);
+    for(int t=0;t<40 && walker.task==Eat;t++){
+        flood.step();
+        assert(!flood.flooded(walker.pos));
+    }
+    assert(walker.hunger<.1);
+    Storm bond(17,false,3,Forest);
+    auto& friendA=bond.people[0];
+    friendA.social=.29;friendA.trust=.45;friendA.giving=0;
+    assert(friendA.assist(1)<.85);
+    bond.people[2].status="PRIVATE";
+    bond.people[1].goal="HIDDEN";
+    friendA.skills.reset(Timber);
+    auto prompt=friendA.brief(bond.people[1],"help me carry");
+    assert(prompt.size()<=850 && prompt.find("PRIVATE")==std::string::npos);
+    assert(prompt.find("HIDDEN")==std::string::npos && prompt.find(recipes[Timber].name)==std::string::npos);
+    assert(bond.interact(0,1,Kept));
+    assert(friendA.assist(1)>.85);
+    assert(bond.interact(0,1,Broken));
+    assert(friendA.assist(1)<.55);
+    double broken=friendA.assist(1);
+    assert(bond.interact(0,1,Sorry));
+    assert(friendA.assist(1)-broken<=.10001 && !bond.interact(0,1,Sorry));
+    for(int k=0;k<500;k++) bond.note(0,"drank");
+    assert(friendA.story.size()<=12 && friendA.ties[1].evidence.size()<=4);
+    auto raw=bond.snapshot();
+    assert(!bond.restore(raw.substr(0,raw.size()/2)));
+    assert(bond.snapshot()==raw);
+    for(unsigned key=0;key<12;key++) for(int region=0;region<3;region++){
+        Storm village(key,false,30,Biome(region));
+        for(auto& settler:village.people){
+            assert(village.reachable(settler.pos) && village.reachable(settler.site));
+            bool reachable=false;
+            for(auto& stand:village.trees)
+                if(stand.pos.distance(settler.pos)<26 && village.reachable(stand.pos) && stand.stock) reachable=true;
+            assert(reachable);
+            for(auto goal:village.resources) assert(village.reachable(goal) && goal.distance(settler.pos)<26);
+        }
+    }
+    Storm haulers(731,false,8,Forest);
+    int starting=0;
+    for(auto& tree:haulers.trees) starting+=tree.stock;
+    for(auto& p:haulers.people) p.social=1;
+    for(int t=0;t<120 && !haulers.pairs;t++) {
+        haulers.step();
+        int total=0;
+        for(auto& tree:haulers.trees) total+=tree.stock;
+        for(auto& p:haulers.people) total+=p.wood+p.load;
+        if(t<10) assert(total==starting);
+        if(t==3){
+            auto record=haulers.snapshot();
+            Storm resumed;
+            assert(resumed.restore(record));
+            assert(resumed.snapshot()==record);
+            resumed.step();
+            auto trial=haulers;
+            trial.step();
+            assert(resumed.snapshot()==trial.snapshot());
+        }
+    }
+    // A real trial can consume the fibre and still fail without unlocking the skill.
+    Storm lesson(731,false,2,Forest);
+    auto& mentor=lesson.people[0];
+    auto& novice=lesson.people[1];
+    novice.social=1;
+    novice.dexterity=0;
+    novice.skill=0;
+    novice.fibre=2;
+    mentor.skills.set(Rope);
+    assert(lesson.beginLesson(0,1,Rope));
+    for(int t=0;t<25;t++) lesson.step();
+    assert(novice.failures[Rope] && !novice.skills[Rope] && novice.fibre==1);
+    // A design is permission to attempt, never a substitute for either craft.
+    {
+    auto& owner=copy.people[0];
+    copy.cancelJob(0);
+    copy.release(0);
+    owner.work=180;
+    owner.skills.set(Rope);
+    owner.sticks=4;owner.fibre=2;owner.stone=4;
+    assert(!copy.upgrade(0,Cabin));
+    owner.skills.set(Masonry);
+    assert(copy.upgrade(0,Cabin));
+    assert(!owner.stone && !owner.fibre && !owner.sticks);
+    assert(!copy.upgrade(0,Cabin));
+    }
+    Storm privateRoom(125,false,2,Ridge);
+    auto& host=privateRoom.people[0];
+    auto& visitor=privateRoom.people[1];
+    host.work=180;
+    host.colour=1;visitor.colour=-1;
+    host.furniture.set(Hanging);
+    host.guest=1;visitor.bed=0;
+    host.pos=visitor.pos=host.site;
+    privateRoom.scoreRoom(0,0);
+    privateRoom.scoreRoom(1,0);
+    assert(host.mood>visitor.mood && host.joy>0 && visitor.joy<0);
+    double previous=visitor.mood;
+    for(int t=0;t<500;t++) privateRoom.scoreRoom(1,0);
+    assert(visitor.mood==previous);
+    auto& resident=privateRoom.people[0];
+    resident.strength=55;
+    resident.hunger=0;resident.thirst=0;
+    resident.tired=.48;
+    assert(resident.risk(3,.1,true)<resident.risk(3,.1,false));
+    resident.injury=10;
+    auto hurt=resident.effective();
+    resident.task=Rest;
+    privateRoom.step();
+    assert(resident.injury<10 && resident.effective()>hurt);
+    Storm lone(71,false,1,Forest);
+    auto& first=lone.people[0];
+    first.task=Eat;
+    first.pos=lone.resources[1];
+    lone.step();
+    assert(!first.skills[Meal] && first.mealAt==0 && first.provisions==1);
+    Storm solo(731,false,1,Marsh);
+    for(int t=0;t<4800;t++) solo.step();
+    auto& survivor=solo.people[0];
+    assert(survivor.skills.count()==TechniqueCount-1 && survivor.mealAt>0);
+    assert(survivor.furniture[Hearth] && survivor.house==Hut);
+    assert(!solo.upgrade(0,Cabin));
+    Storm memo;
+    auto& owner=memo.people[0];
+    owner.remember("Outstanding bed");
+    owner.obligation=memo.promise(0,1,Ask);
+    owner.obligation=1;
+    for(int t=0;t<500;t++) {owner.riverTrips++;memo.note(0,"drank");}
+    assert(owner.story.size()==1 && owner.riverTrips==500);
+    Storm reread;
+    assert(reread.restore(memo.snapshot()));
+    assert(reread.people[0].obligation==1 && reread.agreements.front().outcome==0);
+    Storm relay(731,false,3,Forest);
+    auto& ownerA=relay.people[0];
+    ownerA.load=1;ownerA.task=Deliver;
+    relay.release(0);
+    assert(!ownerA.load && relay.trees.back().stock==1);
+    Storm spent(97,false,1,Ridge);
+    auto& h=spent.people[0];
+    h.tired=1;
+    spent.step();
+    assert(h.collapse>0);
+    for(int n=0;n<40;n++) spent.step();
+    assert(!h.collapse && h.tired<.9);
+    printf("Solo skills %zu, first hot meal %d, roofs %d, furnishings %zu\n",survivor.skills.count(),survivor.mealAt,solo.roofs(),survivor.furniture.count());
+    assert(survivor.story.size()<=12 && survivor.mass()>=0 && survivor.spaceLeft()>=0);
+    puts("PASS: conflicting room ratings, help, teaching, design, checkpoint, flooding, solo, recovery, conservation");
+}

@@ -1,4 +1,6 @@
 #pragma once
+#include "Watershed.h"
+#include "Record.h"
 #include <array>
 #include <bitset>
 #include <vector>
@@ -8,24 +10,13 @@
 #include <algorithm>
 
 namespace Clearing {
-enum Task { Think, Drink, Eat, Rest, Gather, Deliver, Lift, Carry, Build, Sleep };
-struct Point {
-    double x=0,y=0;
-    double distance(Point b) const { return std::hypot(x-b.x,y-b.y); }
-    bool walk(Point b,double speed){
-        double d=distance(b);
-        if(d<=speed){ *this=b; return true; }
-        x+=(b.x-x)*speed/d;
-        y+=(b.y-y)*speed/d;
-        return false;
-    }
-};
-struct Person {
+enum Task { Think, Drink, Eat, Rest, Gather, Deliver, Lift, Carry, Build, Sleep, Study };
+struct Person : Life {
     Point pos,site;
-    double thirst=0,hunger=0,tired=0,wet=0,cold=0,social=0,trust=.5;
+    double wet=0,cold=0;
     Task task=Think;
     int helped=-1,helpedAt=0;
-    int wood=0,load=0,source=-1,partner=-1,bed=-1,until=0,retry=0,memory=0,work=0;
+    int wood=0,source=-1,partner=-1,bed=-1,until=0,retry=0,memory=0,work=0;
     bool seen=false;
     std::bitset<4> known;
     std::vector<int> discovered;
@@ -40,34 +31,81 @@ struct Tree {
     Point pos;
     int stock=6,owner=-1;
 };
-struct Storm {
+struct Storm : Watershed {
+    Kit kit=defaults();
+    bool equal=false,legacy=false;
+    int revision=0;
+    std::vector<Agreement> agreements;
     std::mt19937 rng;
-    std::array<Person,8> people{};
+    std::mt19937 trialsRng{1731};
+    std::vector<Person> people;
     std::vector<Tree> trees=std::vector<Tree>(90);
     std::array<Point,4> resources{{{-16,4},{9,-14},{18,6},{-10,15}}};
-    int time=0,pairs=0,start,end;
-    double mud=0;
+    int pairs=0;
     std::string feed[6];
     double roll(){return rng()%10000/10000.;}
     void generateWoodland(){
         for(auto& tree:trees) tree.pos={roll()*240-120,roll()*240-120};
     }
-    Storm(unsigned seed=731,bool demo=true):rng(seed){
+    Storm(unsigned key=731,bool demo=true,int count=8,Biome choice=Forest,bool same=false):rng(key){
+        seed=key;
+        trialsRng.seed(seed+1000);
+        equal=same;
+        legacy=count==8 && demo && choice==Forest;
+        biome=choice==Surprise?Biome(std::mt19937(key+69)()%3):choice;
+        people.resize(std::clamp(count,1,30));
         start=demo?300:180+int(roll()*420);
         end=start+240;
         generateWoodland();
-        for(int i=0;i<8;i++){
+        if(!legacy){
+            resources[3]=biome==Marsh?Point{-7,12}:Point{-10,15};
+            resources[2]=biome==Ridge?Point{13,6}:Point{18,6};
+            if(biome==Marsh) resources[1]={7,-11};
+            for(auto& tree:trees){
+                if(!reachable(tree.pos)) tree.pos.y=channel(tree.pos.x)+6;
+                if(region(tree.pos)==Forest) tree.stock=9;
+            }
+        }
+        for(int i=0;i<size();i++){
             auto& p=people[i];
             p.pos={double(i%4)*2-3,double(i/4)*3};
             p.site={double(i%4)*7-11,i<4?-6.:9.};
+            p.randomize(seed,i,equal);
+            if(i>=8){
+                p.pos={double(i%6)-3,double(i/6)-2};
+                p.site={double(i%6)*7-18,((i/6)%2?-1.:1.)*(15+6*((i-6)/12))};
+            }
+            if(!legacy && i>=8){
+                int cell=i-8;
+                p.site={double(cell%6)*6-15,(cell/6)%2?15.+6*(cell/12):-13.-6*(cell/12)};
+            }
+            if(biome==Marsh && low(p.site)) p.site.x=-4;
             trees[i].pos={p.site.x,p.site.y*3};
-            p.social=roll();
+            if(i>=8 || !reachable(trees[i].pos) || (!legacy && p.pos.distance(trees[i].pos)>25)){
+                trees[i].pos={p.pos.x*5-6,p.pos.y*5};
+                if(!reachable(trees[i].pos)) trees[i].pos={-8,3};
+                if(i<8) regeneration="Moved a buried stand to the near bank";
+            }
+            p.styleRoof=p.style%3;
+            p.styleTrim=i%3;
+            p.styleWall=p.style/3;
+            p.styleFloor=i%2;
+            if(biome==Ridge) trees[i].stock=4;
+            p.social=legacy?roll():p.giving*.47+(std::mt19937(seed+p.id*1109u)()%1000)*.00053;
             p.taste=p.social*.1;
             p.thirst=roll()*.6;
             p.hunger=roll()*.6;
+            // All starts and essentials are inside the open bank of the stream.
+            for(auto node:resources) if(p.pos.distance(node)>26 || !reachable(node)){
+                regeneration="Starting supplies inaccessible / moved to near bank";
+                resources={{{-16,4},{9,-14},{18,6},{-10,15}}};
+                break;
+            }
         }
     }
-    bool rain() const {return time>=start && time<end;}
+    int size() const {return int(people.size());}
+    #include "Community.inl"
+    #include "Journal.inl"
     int roofs() const {
         int n=0;
         for(auto& p:people) n+=p.work==180;
@@ -76,17 +114,19 @@ struct Storm {
     void note(int i,std::string msg){
         for(int j=5;j>0;j--) feed[j]=feed[j-1];
         people[i].last=msg;
-        feed[0]=std::to_string(time)+"s   "+char('A'+i)+"  "+msg;
+        if(msg!="drank" && msg!="ate berries" && msg!="picked branch" && msg!="branch delivered") people[i].remember(msg);
+        feed[0]=std::to_string(time)+"s   "+people[i].name+" #"+std::to_string(i+1)+"  "+msg;
     }
     void release(int i){
         auto& p=people[i];
         if(p.source>=0){
             auto& tree=trees[p.source];
             tree.owner=-1;
-            if(p.load){
-                trees.push_back({p.pos,p.load,-1});
-                p.load=0;
-            }
+        }
+        // A solo carrier relinquishes its stand at pickup, before the delivery.
+        if(p.load){
+            trees.push_back({p.pos,p.load,-1});
+            p.load=0;
         }
         p.source=-1;
         p.task=Think;
@@ -99,6 +139,8 @@ struct Storm {
         p.guest=-1;
         p.firstUse=false;
         q.trust*=.6;
+        interact(int(&q-people.data()),i,Broken);
+        closePromise(i,-2);
         note(i,"promise abandoned");
     }
     void observe(Person& p){
@@ -123,6 +165,7 @@ struct Storm {
     void plan(int i){
         auto& p=people[i];
         if(p.load){p.task=Deliver;return;}
+        if(!legacy && p.hunger<.68 && p.thirst<.68 && p.tired<.72 && pursue(i)) return;
         double best=-100;
         auto score=[&](Task task,double value){
             if(value>best){best=value;p.task=task;}
@@ -130,7 +173,7 @@ struct Storm {
         if(p.known[0]) score(Drink,p.thirst*2-p.pos.distance(resources[0])*.005);
         if(p.known[1]) score(Eat,p.taste+p.hunger*2-p.pos.distance(resources[1])*.005);
         score(Rest,p.tired*2);
-        if(place(i)>=0) score(Sleep,.35+p.wet+p.tired*2);
+        if(place(i)>=0) score(Sleep,.35+p.wet+p.tired*2+(!legacy?p.comfort*.22+p.joy-p.crowding:0));
         else if(p.work==180) score(Rest,.4);
         else if(p.wood==6) score(Build,1.4);
         else {
@@ -140,28 +183,36 @@ struct Storm {
                 auto& t=trees[k];
                 double d=p.pos.distance(t.pos);
                 if(t.owner>=0||!t.stock||d>42) continue;
-                double exposure=(rain()?.4:0)+p.wet*.2;
+                if(!legacy && p.wood<6 && std::abs(t.pos.y-channel(t.pos.x))<3 && !ford(t.pos.x)) continue;
+                double exposure=(p.localRain?.4:0)+p.wet*.2;
                 double travel=d*(1+exposure)+t.pos.distance(p.site)*(1+mud);
                 if(travel<cost){cost=travel;id=k;}
             }
-            if(id>=0) score(Gather,1.14+p.cold+.2*p.social-cost*.007+.12*(p.guest>=0)+.1*(time>=start-120 && time<end));
-            if(p.task!=Gather) return;
+            if(id>=0) score(Gather,1.14+p.cold+.2*p.social-cost*.007+.12*(p.guest>=0)+.1*p.localRain);
+            if(p.task!=Gather || id<0) return;
             auto& tree=trees[id];
             tree.owner=i;
             p.source=id;
             if(time<p.retry||p.social<.35||tree.stock<3||p.bed>=0||p.wood>3||p.guest>=0) return;
-            for(int j=0;j<8;j++){
+            for(int j=0;j<size();j++){
                 auto& q=people[j];
-                if(i==j||q.task!=Think||q.bed>=0||q.load||q.work==180||q.pos.distance(p.pos)>12) continue;
+                if(i==j||!available(j)||q.task!=Think||q.bed>=0||q.load||q.work==180||q.pos.distance(p.pos)>12) continue;
                 note(i,"offers bed for pole haul");
-                double willingness=q.social+q.trust-q.tired-q.pos.distance(tree.pos)*.008;
-                if(willingness<.55){note(j,"declines");continue;}
+                double willingness=q.assist(i)-q.pos.distance(tree.pos)*.008;
+                if(!q.consent || willingness<.55){
+                    note(j,"declines");
+                    int refusal=promise(i,j,Ask);
+                    agreements[refusal-1].outcome=-1;
+                    agreements[refusal-1].finished=time;
+                    continue;
+                }
                 p.firstUse=false;
                 if(willingness<.85){
                     note(j,"asks for first use");
                     if(p.social<.65) continue;
                     p.firstUse=true;
                 }
+                p.obligation=promise(i,j,Ask);
                 p.guest=j;
                 q.bed=i;
                 p.partner=j;
@@ -174,17 +225,26 @@ struct Storm {
         }
     }
     void step(){
-        ++time;
-        mud=std::clamp(mud+(rain()?.006:-.003),0.,1.);
-        for(int i=0;i<8;i++){
+        advanceWeather();
+        for(int i=0;i<size();i++){
             auto& p=people[i];
             observe(p);
+            if(live(i)) continue;
             bool dry=covered(i);
-            p.wet=std::clamp(p.wet+(rain()&&!dry?.012:-.004),0.,1.);
+            if(!legacy && p.work>=180 && p.guest>=0 && time%40==0 &&
+               p.pos.distance(people[p.guest].pos)<4 && people[p.guest].ties[i].breach &&
+               p.forgive>.5) interact(p.guest,i,Sorry);
+            double exposure=legacy?1.:intensity*(biome==Ridge?1.15:1.);
+            p.wet=std::clamp(p.wet+(rain()&&!dry?.012*exposure:-.004),0.,1.);
             p.cold=std::clamp(p.cold+(dry?-.012:p.wet*.008-.002),0.,1.);
             p.tired=std::clamp(p.tired+.0016+p.wet*.002,0.,1.);
+            if(!legacy){
+                p.tired=std::min(1.,p.tired+p.mass()*.000065+(windy()?.001:0));
+                p.thirst+=p.mass()*.00008;
+                p.cold=std::clamp(p.cold+(freeze()?.009:windy()?.004:0)*intensity*(1-p.protection),0.,1.);
+            }
             p.thirst+=.004;
-            p.hunger+=.003;
+            p.hunger+=!legacy && time-p.mealAt<120 && p.mealAt>0?.002:.003;
             if(p.partner>=0 && p.source<0) continue;
             if(p.partner>=0){
                 auto& q=people[p.partner];
@@ -203,20 +263,22 @@ struct Storm {
                     case Drink: p.reason="Thirst / nearest spring"; break;
                     case Eat: p.reason="Hunger / berries"; break;
                     case Sleep: p.reason="Recover under roof"; break;
+                    case Study: break;
                     case Build: p.reason=p.guest>=0?"Finish promised bed":"Finish dry place"; break;
                     case Rest: p.reason="Fatigue"; break;
                     default: p.reason="Need cover / collect wood"; break;
                 }
             }
-            double speed=1.3/(1+mud*(p.pos.y>0?.7:.15)+p.cold*.4);
-            auto arrive=[&](Point goal){return p.pos.walk(goal,speed);};
+            double speed=1.3*(legacy?1.:.77+p.stamina*.004-p.tired*.15)/(1+mud*(p.pos.y>0?.7:.15)+p.cold*.4);
+            auto arrive=[&](Point goal){return navigate(p,goal,speed);};
             switch(p.task){
-            case Drink: if(arrive(resources[0])){p.thirst=0;p.task=Think;note(i,"drank");} break;
-            case Eat: if(arrive(resources[1])){p.mealAt=time;p.hunger=0;p.task=Think;note(i,"ate berries");} break;
+            case Drink: if(arrive(resources[0])){p.riverTrips++;p.thirst=0;p.task=Think;note(i,"drank");} break;
+            case Eat: if(arrive(resources[1])){p.hunger=0;p.provisions=1;p.task=Think;note(i,"ate berries");} break;
             case Rest: if((p.tired-=.011)<=0){p.tired=0;p.task=Think;} break;
             case Sleep:
                 if(place(i)<0){p.task=Think;break;}
                 if(arrive(people[place(i)].site)) p.tired=std::max(0.,p.tired-.025);
+                if(!legacy && p.tired<.16 && (!p.localRain || p.cold<.3) && time%20==0) p.task=Think;
                 if(p.thirst>.72||p.hunger>.75) p.task=p.thirst>.72?Drink:Eat;
                 break;
             case Gather:
@@ -225,7 +287,7 @@ struct Storm {
                 bool ready=arrive(tree.pos);
                 if(p.partner>=0){
                     auto& q=people[p.partner];
-                    if(!q.pos.walk(tree.pos,speed)||!ready) break;
+                    if(!navigate(q,tree.pos,speed)||!ready) break;
                     q.task=p.task=Carry;
                     p.load=3;
                 } else {
@@ -235,13 +297,14 @@ struct Storm {
                     tree.owner=-1;
                     p.source=-1;
                 }
+                if(!legacy && haulFailed(i)) break;
                 tree.stock-=p.load;
                 note(i,p.load==3?"lifted pole":"picked branch");
                 break;
             }
             case Deliver:
             case Carry:{
-                bool done=p.pos.walk(p.site,speed*(p.partner>=0?.9:.65));
+                bool done=navigate(p,p.site,speed*(p.partner>=0?.9:.65));
                 if(p.partner>=0){
                     auto& q=people[p.partner];
                     q.pos=p.pos;
@@ -252,6 +315,8 @@ struct Storm {
                     q.helpedAt=time;
                     q.memory++;
                     q.trust=std::min(1.,q.trust+.15);
+                    interact(i,p.partner,Kept);
+                    closePromise(i,1);
                     p.partner=q.partner=-1;
                     trees[p.source].owner=-1;
                     p.source=-1;
@@ -259,6 +324,7 @@ struct Storm {
                 }
                 if(done){
                     p.wood+=p.load;
+                    p.clues.set(Timber);
                     p.memory++;
                     note(i,p.load==3?"pole delivered together":"branch delivered");
                     p.load=0;
@@ -267,8 +333,9 @@ struct Storm {
                 break;
             }
             case Build:
-                if(arrive(p.site)&&++p.work==180){
+                if(arrive(p.site)&&(p.work=std::min(180,p.work+1+int(!legacy && p.skill>60 && time%4==0)))==180){
                     if(p.firstUse) p.priorityUntil=time+30;
+                    if(p.guest>=0) interact(p.guest,i,Kept);
                     note(i,p.firstUse?"roof ready / guest first":"roof finished");
                     p.task=Think;
                 }

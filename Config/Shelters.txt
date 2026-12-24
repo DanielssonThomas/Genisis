@@ -1,0 +1,11 @@
+lean 6 0 0 2 3.8 0.65 0.25 plain
+hut 3 0 2 2 4 0.85 0.45 enclosed
+cabin 4 4 2 2 4 1 0.65 raised
+hearth 1 2 0 0 1 0.1 0.18 warm
+roll 0 0 2 1 1 0 0.2 soft
+rack 2 0 0 0 1 0 0.04 ordered
+mat 0 0 1 0 1 0 0.06 woven
+post 1 0 0 0 0.4 0 0.02 carved
+pot 0 1 1 0 0.5 0 0.03 flowers
+hanging 0 0 1 0 1 0 0 colour
+screen 2 0 1 0 2 0.22 0 sheltered

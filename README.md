@@ -79,3 +79,34 @@ The six 1280 × 800 game captures use the same simulation code as regular play. 
 The Win64 Development Editor build and standalone StormTest passed. At 1920 × 1080 the eight-settler -StormCheck run selected D at 600s, retained the haul with C at 25s and ended with five roofs and two pairs at 720s. The local CSV profile (13,209 positive frame samples, 100% requested screen percentage, VSync off, 16x play with pauses) averaged 291 FPS, p95 4.21 ms, p99 4.67 ms, maximum 237.47 ms. Frames over 100 ms included screenshot readbacks. This short editor smoke predates close-camera tree clearance. The packaged 30-person controlled inference benchmark remains outstanding. Do not extrapolate these figures to that workload.
 
 Visual review is the gate for Milestone 2.
+
+## Milestone 2 · Village
+
+Use the editor build and standalone game command at the top. The new clearing screen opens before time starts. Pick a biome with B, roll the seed with R or change it with Left/Right. Press 1, 2 or 3 for one, eight or thirty adults. The +/- keys change the count one at a time. E selects identical starting stat ranges. Choose a settler with brackets. Use Up/Down to select a field and comma/period to cycle values. L locks the selected profile, V rerolls it. F6 saves the preset and F7 restores it. Enter launches the current roster. D loads the original eight-person demo with its preserved behavior. Use a new roster to exercise the full village rules.
+
+### Play and inspect
+
+- Space pauses. 1 / 2 / 3 choose 1× / 4× / 16×. N returns to setup. D and R restart immediately. Save an important camp first.
+- F2 opens the observer. Brackets change the person. F centers the camera and Tab chooses the second participant. Pause and press F4 in the panel for the personal editor. Edits record an event. Press L to unlock a locked row.
+- T calls a storm. C cycles clear, rain, wind and cold. I changes intensity. The observer sees the next change. The experimental context and personal graph remain disabled.
+- Select nearby participants with brackets and Tab. Y attempts a lesson with actual trial supplies. J starts joint design if the first knows joinery and the second knows masonry. X interrupts. A offers an apology, O invites, P proposes a site, G offers food. Consent, distance, current activity and materials still matter.
+- Shelter parameters are in Config/Shelters.txt. The columns are ID, sticks, stone, fibre, capacity, footprint in metres, protection, comfort and taste tag. Retain the IDs and order. The initial gathering loop assumes six wooden units. Templates affect upgrades. Use safe finite numbers and positive room capacities.
+
+### Saves
+
+F5 saves to Saved/Worlds/Camp. F9 restores a paused world. The versioned world.txt checkpoint owns simulation state and references. Per-person state, techniques, ties and memory are exported beneath the seed and stable ID. SOUL.md is read on reload. Preserve [offline] and [/offline] and all five keys. Giving, forgiveness and sociability are in [0,1], colour is in [-1,1], and consent is 0 or 1. Follow the lowercase keys in the file. The loader reports invalid entries and keeps the running world. Saving preserves an existing SOUL.md. Back up the entire Camp folder to keep multiple worlds. A reused seed and ID in this slot shares that editable file.
+
+### Reproduce the checks
+
+From the VS 2022 x64 developer prompt at the repo root, after building:
+
+    cl /nologo /EHsc /std:c++20 Tools\VillageTest.cpp /Fo:Intermediate\Village.obj /Fe:Intermediate\Village.exe
+    Intermediate\Village.exe
+
+Use -RosterCheck with the standalone editor command to reproduce the new-world screenshot. Use -VillageCheck to repeat the joint-design disk test in Saved/Worlds/Regression, then start a 30-person seed 731 wetland trial in heavy rain at 16×. Read the Village gate and Village totals lines in Saved/Logs/Genisis.log. The game writes VillageCheck.png in Saved/Screenshots/WindowsEditor and quits at 1200 simulated seconds. The disk test intentionally edits and repairs a test personality in the Regression slot.
+
+At second 1,200 the 30-person run finished with 27 roofs and nine joint hauls. The 134 flood diversions include repeat diversions. There were 92 personal technique unlocks, six improvements, 121 recorded interactions or commitments and three active jobs. Three roofs were unfinished. The first resident got soaked, changed course twice, completed a roof and ended at 30% wetness. Event 20 records person 2 carrying with person 1 at second 11. The helper retained that time after other events filled the ring. The scripted test separately proved a blocked route redirected a hungry settler to forage.
+
+Tools/CampTrial.cpp can be compiled with the same command as VillageTest using CampTrial as the output name. It simulates the same weather for 1, 8 and 30 people and checks a checkpoint at second 600. The one-person run had a roof and six personal unlocks at 1200 seconds. The eight-person run had seven roofs, three joint hauls and 17 unlocks. VillageTest separately runs the solo scenario to second 4800, checking cooked food, a dry hut, recovery and an independent path through the six essential discoveries.
+
+Scope of this check: eight-person regression, selected social and save cases, a solo survival run, initial supply access for twelve seeds per biome with thirty adults, and one live wetland run. Travel uses direct local steering with a wetland detour. The wider terrain is available to the camera. Most autonomous trips stay close to the starting area. The inspector displays the observer's social record. The simulation has no connected model. This check is separate from the packaged performance and long-run verification in Milestone 4.

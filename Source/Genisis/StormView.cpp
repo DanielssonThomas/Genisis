@@ -1,5 +1,7 @@
 #include "StormView.h"
 #include "Grove.h"
+#include "VillageFiles.h"
+#include "CampPanel.inl"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Canvas.h"
@@ -43,6 +45,29 @@ void AStormView::DrawHUD(){
     auto* PC=GetOwningPlayerController();
     PC->bShowMouseCursor=true;
     const bool Check=FParse::Param(FCommandLine::Get(),TEXT("StormCheck"));
+    const bool gate=FParse::Param(FCommandLine::Get(),TEXT("VillageCheck"));
+    if(Setup && (Check || gate || FParse::Param(FCommandLine::Get(),TEXT("GroveReview")) || FParse::Param(FCommandLine::Get(),TEXT("StormTrace")))){
+        Setup=false;
+        if(gate){
+            if(!VillageFiles::exercise()){
+                UE_LOG(LogTemp,Error,TEXT("Village gate: journal regression failed"));
+            } else {
+                UE_LOG(LogTemp,Display,TEXT("Village gate: disk reload, story, ownership, SOUL validation and design passed"));
+            }
+            Sim=Storm(731,false,30,Marsh);
+            Sim.stormNow();
+            Rate=16;
+            Panel=true;
+        }
+    }
+    if(Setup){
+        Observer(Canvas->SizeX,Canvas->SizeY,false);
+        if(FParse::Param(FCommandLine::Get(),TEXT("RosterCheck"))){
+            if(++CheckFrame==22) FScreenshotRequest::RequestScreenshot(TEXT("Roster.png"),false,false);
+            if(CheckFrame==28) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+        }
+        return;
+    }
     if(Check){
         Debug=true;
         ++CheckFrame;
@@ -59,7 +84,7 @@ void AStormView::DrawHUD(){
         if(CheckFrame==30) input(EKeys::Three,IE_Pressed);
         if(CheckFrame==31) input(EKeys::Three,IE_Released);
         if(Sim.time>=600 && Helper<0){
-            for(int i=1;i<8;i++) if(Sim.people[i].helped>=0){Helper=i;break;}
+            for(int i=1;i<Sim.size();i++) if(Sim.people[i].helped>=0){Helper=i;break;}
             if(Helper>=0){
                 Focus=Sim.people[Helper].pos;
                 CheckFrame=10000;
@@ -80,8 +105,23 @@ void AStormView::DrawHUD(){
     if(key(EKeys::One)) Rate=1;
     if(key(EKeys::Two)) Rate=4;
     if(key(EKeys::Three)) Rate=16;
+    if(key(EKeys::N)){Setup=true;Rate=0;Selected=0;Sim=Storm(Sim.seed,false,30,Sim.biome);return;}
+    if(key(EKeys::F2)) Panel=!Panel;
+    if(key(EKeys::F5)){Message=VillageFiles::save(Sim);Panel=true;}
+    if(key(EKeys::F9)){
+        Message=VillageFiles::load(Sim);
+        Panel=true;
+        if(Message==TEXT("Camp restored")) {Recreate();Rate=0;}
+    }
+    if(key(EKeys::T)) Sim.stormNow();
+    if(key(EKeys::C)){
+        Sim.weather=Climate((Sim.weather+1)%4);
+        Sim.start=Sim.time;Sim.end=Sim.time+240;
+    }
+    if(key(EKeys::I)) Sim.intensity=Sim.intensity>=1?.35:std::min(1.,Sim.intensity+.35);
     if(key(EKeys::R)||key(EKeys::D)){
-        Sim=key(EKeys::R)?Storm(FMath::Rand(),false):Storm();
+        Sim=key(EKeys::R)?Storm(FMath::Rand(),false,Sim.size(),Sim.biome,Sim.equal):Storm();
+        Message=VillageFiles::definitions(Sim);
         Focus={};
         Zoom=Desired=14;
         Angle=0;
@@ -102,8 +142,8 @@ void AStormView::DrawHUD(){
     Angle+=dt*70*(down(EKeys::E)-down(EKeys::Q));
     Tilt=FMath::Clamp(Tilt+dt*42*(down(EKeys::PageUp)-down(EKeys::PageDown)),26.,81.);
     FVector move=FRotator(0,Angle,0).RotateVector(FVector(down(EKeys::Up)-down(EKeys::Down),down(EKeys::Right)-down(EKeys::Left),0))*dt*500/Zoom;
-    Focus.x=FMath::Clamp(Focus.x+move.Y,-110.,110.);
-    Focus.y=FMath::Clamp(Focus.y-move.X,-110.,110.);
+    Focus.x=FMath::Clamp(Focus.x+move.Y,-480.,480.);
+    Focus.y=FMath::Clamp(Focus.y-move.X,-480.,480.);
     if(Sim.time==0 && FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))) Rate=16;
     Seconds+=dt*Rate;
     while(Seconds>=1){
@@ -111,6 +151,25 @@ void AStormView::DrawHUD(){
         Seconds--;
         if(Check && (Sim.time==180 || Sim.time==360 || Sim.time==540)){
             FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Weather%d.png"),Sim.time),false,false);
+        }
+        if(gate && Sim.time==750){
+            Panel=false;
+            HiddenUI=true;
+            Focus={-3,0}; Desired=Zoom=5; Tilt=62;
+        }
+        if(gate && Sim.time==1140){
+            FScreenshotRequest::RequestScreenshot(TEXT("VillageDay.png"),false,false);
+        }
+        if(gate && Sim.time==1200){
+            int detours=0,learned=0,improvements=0,activeJobs=0;
+            for(auto& inhabitant:Sim.people){
+                detours+=inhabitant.detours;
+                learned+=int(inhabitant.skills.count())-1;
+                improvements+=int(inhabitant.furniture.count());
+                activeJobs+=inhabitant.job.type>=0;
+            }
+            UE_LOG(LogTemp,Display,TEXT("Village totals: people=%d flood diversions=%d discoveries=%d upgrades=%d active jobs=%d agreements=%d"),
+                Sim.size(),detours,learned,improvements,activeJobs,int(Sim.agreements.size()));
         }
         if(Sim.time%60==0){
             UE_LOG(LogTemp,Display,TEXT("Storm t=%d roofs=%d pairs=%d wetA=%.2f"),Sim.time,Sim.roofs(),Sim.pairs,Sim.people[0].wet);
@@ -151,17 +210,23 @@ void AStormView::DrawHUD(){
         Grove=GetWorld()->SpawnActor<AGrove>();
         Grove->Create(Sim);
     }
-    FVector target=AGrove::Ground(Focus);
+    FVector target=Grove->Ground(Focus);
     FRotator view(-Tilt,Angle,0);
     Eye->SetActorLocationAndRotation(target+FVector(0,0,140*FMath::SmoothStep(24.,58.,Zoom))-view.Vector()*60000/Zoom,view);
     Grove->ClearSight(Eye->GetActorLocation(),target);
     Grove->Sync(Sim,Rate?dt:0,target);
+    if(gate && Sim.time>=1200) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
     if(HiddenUI) return;
+    if(Panel){
+        Observer(W,H,gate);
+        return;
+    }
+    if(!Message.IsEmpty()) DrawText(Message,FLinearColor::White,25,H-32,GEngine->GetSmallFont(),1.1f);
     float mx=0,my=0;
     PC->GetMousePosition(mx,my);
     double closest=FMath::Max(22.,Zoom*1.6);
     int hover=-1;
-    for(int i=0;i<8;i++){
+    for(int i=0;i<Sim.size();i++){
         FVector2D pixel;
         if(!PC->ProjectWorldLocationToScreen(Grove->Character(i),pixel)) continue;
         double d=std::hypot(mx-pixel.X,my-pixel.Y);
@@ -187,11 +252,11 @@ void AStormView::DrawHUD(){
 
     left+=16;
     auto& p=Sim.people[Selected];
-    const TCHAR* tasks[]={TEXT("Deciding"),TEXT("Drink"),TEXT("Eat"),TEXT("Rest"),TEXT("Gather"),TEXT("Deliver"),TEXT("Meet at pole"),TEXT("Joint haul"),TEXT("Build"),TEXT("Shelter")};
-    auto weather=Sim.rain()?TEXT("Rain"):Sim.time>=Sim.start-120&&Sim.time<Sim.start?TEXT("Clouds"):TEXT("Sun");
+    const TCHAR* tasks[]={TEXT("Deciding"),TEXT("Drink"),TEXT("Eat"),TEXT("Rest"),TEXT("Gather"),TEXT("Deliver"),TEXT("Meet at pole"),TEXT("Joint haul"),TEXT("Build"),TEXT("Shelter"),TEXT("Experiment")};
+    auto weather=Sim.windy()?TEXT("Wind"):Sim.freeze()?TEXT("Cold"):Sim.rain()?TEXT("Rain"):Sim.time>=Sim.start-120&&Sim.time<Sim.start?TEXT("Clouds"):TEXT("Sun");
     if(!Debug){
         panel(22,22,209,77);
-        label(39,34,TEXT("G E N I S I S    /    08"),Blue);
+        label(39,34,FString::Printf(TEXT("G E N I S I S    /    %02d"),Sim.size()),Blue);
         DrawText(TEXT("First Storm"),FLinearColor::White,39,55,GEngine->GetLargeFont(),1.1);
         panel(W-342,22,320,58);
         label(W-326,42,FString::Printf(TEXT("%02d:%02d   %s"),Sim.time/60,Sim.time%60,weather));
@@ -202,11 +267,12 @@ void AStormView::DrawHUD(){
             label(x+8,42,j?FString::Printf(TEXT("%dx"),speeds[j]):TEXT("II"),Rate==speeds[j]?Ink:FLinearColor::White);
             if(key(EKeys::LeftMouseButton)&&mx>=x&&mx<x+41&&my>33&&my<69) Rate=speeds[j];
         }
+        label(39,77,TEXT("F2  /  Village     N  /  Setup"),Blue);
         if(!Inspect && hover<0) return;
         int id=hover>=0?hover:Selected;
         auto& person=Sim.people[id];
         panel(22,H-139,298,117);
-        label(40,H-122,FString::Printf(TEXT("Settler %c    /    %s"),65+id,tasks[person.task]),Blue);
+        label(40,H-122,FString::Printf(TEXT("%s %02d    /    %s"),UTF8_TO_TCHAR(person.name.c_str()),id+1,tasks[person.task]),Blue);
         label(40,H-98,UTF8_TO_TCHAR(person.reason.c_str()));
         label(40,H-75,FString::Printf(TEXT("Wood %d/6     Wet %.0f%%     Work %ds"),person.wood,100*person.wet,180-person.work));
         label(40,H-52,person.helped>=0?FString::Printf(TEXT("Helped %c haul at %ds"),65+person.helped,person.helpedAt):UTF8_TO_TCHAR(person.last.c_str()),Gold);

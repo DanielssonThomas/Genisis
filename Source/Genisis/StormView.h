@@ -10,6 +10,13 @@ class AStormView : public AHUD
 {
     GENERATED_BODY()
     Storm Sim;
+    FString Message;
+    int Partner=1,EditorRow=0;
+    bool Setup=true,Panel=false,Editing=false,EqualRoster=false,GatePicture=false;
+    int Count=30,Region=0,PreviousRegion=-1;
+    unsigned WorldSeed=731;
+    void Recreate();
+    void Observer(float Width,float Height,bool Test);
     double Seconds=0,Zoom=14,Desired=14,Angle=0,Tilt=55;
     bool Debug=false,HiddenUI=false,Inspect=false;
     UPROPERTY() TObjectPtr<class AGrove> Grove;
