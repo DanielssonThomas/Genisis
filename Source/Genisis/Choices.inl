@@ -11,12 +11,15 @@ struct Event {
 };
 enum Topic { Shelter, Needs, Moves, Cooperation, Refused, Learning, Promises, Strategy };
 std::vector<Event> events;
+#include "Retention.inl"
 struct Proposal {
     int sender=-1,expires=0;
     Choice choice;
 };
 std::array<Proposal,30> inbox{};
+std::array<unsigned,30> recipients{};
 bool awaitingAnswer(int i) const {
+    if(!recipients[i]) return false;
     for(int j=0;j<size();j++){
         if(controlled[j] && inbox[j].sender==i && inbox[j].expires>=time && nearby(i,j)) return true;
     }
@@ -61,6 +64,7 @@ std::array<bool,30> controlled{},waiting{},fallback{};
 std::array<std::string,30> sourceLabel{},publicReason{},personalProfile{};
 int decisions=0,modelDecisions=0;
 void logEvent(int i,int topic,std::string text,int other=-1){
+    countReport(time,topic);
     // Combine routine reports for the same person even if other settlers acted in between.
     if(topic!=Strategy && topic!=Promises){
         for(auto it=events.rbegin();it!=events.rend() && it->at>=time-60 && it->at/720==time/720;it++){
@@ -76,6 +80,7 @@ void logEvent(int i,int topic,std::string text,int other=-1){
             return;
         }
     }
+    trimReports();
     events.push_back({time,i,other,topic,1,people[i].pos,text});
 }
 bool boundary(int i) const {
@@ -209,6 +214,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText){
         auto offer=inbox[i];
         if(verb=="accept" && !executeOffer(k-1,i,offer.choice.action)) return false;
         if(verb=="decline") logEvent(i,Refused,"declined "+offer.choice.action,k-1);
+        recipients[offer.sender]&=~(1u<<i);
         inbox[i]={};
     } else if(verb=="leave"){
         if(!interact(i,p.bed,Depart)) return false;
@@ -217,6 +223,8 @@ bool commit(int i,const Choice& c,const std::string& snapshotText){
         note(i,"left home");
     } else if(verb!="decline"){
         if(controlled[k-1]){
+            if(inbox[k-1].sender>=0) recipients[inbox[k-1].sender]&=~(1u<<(k-1));
+            recipients[i]|=1u<<(k-1);
             inbox[k-1]={i,time+20,c};
             logEvent(i,Cooperation,"offered "+verb,k-1);
         } else if(!executeOffer(i,k-1,verb)) return false;

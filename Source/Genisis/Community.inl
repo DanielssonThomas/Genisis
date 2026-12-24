@@ -1,7 +1,8 @@
 // Member functions of Storm. All time, distance and inventory checks happen
 // in the simulation, including for actions initiated from the observer.
 int promise(int from,int to,int kind){
-    int id=int(agreements.size())+1;
+    if(lastAgreement && lastAgreement%128==0) retireFacts();
+    int id=++lastAgreement;
     agreements.push_back({id,kind,from,to,time});
     logEvent(from,Promises,"agreement #"+std::to_string(id),to);
     return id;
@@ -9,7 +10,7 @@ int promise(int from,int to,int kind){
 void closePromise(int i,int result){
     auto& p=people[i];
     if(!p.obligation) return;
-    auto& a=agreements[p.obligation-1];
+    auto& a=*fact(p.obligation);
     a.finished=time;
     a.outcome=result;
     logEvent(i,result==1?Cooperation:Refused,(result==1?"fulfilled #":"broken #")+std::to_string(a.id),a.to);
@@ -143,8 +144,8 @@ bool haulFailed(int i){
     if(rollValue<risk*.42){
         if(p.partner>=0) release(i);
         else {
-            trees.push_back({p.pos,p.load,-1});
-            p.load=0;p.task=Think;
+            drop(p);
+            p.task=Think;
         }
         if(rollValue<risk*.16) p.injury=14;
         note(i,p.injury?"strained shoulder / dropped":"cached heavy load");
@@ -237,7 +238,7 @@ bool advanceJob(int i){
            std::max({q.hunger,q.thirst,q.tired,p.hunger,p.thirst,p.tired})>=.98){
             cancelJob(i);return true;
         }
-        if(agreements[p.obligation-1].from!=i) return true;
+        if(fact(p.obligation)->from!=i) return true;
         q.job.remaining--;
     }
     if(job.type>=100 && !navigate(p,p.site,1.1)) return true;
@@ -261,7 +262,7 @@ bool advanceJob(int i){
             double odds=std::clamp(.26+.004*q.dexterity+.004*p.skill+.002*p.dexterity,.3,.98);
             if(q.trials[k]==1 && int(trialsRng()%1000)>=int(odds*1000)){
                 ++q.failures[k];
-                agreements[event-1].outcome=-1;
+                fact(event)->outcome=-1;
                 note(job.other,"supervised trial failed / retained clue");
                 return true;
             }
@@ -435,7 +436,7 @@ bool live(int i){
         if(navigate(p,goal,1.1)){
             if(p.trip==4){
                 auto& tree=trees[p.source];
-                --tree.stock;tree.owner=-1;p.source=-1;p.sticks++;
+                --tree.stock;++stockRevision;tree.owner=-1;p.source=-1;p.sticks++;
             } else if(p.trip==3){
                 p.fibre+=std::min(int(p.spaceLeft()/.6),biome==Marsh?3:2);
                 if(!p.clues[Rope]) note(i,recipes[Rope].clue);

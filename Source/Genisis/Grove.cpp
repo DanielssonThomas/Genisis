@@ -316,14 +316,14 @@ void AGrove::Create(const Storm& S){
         body.Beam({0,0,83},{0,0,91},30,0x583929,7,.98);
         body.Beam({0,0,121},{0,0,132},12,flesh);
         SculptHead(body,flesh,locks,style);
-        auto* torso=body.Bake(this);
+        auto* torso=body.Bake(this,22000);
         Batches.Add(*FString::Printf(TEXT("Body%d"),i),torso);
         torso->AddInstance(FTransform::Identity);
         Shape arm;
         arm.Beam({0,0,0},{0,0,-23},10,cloth[style]);
         arm.Beam({0,0,-23},{4,0,-48},8,flesh);
         arm.Crown({5,0,-49},{9,9,10},flesh,5);
-        auto* sleeves=arm.Bake(this);
+        auto* sleeves=arm.Bake(this,22000);
         Batches.Add(*FString::Printf(TEXT("Arms%d"),i),sleeves);
         for(int side=0;side<2;side++) sleeves->AddInstance(FTransform::Identity);
     }
@@ -331,11 +331,11 @@ void AGrove::Create(const Storm& S){
     leg.Beam({0,0,0},{0,0,-51},11,0x423c39);
     leg.Beam({0,0,-46},{0,0,-64},12,0x72442c);
     leg.Beam({0,0,-60},{15,0,-60},9,0x583922);
-    Batches.Add(TEXT("Boots"),leg.Bake(this));
+    Batches.Add(TEXT("Boots"),leg.Bake(this,22000));
     Shape pole;
     pole.Beam({0,-100,0},{0,100,0},9,0x865030,7);
     for(int side:{-1,1}) pole.Beam({0,99.*side,0},{0,101.*side,0},8,0xe3b577);
-    Batches.Add(TEXT("Pole"),pole.Bake(this));
+    Batches.Add(TEXT("Pole"),pole.Bake(this,22000));
     Shape timber;
     timber.Beam({0,-100,0},{0,100,0},8,0x925439,7);
     Batches.Add(TEXT("Stocks"),timber.Bake(this,10000));
@@ -486,6 +486,7 @@ void AGrove::ClearSight(V eye,V aim){
     if(eye.Equals(PreviousEye,1)) return;
     PreviousEye=eye;
     double distance=(eye-aim).Size();
+    if(distance>=2200 && !Concealed) return;
     for(auto& tree:Trees){
         V base=tree.Pose.GetLocation();
         if(!tree.Hidden && (base-eye).SizeSquared()>FMath::Square(2000.)) continue;
@@ -493,6 +494,7 @@ void AGrove::ClearSight(V eye,V aim){
         V crown=base+V(0,0,350*scale);
         bool obstructs=distance<2200 && FMath::PointDistToSegment(crown,eye,aim)<224*scale;
         if(obstructs==tree.Hidden) continue;
+        Concealed+=obstructs?1:-1;
         tree.Hidden=obstructs;
         FTransform pose=tree.Pose;
         if(obstructs) pose.AddToTranslation(V(0,0,-3000));
@@ -500,18 +502,23 @@ void AGrove::ClearSight(V eye,V aim){
     }
 }
 
-void AGrove::Sync(const Storm& S,double delta,V target){
+void AGrove::Sync(const Storm& S,double delta,V target,int rate){
+    Deferred+=delta;
+    if(LastTime==S.time && delta>0 && Deferred<(rate>=25?1./24:1./60)) return;
+    delta=Deferred;
+    Deferred=0;
 
     if(S.time!=LastTime){
         bool flood=S.rain() && S.biome==Marsh && S.intensity>=.7;
         Batches[TEXT("Flood")]->SetVisibility(flood);
         Batches[TEXT("Wind")]->SetVisibility(S.windy());
         Batches[TEXT("Puddles")]->SetVisibility(S.mud>.33);
-        TArray<FTransform> stock;
-        for(auto& tree:S.trees) for(int j=0;j<tree.stock;j++)
-            stock.Add(At(Ground(tree.pos)+V((j%3)*16,0,10+j/3*14),j*5,.75));
-        auto* logs=Batches[TEXT("Stocks")];
-        if(logs->GetInstanceCount()!=stock.Num()){
+        if(StockRevision!=S.stockRevision){
+            StockRevision=S.stockRevision;
+            TArray<FTransform> stock;
+            for(auto& tree:S.trees) for(int j=0;j<tree.stock;j++)
+                stock.Add(At(Ground(tree.pos)+V((j%3)*16,0,10+j/3*14),j*5,.75));
+            auto* logs=Batches[TEXT("Stocks")];
             logs->ClearInstances();
             logs->AddInstances(stock,false);
         }
@@ -527,8 +534,11 @@ void AGrove::Sync(const Storm& S,double delta,V target){
     drops->SetCastShadow(false);
     drops->SetVisibility(S.rain());
     if(S.rain()){
-        drops->ClearInstances();
-        for(int j=0;j<2;j++) drops->AddInstance(At(target+V(0,0,2000*j-fmod(Clock*970,2000.))));
+        if(!drops->GetInstanceCount()){
+            drops->AddInstance(FTransform::Identity);
+            drops->AddInstance(At(V(0,0,2000)));
+        }
+        drops->SetRelativeLocation(target-V(0,0,fmod(Clock*970,2000.)));
     }
     TArray<FTransform> boots,loads;
     for(int i=0;i<S.size();i++){

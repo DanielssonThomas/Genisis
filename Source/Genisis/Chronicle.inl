@@ -11,18 +11,16 @@ void AStormView::Timeline(float w,float h){
     };
     DrawRect(FLinearColor(.012,.036,.042,.96),22,132,436,h-150);
     const TCHAR* names[]={TEXT("Beds and occupancy"),TEXT("Needs and distress"),TEXT("Household moves"),TEXT("Cooperation"),TEXT("Refusals"),TEXT("Discoveries"),TEXT("Promises still open"),TEXT("Choices")};
-    if(hit(143,22,103)) DayOffset=FMath::Min(Sim.time/720,DayOffset+1);
+    if(hit(143,22,103)) DayOffset=FMath::Min(FMath::Min(9,Sim.time/720),DayOffset+1);
     if(hit(143,280,350)) DayOffset=FMath::Max(0,DayOffset-1);
     DayOffset=FMath::Min(Sim.time/720,DayOffset);
     int day=Sim.time/720-DayOffset;
     int counts[8]{};
-    auto open=[&](int id,int until){
-        auto& a=Sim.agreements[id-1];
-        return a.started<until && (!a.outcome || a.finished>=until);
-    };
     int limit=720*(day+1);
-    for(auto& evt:Sim.events) if(evt.at/720==day && evt.topic!=Storm::Promises) counts[evt.topic]+=evt.count;
-    for(auto& a:Sim.agreements) counts[Storm::Promises]+=open(a.id,limit);
+    auto open=[&](auto& a){return a.started<limit && (!a.outcome || a.finished>=limit);};
+    auto& summary=Sim.digest[day%10];
+    if(summary.day==day) for(int i=0;i<8;i++) if(i!=Storm::Promises) counts[i]=summary.counts[i];
+    for(auto& a:Sim.agreements) counts[Storm::Promises]+=open(a);
     line(143,FString::Printf(TEXT("<  Prior      DAY %02d    /    Digest       Next >      All"),day+1),mint);
     if(hit(143,350)){Filter=-1;Offset=DayOffset=0;}
     for(int k=0;k<8;k++){
@@ -37,16 +35,18 @@ void AStormView::Timeline(float w,float h){
     line(390,Filter<0?TEXT("All days    /    click time for site or # for person"):Filter==8?TEXT("Personal timeline"):names[Filter],gold);
     int skipped=0;
     float top=418;
-    for(auto it=Sim.events.rbegin();it!=Sim.events.rend() && top<h-42;it++){
+    if(Filter==Storm::Promises){
+        for(auto& a:Sim.agreements){
+            if(!open(a) || skipped++<Offset) continue;
+            line(top,FString::Printf(TEXT("%05ds   %02d>%02d   agreement #%d"),a.started,a.from+1,a.to+1,a.id));
+            if(hit(top)){Selected=a.from;Inspect=true;Page=3;Partner=a.to;}
+            top+=23;
+            if(top>=h-42) break;
+        }
+    } else for(auto it=Sim.events.rbegin();it!=Sim.events.rend() && top<h-42;it++){
         auto& evt=*it;
         if(Filter>=0 && Filter<8 && (evt.topic!=Filter || (evt.at/720!=day && Filter!=Storm::Promises))) continue;
         if(Filter==8 && evt.actor!=Selected && evt.other!=Selected) continue;
-        if(Filter==Storm::Promises){
-            auto sep=evt.text.find('#');
-            if(sep==std::string::npos) continue;
-            int id=std::atoi(evt.text.c_str()+sep+1);
-            if(id<=0 || id>int(Sim.agreements.size()) || !open(id,limit)) continue;
-        }
         if(skipped++<Offset) continue;
         FString peer=evt.other>=0?FString::Printf(TEXT(">%02d"),evt.other+1):TEXT("   ");
         FString repeat=evt.count>1?FString::Printf(TEXT(" x%d"),evt.count):TEXT("");
@@ -70,5 +70,5 @@ void AStormView::Timeline(float w,float h){
         top+=23;
     }
     if(skipped<=Offset && Offset) Offset=FMath::Max(0,Offset-6);
-    if(top==418) line(top,TEXT("No matching events recorded"));
+    if(top==418) line(top,TEXT("No recent details retained for this filter"));
 }

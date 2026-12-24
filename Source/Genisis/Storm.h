@@ -2,6 +2,9 @@
 #include "Watershed.h"
 #include "Record.h"
 #include <array>
+#include <cstdlib>
+#include <map>
+#include <set>
 #include <bitset>
 #include <vector>
 #include <random>
@@ -20,6 +23,8 @@ struct Person : Life {
     bool seen=false;
     std::bitset<4> known;
     std::vector<int> discovered;
+    std::vector<bool> discoveredMask;
+    std::array<std::string,4> landmarks{};
     int guest=-1,priorityUntil=0;
     bool firstUse=false;
     int mealAt=0;
@@ -44,6 +49,30 @@ struct Storm : Watershed {
     int pairs=0;
     std::string feed[6];
     double roll(){return rng()%10000/10000.;}
+    // Append-only stand IDs. Dropped stock is indexed as soon as it lands.
+    std::map<std::pair<int,int>,std::vector<int>> cells;
+    int stockRevision=0;
+    static int cell(double value){return int(std::floor(value/26.));}
+    void indexStand(int k){
+        auto pos=trees[k].pos;
+        cells[{cell(pos.x),cell(pos.y)}].push_back(k);
+    }
+    void rebuild(){
+        cells.clear();
+        for(int k=0;k<int(trees.size());k++) indexStand(k);
+        for(auto& p:people){
+            p.discoveredMask.assign(trees.size(),false);
+            for(int k:p.discovered) p.discoveredMask[k]=true;
+        }
+        recipients.fill(0);
+        for(int j=0;j<size();j++) if(inbox[j].sender>=0) recipients[inbox[j].sender]|=1u<<j;
+    }
+    void drop(Person& p){
+        trees.push_back({p.pos,p.load,-1});
+        indexStand(int(trees.size())-1);
+        ++stockRevision;
+        p.load=0;
+    }
     void generateWoodland(){
         for(auto& tree:trees) tree.pos={roll()*240-120,roll()*240-120};
     }
@@ -102,6 +131,7 @@ struct Storm : Watershed {
                 break;
             }
         }
+        rebuild();
     }
     int size() const {return int(people.size());}
     #include "Community.inl"
@@ -119,6 +149,11 @@ struct Storm : Watershed {
         if(msg.starts_with("left") || msg.starts_with("moves")) topic=Moves;
         if(msg.starts_with("discovered") || msg.starts_with("joint design") || msg=="supervised success") topic=Learning;
         if(msg.find("pole")!=std::string::npos || msg.find("help")!=std::string::npos) topic=Cooperation;
+        // Keep the latest life change of each kind beyond the twelve recent entries.
+        if(topic==Shelter || topic==Moves || topic==Learning || msg=="pole delivered together"){
+            auto& landmark=people[i].landmarks[topic==Shelter?0:topic==Moves?1:topic==Learning?2:3];
+            landmark=std::to_string(time)+"s "+msg;
+        }
         if(topic!=Needs || msg.starts_with("collapsed") || msg.starts_with("strained"))
             logEvent(i,topic,msg,people[i].partner);
         for(int j=5;j>0;j--) feed[j]=feed[j-1];
@@ -133,10 +168,7 @@ struct Storm : Watershed {
             tree.owner=-1;
         }
         // A solo carrier relinquishes its stand at pickup, before the delivery.
-        if(p.load){
-            trees.push_back({p.pos,p.load,-1});
-            p.load=0;
-        }
+        if(p.load) drop(p);
         p.source=-1;
         p.task=Think;
         p.retry=time+60;
@@ -155,11 +187,20 @@ struct Storm : Watershed {
     void observe(Person& p){
         constexpr double sight=26;
         for(int k=0;k<4;k++) if(p.pos.distance(resources[k])<=sight) p.known.set(k);
-        for(int k=0;k<int(trees.size());k++){
-            if(p.pos.distance(trees[k].pos)<=sight &&
-               std::find(p.discovered.begin(),p.discovered.end(),k)==p.discovered.end())
-                p.discovered.push_back(k);
-        }
+        auto first=p.discovered.size();
+        p.discoveredMask.resize(trees.size());
+        for(int x=cell(p.pos.x)-1;x<=cell(p.pos.x)+1;x++)
+            for(int y=cell(p.pos.y)-1;y<=cell(p.pos.y)+1;y++){
+                auto it=cells.find({x,y});
+                if(it==cells.end()) continue;
+                for(int k:it->second){
+                    if(p.discoveredMask[k]) continue;
+                    if(p.pos.distance(trees[k].pos)>sight) continue;
+                    p.discovered.push_back(k);
+                    p.discoveredMask[k]=true;
+                }
+            }
+        std::sort(p.discovered.begin()+first,p.discovered.end());
         p.seen=true;
     }
     int place(int i) const {
@@ -205,8 +246,8 @@ struct Storm : Watershed {
                 if(!q.consent || willingness<.55){
                     note(j,"declines");
                     int refusal=promise(i,j,Ask);
-                    agreements[refusal-1].outcome=-1;
-                    agreements[refusal-1].finished=time;
+                    fact(refusal)->outcome=-1;
+                    fact(refusal)->finished=time;
                     continue;
                 }
                 p.firstUse=false;
@@ -227,11 +268,18 @@ struct Storm : Watershed {
             }
         }
     }
+    // Five deterministic cohorts per simulated second, then ordered survival and actions.
+    int phaseIndex=0;
+    void sense(){
+        for(int i=phaseIndex;i<size();i+=5) observe(people[i]);
+        ++phaseIndex;
+    }
     void step(){
+        while(phaseIndex<5) sense();
+        phaseIndex=0;
         advanceWeather();
         for(int i=0;i<size();i++){
             auto& p=people[i];
-            observe(p);
             bool occupied=live(i);
             if(time%60==1){
                 logEvent(i,Shelter,covered(i)?"under cover":place(i)>=0?"bed assigned / away":"without bed");
@@ -317,8 +365,9 @@ struct Storm : Watershed {
                     tree.owner=-1;
                     p.source=-1;
                 }
-                if(!legacy && haulFailed(i)) break;
                 tree.stock-=p.load;
+                ++stockRevision;
+                if(!legacy && haulFailed(i)) break;
                 note(i,p.load==3?"lifted pole":"picked branch");
                 break;
             }

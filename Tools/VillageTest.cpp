@@ -3,6 +3,19 @@
 #include <cstdio>
 using namespace Clearing;
 int main(){
+    for(int seed=1;seed<100;seed++){
+        Storm carry(seed,false,1);
+        auto& mover=carry.people[0];
+        mover.pos=carry.trees[0].pos;
+        mover.source=0;
+        mover.tired=.88;
+        mover.strength=mover.stamina=mover.skill=5;
+        mover.task=Gather;
+        carry.trees[0].owner=0;
+        int stock=carry.trees[0].stock;
+        carry.step();
+        assert(carry.trees[0].stock+mover.load+(carry.trees.size()>90?carry.trees.back().stock:0)==stock);
+    }
     Storm world(731,true,30,Marsh);
     assert(world.people.size()==30);
     auto& a=world.people[0];

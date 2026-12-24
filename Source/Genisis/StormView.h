@@ -20,6 +20,10 @@ class AStormView : public AHUD
     bool Quick=false,StormLeg=false,Finished=false;
     void StartRoute();
     void Route();
+    TFuture<FString> Saving;
+    void SaveCamp(bool Automatic);
+    void FinishSave();
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     Storm Sim;
     Clearing::Council Minds;
     bool Following=false,Chronicle=false,SettingsPage=false;

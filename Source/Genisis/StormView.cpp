@@ -1,9 +1,6 @@
 #include "StormView.h"
 #include "Grove.h"
 #include "VillageFiles.h"
-#include "CampPanel.inl"
-#include "Experiment.inl"
-#include "Chronicle.inl"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Canvas.h"
@@ -15,6 +12,9 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 
+#include "CampPanel.inl"
+#include "Experiment.inl"
+#include "Chronicle.inl"
 #include "Route.inl"
 
 AStormMode::AStormMode(){
@@ -22,6 +22,28 @@ AStormMode::AStormMode(){
     DefaultPawnClass=nullptr;
 }
 
+void AStormView::FinishSave(){
+    if(!Saving.IsValid()) return;
+    auto result=Saving.Get();
+    Saving=TFuture<FString>();
+    if(!result.IsEmpty()) Message=result;
+}
+void AStormView::SaveCamp(bool automatic){
+    if(Saving.IsValid()){
+        if(automatic) return;
+        FinishSave();
+    }
+    // Only copy at the boundary. Encoding, compression and disk I/O share one worker.
+    Saving=Async(EAsyncExecution::ThreadPool,[copy=Sim,automatic]() mutable {
+        auto result=Clearing::VillageFiles::save(copy,automatic);
+        return automatic && result==TEXT("Camp saved")?FString():result;
+    });
+}
+void AStormView::EndPlay(const EEndPlayReason::Type reason){
+    FinishSave();
+    if(!Minds.Tape.finish(Sim)){UE_LOG(LogTemp,Error,TEXT("Replay write failed"));}
+    Super::EndPlay(reason);
+}
 void AStormView::BeginPlay(){
     Super::BeginPlay();
     Minds.ForcedOffline=FParse::Param(FCommandLine::Get(),TEXT("OfflineLock"));
@@ -49,8 +71,17 @@ void AStormView::BeginPlay(){
 void AStormView::DrawHUD(){
     using namespace Clearing;
     auto* PC=GetOwningPlayerController();
+    if(Saving.IsValid() && Saving.IsReady()) FinishSave();
     if(RouteRate) Route();
     PC->bShowMouseCursor=true;
+    if(FParse::Param(FCommandLine::Get(),TEXT("StorageCheck"))){
+        if(!CheckFrame++){
+            bool passed=VillageFiles::storageCheck();
+            UE_LOG(LogTemp,Display,TEXT("Storage gate: %s provider calls=%d"),passed?TEXT("PASS"):TEXT("FAIL"),Minds.Calls);
+            UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+        }
+        return;
+    }
     const bool Check=FParse::Param(FCommandLine::Get(),TEXT("StormCheck"));
     const bool gate=FParse::Param(FCommandLine::Get(),TEXT("VillageCheck"));
     const bool observerGate=FParse::Param(FCommandLine::Get(),TEXT("ObserverCheck"));
@@ -189,9 +220,10 @@ void AStormView::DrawHUD(){
     if(!Panel && key(EKeys::RightBracket)) Selected=(Selected+1)%Sim.size();
     if(key(EKeys::Period) && !Panel && !Rate){Seconds=1;Minds.StepRequested=true;}
     if(!SettingsPage && (key(EKeys::T)||key(EKeys::C)||key(EKeys::I))) Minds.invalidate(Sim);
-    if(!SettingsPage && key(EKeys::F5)){Message=VillageFiles::save(Sim);Panel=true;}
-    if(!SettingsPage && key(EKeys::F9)){
-        Message=VillageFiles::load(Sim);
+    if(!SettingsPage && key(EKeys::F5)){SaveCamp(false);Message=TEXT("Saving camp...");Panel=true;}
+    if(!SettingsPage && (key(EKeys::F9)||key(EKeys::F10))){
+        FinishSave();
+        Message=VillageFiles::load(Sim,key(EKeys::F10));
         Panel=true;
         if(Message==TEXT("Camp restored")) {Recreate();Rate=0;}
     }
@@ -233,10 +265,18 @@ void AStormView::DrawHUD(){
     Focus.x=FMath::Clamp(Focus.x+move.Y,-480.,480.);
     Focus.y=FMath::Clamp(Focus.y-move.X,-480.,480.);
     if(Sim.time==0 && FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))) Rate=16;
+    if(FParse::Param(FCommandLine::Get(),TEXT("RecordRun")) && !Minds.Tape.out.is_open() && !Finished){
+        auto path=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Replays")/(FGuid::NewGuid().ToString()+TEXT(".txt")));
+        IFileManager::Get().MakeDirectory(*FPaths::GetPath(path),true);
+        Minds.Tape.begin(*path,Sim);
+        UE_LOG(LogTemp,Display,TEXT("Replay %s"),*path);
+        if(!Minds.Tape.out.is_open()) Message=TEXT("Cannot write replay");
+    }
     double simStart=FPlatformTime::Seconds();
     {
     TRACE_CPUPROFILER_EVENT_SCOPE(CampStep);
-    Seconds=FMath::Min(Seconds+dt*Rate,3.);
+    Seconds=FMath::Min(Seconds+dt*Rate,1.4);
+    while(Sim.phaseIndex<5 && Seconds>=(Sim.phaseIndex+1)*.2) Sim.sense();
     Elapsed+=dt;
     if(Elapsed>=1){Achieved=Progress/Elapsed;Elapsed=0;Progress=0;}
     if((!Rate && !Minds.StepRequested) || Seconds<1 || (localGate && Minds.Models.IsEmpty())){
@@ -245,6 +285,8 @@ void AStormView::DrawHUD(){
     while(Seconds>=1 && (Rate || Minds.StepRequested) && (!localGate || !Minds.Models.IsEmpty())){
         if(!Minds.advance(Sim,true)){Seconds=1;break;}
         ++Progress;
+        if(Sim.time%720==0 && !gate && !observerGate && !Check && !localGate &&
+           !FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))) SaveCamp(true);
         Seconds--;
         if(Check && (Sim.time==180 || Sim.time==360 || Sim.time==540)){
             FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Weather%d.png"),Sim.time),false,false);
@@ -315,7 +357,7 @@ void AStormView::DrawHUD(){
     {
     TRACE_CPUPROFILER_EVENT_SCOPE(CampVisuals);
     Grove->ClearSight(Eye->GetActorLocation(),target);
-    Grove->Sync(Sim,Rate?dt:0,target);
+    Grove->Sync(Sim,Rate?dt:0,target,Rate);
     }
     if(gate && Sim.time>=1200) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
     if(HiddenUI) return;

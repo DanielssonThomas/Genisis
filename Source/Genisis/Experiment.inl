@@ -143,10 +143,11 @@ void AStormView::Details(float w,float h){
         auto& link=p.ties[Partner];
         row(FString::Printf(TEXT("%02d  %s    %+.2f    %.2f    %.2f"),Partner+1,*text(Sim.people[Partner].name),link.trust,link.thanks,link.anger));
         for(auto id:link.evidence){
-            auto& a=Sim.agreements[id-1];
+            auto& a=*Sim.fact(id);
             row(FString::Printf(TEXT("#%d    %ds    %d to %d    result %d"),id,a.started,a.from+1,a.to+1,a.outcome));
         }
     }
+    if(Page==4) for(auto& fact:p.landmarks) if(!fact.empty()) row(text(fact),mint);
     if(Page==4) for(auto it=p.story.rbegin();it!=p.story.rend();it++) row(text(*it));
     if(Page==5){
         row(FString::Printf(TEXT("%d stands found    %d supply sites"),int(p.discovered.size()),int(p.known.count())));

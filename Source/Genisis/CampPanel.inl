@@ -74,8 +74,9 @@ void AStormView::Observer(float width,float height,bool gate){
             Count=Sim.size();Region=PreviousRegion=Sim.biome;WorldSeed=Sim.seed;EqualRoster=Sim.equal;
             Message=VillageFiles::definitions(Sim);
         }
-        if(key(EKeys::F9)){
-            Message=VillageFiles::load(Sim);
+        if(key(EKeys::F9)||key(EKeys::F10)){
+            FinishSave();
+            Message=VillageFiles::load(Sim,key(EKeys::F10));
             if(Message==TEXT("Camp restored")){
                 Setup=false;Panel=false;Recreate();Rate=0;return;
             }
@@ -140,11 +141,11 @@ void AStormView::Observer(float width,float height,bool gate){
         row(FString::Printf(TEXT("E equal stats %s     Climate %s    I intensity %.0f%%     B choice %s"),Sim.equal?TEXT("on"):TEXT("off"),forecasts[Sim.weather],Sim.intensity*100,Region==3?TEXT("roll"):biomes[Sim.biome]));
         if(key(EKeys::I)) Sim.intensity=Sim.intensity>=1?.35:std::min(1.,Sim.intensity+.35);
         if(key(EKeys::C)) Sim.weather=Climate((Sim.weather+1)%4);
-        row(TEXT("Enter start    D classic storm    F6 save roster    F7 restore roster    F9 load world"),mint);
+        row(TEXT("Enter start    D classic storm    F6 save roster    F7 restore roster    F9 manual    F10 autosave"),mint);
         row(TEXT("F8 decisions    /    Optimized context OFF (planned)   Personal graph OFF (planned)"));
     } else {
         row(FString::Printf(TEXT("%02d:%02d    %dx    %s    %.0f%%    Next change %ds    Mud %.0f%%"),Sim.time/60,Sim.time%60,Rate,forecasts[Sim.active()?Sim.weather:0],Sim.intensity*100,Sim.active()?Sim.end-Sim.time:Sim.time>=Sim.end?Sim.end+181-Sim.time:Sim.start-Sim.time,100*Sim.mud));
-        row(TEXT("T storm    C cycle weather    I strength    F5 save    F9 reload    N new"));
+        row(TEXT("T storm    C cycle weather    I strength    F5 save    F9 reload    F10 auto    N new"));
         row(TEXT("Optimized context off    /    Personal graph off    /    F8 decision settings"));
     }
     row(FString::Printf(TEXT("[ ]   %02d   %s   %s   /   L %s   V reroll   %s"),p.id,*narrow(p.name),p.female?TEXT("F"):TEXT("M"),p.locked?TEXT("unlock"):TEXT("lock"),editable?TEXT("Up/Down & , . edit"):TEXT("pause or unlock to edit")),mint);

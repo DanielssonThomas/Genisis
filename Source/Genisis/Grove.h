@@ -19,7 +19,8 @@ class AGrove : public AActor
     double Heading[30]{};
     int Stage[30]{};
     int LastTime=-1;
-    double Clock=0;
+    double Clock=0,Deferred=0;
+    int StockRevision=-1,Concealed=0;
     struct Canopy {
         UInstancedStaticMeshComponent* Mesh;
         int32 Index;
@@ -37,7 +38,7 @@ public:
     FVector Character(int index) const {return Last[index]+FVector(0,0,85);}
     void Create(const Clearing::Storm& S);
     void ClearSight(FVector Eye,FVector Aim);
-    void Sync(const Clearing::Storm& S,double Delta,FVector Target);
+    void Sync(const Clearing::Storm& S,double Delta,FVector Target,int Rate);
     FVector Ground(Clearing::Point P) const;
     double Height(double X,double Y) const;
 };

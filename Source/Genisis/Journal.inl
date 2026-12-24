@@ -15,7 +15,7 @@ static void individual(Record& r,Person& p){
       p.job.type,p.job.other,p.job.skill,p.job.remaining,p.story,p.status,p.goal,p.symptom);
     for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
 }
-void archive(Record& r,int schema=2){
+void archive(Record& r,int schema=3){
     r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
     for(auto& def:kit) r(def.id,def.wood,def.stone,def.fibre,def.capacity,def.footprint,def.protection,def.comfort,def.tag);
     for(auto& site:resources) r(site.x,site.y);
@@ -30,10 +30,19 @@ void archive(Record& r,int schema=2){
         }
         r.list(events,[&](Event& e){r(e.at,e.actor,e.other,e.topic,e.count,e.location.x,e.location.y,e.text);});
     }
+    if(schema>=3){
+        r(lastAgreement,phaseIndex);
+        for(auto& d:digest) r(d.day,d.counts);
+        for(auto& p:people) for(auto& landmark:p.landmarks) r(landmark);
+    } else if(r.reading){
+        lastAgreement=int(agreements.size());
+        for(auto& e:events) if(e.at>=0 && e.topic>=0 && e.topic<8) countReport(e.at,e.topic,e.count);
+        trimReports();
+    }
 }
 std::string snapshot(){
     Record out;
-    out.data<<"Genisis 2 2 0 0 ";
+    out.data<<"Genisis 2 3 0 0 ";
     archive(out);
     return out.data.str()+" EndOfCamp";
 }
@@ -47,7 +56,7 @@ bool restore(const std::string& raw){
     if(version==2){
         int optimized=0,graph=0;
         in(schema,optimized,graph);
-        if((schema<1 || schema>2) || optimized || graph) return false;
+        if((schema<1 || schema>3) || optimized || graph) return false;
     }
     if(!raw.ends_with(" EndOfCamp")) return false;
     Storm next;
@@ -55,6 +64,12 @@ bool restore(const std::string& raw){
     if(!in.data || next.size()<1 || next.size()>30 || next.trees.size()<90 ||
        next.biome>Marsh || next.weather>Frost) return false;
     auto valid=[&](int j){return j>=-1 && j<next.size();};
+    if(next.time<0 || next.phaseIndex<0 || next.phaseIndex>5 || next.events.size()>960) return false;
+    int previous=0;
+    for(auto& a:next.agreements){
+        if(a.id<=previous || a.id>next.lastAgreement) return false;
+        previous=a.id;
+    }
     if(next.modelDecisions<0 || next.decisions<next.modelDecisions) return false;
     for(auto& e:next.events) if(e.at<0 || e.at>next.time || e.actor<0 || !valid(e.actor) ||
         !valid(e.other) || e.topic<Shelter || e.topic>Strategy || e.count<1 ||
@@ -69,7 +84,12 @@ bool restore(const std::string& raw){
         if(p.id!=i+1 || p.style<0 || p.style>7 || p.task<Think || p.task>Study || p.work<0 || p.work>180 || p.house<Lean || p.house>Cabin ||
            !valid(p.partner)||!valid(p.guest)||!valid(p.bed)||!valid(p.job.other)||
            p.source< -1 || p.source>=int(next.trees.size()) || p.obligation<0 ||
-           p.obligation>int(next.agreements.size()) || p.story.size()>12) return false;
+           (p.obligation && !next.fact(p.obligation)) || p.story.size()>12) return false;
+        for(auto& link:p.ties){
+            if((link.breach && !next.fact(link.breach)) || (link.apology && !next.fact(link.apology)) || link.evidence.size()>4) return false;
+            for(int id:link.evidence) if(!next.fact(id)) return false;
+        }
+        if(!std::isfinite(p.pos.x) || !std::isfinite(p.pos.y) || std::abs(p.pos.x)>600 || std::abs(p.pos.y)>600) return false;
         if(p.trip<0||p.trip>4 || (p.trip==4 && p.task==Study && p.source<0)) return false;
         if(p.job.other>=0 && (p.obligation<=0 || next.people[p.job.other].job.other!=i)) return false;
         if(p.job.type>=100+ItemCount || p.job.skill< -1 || p.job.skill>=TechniqueCount) return false;
@@ -77,6 +97,9 @@ bool restore(const std::string& raw){
         if(p.source>=0 && next.trees[p.source].owner!=i) return false;
         for(int k:p.discovered) if(k<0 || k>=int(next.trees.size())) return false;
     }
+    for(auto& t:next.trees) if(!valid(t.owner) || t.stock<0 || t.stock>9 || !std::isfinite(t.pos.x) ||
+        !std::isfinite(t.pos.y) || std::abs(t.pos.x)>600 || std::abs(t.pos.y)>600) return false;
+    next.rebuild();
     *this=std::move(next);
     return true;
 }

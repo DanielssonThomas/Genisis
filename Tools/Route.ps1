@@ -37,6 +37,6 @@ switch ($Mode) {
         Measure-Clearing "stress" 25 "-OfflineLock"
         Measure-Clearing "strict" 5 "-RouteLocal -RouteStrict"
     }
-    "localtest" {Measure-Clearing "test" 5 "-RouteLocal -QuickRoute"}
+    "localtest" {Measure-Clearing "test" 5 "-RouteLocal -QuickRoute -RecordRun"}
     default {Measure-Clearing $Mode 5 "-OfflineLock -QuickRoute -trace=cpu,frame,gpu -tracefile=`"$dir/$Mode.utrace`""}
 }

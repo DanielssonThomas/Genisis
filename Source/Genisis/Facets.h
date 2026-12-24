@@ -67,6 +67,8 @@ struct Shape {
         auto* mesh=NewObject<UStaticMesh>(batch);
         auto* mat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Meadow.Meadow"));
         mesh->GetStaticMaterials().Add(FStaticMaterial(mat,TEXT("Meadow")));
+        // Facets use planar UVs at one unit per metre, even without editor build data.
+        mesh->GetStaticMaterials()[0].UVChannelData=FMeshUVChannelInfo(100.f);
         UStaticMesh::FBuildMeshDescriptionsParams params;
         params.bBuildSimpleCollision=false;
         params.bFastBuild=true;

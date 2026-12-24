@@ -64,6 +64,7 @@ void AStormView::Route(){
         if(!FFileHelper::SaveStringToFile(data,*SamplePath,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)){
             UE_LOG(LogTemp,Error,TEXT("Cannot write route results"));
         }
+        if(!Minds.Tape.finish(Sim)){UE_LOG(LogTemp,Error,TEXT("Replay write failed"));}
         UKismetSystemLibrary::QuitGame(this,GetOwningPlayerController(),EQuitPreference::Quit,false);
     }
     Rate=elapsed<0?1:RouteRate;

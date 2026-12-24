@@ -136,6 +136,7 @@ bool Council::advance(Storm& world,bool running){
                     FString summary=UTF8_TO_TCHAR(answer.Action.action.c_str());
                     summary+=TEXT(" / ")+answer.Reason;
                     if(!answer.Speech.IsEmpty()) summary+=TEXT(" / ")+answer.Speech;
+                    Tape.validated(world,i,answer.Action,TCHAR_TO_UTF8(*summary));
                     world.decision(i,"Local",TCHAR_TO_UTF8(*summary));
                     Status=FString::Printf(TEXT("%s   %.2fs   %.1f tok/s"),*Pinned,Latency,answer.Throughput);
                     UE_LOG(LogTemp,Display,TEXT("Local validated #%d actor %d %s %s ctx=2048 %.1f tok/s %.2fs action=%s target=%d"),
@@ -218,6 +219,7 @@ bool Council::advance(Storm& world,bool running){
         Fallback[i]=false;
     }
     StepRequested=false;
+    Tape.step(world);
     world.step();
     return true;
 }

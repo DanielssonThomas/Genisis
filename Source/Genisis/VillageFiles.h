@@ -1,5 +1,8 @@
 #pragma once
+#include "Misc/CommandLine.h"
 #include "Storm.h"
+#include "Storage/Slots.h"
+#include "Async/Async.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -7,15 +10,17 @@
 namespace Clearing {
 class VillageFiles {
     static FString root(){
+        int RouteValue=0;
         return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds"),
+            FParse::Param(FCommandLine::Get(),TEXT("StorageCheck"))?TEXT("StorageTest"):
+            FParse::Param(FCommandLine::Get(),TEXT("RouteLocal")) || FParse::Value(FCommandLine::Get(),TEXT("Route="),RouteValue)?TEXT("Route"):
             FParse::Param(FCommandLine::Get(),TEXT("VillageCheck"))?TEXT("Regression"):TEXT("Camp"));
     }
     static bool write(FString path,const std::string& value){
-        auto& fs=IFileManager::Get();
-        if(!fs.MakeDirectory(*FPaths::GetPath(path),true)) return false;
-        FString temp=path+TEXT(".pending");
-        if(!FFileHelper::SaveStringToFile(UTF8_TO_TCHAR(value.c_str()),*temp,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)) return false;
-        return fs.Move(*path,*temp,true);
+        if(IFileManager::Get().FileExists(*path) && read(path)==value) return true;
+        TArray<uint8> bytes;
+        bytes.Append(reinterpret_cast<const uint8*>(value.data()),int32(value.size()));
+        return Slots::replace(path,bytes);
     }
     static std::string read(FString path){
         FString result;
@@ -27,7 +32,7 @@ class VillageFiles {
     }
     static std::string soul(const Person& p){
         std::ostringstream out;
-        out<<"# "<<p.name<<"\n\n"
+        out<<std::setprecision(17)<<"# "<<p.name<<"\n\n"
            <<"I want a safe home. I value "<<(p.colour>0?"bright fabrics":"quiet rooms")
            <<", remember broken promises and prefer "<<(p.giving>.5?"sharing":"keeping a reserve")<<".\n\n"
            <<"[offline]\ngiving "<<p.giving<<"\nforgive "<<p.forgive<<"\ncolour "<<p.colour
@@ -90,9 +95,18 @@ public:
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
              !restored.people[2].skills[Footings];
     }
-    static FString save(Storm& s){
+    static FString save(Storm& s,bool automatic=false){
+        Slots slots{root(),automatic};
+        int index=slots.next();
+        auto raw=s.snapshot();
+        int last=slots.newest();
+        std::string prior;
+        if(last>=0 && slots.unpack(last,prior) && prior==raw) return TEXT("Camp saved");
         for(auto& p:s.people){
-            auto path=folder(s,p);
+            auto profile=folder(s,p)/TEXT("SOUL.md");
+            if(!IFileManager::Get().FileExists(*profile) && !write(profile,soul(p))) return TEXT("Cannot create SOUL");
+            if(automatic) continue;
+            auto path=slots.path(index)/FString::Printf(TEXT("Settler-%03d"),p.id);
             Record state,skills,links,memory;
             state.data<<"identity 1 ";
             Storm::individual(state,p);
@@ -105,17 +119,31 @@ public:
             }
             memory.data<<"recent 1 ";
             memory(p.status,p.goal,p.story,p.obligation);
-            if(!IFileManager::Get().FileExists(*(path/TEXT("SOUL.md"))) && !write(path/TEXT("SOUL.md"),soul(p))) return TEXT("Cannot create SOUL");
             if(!write(path/TEXT("state.txt"),state.data.str()) ||
                !write(path/TEXT("knowledge.txt"),skills.data.str()) ||
                !write(path/TEXT("relationships.txt"),links.data.str()) ||
                !write(path/TEXT("memory.txt"),memory.data.str())) return TEXT("Failed to write settler journal");
         }
-        return write(root()/TEXT("world.txt"),s.snapshot())?TEXT("Camp saved"):TEXT("Checkpoint failed");
+        return slots.publish(index,raw)?TEXT("Camp saved"):TEXT("Checkpoint failed");
     }
-    static FString load(Storm& s){
+    static FString load(Storm& s,bool automatic=false){
+        Slots slots{root(),automatic};
         Storm candidate;
-        if(!candidate.restore(read(root()/TEXT("world.txt")))) return TEXT("Missing, incompatible or invalid save");
+        int last=slots.newest();
+        if(last<0){
+            if(automatic || !candidate.restore(read(root()/TEXT("world.txt")))) return TEXT("Missing, incompatible or invalid save");
+        } else {
+            bool loaded=false;
+            for(int offset=0;offset<slots.count();offset++){
+                std::string raw;
+                if(!slots.unpack((last+slots.count()-offset)%slots.count(),raw)) continue;
+                if(!candidate.restore(raw)) return TEXT("Unsupported or invalid world / check version and memory settings");
+                if(offset) UE_LOG(LogTemp,Warning,TEXT("Recovered earlier checkpoint after damaged generation"));
+                loaded=true;
+                break;
+            }
+            if(!loaded) return TEXT("No intact generation / files retained");
+        }
         for(auto& p:candidate.people){
             auto path=folder(candidate,p)/TEXT("SOUL.md");
             if(!IFileManager::Get().FileExists(*path)) continue;
@@ -126,6 +154,41 @@ public:
         }
         s=std::move(candidate);
         return TEXT("Camp restored");
+    }
+    static bool storageCheck(){
+        if(!FParse::Param(FCommandLine::Get(),TEXT("StorageCheck"))) return false;
+        Slots slots{root(),true};
+        Storm s(731,false,30);
+        auto before=s.snapshot();
+        int rawSize=0;
+        for(int tick=1;tick<=7200;tick++){
+            s.step();
+            if(tick%720) continue;
+            if(save(s,true)!=TEXT("Camp saved")) return false;
+            Storm check;
+            auto result=load(check,true);
+            if(result!=TEXT("Camp restored") || check.snapshot()!=s.snapshot()){
+                UE_LOG(LogTemp,Error,TEXT("Day %d snapshot mismatch at %d: %s"),tick/720,check.time,*result);
+                return false;
+            }
+            rawSize=int(check.snapshot().size());
+            if(tick==6480) before=s.snapshot();
+        }
+        if(save(s)!=TEXT("Camp saved")) return false;
+        int newest=slots.newest();
+        auto file=slots.path(newest)/TEXT("world.camp");
+        auto& fs=IFileManager::Get();
+        auto stamp=fs.GetTimeStamp(*file);
+        if(save(s,true)!=TEXT("Camp saved") || fs.GetTimeStamp(*file)!=stamp) return false;
+        UE_LOG(LogTemp,Display,TEXT("Ten days raw=%d packed=%lld events=%d facts=%d"),rawSize,fs.FileSize(*file),
+            int(s.events.size()),int(s.agreements.size()));
+        // Inject an interrupted write and then a truncated committed checkpoint in the test slot only.
+        TArray<uint8> invalid{0,1,2};
+        if(!Slots::replace(file+TEXT(".pending"),invalid) || !Slots::replace(file,invalid)) return false;
+        Storm older;
+        if(load(older,true)!=TEXT("Camp restored") || older.snapshot()!=before) return false;
+        if(!slots.publish(newest,s.snapshot())) return false;
+        return load(older)!=TEXT("Camp restored")?false:older.snapshot()==s.snapshot();
     }
     static void preset(Storm& s,bool savePreset){
         if(savePreset){

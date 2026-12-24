@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Async/Future.h"
 #include "Storm.h"
+#include "Storage/Replay.h"
 
 namespace Clearing {
 struct Reply {
@@ -13,6 +14,7 @@ struct Reply {
 };
 struct Council {
     // Empty = rules, "*" = inherit. Local IDs must be installed and verified.
+    Replay Tape;
     FString Global;
     TArray<FString> Models;
     FString Override[30],Status=TEXT("Rules only   /   M to discover local models"),Pinned;
