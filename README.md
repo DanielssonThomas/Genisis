@@ -1,5 +1,7 @@
 # Genisis
 
+The [architectural review of 784ef7d](Evidence/Architecture.md) documents the remaining acceptance issues and how to reproduce them.
+
 ## Playing the Windows build
 
 See the [performance and storage report](Evidence/Results.md) for measurements and limits. [Per-trial results](Evidence/Runs.csv) include frame times, memory, queue depth and model participation.
