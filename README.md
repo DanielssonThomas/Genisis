@@ -35,17 +35,25 @@ Run once from project root in PowerShell with the editor closed. Open Saved/Stor
 
 The first run used the top-down HUD at 16x. Inspect Saved/Logs/Genisis.log for Storm t= lines. Solo and willing fixtures set social preference to zero and one respectively. Interruption forces helper exhaustion mid-haul.
 
-Limitations: the view uses flat symbols and the simulation uses direct travel over open ground. Resource search is local and has no persistent terrain discovery. Memory tracks totals and the latest successful joint haul as helper. A helper can build a separate roof despite a reservation. Next check: inspect a helper after a later meal and compare their retained haul time against the feed.
+### Observer regression and demo results
 
-[2026.12.24-10.43.41:483][317]LogTemp: Display: Storm t=60 roofs=0 pairs=2 wetA=0.00
-[2026.12.24-10.43.45:526][550]LogTemp: Display: Storm t=120 roofs=0 pairs=2 wetA=0.00
-[2026.12.24-10.43.49:276][871]LogTemp: Display: Storm t=180 roofs=0 pairs=2 wetA=0.00
-[2026.12.24-10.43.53:821][998]LogTemp: Display: Storm t=240 roofs=0 pairs=2 wetA=0.00
-[2026.12.24-10.43.57:569][310]LogTemp: Display: Storm t=300 roofs=0 pairs=2 wetA=0.01
-[2026.12.24-10.44.01:318][687]LogTemp: Display: Storm t=360 roofs=2 pairs=2 wetA=0.70
-[2026.12.24-10.44.05:070][ 30]LogTemp: Display: Storm t=420 roofs=2 pairs=2 wetA=0.89
-[2026.12.24-10.44.08:819][375]LogTemp: Display: Storm t=480 roofs=3 pairs=2 wetA=0.83
-[2026.12.24-10.44.12:570][746]LogTemp: Display: Storm t=540 roofs=5 pairs=2 wetA=0.59
-[2026.12.24-10.44.16:320][ 97]LogTemp: Display: Storm t=600 roofs=5 pairs=2 wetA=0.35
-[2026.12.24-10.44.20:071][470]LogTemp: Display: Storm t=660 roofs=6 pairs=2 wetA=0.11
-[2026.12.24-10.44.23:819][908]LogTemp: Display: Storm t=720 roofs=7 pairs=2 wetA=0.00
+For the in-game check, run the frame baseline command with -StormCheck instead of -StormTrace and StormGate.utrace as the trace name. Allow the game to control the pointer during this check. It sends key events through the player controller and clicks a helper at 600 seconds. Compare Saved/Screenshots/WindowsEditor/Observer12.png and Observer24.png for the paused pan and zoom. Observer10008.png should show the selected helper and their retained partner and delivery time. Weather180/360/540.png show the weather transitions.
+
+Seed 731, eight autonomous settlers, no overrides. D accepted C's bed offer at 1s, reached the pole at 14s and finished the delivery at 25s. Trust rose from .50 to .65. D then chose berries and ate at 32s. At 600s, after drinking at 575s, D still reported helping C at 25s. C's roof was available, but D was exposed while seeking food. Only five roofs were complete by the end. Guest places can reduce the need for separate roofs.
+
+The camera uses a top-down HUD over passable ground. The observer sees the whole clearing. Each settler discovers nearby sources independently. The helper keeps the latest successful haul, with no long-term event archive. The trace is an editor baseline at accelerated speed.
+[2026.12.24-10.52.49:409][ 10]LogTemp: Display: Observer frame=12 t=0 rate=0 focus=0.00 zoom=14.00 selected=A target=-1 helped=-1 at=0 last=
+[2026.12.24-10.52.49:504][ 22]LogTemp: Display: Observer frame=24 t=0 rate=0 focus=0.87 zoom=16.80 selected=A target=-1 helped=-1 at=0 last=
+[2026.12.24-10.52.53:298][538]LogTemp: Display: Storm t=60 roofs=0 pairs=2 wetA=0.00
+[2026.12.24-10.52.57:049][200]LogTemp: Display: Storm t=120 roofs=0 pairs=2 wetA=0.00
+[2026.12.24-10.53.00:799][697]LogTemp: Display: Storm t=180 roofs=0 pairs=2 wetA=0.00
+[2026.12.24-10.53.04:550][305]LogTemp: Display: Storm t=240 roofs=0 pairs=2 wetA=0.00
+[2026.12.24-10.53.08:298][869]LogTemp: Display: Storm t=300 roofs=0 pairs=2 wetA=0.01
+[2026.12.24-10.53.12:049][436]LogTemp: Display: Storm t=360 roofs=1 pairs=2 wetA=0.73
+[2026.12.24-10.53.15:799][ 30]LogTemp: Display: Storm t=420 roofs=2 pairs=2 wetA=1.00
+[2026.12.24-10.53.19:548][588]LogTemp: Display: Storm t=480 roofs=3 pairs=2 wetA=1.00
+[2026.12.24-10.53.23:300][194]LogTemp: Display: Storm t=540 roofs=5 pairs=2 wetA=0.91
+[2026.12.24-10.53.27:049][837]LogTemp: Display: Storm t=600 roofs=5 pairs=2 wetA=0.67
+[2026.12.24-10.53.27:069][846]LogTemp: Display: Observer frame=10008 t=600 rate=0 focus=0.87 zoom=16.80 selected=D target=3 helped=2 at=25 last=drank
+[2026.12.24-10.53.30:865][496]LogTemp: Display: Storm t=660 roofs=5 pairs=2 wetA=0.43
+[2026.12.24-10.53.34:616][167]LogTemp: Display: Storm t=720 roofs=5 pairs=2 wetA=0.19

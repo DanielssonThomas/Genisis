@@ -13,6 +13,7 @@ class AStormView : public AHUD
     double Seconds=0,Zoom=14;
     Clearing::Point Focus;
     int Rate=1,Selected=0;
+    int CheckFrame=0,Helper=-1;
     virtual void DrawHUD() override;
 };
 
