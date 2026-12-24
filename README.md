@@ -1,12 +1,20 @@
 # Genisis
 
-The [architectural review](Evidence/Architecture.md) records the findings on 784ef7d. See [remediation and UI verification](Evidence/Interface.md) for the revised build.
+Genisis is an offline-first wilderness settlement simulation in Unreal Engine 5.7. Watch the settlers face their first storm, inspect their plans and follow the history of the village.
 
 ## Playing the Windows build
 
-See the [performance and storage report](Evidence/Results.md) for measurements and limits. [Per-trial results](Evidence/Runs.csv) include frame times, memory, queue depth and model participation.
+1. Double-click **Play.cmd**. From Git Bash on Windows, run `./start.sh`.
+2. Press **D** to start First Storm with eight settlers on seed 731. For a fresh world choose **1**, **2** or **3** for 1, 8 or 30 settlers, optionally change the biome with **B**, then press **Enter**.
+3. Use the arrow keys to pan, scroll to zoom, **Space** to pause and **F1** for controls. Click a settler to inspect them.
 
-Launch `Saved/Package/Windows/Genisis.exe` from the intact package. The executable under Genisis/Binaries/Win64 is the direct Development target. Start with **D** for the classic eight-person storm on seed 731. For a new world press **1**, **2** or **3** for 1, 8 or 30 settlers, **B** for biome, then **Enter**. Leave the offline lock on for rules-only play. Both memory experiments are disabled.
+**With a Windows package** the launcher runs `Saved/Package/Windows/Genisis.exe` directly. Keep the entire package together. No Unreal Editor installation is needed.
+
+**From a fresh clone** install Unreal Engine 5.7 and Visual Studio 2022 with Game development with C++ and the Windows SDK. The launcher builds GenisisEditor and runs the project in standalone game mode. The first build and shader compilation can take several minutes. Use `.\Play.cmd -FromSource` in PowerShell to play code changes when an older package is present.
+
+**Local AI is optional.** The launcher checks Ollama on loopback and leaves the offline lock on. It doesn't start a server, download models or send prompts. Use `.\Play.cmd -CheckOnly` to check availability without launching or building. See [Local decisions](#local-decisions) to opt in. Both memory experiments are disabled by default.
+
+### Observer controls
 
 The two floating controls keep the camp and clock in view. Open **Village** for people, weather or saves. **Log** opens the chronicle. **?** or **F1** shows the controls. Click a settler to see their current plan. Switch tabs for details, hover shortened text to read it in full, or choose **Follow** to keep them in view. Use **Esc** to close the open view. Panel animations also work while paused.
 
@@ -26,6 +34,8 @@ $engine = (Get-ItemProperty 'HKCU:/Software/Epic Games/Unreal Engine/Builds').'5
 Press Alt+P in Clearing. Check Saved/Logs/Genisis.log for UEDPIE_0_Clearing and the world entering play.
 
 ## Setup record
+
+The [architectural review](Evidence/Architecture.md) and [remediation and UI verification](Evidence/Interface.md) use the original local commit IDs. In the public history, `784ef7d` corresponds to `16fd6d0`, `a16b0e8` to `9aa0d71` and `568b562` to `d50bd30`. See the [performance and storage report](Evidence/Results.md) and [per-trial results](Evidence/Runs.csv) for measurements and limits.
 
 Axiom Core v2 d15781e31eddd539d9e4401082613640931a6444. Empty master renamed main. UE 5.7.4 CL 51494982, MSVC 14.44.35217 and SDK 10.0.22621.0. Project generation passed. Live Coding blocked the first build. Disabling IDE hot reload for this build passed.
 [2026.12.24-10.39.50:283][  2]LogWorld: Bringing World /Game/Maps/UEDPIE_0_Clearing.Clearing up for play (max tick rate 0) at 2026.12.24-12.39.50
