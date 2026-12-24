@@ -1,0 +1,234 @@
+// Simulation-owned menu. Targets are local IDs, never pointers or instructions.
+struct Choice {
+    std::string action;
+    int target=0;
+    bool operator==(const Choice&) const = default;
+};
+struct Event {
+    int at,actor,other,topic,count;
+    Point location;
+    std::string text;
+};
+enum Topic { Shelter, Needs, Moves, Cooperation, Refused, Learning, Promises, Strategy };
+std::vector<Event> events;
+struct Proposal {
+    int sender=-1,expires=0;
+    Choice choice;
+};
+std::array<Proposal,30> inbox{};
+bool awaitingAnswer(int i) const {
+    for(int j=0;j<size();j++){
+        if(controlled[j] && inbox[j].sender==i && inbox[j].expires>=time && nearby(i,j)) return true;
+    }
+    return false;
+}
+bool nearby(int i,int j) const {
+    return i!=j && people[i].pos.distance(people[j].pos)<=3 && available(j) &&
+        people[j].task==Think && people[j].consent;
+}
+bool executeOffer(int i,int j,const std::string& verb){
+    if(i<0 || j<0 || i>=size() || j>=size() || !nearby(i,j) || people[i].task!=Think ||
+       !available(i) || !people[i].consent) return false;
+    auto& p=people[i];
+    auto& q=people[j];
+    if(verb.starts_with("teach-")){
+        for(int k=Rope;k<Footings;k++) if(verb.substr(6)==recipes[k].name) return beginLesson(i,j,k);
+        return false;
+    }
+    if(verb=="design") return design(i,j);
+    if(verb=="haul"){
+        int id=nearestWood(i);
+        if(id<0 || trees[id].stock<3 || flooded(trees[id].pos) || flooded(p.site) ||
+            p.work==180 || p.wood>3 || p.guest>=0 || p.bed>=0 || q.bed>=0 || q.work==180 ||
+            (!controlled[j] && q.assist(i)<.55)) return false;
+        trees[id].owner=i;
+        p.source=id;
+        p.obligation=promise(i,j,Ask);
+        p.guest=j;q.bed=i;
+        p.partner=j;q.partner=i;
+        p.task=q.task=Lift;
+        p.until=time+90;
+        p.firstUse=false;
+        note(j,"accepts bed for help");
+        return true;
+    }
+    if(verb=="invite" && (p.work!=180 || p.guest>=0 || q.bed>=0 || flooded(p.site))) return false;
+    if(verb=="propose-site" && (q.wood || q.work || q.proposal>=0)) return false;
+    if(verb!="offer-food" && verb!="invite" && verb!="propose-site") return false;
+    return interact(j,i,verb=="offer-food"?Gift:verb=="invite"?Invite:Camp);
+}
+std::array<bool,30> controlled{},waiting{},fallback{};
+std::array<std::string,30> sourceLabel{},publicReason{},personalProfile{};
+int decisions=0,modelDecisions=0;
+void logEvent(int i,int topic,std::string text,int other=-1){
+    // Combine routine reports for the same person even if other settlers acted in between.
+    if(topic!=Strategy && topic!=Promises){
+        for(auto it=events.rbegin();it!=events.rend() && it->at>=time-60 && it->at/720==time/720;it++){
+            if(it->actor!=i || it->topic!=topic) continue;
+            if(it->other==other && it->text==text){++it->count;return;}
+            break;
+        }
+    }
+    if(!events.empty()){
+        auto& last=events.back();
+        if(last.actor==i && last.other==other && last.text==text && last.at/720==time/720){
+            ++last.count;
+            return;
+        }
+    }
+    events.push_back({time,i,other,topic,1,people[i].pos,text});
+}
+bool boundary(int i) const {
+    auto& p=people[i];
+    return !awaitingAnswer(i) && p.task==Think && available(i) && !p.load && p.retry!=time+1 &&
+        std::max({p.hunger,p.thirst,p.tired})<.86;
+}
+int nearestWood(int i) const {
+    auto& p=people[i];
+    double cost=1e6;
+    int id=-1;
+    for(int k:p.discovered){
+        auto& t=trees[k];
+        double d=p.pos.distance(t.pos);
+        if(t.owner>=0||!t.stock||d>42) continue;
+        if(!legacy && p.wood<6 && std::abs(t.pos.y-channel(t.pos.x))<3 && !ford(t.pos.x)) continue;
+        double travel=d*(1+.4*p.localRain+p.wet*.2)+t.pos.distance(p.site)*(1+mud);
+        if(travel<cost){cost=travel;id=k;}
+    }
+    return id;
+}
+std::vector<Choice> menu(int i) const {
+    auto& p=people[i];
+    std::vector<Choice> result;
+    if(!boundary(i)) return result;
+    auto add=[&](std::string verb,int target=0){result.push_back({verb,target});};
+    auto clearPath=[&](Point site){return reachable(site)&&!flooded(site);};
+    auto& request=inbox[i];
+    if(request.sender>=0 && request.expires>=time && nearby(i,request.sender) && p.consent){
+        add("accept",request.sender+1);
+        add("decline",request.sender+1);
+        return result;
+    }
+    add("decline");
+    add("rest");
+    if(p.known[0] && clearPath(resources[0])) add("drink");
+    if(p.known[1] && clearPath(resources[1])) add("eat",1);
+    if(place(i)>=0 && clearPath(people[place(i)].site)) add("sleep",place(i)+1);
+    if(p.wood==6 && p.work<180 && clearPath(p.site)) add("build");
+    int id=nearestWood(i);
+    if(id>=0 && clearPath(trees[id].pos)){
+        if(p.wood<6 && p.work<180 && clearPath(p.site)) add("gather",id);
+        if(p.spaceLeft()>=.9) add("sticks",id);
+    }
+    for(int k=2;k<4;k++) if(p.known[k] && p.spaceLeft()>=.6 && clearPath(resources[k]))
+        add(k==2?"stone":"reeds",k);
+    for(int k=Rope;k<Footings;k++) if(!p.skills[k] && p.clues[k] && p.ready(k))
+        add(std::string("try-")+recipes[k].name,k);
+    if(p.work==180 && clearPath(p.site))
+        for(int k=Hut;k<ItemCount;k++) if(canUpgrade(i,k)) add("make-"+kit[k].id,k);
+    if(p.bed>=0 && p.pos.distance(people[p.bed].pos)<=12 && p.bed!=i && people[p.bed].guest==i) add("leave",p.bed+1);
+    if(p.work==180 && p.skills[Meal] && p.furniture[Hearth] && p.sticks && p.provisions) add("cook");
+    if(!p.consent) return result;
+    for(int j=0;j<size() && result.size()<26;j++){
+        auto& q=people[j];
+        if(!nearby(i,j) || awaitingAnswer(j) || (inbox[j].sender>=0 && inbox[j].expires>=time)) continue;
+        if(id>=0 && p.wood<=3 && p.work<180 && !flooded(p.site) && !flooded(trees[id].pos)
+           && trees[id].stock>=3 && p.guest<0 && p.bed<0 && q.work<180 && q.bed<0) add("haul",j+1);
+        if(p.provisions) add("offer-food",j+1);
+        if(p.ties[j].breach && p.ties[j].breach!=p.ties[j].apology) add("forgive",j+1);
+        if(p.skills[Timber] && p.stone && !p.skills[Footings]) add("design",j+1);
+        if(!q.work && !q.wood && q.proposal<0) add("propose-site",j+1);
+        if(p.work==180 && p.guest<0 && q.bed<0) add("invite",j+1);
+        for(int k=Rope;k<Footings && result.size()<26;k++) if(p.skills[k]) add(std::string("teach-")+recipes[k].name,j+1);
+    }
+    return result;
+}
+std::string options(int i) const {
+    auto& p=people[i];
+    std::ostringstream s;
+    s<<p.brief(p,"Choose a feasible action")<<" | "<<(p.thirst>.45?"thirsty ":"")
+     <<(p.hunger>.45?"hungry ":"")<<(p.tired>.45?"weary ":"")<<(p.wet>.4?"soaked ":"")
+     <<"wood "<<p.wood<<"/6, sticks "<<p.sticks<<", fibre "<<p.fibre<<", stone "<<p.stone
+     <<", roof "<<(p.work==180?"built":"needed")<<", giving "<<(p.giving>.5?"generous":"reserved")
+     <<", supplies "<<p.provisions<<", hands used "<<p.hands()<<", work "<<p.work<<"/180"
+     <<", personality "<<personalProfile[i].substr(0,240)
+     <<". Allowed action:target pairs only:";
+    auto feasible=menu(i);
+    auto& request=inbox[i];
+    if(request.sender>=0 && request.expires>=time && nearby(i,request.sender)){
+        s<<" Incoming "<<request.choice.action<<" from #"<<request.sender+1;
+    }
+    std::bitset<30> included;
+    for(auto& c:feasible) s<<" "<<c.action<<":"<<c.target;
+    for(auto& c:feasible){
+        if(c.action!="forgive" && c.action!="haul" && c.action!="offer-food" && c.action!="propose-site" && c.action!="invite" &&
+           c.action!="design" && !c.action.starts_with("teach-")) continue;
+        int j=c.target-1;
+        if(included[j]) continue;
+        included.set(j);
+        auto& link=p.ties[j];
+        s<<" | nearby #"<<j+1<<" "<<people[j].name.substr(0,24)
+         <<(link.anger>.15?" wary":link.trust>0?" trusted":" unfamiliar");
+    }
+    return s.str();
+}
+bool commit(int i,const Choice& c,const std::string& snapshotText){
+    if(i<0||i>=size() || !boundary(i) || options(i)!=snapshotText) return false;
+    auto choices=menu(i);
+    if(std::find(choices.begin(),choices.end(),c)==choices.end()) return false;
+    auto& p=people[i];
+    int k=c.target;
+    auto& verb=c.action;
+    if(verb=="forgive"){
+        if(!interact(i,k-1,Sorry)) return false;
+    }
+    else if(verb=="drink") p.task=Drink;
+    else if(verb=="eat") p.task=Eat;
+    else if(verb=="sleep") p.task=Sleep;
+    else if(verb=="build") p.task=Build;
+    else if(verb=="cook"){
+        --p.provisions;
+        --p.sticks;
+        p.job={80,-1,Meal,9};
+    }
+    else if(verb=="rest") p.task=Rest;
+    else if(verb=="gather" || verb=="sticks"){
+        p.source=k;
+        trees[k].owner=i;
+        p.task=verb=="gather"?Gather:Study;
+        p.trip=4;
+    } else if(verb=="stone" || verb=="reeds"){
+        p.trip=k;
+        p.task=Study;
+    } else if(verb.starts_with("try-")){
+        p.consume(k);
+        p.job={77,-1,k,recipes[k].seconds};
+    } else if(verb.starts_with("make-")){
+        if(!upgrade(i,k)) return false;
+    } else if(verb=="accept" || (verb=="decline" && k>0)){
+        auto offer=inbox[i];
+        if(verb=="accept" && !executeOffer(k-1,i,offer.choice.action)) return false;
+        if(verb=="decline") logEvent(i,Refused,"declined "+offer.choice.action,k-1);
+        inbox[i]={};
+    } else if(verb=="leave"){
+        if(!interact(i,p.bed,Depart)) return false;
+        people[p.bed].guest=-1;
+        p.bed=-1;
+        note(i,"left home");
+    } else if(verb!="decline"){
+        if(controlled[k-1]){
+            inbox[k-1]={i,time+20,c};
+            logEvent(i,Cooperation,"offered "+verb,k-1);
+        } else if(!executeOffer(i,k-1,verb)) return false;
+    }
+    if(p.task==Think && p.job.type<0 && !awaitingAnswer(i)) p.job={79,-1,0,4};
+    p.reason=awaitingAnswer(i)?"Waiting for a reply":verb;
+    return true;
+}
+void decision(int i,std::string origin,std::string explanation){
+    ++decisions;
+    modelDecisions+=origin=="Local";
+    sourceLabel[i]=origin;
+    publicReason[i]=explanation;
+    logEvent(i,Strategy,origin+" / "+explanation);
+}

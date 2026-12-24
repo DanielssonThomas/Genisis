@@ -2,6 +2,8 @@
 #include "Grove.h"
 #include "VillageFiles.h"
 #include "CampPanel.inl"
+#include "Experiment.inl"
+#include "Chronicle.inl"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Canvas.h"
@@ -20,6 +22,7 @@ AStormMode::AStormMode(){
 
 void AStormView::BeginPlay(){
     Super::BeginPlay();
+    Minds.ForcedOffline=FParse::Param(FCommandLine::Get(),TEXT("OfflineLock"));
     Eye=GetWorld()->SpawnActor<ACameraActor>();
     auto* lens=Eye->GetCameraComponent();
     lens->SetFieldOfView(32);
@@ -46,8 +49,15 @@ void AStormView::DrawHUD(){
     PC->bShowMouseCursor=true;
     const bool Check=FParse::Param(FCommandLine::Get(),TEXT("StormCheck"));
     const bool gate=FParse::Param(FCommandLine::Get(),TEXT("VillageCheck"));
-    if(Setup && (Check || gate || FParse::Param(FCommandLine::Get(),TEXT("GroveReview")) || FParse::Param(FCommandLine::Get(),TEXT("StormTrace")))){
+    const bool observerGate=FParse::Param(FCommandLine::Get(),TEXT("ObserverCheck"));
+    if(Setup && (observerGate || Check || gate || FParse::Param(FCommandLine::Get(),TEXT("GroveReview")) || FParse::Param(FCommandLine::Get(),TEXT("StormTrace")))){
         Setup=false;
+        if(observerGate){
+            Sim=Storm(731,false,8);
+            for(int t=0;t<720;t++) Minds.advance(Sim,true);
+            Rate=0;
+            Selected=2;
+        }
         if(gate){
             if(!VillageFiles::exercise()){
                 UE_LOG(LogTemp,Error,TEXT("Village gate: journal regression failed"));
@@ -60,13 +70,68 @@ void AStormView::DrawHUD(){
             Panel=true;
         }
     }
+    const bool localGate=FParse::Param(FCommandLine::Get(),TEXT("LocalCheck"));
+    if(localGate && !Minds.ForcedOffline && Setup){
+        Setup=false;
+        Sim=Storm(731,false,1);
+        Chronicle=true;
+        Desired=Zoom=10;
+        Minds.Locked=false;
+        Minds.Strict=true;
+        Minds.scan();
+        Rate=25;
+        Inspect=true;
+        Following=true;
+        Page=7;
+    }
+    if(localGate && !Minds.ForcedOffline && ((CheckFrame>2 && !Minds.Pending.IsValid() && Minds.Models.IsEmpty()) || (Sim.modelDecisions>=3 && Sim.time>0) || Minds.Failed>=3 || ++CheckFrame>18000)){
+        if(!GatePicture){
+            GatePicture=true;
+            Rate=0;
+            UE_LOG(LogTemp,Display,TEXT("Local gate models=%d calls=%d failed=%d task=%d time=%d status=%s"),Sim.modelDecisions,Minds.Calls,Minds.Failed,int(Sim.people[0].task),Sim.time,*Minds.Status);
+            FScreenshotRequest::RequestScreenshot(TEXT("Decision.png"),false,false);
+        } else if(!FScreenshotRequest::IsScreenshotRequested()){
+            UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+        }
+    }
     if(Setup){
+        if(FParse::Param(FCommandLine::Get(),TEXT("DecisionCheck")) && !CheckFrame){
+            bool passed=Council::fixtures();
+            UE_LOG(LogTemp,Display,TEXT("Decision fixtures: %s"),passed?TEXT("PASS"):TEXT("FAIL"));
+            SettingsPage=true;
+            Sim=Storm(WorldSeed,false,Count);
+            CheckFrame=1;
+        }
+        Minds.advance(Sim,false);
         Observer(Canvas->SizeX,Canvas->SizeY,false);
-        if(FParse::Param(FCommandLine::Get(),TEXT("RosterCheck"))){
-            if(++CheckFrame==22) FScreenshotRequest::RequestScreenshot(TEXT("Roster.png"),false,false);
+        if(FParse::Param(FCommandLine::Get(),TEXT("RosterCheck")) || FParse::Param(FCommandLine::Get(),TEXT("DecisionCheck"))){
+            if(++CheckFrame==22) FScreenshotRequest::RequestScreenshot(SettingsPage?TEXT("Decisions.png"):TEXT("Roster.png"),false,false);
             if(CheckFrame==28) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
         }
         return;
+    }
+    if(observerGate){
+        ++CheckFrame;
+        auto* viewport=PC->GetWorld()->GetGameViewport()->Viewport;
+        auto press=[&](int frame,FKey key){
+            if(CheckFrame==frame || CheckFrame==frame+1){
+                bool down=CheckFrame==frame;
+                PC->InputKey(FInputKeyEventArgs(viewport,FInputDeviceId::CreateFromInternalId(0),key,down?IE_Pressed:IE_Released,down?1.f:0.f,false,FPlatformTime::Cycles64()));
+            }
+        };
+        press(5,EKeys::Period);
+        press(9,EKeys::F);
+        press(12,EKeys::K);
+        press(15,EKeys::Tab);
+        if(CheckFrame==22){DayOffset=1;Filter=Clearing::Storm::Strategy;}
+        if(CheckFrame==235){
+            const bool pass=Sim.time==721 && Selected==2 && !Rate && Inspect && Following && Chronicle &&
+                Sim.decisions>0 && !Minds.Calls && Focus.distance(Sim.people[Selected].pos)<1;
+            UE_LOG(LogTemp,Display,TEXT("Observer gate: %s time=%d selected=%d follow=%d inspector=%d timeline=%d calls=%d"),
+                pass?TEXT("PASS"):TEXT("FAIL"),Sim.time,Selected+1,int(Following),int(Inspect),int(Chronicle),Minds.Calls);
+            FScreenshotRequest::RequestScreenshot(TEXT("Chronicle.png"),false,false);
+        }
+        if(CheckFrame==242) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
     }
     if(Check){
         Debug=true;
@@ -101,28 +166,42 @@ void AStormView::DrawHUD(){
         if(Helper>=0 && CheckFrame==10020) Rate=16;
     }
     auto key=[&](FKey K){return PC->WasInputKeyJustPressed(K);};
-    if(key(EKeys::SpaceBar)) Rate=Rate?0:1;
-    if(key(EKeys::One)) Rate=1;
-    if(key(EKeys::Two)) Rate=4;
-    if(key(EKeys::Three)) Rate=16;
-    if(key(EKeys::N)){Setup=true;Rate=0;Selected=0;Sim=Storm(Sim.seed,false,30,Sim.biome);return;}
-    if(key(EKeys::F2)) Panel=!Panel;
-    if(key(EKeys::F5)){Message=VillageFiles::save(Sim);Panel=true;}
-    if(key(EKeys::F9)){
+    if(!SettingsPage && key(EKeys::SpaceBar)){
+        Rate=Rate?0:1;
+        if(!Rate) Minds.StepRequested=false;
+    }
+    if(!SettingsPage && key(EKeys::One)) Rate=1;
+    if(!SettingsPage && key(EKeys::Two)) Rate=5;
+    if(!SettingsPage && key(EKeys::Three)) Rate=25;
+    if(key(EKeys::N)){Minds.invalidate(Sim);Minds.Pinned.Empty();SettingsPage=false;Setup=true;Rate=0;Selected=0;Sim=Storm(Sim.seed,false,30,Sim.biome);return;}
+    if(key(EKeys::F2)){Panel=!Panel;SettingsPage=false;}
+    if(SettingsPage && !Panel) SettingsPage=false;
+    if(key(EKeys::F8)){Panel=true;Rate=0;Minds.StepRequested=false;}
+    if(!Panel && key(EKeys::F)){Following=!Following;Inspect=true;}
+    if(key(EKeys::Home) && !Panel){Focus=Sim.people[Selected].pos;Following=false;}
+    if(key(EKeys::K) && !Panel){Chronicle=!Chronicle;Offset=0;}
+    if(key(EKeys::Tab) && !Panel){Page=Inspect?(Page+1)%8:0;Inspect=true;}
+    if(!Panel && key(EKeys::LeftBracket)) Selected=(Selected+Sim.size()-1)%Sim.size();
+    if(!Panel && key(EKeys::RightBracket)) Selected=(Selected+1)%Sim.size();
+    if(key(EKeys::Period) && !Panel && !Rate){Seconds=1;Minds.StepRequested=true;}
+    if(!SettingsPage && (key(EKeys::T)||key(EKeys::C)||key(EKeys::I))) Minds.invalidate(Sim);
+    if(!SettingsPage && key(EKeys::F5)){Message=VillageFiles::save(Sim);Panel=true;}
+    if(!SettingsPage && key(EKeys::F9)){
         Message=VillageFiles::load(Sim);
         Panel=true;
         if(Message==TEXT("Camp restored")) {Recreate();Rate=0;}
     }
-    if(key(EKeys::T)) Sim.stormNow();
-    if(key(EKeys::C)){
+    if(!SettingsPage && key(EKeys::T)) Sim.stormNow();
+    if(!SettingsPage && key(EKeys::C)){
         Sim.weather=Climate((Sim.weather+1)%4);
         Sim.start=Sim.time;Sim.end=Sim.time+240;
     }
-    if(key(EKeys::I)) Sim.intensity=Sim.intensity>=1?.35:std::min(1.,Sim.intensity+.35);
-    if(key(EKeys::R)||key(EKeys::D)){
+    if(!SettingsPage && key(EKeys::I)) Sim.intensity=Sim.intensity>=1?.35:std::min(1.,Sim.intensity+.35);
+    if(!SettingsPage && (key(EKeys::R)||key(EKeys::D))){
         Sim=key(EKeys::R)?Storm(FMath::Rand(),false,Sim.size(),Sim.biome,Sim.equal):Storm();
         Message=VillageFiles::definitions(Sim);
         Focus={};
+        Recreate();
         Zoom=Desired=14;
         Angle=0;
         Tilt=55;
@@ -142,12 +221,23 @@ void AStormView::DrawHUD(){
     Angle+=dt*70*(down(EKeys::E)-down(EKeys::Q));
     Tilt=FMath::Clamp(Tilt+dt*42*(down(EKeys::PageUp)-down(EKeys::PageDown)),26.,81.);
     FVector move=FRotator(0,Angle,0).RotateVector(FVector(down(EKeys::Up)-down(EKeys::Down),down(EKeys::Right)-down(EKeys::Left),0))*dt*500/Zoom;
+    if(!move.IsNearlyZero()) Following=false;
+    if(Following){
+        Focus.x=FMath::FInterpTo(Focus.x,Sim.people[Selected].pos.x,dt,9.);
+        Focus.y=FMath::FInterpTo(Focus.y,Sim.people[Selected].pos.y,dt,9.);
+    }
     Focus.x=FMath::Clamp(Focus.x+move.Y,-480.,480.);
     Focus.y=FMath::Clamp(Focus.y-move.X,-480.,480.);
     if(Sim.time==0 && FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))) Rate=16;
-    Seconds+=dt*Rate;
-    while(Seconds>=1){
-        Sim.step();
+    Seconds=FMath::Min(Seconds+dt*Rate,3.);
+    Elapsed+=dt;
+    if(Elapsed>=1){Achieved=Progress/Elapsed;Elapsed=0;Progress=0;}
+    if((!Rate && !Minds.StepRequested) || Seconds<1 || (localGate && Minds.Models.IsEmpty())){
+        Minds.advance(Sim,false);
+    }
+    while(Seconds>=1 && (Rate || Minds.StepRequested) && (!localGate || !Minds.Models.IsEmpty())){
+        if(!Minds.advance(Sim,true)){Seconds=1;break;}
+        ++Progress;
         Seconds--;
         if(Check && (Sim.time==180 || Sim.time==360 || Sim.time==540)){
             FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Weather%d.png"),Sim.time),false,false);
@@ -232,9 +322,10 @@ void AStormView::DrawHUD(){
         double d=std::hypot(mx-pixel.X,my-pixel.Y);
         if(d<closest){hover=i;closest=d;}
     }
-    if(key(EKeys::LeftMouseButton) && !(my<84 && mx>W-350)){
+    if(key(EKeys::LeftMouseButton) && !(my<114 && mx>W-370) && !(Chronicle && mx<465) && !(Inspect && mx>W-415)){
         Inspect=hover>=0;
-        if(Inspect) Selected=hover;
+        if(Inspect){Selected=hover;Page=0;}
+        else Following=false;
     }
     auto label=[&](float x,float y,FString msg,FLinearColor c=FLinearColor::White){
         DrawText(msg,c,x,y,GEngine->GetSmallFont(),1.1f);
@@ -255,19 +346,34 @@ void AStormView::DrawHUD(){
     const TCHAR* tasks[]={TEXT("Deciding"),TEXT("Drink"),TEXT("Eat"),TEXT("Rest"),TEXT("Gather"),TEXT("Deliver"),TEXT("Meet at pole"),TEXT("Joint haul"),TEXT("Build"),TEXT("Shelter"),TEXT("Experiment")};
     auto weather=Sim.windy()?TEXT("Wind"):Sim.freeze()?TEXT("Cold"):Sim.rain()?TEXT("Rain"):Sim.time>=Sim.start-120&&Sim.time<Sim.start?TEXT("Clouds"):TEXT("Sun");
     if(!Debug){
-        panel(22,22,209,77);
+        panel(22,22,323,104);
         label(39,34,FString::Printf(TEXT("G E N I S I S    /    %02d"),Sim.size()),Blue);
         DrawText(TEXT("First Storm"),FLinearColor::White,39,55,GEngine->GetLargeFont(),1.1);
-        panel(W-342,22,320,58);
+        panel(W-342,22,320,86);
+        label(W-326,77,FString::Printf(TEXT("%.1fx actual    %d waiting    . step    F follow"),Achieved,Minds.Blocked),Blue);
         label(W-326,42,FString::Printf(TEXT("%02d:%02d   %s"),Sim.time/60,Sim.time%60,weather));
-        const int speeds[]={0,1,4,16};
+        const int speeds[]={0,1,5,25};
         for(int j=0;j<4;j++){
             float x=W-213+j*46;
             if(Rate==speeds[j]) DrawRect(Blue,x,33,41,36);
             label(x+8,42,j?FString::Printf(TEXT("%dx"),speeds[j]):TEXT("II"),Rate==speeds[j]?Ink:FLinearColor::White);
-            if(key(EKeys::LeftMouseButton)&&mx>=x&&mx<x+41&&my>33&&my<69) Rate=speeds[j];
+            if(key(EKeys::LeftMouseButton)&&mx>=x&&mx<x+41&&my>33&&my<69){
+                Rate=speeds[j];
+                if(!Rate) Minds.StepRequested=false;
+            }
         }
         label(39,77,TEXT("F2  /  Village     N  /  Setup"),Blue);
+        if(Minds.Failed && !Minds.Strict){
+            panel(22,Chronicle?H-49:130,360,32);
+            label(39,Chronicle?H-43:136,FString::Printf(TEXT("Continuous   %d errors   rules after 12s"),Minds.Failed),Gold);
+        }
+        if(Minds.Blocked && Minds.Strict){
+            panel(W-342,110,320,36);
+            label(W-326,117,FString::Printf(TEXT("Held    #%d    %.1fs    %s"),Minds.Active+1,Minds.Age,*Minds.Status.Left(24)),Gold);
+        }
+        label(39,106,TEXT("K Chronicle    Tab Inspector    F8 Decisions"),Blue);
+        if(Chronicle) Timeline(W,H);
+        if(Inspect && !Check){Details(W,H);return;}
         if(!Inspect && hover<0) return;
         int id=hover>=0?hover:Selected;
         auto& person=Sim.people[id];

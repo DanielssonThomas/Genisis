@@ -1,5 +1,15 @@
 // HUD implementation; the observer reads live state but all outcomes go through Storm.
 void AStormView::Recreate(){
+    Minds.invalidate(Sim);
+    Minds.Pinned.Empty();
+    Minds.Calls=Minds.Failed=Minds.Tokens=0;
+    for(int i=0;i<30;i++){
+        Minds.PerCalls[i]=Minds.PerFailures[i]=Minds.PerTokens[i]=0;
+        Minds.ResponseTime[i]=0;
+    }
+    Following=Chronicle=SettingsPage=false;
+    Page=0;Filter=-1;
+    Offset=DayOffset=0;
     if(Grove) Grove->Destroy();
     Grove=nullptr;
     Selected=0;
@@ -25,6 +35,14 @@ void AStormView::Observer(float width,float height,bool gate){
     const TCHAR* biomes[]={TEXT("Woodland"),TEXT("Rocky upland"),TEXT("Wetland")};
     const TCHAR* forecasts[]={TEXT("Clear"),TEXT("Rain"),TEXT("Wind"),TEXT("Cold")};
     auto& world=Sim;
+    if(key(EKeys::F8)){
+        SettingsPage=!SettingsPage;
+        if(!Setup && SettingsPage) Rate=0;
+    }
+    if(SettingsPage){
+        Experiment(width,height);
+        return;
+    }
     if(Setup){
         if(key(EKeys::One)) Count=1;
         if(key(EKeys::Two)) Count=8;
@@ -80,6 +98,7 @@ void AStormView::Observer(float width,float height,bool gate){
     bool editable=(Setup||(Rate==0&&Editing))&&!p.locked;
     if((Setup||Rate==0)&&key(EKeys::L)) p.locked=!p.locked;
     if(editable){
+        if(!Setup) Minds.invalidate(Sim);
         auto old=p.style;
         if(key(EKeys::V)){
             ++p.rolls;
@@ -122,11 +141,11 @@ void AStormView::Observer(float width,float height,bool gate){
         if(key(EKeys::I)) Sim.intensity=Sim.intensity>=1?.35:std::min(1.,Sim.intensity+.35);
         if(key(EKeys::C)) Sim.weather=Climate((Sim.weather+1)%4);
         row(TEXT("Enter start    D classic storm    F6 save roster    F7 restore roster    F9 load world"),mint);
-        row(TEXT("Advanced    /    Optimized context OFF (planned)   Personal graph OFF (planned)"));
+        row(TEXT("F8 decisions    /    Optimized context OFF (planned)   Personal graph OFF (planned)"));
     } else {
         row(FString::Printf(TEXT("%02d:%02d    %dx    %s    %.0f%%    Next change %ds    Mud %.0f%%"),Sim.time/60,Sim.time%60,Rate,forecasts[Sim.active()?Sim.weather:0],Sim.intensity*100,Sim.active()?Sim.end-Sim.time:Sim.time>=Sim.end?Sim.end+181-Sim.time:Sim.start-Sim.time,100*Sim.mud));
         row(TEXT("T storm    C cycle weather    I strength    F5 save    F9 reload    N new"));
-        row(TEXT("Optimized context off    /    Personal graph off    /    Offline rules"));
+        row(TEXT("Optimized context off    /    Personal graph off    /    F8 decision settings"));
     }
     row(FString::Printf(TEXT("[ ]   %02d   %s   %s   /   L %s   V reroll   %s"),p.id,*narrow(p.name),p.female?TEXT("F"):TEXT("M"),p.locked?TEXT("unlock"):TEXT("lock"),editable?TEXT("Up/Down & , . edit"):TEXT("pause or unlock to edit")),mint);
     if(!Setup && !Rate && key(EKeys::F4)) Editing=!Editing;

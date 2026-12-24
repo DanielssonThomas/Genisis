@@ -105,6 +105,7 @@ struct Storm : Watershed {
     }
     int size() const {return int(people.size());}
     #include "Community.inl"
+    #include "Choices.inl"
     #include "Journal.inl"
     int roofs() const {
         int n=0;
@@ -112,6 +113,14 @@ struct Storm : Watershed {
         return n;
     }
     void note(int i,std::string msg){
+        int topic=Needs;
+        if(msg.starts_with("roof") || msg.starts_with("finished")) topic=Shelter;
+        if(msg.starts_with("declines")) topic=Refused;
+        if(msg.starts_with("left") || msg.starts_with("moves")) topic=Moves;
+        if(msg.starts_with("discovered") || msg.starts_with("joint design") || msg=="supervised success") topic=Learning;
+        if(msg.find("pole")!=std::string::npos || msg.find("help")!=std::string::npos) topic=Cooperation;
+        if(topic!=Needs || msg.starts_with("collapsed") || msg.starts_with("strained"))
+            logEvent(i,topic,msg,people[i].partner);
         for(int j=5;j>0;j--) feed[j]=feed[j-1];
         people[i].last=msg;
         if(msg!="drank" && msg!="ate berries" && msg!="picked branch" && msg!="branch delivered") people[i].remember(msg);
@@ -177,18 +186,12 @@ struct Storm : Watershed {
         else if(p.work==180) score(Rest,.4);
         else if(p.wood==6) score(Build,1.4);
         else {
-            double cost=1e6;
-            int id=-1;
-            for(int k:p.discovered){
-                auto& t=trees[k];
-                double d=p.pos.distance(t.pos);
-                if(t.owner>=0||!t.stock||d>42) continue;
-                if(!legacy && p.wood<6 && std::abs(t.pos.y-channel(t.pos.x))<3 && !ford(t.pos.x)) continue;
-                double exposure=(p.localRain?.4:0)+p.wet*.2;
-                double travel=d*(1+exposure)+t.pos.distance(p.site)*(1+mud);
-                if(travel<cost){cost=travel;id=k;}
+            int id=nearestWood(i);
+            if(id>=0){
+                auto& t=trees[id];
+                double cost=p.pos.distance(t.pos)*(1+.4*p.localRain+p.wet*.2)+t.pos.distance(p.site)*(1+mud);
+                score(Gather,1.14+p.cold+.2*p.social-cost*.007+.12*(p.guest>=0)+.1*p.localRain);
             }
-            if(id>=0) score(Gather,1.14+p.cold+.2*p.social-cost*.007+.12*(p.guest>=0)+.1*p.localRain);
             if(p.task!=Gather || id<0) return;
             auto& tree=trees[id];
             tree.owner=i;
@@ -196,7 +199,7 @@ struct Storm : Watershed {
             if(time<p.retry||p.social<.35||tree.stock<3||p.bed>=0||p.wood>3||p.guest>=0) return;
             for(int j=0;j<size();j++){
                 auto& q=people[j];
-                if(i==j||!available(j)||q.task!=Think||q.bed>=0||q.load||q.work==180||q.pos.distance(p.pos)>12) continue;
+                if(i==j||controlled[j]||!available(j)||q.task!=Think||q.bed>=0||q.load||q.work==180||q.pos.distance(p.pos)>12) continue;
                 note(i,"offers bed for pole haul");
                 double willingness=q.assist(i)-q.pos.distance(tree.pos)*.008;
                 if(!q.consent || willingness<.55){
@@ -229,9 +232,15 @@ struct Storm : Watershed {
         for(int i=0;i<size();i++){
             auto& p=people[i];
             observe(p);
-            if(live(i)) continue;
+            bool occupied=live(i);
+            if(time%60==1){
+                logEvent(i,Shelter,covered(i)?"under cover":place(i)>=0?"bed assigned / away":"without bed");
+                if(std::max({p.hunger,p.thirst,p.tired,p.cold})>.72)
+                    logEvent(i,Needs,p.thirst>.72?"thirst":p.hunger>.72?"hunger":p.tired>.72?"fatigue":"cold");
+            }
+            if(occupied) continue;
             bool dry=covered(i);
-            if(!legacy && p.work>=180 && p.guest>=0 && time%40==0 &&
+            if(!controlled[i] && !legacy && p.work>=180 && p.guest>=0 && time%40==0 &&
                p.pos.distance(people[p.guest].pos)<4 && people[p.guest].ties[i].breach &&
                p.forgive>.5) interact(p.guest,i,Sorry);
             double exposure=legacy?1.:intensity*(biome==Ridge?1.15:1.);
@@ -256,10 +265,15 @@ struct Storm : Watershed {
                 release(i);
                 p.task=p.thirst>=p.hunger?Drink:Eat;
                 p.reason=p.task==Drink?"Urgent thirst":"Urgent hunger";
+                decision(i,"Emergency",p.reason);
             }
+            if(p.task==Think && controlled[i] && !waiting[i] && !fallback[i] && boundary(i)) continue;
+            if(p.task==Think && (waiting[i] || awaitingAnswer(i)) && std::max({p.hunger,p.thirst,p.tired})<.86) continue;
             if(p.task==Think){
-                plan(i);
-                switch(p.task){
+                if(controlled[i] && std::max({p.hunger,p.thirst,p.tired})>=.86){
+                    p.task=p.thirst>=.86 && p.thirst>=p.hunger?Drink:p.hunger>=.86?Eat:Rest;
+                } else plan(i);
+                if(p.job.type<0) switch(p.task){
                     case Drink: p.reason="Thirst / nearest spring"; break;
                     case Eat: p.reason="Hunger / berries"; break;
                     case Sleep: p.reason="Recover under roof"; break;
@@ -268,6 +282,8 @@ struct Storm : Watershed {
                     case Rest: p.reason="Fatigue"; break;
                     default: p.reason="Need cover / collect wood"; break;
                 }
+                decision(i,fallback[i]?"Fallback":controlled[i]?"Emergency":"Rules",p.reason);
+                if(p.job.type>=0) continue;
             }
             double speed=1.3*(legacy?1.:.77+p.stamina*.004-p.tired*.15)/(1+mud*(p.pos.y>0?.7:.15)+p.cold*.4);
             auto arrive=[&](Point goal){return navigate(p,goal,speed);};
@@ -279,7 +295,11 @@ struct Storm : Watershed {
                 if(place(i)<0){p.task=Think;break;}
                 if(arrive(people[place(i)].site)) p.tired=std::max(0.,p.tired-.025);
                 if(!legacy && p.tired<.16 && (!p.localRain || p.cold<.3) && time%20==0) p.task=Think;
-                if(p.thirst>.72||p.hunger>.75) p.task=p.thirst>.72?Drink:Eat;
+                if(p.thirst>.72||p.hunger>.75){
+                    p.task=p.thirst>.72?Drink:Eat;
+                    p.reason=p.task==Drink?"Thirst interrupted sleep":"Hunger interrupted sleep";
+                    decision(i,"Emergency",p.reason);
+                }
                 break;
             case Gather:
             case Lift:{

@@ -3,6 +3,7 @@
 int promise(int from,int to,int kind){
     int id=int(agreements.size())+1;
     agreements.push_back({id,kind,from,to,time});
+    logEvent(from,Promises,"agreement #"+std::to_string(id),to);
     return id;
 }
 void closePromise(int i,int result){
@@ -11,6 +12,7 @@ void closePromise(int i,int result){
     auto& a=agreements[p.obligation-1];
     a.finished=time;
     a.outcome=result;
+    logEvent(i,result==1?Cooperation:Refused,(result==1?"fulfilled #":"broken #")+std::to_string(a.id),a.to);
     p.obligation=0;
 }
 bool interact(int i,int j,int kind){
@@ -21,6 +23,7 @@ bool interact(int i,int j,int kind){
     auto& link=p.ties[j];
     if(kind==Sorry && (!link.breach||link.breach==link.apology)) return false;
     if(kind==Gift){
+        if(!p.consent) return false;
         if(!q.provisions || !q.consent || p.spaceLeft()<.2) return false;
         --q.provisions;
         ++p.provisions;
@@ -49,7 +52,7 @@ bool interact(int i,int j,int kind){
         }
         case Invite:
         case Camp:{
-            bool accepts=p.consent && p.assist(j)>.9;
+            bool accepts=p.consent && ((controlled[i] && controlled[j]) || p.assist(j)>.9);
             if(q.work==180 && kind==Invite && (q.guest>=0||p.bed>=0||p.partner>=0)) accepts=false;
             record.outcome=accepts?1:-1;
             p.proposal=accepts?j:-1;
@@ -57,7 +60,10 @@ bool interact(int i,int j,int kind){
                 Point candidate={q.site.x+5*(p.id%2?1:-1),q.site.y};
                 bool free=reachable(candidate) && !flooded(candidate);
                 for(auto& owner:people) if(owner.site.distance(candidate)<4) free=false;
-                if(free) p.site=candidate;
+                if(free){
+                    p.site=candidate;
+                    logEvent(i,Moves,"moved building site",j);
+                }
             }
             if(accepts && kind==Invite && q.work==180 && q.guest<0 && p.bed<0 && p.partner<0){
                 p.bed=j; q.guest=i;
@@ -74,6 +80,7 @@ bool interact(int i,int j,int kind){
     if(link.evidence.size()>=4) link.evidence.erase(link.evidence.begin());
     link.evidence.push_back(event);
     if(kind!=Chat) p.remember(q.name+" / "+std::to_string(event)+(kind==Kept?" kept word":kind==Broken?" broke promise":kind==Sorry?" apologised":" spoke"));
+    logEvent(j,record.outcome<0?Refused:Cooperation,"interaction #"+std::to_string(event),i);
     return true;
 }
 bool available(int i) const {
@@ -179,7 +186,7 @@ bool navigate(Person& p,Point goal,double speed){
     }
     return p.pos.walk(goal,speed);
 }
-bool upgrade(int i,int item){
+bool canUpgrade(int i,int item) const {
     auto& p=people[i];
     if(!available(i)||p.work<180||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
     if(item<=Cabin && item<=p.house) return false;
@@ -189,6 +196,12 @@ bool upgrade(int i,int item){
     if(kit[item].fibre && !p.skills[Rope]) return false;
     auto& d=kit[item];
     if(p.fibre<d.fibre || p.sticks<d.wood || p.stone<d.stone) return false;
+    return true;
+}
+bool upgrade(int i,int item){
+    if(!canUpgrade(i,item)) return false;
+    auto& p=people[i];
+    auto& d=kit[item];
     p.fibre-=d.fibre;p.sticks-=d.wood;p.stone-=d.stone;
     p.job={100+item,-1,0,12+d.wood*4};
     p.reason="Improve home / "+d.id;
@@ -260,6 +273,8 @@ bool advanceJob(int i){
         p.furniture.set(item);
         if(item<=Cabin) p.house=item;
         note(i,"finished "+kit[item].id);
+    } else if(job.type==79){
+        return true;
     } else if(job.type==80){
         p.hunger=0;p.mealAt=time;p.mood=std::min(1.,p.mood+.12);
         p.tired=std::max(0.,p.tired-.08);
@@ -282,7 +297,7 @@ bool pursue(int i){
         p.nextTalk=time+40;
         for(int j=0;j<size();j++){
             auto& q=people[j];
-            if(i==j || p.pos.distance(q.pos)>3 || !available(j)) continue;
+            if(i==j || controlled[j] || p.pos.distance(q.pos)>3 || !available(j)) continue;
             if(design(i,j)) return true;
             if(q.work<180 && q.wood==0 && q.proposal<0) interact(j,i,Camp);
             for(int k=Rope;k<Footings;k++) if(beginLesson(i,j,k)) return true;
@@ -363,13 +378,13 @@ bool pursue(int i){
 bool live(int i){
     auto& p=people[i];
     p.localRain=rain();
-    if(!legacy && p.work==0 && p.wood==0 && p.proposal<0 && p.source<0 &&
+    if(!controlled[i] && !legacy && p.work==0 && p.wood==0 && p.proposal<0 && p.source<0 &&
        time>=p.nextTalk && p.social>.5 && available(i)){
         p.nextTalk=time+80;
         // A proposal is local. Each neighbour makes a separate choice.
         for(int j=0;j<size();j++){
             auto& neighbour=people[j];
-            if(i==j || neighbour.work || neighbour.proposal>=0 || p.pos.distance(neighbour.pos)>4) continue;
+            if(i==j || controlled[j] || neighbour.work || neighbour.proposal>=0 || p.pos.distance(neighbour.pos)>4) continue;
             interact(j,i,Camp);
         }
     }

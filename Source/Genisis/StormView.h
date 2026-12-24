@@ -2,7 +2,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/HUD.h"
 #include "GameFramework/GameModeBase.h"
-#include "Storm.h"
+#include "Council.h"
 #include "StormView.generated.h"
 
 UCLASS()
@@ -10,6 +10,14 @@ class AStormView : public AHUD
 {
     GENERATED_BODY()
     Storm Sim;
+    Clearing::Council Minds;
+    bool Following=false,Chronicle=false,SettingsPage=false;
+    int Page=0,Filter=-1,Offset=0,DayOffset=0;
+    double Achieved=0,Elapsed=0;
+    int Progress=0;
+    void Experiment(float W,float H);
+    void Timeline(float W,float H);
+    void Details(float W,float H);
     FString Message;
     int Partner=1,EditorRow=0;
     bool Setup=true,Panel=false,Editing=false,EqualRoster=false,GatePicture=false;

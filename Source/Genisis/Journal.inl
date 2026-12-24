@@ -15,17 +15,25 @@ static void individual(Record& r,Person& p){
       p.job.type,p.job.other,p.job.skill,p.job.remaining,p.story,p.status,p.goal,p.symptom);
     for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
 }
-void archive(Record& r){
+void archive(Record& r,int schema=2){
     r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
     for(auto& def:kit) r(def.id,def.wood,def.stone,def.fibre,def.capacity,def.footprint,def.protection,def.comfort,def.tag);
     for(auto& site:resources) r(site.x,site.y);
     r.list(trees,[&](Tree& t){r(t.pos.x,t.pos.y,t.stock,t.owner);});
     r.list(agreements,[&](Agreement& a){r(a.id,a.kind,a.from,a.to,a.started,a.finished,a.outcome);});
     r.list(people,[&](Person& p){individual(r,p);});
+    if(schema>=2){
+        r(decisions,modelDecisions);
+        for(int i=0;i<size();i++){
+            auto& offer=inbox[i];
+            r(sourceLabel[i],publicReason[i],offer.sender,offer.expires,offer.choice.action,offer.choice.target);
+        }
+        r.list(events,[&](Event& e){r(e.at,e.actor,e.other,e.topic,e.count,e.location.x,e.location.y,e.text);});
+    }
 }
 std::string snapshot(){
     Record out;
-    out.data<<"Genisis 2 1 0 0 ";
+    out.data<<"Genisis 2 2 0 0 ";
     archive(out);
     return out.data.str()+" EndOfCamp";
 }
@@ -35,21 +43,29 @@ bool restore(const std::string& raw){
     int version=0;
     in(title,version);
     if(title!="Genisis" || version<1 || version>2) return false;
+    int schema=1;
     if(version==2){
-        int schema=0,optimized=0,graph=0;
+        int optimized=0,graph=0;
         in(schema,optimized,graph);
-        if(schema!=1 || optimized || graph) return false;
+        if((schema<1 || schema>2) || optimized || graph) return false;
     }
     if(!raw.ends_with(" EndOfCamp")) return false;
     Storm next;
-    next.archive(in);
+    next.archive(in,schema);
     if(!in.data || next.size()<1 || next.size()>30 || next.trees.size()<90 ||
        next.biome>Marsh || next.weather>Frost) return false;
     auto valid=[&](int j){return j>=-1 && j<next.size();};
+    if(next.modelDecisions<0 || next.decisions<next.modelDecisions) return false;
+    for(auto& e:next.events) if(e.at<0 || e.at>next.time || e.actor<0 || !valid(e.actor) ||
+        !valid(e.other) || e.topic<Shelter || e.topic>Strategy || e.count<1 ||
+        !std::isfinite(e.location.x) || !std::isfinite(e.location.y)) return false;
     for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>Lesson || evt.outcome< -2 || evt.outcome>1 ||
        evt.from<0 || evt.to<0 || !valid(evt.from) || !valid(evt.to)) return false;
     for(int i=0;i<next.size();i++){
         auto& p=next.people[i];
+        auto& pending=next.inbox[i];
+        if(!valid(pending.sender) || pending.sender==i || pending.choice.action.size()>64 ||
+           (pending.sender>=0 && pending.choice.target!=i+1)) return false;
         if(p.id!=i+1 || p.style<0 || p.style>7 || p.task<Think || p.task>Study || p.work<0 || p.work>180 || p.house<Lean || p.house>Cabin ||
            !valid(p.partner)||!valid(p.guest)||!valid(p.bed)||!valid(p.job.other)||
            p.source< -1 || p.source>=int(next.trees.size()) || p.obligation<0 ||

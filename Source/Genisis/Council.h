@@ -1,0 +1,48 @@
+#pragma once
+#include "CoreMinimal.h"
+#include "Async/Future.h"
+#include "Storm.h"
+
+namespace Clearing {
+struct Reply {
+    TArray<FString> Models;
+    FString Error,Reason,Speech,Quant;
+    Storm::Choice Action;
+    int Actor=0,Serial=0,Tokens=0,Generated=0;
+    double Duration=0,Throughput=0;
+};
+struct Council {
+    // Empty = rules, "*" = inherit. Local IDs must be installed and verified.
+    FString Global;
+    TArray<FString> Models;
+    FString Override[30],Status=TEXT("Rules only   /   M to discover local models"),Pinned;
+    bool Locked=true,Strict=false,ForcedOffline=false;
+    int Effort=0,Timeout=12,PresetSize=0;
+    int Budget[30];
+    int PerCalls[30]{},PerFailures[30]{},PerTokens[30]{};
+    double ResponseTime[30]{};
+    TFuture<Reply> Pending;
+    std::string Snapshot;
+    bool StepRequested=false;
+    bool Waiting[30]{},Fallback[30]{};
+    int Serial=0,Active=-1,Cursor=0,Calls=0,Failed=0,Tokens=0,Blocked=0;
+    double Sent=0,Next=0,Latency=0,Age=0;
+    double Queued[30]{};
+    bool Expired=false;
+    Council(){
+        for(auto& id:Override) id=TEXT("*");
+        for(int& budget:Budget) budget=-1;
+    }
+    int budgetFor(int i) const {return Budget[i]<0?Effort:Budget[i];}
+    FString effective(int i) const {
+        return (ForcedOffline||Locked)?FString():(Override[i]==TEXT("*")?Global:Override[i]);
+    }
+    void invalidate(Storm& world);
+    void scan();
+    bool advance(Storm& world,bool running);
+    void settings(bool save);
+    static Reply decode(Reply result,const FString& value,int actor,int serial);
+    static bool fixtures();
+    static Reply invoke(FString model,int actor,int serial,int effort,std::string personal);
+};
+}

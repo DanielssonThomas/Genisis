@@ -86,7 +86,7 @@ Use the editor build and standalone game command at the top. The new clearing sc
 
 ### Play and inspect
 
-- Space pauses. 1 / 2 / 3 choose 1× / 4× / 16×. N returns to setup. D and R restart immediately. Save an important camp first.
+- Space pauses. 1 / 2 / 3 choose 1× / 5× / 25×. N returns to setup. D and R restart immediately. Save an important camp first.
 - F2 opens the observer. Brackets change the person. F centers the camera and Tab chooses the second participant. Pause and press F4 in the panel for the personal editor. Edits record an event. Press L to unlock a locked row.
 - T calls a storm. C cycles clear, rain, wind and cold. I changes intensity. The observer sees the next change. The experimental context and personal graph remain disabled.
 - Select nearby participants with brackets and Tab. Y attempts a lesson with actual trial supplies. J starts joint design if the first knows joinery and the second knows masonry. X interrupts. A offers an apology, O invites, P proposes a site, G offers food. Consent, distance, current activity and materials still matter.
@@ -109,4 +109,51 @@ At second 1,200 the 30-person run finished with 27 roofs and nine joint hauls. T
 
 Tools/CampTrial.cpp can be compiled with the same command as VillageTest using CampTrial as the output name. It simulates the same weather for 1, 8 and 30 people and checks a checkpoint at second 600. The one-person run had a roof and six personal unlocks at 1200 seconds. The eight-person run had seven roofs, three joint hauls and 17 unlocks. VillageTest separately runs the solo scenario to second 4800, checking cooked food, a dry hut, recovery and an independent path through the six essential discoveries.
 
-Scope of this check: eight-person regression, selected social and save cases, a solo survival run, initial supply access for twelve seeds per biome with thirty adults, and one live wetland run. Travel uses direct local steering with a wetland detour. The wider terrain is available to the camera. Most autonomous trips stay close to the starting area. The inspector displays the observer's social record. The simulation has no connected model. This check is separate from the packaged performance and long-run verification in Milestone 4.
+Scope of this check: eight-person regression, selected social and save cases, a solo survival run, initial supply access for twelve seeds per biome with thirty adults, and one live wetland run. Travel uses direct local steering with a wetland detour. The wider terrain is available to the camera. Most autonomous trips stay close to the starting area. The inspector displays the observer's social record. This Milestone 2 run used rules. This check is separate from the packaged performance and long-run verification in Milestone 4.
+
+## Milestone 3 · Experiments
+
+Axiom Core v2 d15781e31eddd539d9e4401082613640931a6444. Windows editor and standalone game use the existing launch commands above. On the first screen, Enter starts under offline rules. The command-line flag `-OfflineLock` forces every override to rules and disables discovery. There is no model download step.
+
+### Observe
+
+- Click a settler to inspect. Click a tab or press Tab to cycle between plan, body, pack, bonds, memory, skills, home and model. Brackets change the selected resident. In Bonds, Y cycles the other person. F toggles following. Home focuses once. Panning releases follow.
+- Space pauses and resumes. Period while paused advances one simulated second. 1 / 2 / 3 request 1× / 5× / 25×. The HUD measures simulated seconds completed over the most recent second of game time. A waiting count and the oldest queued request explain slow strict runs.
+- K opens the chronicle. Choose a day and click a headline to see the records counted there. Click the timestamp for where it happened or the person number for the current settler. Click All for the full history or the personal filter to follow either participant. Consecutive repetitions share a count. Each day spans 720 seconds. The bed and distress categories use one-minute resident observations, so their counts are observations. Open promises are measured at day end or now for the current day.
+- F8 opens the decision console in setup or pauses an active clearing. Press F8 again to return. F2 closes the village panel. Model sources, public reasons, queue age, token usage, latency and the fraction of model decisions are visible on the Model tab. An explanation is a public statement and never mutates inventory, memory or knowledge.
+
+### Local decisions
+
+Use an installed Ollama with an installed text-capable GGUF model. For PowerShell, start a loopback-only process in a separate terminal:
+
+    $env:OLLAMA_HOST='127.0.0.1:11434'
+    $env:OLLAMA_NO_CLOUD='1'
+    $env:OLLAMA_MAX_LOADED_MODELS='1'
+    ollama serve
+
+Press F8, L to unlock and M to connect. Wait for discovery. The first installed ID is proposed globally on the first scan. G cycles rules and exact local IDs. Brackets select one person. O changes the override, R resets it, A restores global inheritance across the roster. E toggles the output budget, J changes the person's inherited or explicit budget. A generation budget is not a reasoning-effort capability. Only one local ID may be resident during a run. Mixing rules with that ID is supported. A second ID is rejected and reported. N starts a fresh setup if you need to change the resident ID.
+
+F6 and F7 inside F8 save and load the experiment in Saved/Experiment.txt. The lock takes priority over loaded preferences. Use the separate roster preset for the map seed and personalities. B creates a 30-local setup after discovery. The 3 and 6 presets require the exact matching installed model IDs shown in F8. On this PC both named experiments were unavailable. Selecting one with an absent ID displays a message.
+
+S switches between strict and continuous. Strict holds a simulation tick at a decision boundary and retries failures. Continuous lets everyone else proceed. If the reply is invalid, disconnected or takes more than 12 wall seconds including queue delay, the rules take over that choice. Urgent needs preempt waiting. Pausing stops simulation changes. Locked mode invalidates prior requests, including those still completing on a worker. For a stalled strict run press F8, then L for offline play or S for continuous fallback.
+
+The provider uses the Ollama status, tags and generate endpoints. Each invocation verifies cloud is disabled and the exact installed model name is local. WinHTTP uses 127.0.0.1:11434 directly with no proxies, redirects, cookies or automatic login. One worker call at a time, round-robin scheduling, maximum 30 pending actors, 2,048 context and 10 minute keep-alive. Requests contain identity, a bounded personal SOUL excerpt on reload, personal observations, qualitative needs, inventory, skills, recent memories, nearby names and personal relationship impressions, available choices and IDs. No global chronicle or resident directories are used as model input. The world validates the actor, serial, current snapshot, target, costs and permissions. Simulation code owns movement, trial outcomes, elapsed work and exchanges. Social opportunities can still be refused or fail a final check.
+
+Remote request and rate caps stay at zero. No personal simulation data leaves the PC through the decision provider. The ChatGPT plan option is disabled. This client has no implemented OAuth registration and user authorization flow or verified model grant and plan limits. The official integration requires an authorized client and workspace. See [Sign in with ChatGPT](https://developers.openai.com/siwc/token-sharing-open-source).
+
+### Milestone 3 checks
+
+Append one switch per launch to the standalone game command. Use a fresh game process for each run. The screenshot folder is Saved/Screenshots/WindowsEditor.
+
+- `-DecisionCheck -OfflineLock` runs provider fixtures, checks two decisions on the same personal snapshot, tests late, invalid, disconnected, exhausted, wrong actor and obsolete requests and runs 30 locked residents for 720 seconds without transport. Look for Decision fixtures: PASS. The screenshot is Decisions.png.
+- `-StormCheck -OfflineLock` runs the classic eight-person scenario to 720 seconds. With the temporary server stopped it finished with five roofs, two joint hauls and 19% wetness for the first settler.
+- `-LocalCheck` explicitly enables local discovery and runs one settler in strict mode. Use only with a local model. Inspect the Local validated and Local gate entries. A successful run requires three applied decisions and no failed replies. Decision.png shows the game and Model tab. The warm three-call check used qwen3-vl:4b-instruct with Q4_K_M at 2,048 context, 36.7, 43.3 and 44.1 generated tokens/s. All three choices gathered timber. The first target was tree 45 and the next was tree 0. The game reached second 50. A fresh server repeat also applied all three plans to the same targets, taking 5.93, 6.32 and 2.75 seconds per reply at 68.5, 6.8 and 16.4 generated tokens per second. These are one-person functional checks.
+- Build Tools/DecisionTest.cpp as C++20 with assertions enabled in the same x64 developer prompt as VillageTest. It verifies private memory isolation, changed destinations, stale snapshots, offer acceptance and refusal, consent withdrawal, emergency care and journal compatibility. From the project root run the following in the VS 2022 x64 developer prompt.
+
+      cl /nologo /EHsc /std:c++20 Tools\DecisionTest.cpp /Fo:Intermediate\Decision.obj /Fe:Intermediate\Decision.exe
+      Intermediate\Decision.exe
+
+- `-ObserverCheck -OfflineLock` runs eight offline settlers for 720 seconds. It pauses, selects resident 3, injects a single step, follows the resident and opens the previous day's decisions and physical inspector. Look for Observer gate: PASS and Chronicle.png. K avoids the editor wireframe shortcut.
+- The integration fixtures run offline with synthetic replies. Keep Ollama stopped to check disconnected discovery separately with `-LocalCheck`. Look for a disconnected status and zero generation calls.
+
+Fixture errors exercise the adapter boundary without using cloud quota. A separate live probe with Ollama stopped produced the disconnected status. Loopback and the server cloud lock were checked. Host firewall isolation remains unverified. Mixed model IDs, plan authentication and long-run performance remain outside the verified results. The personal memory experiments remain disabled.

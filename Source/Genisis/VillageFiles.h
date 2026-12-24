@@ -54,6 +54,7 @@ class VillageFiles {
             values[index]=n;
         }
         if(!seen.all()) return TEXT("incomplete SOUL");
+        // Keep only this resident's prose. The numeric section is for the rule policy.
         p.giving=values[0];p.forgive=values[1];p.colour=values[2];p.social=values[3];p.consent=values[4]!=0;
         return {};
     }
@@ -118,7 +119,9 @@ public:
         for(auto& p:candidate.people){
             auto path=folder(candidate,p)/TEXT("SOUL.md");
             if(!IFileManager::Get().FileExists(*path)) continue;
-            auto error=applySoul(p,read(path));
+            auto raw=read(path);
+            auto error=applySoul(p,raw);
+            candidate.personalProfile[p.id-1]=raw.substr(0,std::min<size_t>(240,raw.find("[offline]")));
             if(!error.IsEmpty()) return FString::Printf(TEXT("Settler %d / invalid %s"),p.id,*error);
         }
         s=std::move(candidate);
