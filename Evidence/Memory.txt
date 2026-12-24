@@ -1,0 +1,6 @@
+0 actions story=2 events=3 bytes=19770 prompt=414
+12 actions story=12 events=15 bytes=20353 prompt=413
+1000 actions story=12 events=939 bytes=56406 prompt=413
+10000 actions story=12 events=915 bytes=56437 prompt=413
+After 10000 more interactions: 476 compact facts, 67870 bytes
+PASS rotation, protected facts, phase reload

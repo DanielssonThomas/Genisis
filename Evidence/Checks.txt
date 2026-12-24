@@ -1,0 +1,8 @@
+Saved/Milestone4\FinalDecisionCheck.log:[2026.12.24-14.10.25:393][  0]LogTemp: Display: Decision fixtures: PASS
+Saved/Milestone4\FinalStorageCheck.log:[2026.12.24-14.10.22:787][  0]LogTemp: Display: Storage gate: PASS provider calls=0
+Saved/Milestone4\DecisionCheck.log:[2026.12.24-13.34.20:555][  0]LogTemp: Display: Decision fixtures: PASS
+Saved/Milestone4\VillageCheck.log:[2026.12.24-13.34.23:586][  0]LogTemp: Display: Village gate: disk reload, story, ownership, SOUL validation and design passed
+Saved/Milestone4\VillageCheck.log:[2026.12.24-13.35.39:398][499]LogTemp: Display: Village totals: people=30 flood diversions=136 discoveries=83 upgrades=8 active jobs=7 agreements=116
+Saved/Milestone4\StorageCheck.log:[2026.12.24-13.35.42:294][  0]LogTemp: Display: Storage gate: PASS provider calls=0
+Saved/Milestone4\ObserverCheck.log:[2026.12.24-13.34.11:946][233]LogTemp: Display: Observer gate: PASS time=721 selected=3 follow=1 inspector=1 timeline=1 calls=0
+Saved/Milestone4\StormCheck.log:[2026.12.24-13.33.59:977][841]LogTemp: Display: Observer frame=10008 t=600 rate=0 focus=4.67 zoom=16.80 selected=D target=3 helped=2 at=25 last=drank

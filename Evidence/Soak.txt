@@ -1,0 +1,56 @@
+PASS seed=731 biome=0 n=1 hash=f437229c5144b9c3 bytes=40484 roofs=1 first=345 coldHours=0.0116667 coveredSleep=0.756897 kept=0 solo=1 taught=0 mood=0.621418 giving=-1
+PASS seed=731 biome=1 n=1 hash=c3335ef4779ca2a8 bytes=39301 roofs=1 first=345 coldHours=0.0394444 coveredSleep=0.753925 kept=0 solo=1 taught=0 mood=0.621082 giving=-1
+PASS seed=731 biome=2 n=1 hash=88646a95713bd914 bytes=38290 roofs=1 first=334 coldHours=0.0516667 coveredSleep=0.757254 kept=0 solo=1 taught=0 mood=0.581113 giving=-1
+PASS seed=731 biome=0 n=8 hash=cb5f07a2b2e68b4d bytes=84164 roofs=8 first=339 coldHours=0.430556 coveredSleep=0.589342 kept=4 solo=3 taught=0 mood=0.468087 giving=-1
+PASS seed=731 biome=1 n=8 hash=e23de5fbcfb18af6 bytes=82407 roofs=8 first=344 coldHours=0.893889 coveredSleep=0.58015 kept=11 solo=2 taught=3 mood=0.412849 giving=-1
+PASS seed=731 biome=2 n=8 hash=234f0e296c5041bb bytes=84120 roofs=8 first=327 coldHours=0.767222 coveredSleep=0.510725 kept=10 solo=1 taught=4 mood=0.41446 giving=-1
+PASS seed=731 biome=0 n=30 hash=6425deeaa97e5651 bytes=124221 roofs=30 first=237 coldHours=1.95667 coveredSleep=0.617892 kept=46 solo=10 taught=24 mood=0.414207 giving=-1
+PASS seed=731 biome=1 n=30 hash=2988f4a53f3c49ed bytes=127893 roofs=24 first=268 coldHours=13.5992 coveredSleep=0.617981 kept=41 solo=15 taught=16 mood=0.323252 giving=-1
+PASS seed=731 biome=2 n=30 hash=c18ba55f5a001df9 bytes=129924 roofs=30 first=228 coldHours=2.65889 coveredSleep=0.608551 kept=49 solo=10 taught=21 mood=0.400456 giving=-1
+PASS seed=97 biome=0 n=1 hash=9ff88639646951d3 bytes=40166 roofs=1 first=490 coldHours=0 coveredSleep=0.741926 kept=0 solo=1 taught=0 mood=0.558346 giving=-1
+PASS seed=97 biome=1 n=1 hash=c4f4a00ef4a71f97 bytes=39173 roofs=1 first=597 coldHours=0 coveredSleep=0.763204 kept=0 solo=1 taught=0 mood=0.547548 giving=-1
+PASS seed=97 biome=2 n=1 hash=4626922e2d986f96 bytes=39698 roofs=1 first=464 coldHours=0 coveredSleep=0.750968 kept=0 solo=1 taught=0 mood=0.563826 giving=-1
+PASS seed=97 biome=0 n=8 hash=87e44825ecd34932 bytes=76932 roofs=8 first=374 coldHours=0 coveredSleep=0.698038 kept=8 solo=6 taught=3 mood=0.539158 giving=-1
+PASS seed=97 biome=1 n=8 hash=2f4bec1e2166d87e bytes=77295 roofs=8 first=388 coldHours=0.115278 coveredSleep=0.699044 kept=9 solo=8 taught=3 mood=0.49613 giving=-1
+PASS seed=97 biome=2 n=8 hash=d105a0daae16ddc7 bytes=80237 roofs=8 first=370 coldHours=0.152222 coveredSleep=0.735119 kept=9 solo=8 taught=5 mood=0.544037 giving=-1
+PASS seed=97 biome=0 n=30 hash=5812b279fb6e7f8 bytes=115757 roofs=30 first=228 coldHours=0.201944 coveredSleep=0.624726 kept=34 solo=20 taught=14 mood=0.477806 giving=-1
+PASS seed=97 biome=1 n=30 hash=34a5f4f8c9c299f7 bytes=112758 roofs=14 first=228 coldHours=3.88417 coveredSleep=0.620088 kept=38 solo=14 taught=18 mood=0.413971 giving=-1
+PASS seed=97 biome=2 n=30 hash=ac4d67d8ae820226 bytes=115592 roofs=30 first=222 coldHours=0.411111 coveredSleep=0.642177 kept=37 solo=25 taught=15 mood=0.484056 giving=-1
+PASS seed=882 biome=0 n=1 hash=2c9c52c784eaa080 bytes=40330 roofs=1 first=539 coldHours=0.185 coveredSleep=0.728212 kept=0 solo=1 taught=0 mood=0.574506 giving=-1
+PASS seed=882 biome=1 n=1 hash=51bff8409f0f43fb bytes=40719 roofs=1 first=576 coldHours=0.291389 coveredSleep=0.720212 kept=0 solo=1 taught=0 mood=0.566193 giving=-1
+PASS seed=882 biome=2 n=1 hash=432ead3cc9ad93d6 bytes=34992 roofs=1 first=528 coldHours=0.0947222 coveredSleep=0.785409 kept=0 solo=1 taught=0 mood=0.607199 giving=-1
+PASS seed=882 biome=0 n=8 hash=23d7d81870e1578b bytes=79582 roofs=8 first=366 coldHours=1.41778 coveredSleep=0.693532 kept=9 solo=4 taught=4 mood=0.482547 giving=-1
+PASS seed=882 biome=1 n=8 hash=99caff5d6e4b979b bytes=81538 roofs=8 first=366 coldHours=1.37917 coveredSleep=0.683539 kept=6 solo=6 taught=2 mood=0.446119 giving=-1
+PASS seed=882 biome=2 n=8 hash=45de7f099f3c2446 bytes=79745 roofs=8 first=354 coldHours=1.85556 coveredSleep=0.718191 kept=6 solo=4 taught=2 mood=0.474888 giving=-1
+PASS seed=882 biome=0 n=30 hash=9b1b53c523e10af2 bytes=129492 roofs=30 first=220 coldHours=3.73306 coveredSleep=0.626099 kept=40 solo=13 taught=17 mood=0.445281 giving=-1
+PASS seed=882 biome=1 n=30 hash=3e341c8107285eb4 bytes=127250 roofs=23 first=249 coldHours=12.2875 coveredSleep=0.575882 kept=28 solo=23 taught=17 mood=0.366482 giving=-1
+PASS seed=882 biome=2 n=30 hash=8d538bbe6810f3bb bytes=129047 roofs=30 first=212 coldHours=3.2825 coveredSleep=0.618279 kept=42 solo=24 taught=17 mood=0.42714 giving=-1
+Event 1 t=1 from 1 to 2 kind=5
+Event 2 t=1 from 1 to 3 kind=5
+Event 3 t=1 from 1 to 5 kind=5
+Event 4 t=1 from 1 to 6 kind=5
+Event 20 t=952 from 3 to 1 kind=4
+Event 26 t=1302 from 3 to 1 kind=8
+Event 27 t=1302 from 3 to 1 kind=4
+Event 30 t=2475 from 6 to 1 kind=4
+PASS seed=731 biome=0 n=8 hash=f25dd421ad89db07 bytes=82839 roofs=8 first=339 coldHours=0.403056 coveredSleep=0.613588 kept=6 solo=4 taught=3 mood=0.460677 giving=0.1
+Event 1 t=1 from 1 to 2 kind=5
+Event 2 t=1 from 1 to 3 kind=5
+Event 3 t=1 from 1 to 5 kind=5
+Event 4 t=1 from 1 to 6 kind=5
+Event 21 t=708 from 1 to 6 kind=10
+Event 22 t=732 from 1 to 6 kind=0
+Event 23 t=736 from 1 to 4 kind=4
+Event 24 t=862 from 1 to 8 kind=2
+Event 25 t=862 from 8 to 1 kind=4
+Event 26 t=917 from 8 to 1 kind=8
+Event 27 t=951 from 1 to 7 kind=4
+Event 28 t=1101 from 1 to 7 kind=9
+Event 29 t=1141 from 1 to 7 kind=0
+Event 36 t=1629 from 5 to 1 kind=4
+Event 45 t=3041 from 5 to 1 kind=2
+Event 46 t=3440 from 5 to 1 kind=8
+Event 47 t=3440 from 5 to 1 kind=4
+Event 52 t=6309 from 6 to 1 kind=4
+Event 53 t=6310 from 1 to 7 kind=4
+PASS seed=731 biome=0 n=8 hash=9ce0fc95bbc9d4ea bytes=86455 roofs=8 first=323 coldHours=0.937778 coveredSleep=0.493471 kept=10 solo=1 taught=4 mood=0.405542 giving=0.9

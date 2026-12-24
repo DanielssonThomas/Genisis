@@ -1,0 +1,8 @@
+[2026.12.24-12.35.58:065][  0]LogTemp: Display: Ten days raw=124221 packed=30182 events=904 facts=439
+[2026.12.24-12.35.58:075][  0]LogTemp: Warning: Recovered earlier checkpoint after damaged generation
+[2026.12.24-12.35.58:117][  0]LogTemp: Display: Storage gate: PASS provider calls=0
+MATCH t=268 validated=1 decisions=257
+[2026.12.24-12.36.03:217][374]LogTemp: Display: Local validated #5 actor 13 qwen3-vl:4b-instruct Q4_K_M ctx=2048 48.2 tok/s 1.20s action=gather target=23
+MATCH t=394 validated=128 decisions=401
+[2026.12.24-13.41.09:854][  0]LogTemp: Display: Local inference frame limit 120
+[2026.12.24-13.41.16:474][793]LogTemp: Display: Local validated #3 actor 6 qwen3-vl:4b-instruct Q4_K_M ctx=2048 60.0 tok/s 0.84s action=eat target=1

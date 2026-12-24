@@ -1,0 +1,15 @@
+       296,559 bytes  Project inputs including assets
+   833,239,682 bytes  Cooked package payload
+ 1,043,554,763 bytes  Packaging scratch
+ 5,053,739,760 bytes  Build intermediates
+   649,414,028 bytes  Editor and game binaries
+     1,627,828 bytes  Project derived data
+   565,941,494 bytes  Shared DDC and Zen (read only)
+ 6,591,240,045 bytes  Installed Ollama blobs (read only)
+       291,614 bytes  Game saves
+       195,821 bytes  Ten day test slot
+       374,687 bytes  Explicit game replays
+        24,652 bytes  Editor saves
+     5,392,523 bytes  Saved file types log|err
+ 1,054,351,470 bytes  Saved file types utrace|ucache
+    82,889,356 bytes  Saved file types csv|vram

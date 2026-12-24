@@ -2,6 +2,8 @@
 
 ## Playing the Windows build
 
+See the [performance and storage report](Evidence/Results.md) for measurements and limits. [Per-trial results](Evidence/Runs.csv) include frame times, memory, queue depth and model participation.
+
 Launch `Saved/Package/Windows/Genisis.exe` from the intact package. The executable under Genisis/Binaries/Win64 is the direct Development target. Start with **D** for the classic eight-person storm on seed 731. For a new world press **1**, **2** or **3** for 1, 8 or 30 settlers, **B** for biome, then **Enter**. Leave the offline lock on for rules-only play. Both memory experiments are disabled.
 
 Click someone, use **Tab** to cycle inspector pages, **F** to follow, **K** for the chronicle and **F8** for decisions. Pause with **Space**, step a second with **period**, select 1×, 5× or 25× with **1–3** and check achieved speed in the top right. **F3** toggles debug and **H** hides the interface. Use **N** for a fresh setup. A manual save uses **F5**, **F9** loads the manual camp and **F10** loads the latest intact daily autosave.
@@ -176,6 +178,8 @@ Check the game log for `Storage gate: PASS`. StorageCheck writes a dedicated tes
 
 ### Benchmarks
 
+While a local model is selected, the game limits rendering to 120 FPS to leave GPU time for inference. A lower existing frame limit wins. Rules-only play has no additional ceiling. The local adapter encodes the exact action and target together as a single choice, then checks the response against both the submitted menu and the current world.
+
 Use the loopback server above for local measurements. The harness selects the first eligible installed model and prints its exact ID. Verify that ID in the log. Shut down other demanding workloads. Allow the game to run without input. Wait for one procedure to exit before starting another. The route uses the packaged executable and an isolated save slot. It writes over prior results with the same names under Saved/Routes. Preserve any measurements you want to keep first.
 
 ```powershell
@@ -200,3 +204,5 @@ $tape = Get-ChildItem "$gameSaved/Replays/*.txt" | Sort-Object LastWriteTime -De
 ```
 
 The verifier executes the recorded choices through the simulation's normal action checks. It does not contact a provider. Check the applied model count as well as the final MATCH. A seed cannot recover live choices.
+
+To repeat the strict trial with a recorded replay and rerun only the six continuous local trials, use `./Tools/Route.ps1 recheck`. To repeat the in-game checks separately, use `./Tools/Captures.ps1`. The latter runs the packaged launcher and the game target, moves the game pointer during the scripted selection and writes selected images and logs under Saved/Milestone4. It uses dedicated regression slots. Run it outside benchmark trials.
