@@ -156,6 +156,7 @@ bool haulFailed(int i){
     return false;
 }
 bool navigate(Person& p,Point goal,double speed){
+    ++pathRequests;
     if(p.slowUntil>time) speed*=.48;
     if(!legacy){
         speed/=1+std::max(0.,relief(goal.x,goal.y)-relief(p.pos.x,p.pos.y))*.0005;

@@ -9,3 +9,6 @@ DerivedDataCache/
 *.gguf
 *.safetensors
 Credentials/
+Build/Windows/FileOpenOrder/
+*.utrace
+*.ucache

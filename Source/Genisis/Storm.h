@@ -34,7 +34,7 @@ struct Tree {
 struct Storm : Watershed {
     Kit kit=defaults();
     bool equal=false,legacy=false;
-    int revision=0;
+    int revision=0,pathRequests=0;
     std::vector<Agreement> agreements;
     std::mt19937 rng;
     std::mt19937 trialsRng{1731};

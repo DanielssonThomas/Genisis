@@ -4,7 +4,8 @@ public class Genisis : ModuleRules
 {
     public Genisis(ReadOnlyTargetRules target) : base(target)
     {
-        PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "MeshDescription", "StaticMeshDescription", "MeshConversion", "Json" });
+        PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "MeshDescription", "StaticMeshDescription", "MeshConversion", "Json", "RHI" });
+        RuntimeDependencies.Add("$(ProjectDir)/Config/Shelters.txt", StagedFileType.NonUFS);
         PublicSystemLibraries.Add("winhttp.lib");
     }
 }

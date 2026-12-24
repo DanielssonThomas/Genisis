@@ -25,6 +25,7 @@ struct Council {
     std::string Snapshot;
     bool StepRequested=false;
     bool Waiting[30]{},Fallback[30]{};
+    int Arrivals=0,Completed=0;
     int Serial=0,Active=-1,Cursor=0,Calls=0,Failed=0,Tokens=0,Blocked=0;
     double Sent=0,Next=0,Latency=0,Age=0;
     double Queued[30]{};

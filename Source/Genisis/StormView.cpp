@@ -15,6 +15,8 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 
+#include "Route.inl"
+
 AStormMode::AStormMode(){
     HUDClass=AStormView::StaticClass();
     DefaultPawnClass=nullptr;
@@ -41,11 +43,13 @@ void AStormView::BeginPlay(){
     settings.bOverride_VignetteIntensity=true;
     settings.VignetteIntensity=.16;
     GetOwningPlayerController()->SetViewTarget(Eye);
+    StartRoute();
 }
 
 void AStormView::DrawHUD(){
     using namespace Clearing;
     auto* PC=GetOwningPlayerController();
+    if(RouteRate) Route();
     PC->bShowMouseCursor=true;
     const bool Check=FParse::Param(FCommandLine::Get(),TEXT("StormCheck"));
     const bool gate=FParse::Param(FCommandLine::Get(),TEXT("VillageCheck"));
@@ -229,6 +233,9 @@ void AStormView::DrawHUD(){
     Focus.x=FMath::Clamp(Focus.x+move.Y,-480.,480.);
     Focus.y=FMath::Clamp(Focus.y-move.X,-480.,480.);
     if(Sim.time==0 && FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))) Rate=16;
+    double simStart=FPlatformTime::Seconds();
+    {
+    TRACE_CPUPROFILER_EVENT_SCOPE(CampStep);
     Seconds=FMath::Min(Seconds+dt*Rate,3.);
     Elapsed+=dt;
     if(Elapsed>=1){Achieved=Progress/Elapsed;Elapsed=0;Progress=0;}
@@ -266,6 +273,8 @@ void AStormView::DrawHUD(){
         }
         if(Sim.time==720 && (Check||FParse::Param(FCommandLine::Get(),TEXT("StormTrace")))) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
     }
+    }
+    SimMs=(FPlatformTime::Seconds()-simStart)*1000;
     float W=Canvas->SizeX,H=Canvas->SizeY;
     bool review=FParse::Param(FCommandLine::Get(),TEXT("GroveReview"));
     if(review){
@@ -303,8 +312,11 @@ void AStormView::DrawHUD(){
     FVector target=Grove->Ground(Focus);
     FRotator view(-Tilt,Angle,0);
     Eye->SetActorLocationAndRotation(target+FVector(0,0,140*FMath::SmoothStep(24.,58.,Zoom))-view.Vector()*60000/Zoom,view);
+    {
+    TRACE_CPUPROFILER_EVENT_SCOPE(CampVisuals);
     Grove->ClearSight(Eye->GetActorLocation(),target);
     Grove->Sync(Sim,Rate?dt:0,target);
+    }
     if(gate && Sim.time>=1200) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
     if(HiddenUI) return;
     if(Panel){

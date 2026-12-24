@@ -1,0 +1,82 @@
+#include "Scalability.h"
+#include "DynamicRHI.h"
+#include "Misc/FileHelper.h"
+
+// The route uses wall time, so strict inference stalls cannot stretch a sample.
+void AStormView::StartRoute(){
+    const TCHAR* args=FCommandLine::Get();
+    if(!FParse::Value(args,TEXT("Route="),RouteRate)) return;
+    RouteRate=FMath::Clamp(RouteRate,1,25);
+    Quick=FParse::Param(args,TEXT("QuickRoute"));
+    FParse::Value(args,TEXT("Samples="),SamplePath);
+    Scalability::FQualityLevels medium;
+    medium.SetFromSingleQualityLevel(1);
+    medium.ResolutionQuality=100;
+    Scalability::SetQualityLevels(medium,true);
+    auto set=[](const TCHAR* name,int value){
+        if(auto* var=IConsoleManager::Get().FindConsoleVariable(name)) var->Set(value,ECVF_SetByCommandline);
+    };
+    set(TEXT("r.ScreenPercentage"),100);
+    set(TEXT("r.DynamicRes.OperationMode"),0);
+    set(TEXT("r.VSync"),0);
+    set(TEXT("t.MaxFPS"),0);
+    Setup=false;
+    Sim=Storm(731,false,30);
+    Message=Clearing::VillageFiles::definitions(Sim);
+    while(Sim.time<165) Sim.step();
+    if(FParse::Param(args,TEXT("RouteLocal")) && !Minds.ForcedOffline){
+        Minds.Locked=false;
+        Minds.Strict=FParse::Param(args,TEXT("RouteStrict"));
+        Minds.scan();
+    }
+    Samples.Reserve(80000);
+}
+
+void AStormView::Route(){
+    double now=FPlatformTime::Seconds();
+    if(!RouteStart) RouteStart=now;
+    double elapsed=now-RouteStart-(Quick?5:60);
+    double duration=Quick?20:180;
+    double leg=FMath::Clamp(5*elapsed/duration,0.,4.999);
+    if(elapsed>=0 && !LastFrame){
+        auto get=[](const TCHAR* name){return IConsoleManager::Get().FindConsoleVariable(name)->GetInt();};
+        UE_LOG(LogTemp,Display,TEXT("Route %dx%d scale=%d vsync=%d shadows=%d rate=%d %s %s"),
+            Canvas->SizeX,Canvas->SizeY,get(TEXT("r.ScreenPercentage")),get(TEXT("r.VSync")),get(TEXT("sg.ShadowQuality")),
+            RouteRate,*Minds.Global,*Message);
+    }
+    if(elapsed>=0){
+        if(now>NextMemory){
+            Resident=FPlatformMemory::GetStats().UsedPhysical/(1024*1024);
+            NextMemory=now+1;
+        }
+        Samples.Add({elapsed,LastFrame?(now-LastFrame)*1000:0,SimMs,FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()),
+            Seconds,Sim.time,Sim.pathRequests,Resident,Minds.Arrivals,Minds.Calls,Minds.Completed,Sim.modelDecisions,
+            Sim.decisions,Minds.Failed,Minds.Blocked,Sim.roofs(),int(leg)});
+        LastFrame=now;
+    }
+    if(elapsed>=duration && !Finished){
+        Finished=true;
+        FString data=TEXT("seconds,frame,gamems,gpu,backlog,time,paths,rss,arrivals,calls,completed,validated,decisions,failed,queue,roofs,leg\n");
+        for(auto& row:Samples)
+            data.Appendf(TEXT("%.6f,%.4f,%.5f,%.4f,%.4f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n"),
+                row.Seconds,row.Frame,row.Sim,row.Gpu,row.Backlog,row.Time,row.Paths,row.Memory,row.Arrivals,row.Calls,
+                row.Completed,row.Validated,row.Decisions,row.Failed,row.Queue,row.Roofs,row.Leg);
+        if(!FFileHelper::SaveStringToFile(data,*SamplePath,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)){
+            UE_LOG(LogTemp,Error,TEXT("Cannot write route results"));
+        }
+        UKismetSystemLibrary::QuitGame(this,GetOwningPlayerController(),EQuitPreference::Quit,false);
+    }
+    Rate=elapsed<0?1:RouteRate;
+    if(leg>=1 && !StormLeg){
+        StormLeg=true;
+        Sim.stormNow();
+        Sim.end=Sim.time+FMath::Max(240,Rate*36);
+    }
+    Inspect=int(leg)==3;
+    Page=7;
+    double t=leg-int(leg);
+    Angle=leg*30;
+    Tilt=55;
+    Focus=int(leg)==0?Clearing::Point{-78+t*55,53-30*t}:Clearing::Point{-13+26*t,0};
+    Zoom=Desired=int(leg)==4?3.:int(leg)==2?11.:int(leg)==3?18.:7.;
+}

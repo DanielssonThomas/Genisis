@@ -9,6 +9,17 @@ UCLASS()
 class AStormView : public AHUD
 {
     GENERATED_BODY()
+    struct Sample {
+        double Seconds,Frame,Sim,Gpu,Backlog;
+        int Time,Paths,Memory,Arrivals,Calls,Completed,Validated,Decisions,Failed,Queue,Roofs,Leg;
+    };
+    TArray<Sample> Samples;
+    FString SamplePath;
+    double RouteStart=0,LastFrame=0,NextMemory=0,SimMs=0;
+    int RouteRate=0,Resident=0;
+    bool Quick=false,StormLeg=false,Finished=false;
+    void StartRoute();
+    void Route();
     Storm Sim;
     Clearing::Council Minds;
     bool Following=false,Chronicle=false,SettingsPage=false;

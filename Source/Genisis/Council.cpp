@@ -117,6 +117,7 @@ bool Council::advance(Storm& world,bool running){
     double now=FPlatformTime::Seconds();
     if(Pending.IsValid() && Pending.IsReady() && (running || Active<0)){
         auto answer=Pending.Get();
+        if(answer.Actor>0) ++Completed;
         Pending=TFuture<Reply>();
         if(answer.Serial==Serial && !Locked && !ForcedOffline){
             if(Active<0){
@@ -171,6 +172,7 @@ bool Council::advance(Storm& world,bool running){
         }
         if(!Waiting[i] && !Fallback[i]){
             Waiting[i]=true;
+            ++Arrivals;
             Queued[i]=now;
             world.observe(p);
         }
