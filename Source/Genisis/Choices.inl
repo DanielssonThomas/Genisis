@@ -30,11 +30,27 @@ bool nearby(int i,int j) const {
     return i!=j && people[i].pos.distance(people[j].pos)<=3 && available(j) &&
         people[j].task==Think && people[j].consent;
 }
-bool executeOffer(int i,int j,const std::string& verb){
+bool canOffer(int i,int j,const std::string& verb) const {
     if(i<0 || j<0 || i>=size() || j>=size() || !nearby(i,j) || people[i].task!=Think ||
        !available(i) || !people[i].consent) return false;
     auto& p=people[i];
     auto& q=people[j];
+    if(verb.starts_with("teach-")){
+        for(int k=Rope;k<Footings;k++) if(verb.substr(6)==recipes[k].name)
+            return canWorkTogether(i,j) && canTeach(i,j,k);
+        return false;
+    }
+    if(verb=="design") return canWorkTogether(i,j) && canDesign(i,j);
+    if(verb=="haul"){
+        int id=nearestWood(i);
+        return canHaul(i,j,id) && (controlled[j] || q.assist(i)>=.55);
+    }
+    if(verb=="invite") return p.work==180 && p.guest<0 && q.bed<0 && !flooded(p.site);
+    if(verb=="propose-site") return !q.wood && !q.work && q.proposal<0;
+    return verb=="offer-food" && p.provisions>0 && q.spaceLeft()>=.2;
+}
+bool executeOffer(int i,int j,const std::string& verb){
+    if(!canOffer(i,j,verb)) return false;
     if(verb.starts_with("teach-")){
         for(int k=Rope;k<Footings;k++) if(verb.substr(6)==recipes[k].name) return beginLesson(i,j,k);
         return false;
@@ -42,23 +58,10 @@ bool executeOffer(int i,int j,const std::string& verb){
     if(verb=="design") return design(i,j);
     if(verb=="haul"){
         int id=nearestWood(i);
-        if(id<0 || trees[id].stock<3 || flooded(trees[id].pos) || flooded(p.site) ||
-            p.work==180 || p.wood>3 || p.guest>=0 || p.bed>=0 || q.bed>=0 || q.work==180 ||
-            (!controlled[j] && q.assist(i)<.55)) return false;
-        trees[id].owner=i;
-        p.source=id;
-        p.obligation=promise(i,j,Ask);
-        p.guest=j;q.bed=i;
-        p.partner=j;q.partner=i;
-        p.task=q.task=Lift;
-        p.until=time+90;
-        p.firstUse=false;
-        note(j,"accepts bed for help");
+        if(!reserveWood(i,id)) return false;
+        startHaul(i,j,false);
         return true;
     }
-    if(verb=="invite" && (p.work!=180 || p.guest>=0 || q.bed>=0 || flooded(p.site))) return false;
-    if(verb=="propose-site" && (q.wood || q.work || q.proposal>=0)) return false;
-    if(verb!="offer-food" && verb!="invite" && verb!="propose-site") return false;
     return interact(j,i,verb=="offer-food"?Gift:verb=="invite"?Invite:Camp);
 }
 std::array<bool,30> controlled{},waiting{},fallback{};
@@ -84,19 +87,37 @@ void logEvent(int i,int topic,std::string text,int other=-1){
     trimReports();
     events.push_back({time,i,other,topic,1,people[i].pos,text});
 }
+bool urgent(const Person& p) const {
+    // Pre-empt the policy at the same safety margin that interrupts ordinary work.
+    return std::max(p.hunger,p.thirst)>=.96 || p.tired>=.86;
+}
 bool boundary(int i) const {
     auto& p=people[i];
     return !awaitingAnswer(i) && p.task==Think && available(i) && !p.load && p.retry!=time+1 &&
-        std::max({p.hunger,p.thirst,p.tired})<.86;
+        !urgent(p);
+}
+bool visibleStock(const Person& p,int k) const {
+    auto& stand=trees[k];
+    // Do the range test first. Remembered terrain is static, inventory and leases are not.
+    return p.pos.distance(stand.pos)<=sightRange && stand.owner<0 && stand.stock>0 &&
+        reachable(stand.pos) && !flooded(stand.pos);
+}
+bool reserveWood(int i,int k){
+    auto& p=people[i];
+    if(k<0 || k>=int(trees.size()) || p.source>=0 || k>=int(p.discoveredMask.size()) ||
+       !p.discoveredMask[k] || !visibleStock(p,k)) return false;
+    p.source=k;
+    trees[k].owner=i;
+    return true;
 }
 int nearestWood(int i) const {
     auto& p=people[i];
     double cost=1e6;
     int id=-1;
     for(int k:p.discovered){
+        if(!visibleStock(p,k)) continue;
         auto& t=trees[k];
         double d=p.pos.distance(t.pos);
-        if(t.owner>=0||!t.stock||d>42) continue;
         if(!legacy && p.wood<6 && std::abs(t.pos.y-channel(t.pos.x))<3 && !ford(t.pos.x)) continue;
         double travel=d*(1+.4*p.localRain+p.wet*.2)+t.pos.distance(p.site)*(1+mud);
         if(travel<cost){cost=travel;id=k;}
@@ -111,7 +132,7 @@ std::vector<Choice> menu(int i) const {
     auto clearPath=[&](Point site){return reachable(site)&&!flooded(site);};
     auto& request=inbox[i];
     if(request.sender>=0 && request.expires>=time && nearby(i,request.sender) && p.consent){
-        add("accept",request.sender+1);
+        if(canOffer(request.sender,i,request.choice.action)) add("accept",request.sender+1);
         add("decline",request.sender+1);
         return result;
     }
@@ -124,28 +145,30 @@ std::vector<Choice> menu(int i) const {
     int id=nearestWood(i);
     if(id>=0 && clearPath(trees[id].pos)){
         if(p.wood<6 && p.work<180 && clearPath(p.site)) add("gather",id);
-        if(p.spaceLeft()>=.9) add("sticks",id);
+        if(mayStudy(p,4)) add("sticks",id);
     }
-    for(int k=2;k<4;k++) if(p.known[k] && p.spaceLeft()>=.6 && clearPath(resources[k]))
+    for(int k=2;k<4;k++) if(mayStudy(p,k))
         add(k==2?"stone":"reeds",k);
-    for(int k=Rope;k<Footings;k++) if(!p.skills[k] && p.clues[k] && p.ready(k))
+    for(int k=Rope;k<Footings;k++) if(canTry(p,k))
         add(std::string("try-")+recipes[k].name,k);
     if(p.work==180 && clearPath(p.site))
         for(int k=Hut;k<ItemCount;k++) if(canUpgrade(i,k)) add("make-"+kit[k].id,k);
     if(p.bed>=0 && p.pos.distance(people[p.bed].pos)<=12 && p.bed!=i && people[p.bed].guest==i) add("leave",p.bed+1);
-    if(p.work==180 && p.skills[Meal] && p.furniture[Hearth] && p.sticks && p.provisions) add("cook");
+    if(canCook(p)) add("cook");
     if(!p.consent) return result;
     for(int j=0;j<size() && result.size()<26;j++){
         auto& q=people[j];
         if(!nearby(i,j) || awaitingAnswer(j) || (inbox[j].sender>=0 && inbox[j].expires>=time)) continue;
-        if(id>=0 && p.wood<=3 && p.work<180 && !flooded(p.site) && !flooded(trees[id].pos)
-           && trees[id].stock>=3 && p.guest<0 && p.bed<0 && q.work<180 && q.bed<0) add("haul",j+1);
-        if(p.provisions) add("offer-food",j+1);
+        auto offer=[&](const std::string& verb){
+            if(result.size()<26 && canOffer(i,j,verb)) add(verb,j+1);
+        };
+        offer("haul");
+        offer("offer-food");
         if(p.ties[j].breach && p.ties[j].breach!=p.ties[j].apology) add("forgive",j+1);
-        if(p.skills[Timber] && p.stone && !p.skills[Footings]) add("design",j+1);
-        if(!q.work && !q.wood && q.proposal<0) add("propose-site",j+1);
-        if(p.work==180 && p.guest<0 && q.bed<0) add("invite",j+1);
-        for(int k=Rope;k<Footings && result.size()<26;k++) if(p.skills[k]) add(std::string("teach-")+recipes[k].name,j+1);
+        offer("design");
+        offer("propose-site");
+        offer("invite");
+        for(int k=Rope;k<Footings && result.size()<26;k++) if(p.skills[k]) offer(std::string("teach-")+recipes[k].name);
     }
     return result;
 }
@@ -192,23 +215,15 @@ bool commit(int i,const Choice& c,const std::string& snapshotText){
     else if(verb=="eat") p.task=Eat;
     else if(verb=="sleep") p.task=Sleep;
     else if(verb=="build") p.task=Build;
-    else if(verb=="cook"){
-        --p.provisions;
-        --p.sticks;
-        p.job={80,-1,Meal,9};
-    }
+    else if(verb=="cook") startMeal(p);
     else if(verb=="rest") p.task=Rest;
-    else if(verb=="gather" || verb=="sticks"){
-        p.source=k;
-        trees[k].owner=i;
-        p.task=verb=="gather"?Gather:Study;
-        p.trip=4;
-    } else if(verb=="stone" || verb=="reeds"){
-        p.trip=k;
-        p.task=Study;
+    else if(verb=="gather"){
+        if(!reserveWood(i,k)) return false;
+        p.task=Gather;
+    } else if(verb=="sticks" || verb=="stone" || verb=="reeds"){
+        if(!study(i,verb=="sticks"?4:k,k)) return false;
     } else if(verb.starts_with("try-")){
-        p.consume(k);
-        p.job={77,-1,k,recipes[k].seconds};
+        startTrial(p,k);
     } else if(verb.starts_with("make-")){
         if(!upgrade(i,k)) return false;
     } else if(verb=="accept" || (verb=="decline" && k>0)){

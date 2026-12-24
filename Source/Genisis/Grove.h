@@ -28,7 +28,8 @@ class AGrove : public AActor
         bool Hidden=false;
     };
     TArray<Canopy> Trees;
-    FVector PreviousEye=FVector::ZeroVector;
+    FVector PreviousEye=FVector::ZeroVector,PreviousAim=FVector::ZeroVector;
+    bool Tracking=false;
     Clearing::Watershed Map;
     void Landscape(const Clearing::Storm& S);
     void Shelter(int Index,int Phase,FVector Origin,const Clearing::Person& Resident);
@@ -37,7 +38,7 @@ public:
     void Refresh(int i){Stage[i]=-1;}
     FVector Character(int index) const {return Last[index]+FVector(0,0,85);}
     void Create(const Clearing::Storm& S);
-    void ClearSight(FVector Eye,FVector Aim);
+    void ClearSight(FVector Eye,FVector Aim,bool Follow=false);
     void Sync(const Clearing::Storm& S,double Delta,FVector Target,int Rate);
     FVector Ground(Clearing::Point P) const;
     double Height(double X,double Y) const;

@@ -482,17 +482,20 @@ void AGrove::Shelter(int i,int phase,V origin,const Person& p){
     Batches[key]->AddInstance(At(origin,(i%3-1)*11.+(i<4?18:158)));
 }
 
-void AGrove::ClearSight(V eye,V aim){
-    if(eye.Equals(PreviousEye,1)) return;
+void AGrove::ClearSight(V eye,V aim,bool follow){
+    if(Tracking==follow && eye.Equals(PreviousEye,1) && aim.Equals(PreviousAim,1)) return;
     PreviousEye=eye;
+    PreviousAim=aim;
+    Tracking=follow;
     double distance=(eye-aim).Size();
-    if(distance>=2200 && !Concealed) return;
+    const bool clear=follow || distance<2200;
+    if(!clear && !Concealed) return;
     for(auto& tree:Trees){
         V base=tree.Pose.GetLocation();
-        if(!tree.Hidden && (base-eye).SizeSquared()>FMath::Square(2000.)) continue;
+        if(!tree.Hidden && (base-(follow?aim:eye)).SizeSquared()>FMath::Square(2000.)) continue;
         double scale=tree.Pose.GetScale3D().X;
         V crown=base+V(0,0,350*scale);
-        bool obstructs=distance<2200 && FMath::PointDistToSegment(crown,eye,aim)<224*scale;
+        bool obstructs=clear && FMath::PointDistToSegment(crown,eye,aim)<224*scale;
         if(obstructs==tree.Hidden) continue;
         Concealed+=obstructs?1:-1;
         tree.Hidden=obstructs;
@@ -554,7 +557,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
         auto* building=Batches.FindRef(*FString::Printf(TEXT("Hut%d"),i));
         if(building){
             V relative=GetWorld()->GetFirstPlayerController()->PlayerCameraManager->GetCameraLocation();
-            bool obstruct=(target-site).Size2D()<185 && (relative-target).Size()<1550;
+            bool obstruct=(target-site).Size2D()<185 && (Tracking || (relative-target).Size()<1550);
             building->SetVisibility(!obstruct);
         }
         V pos=Ground(p.pos);

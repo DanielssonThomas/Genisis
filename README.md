@@ -1,6 +1,6 @@
 # Genisis
 
-The [architectural review of 784ef7d](Evidence/Architecture.md) documents the remaining acceptance issues and how to reproduce them.
+The [architectural review](Evidence/Architecture.md) records the findings on 784ef7d. See [remediation and UI verification](Evidence/Interface.md) for the revised build.
 
 ## Playing the Windows build
 
@@ -8,7 +8,9 @@ See the [performance and storage report](Evidence/Results.md) for measurements a
 
 Launch `Saved/Package/Windows/Genisis.exe` from the intact package. The executable under Genisis/Binaries/Win64 is the direct Development target. Start with **D** for the classic eight-person storm on seed 731. For a new world press **1**, **2** or **3** for 1, 8 or 30 settlers, **B** for biome, then **Enter**. Leave the offline lock on for rules-only play. Both memory experiments are disabled.
 
-Click someone, use **Tab** to cycle inspector pages, **F** to follow, **K** for the chronicle and **F8** for decisions. Pause with **Space**, step a second with **period**, select 1×, 5× or 25× with **1–3** and check achieved speed in the top right. **F3** toggles debug and **H** hides the interface. Use **N** for a fresh setup. A manual save uses **F5**, **F9** loads the manual camp and **F10** loads the latest intact daily autosave.
+The two floating controls keep the camp and clock in view. Open **Village** for people, weather or saves. **Log** opens the chronicle. **?** or **F1** shows the controls. Click a settler to see their current plan. Switch tabs for details, hover shortened text to read it in full, or choose **Follow** to keep them in view. Use **Esc** to close the open view. Panel animations also work while paused.
+
+**Tab** cycles inspector pages, **F** follows, **K** opens the chronicle and **F8** opens decision settings. Pause with **Space**, step one second with **period**, select 1×, 5× or 25× with **1–3** and check achieved speed in the top right. **F3** toggles debug and **H** hides the interface. Use **N** for a fresh setup. A manual save uses **F5**, **F9** loads the manual camp and **F10** loads the latest intact daily autosave.
 
 ## Building the editor
 
@@ -98,7 +100,11 @@ Use the editor build and standalone game command at the top. The new clearing sc
 
 ### Saves
 
-F5 saves to Saved/Worlds/Camp. F9 restores a paused world. The packaged game uses Genisis/Saved inside the Windows directory. Each world.camp file atomically stores a complete compressed world and its residents. Manual/0 and Manual/1 alternate. Auto/0 through Auto/2 rotate daily. A small current file selects the committed directory. A damaged payload falls back to the previous readable generation and emits a warning. A readable unsupported schema is rejected. An older world.txt remains readable until a manual generation exists. Manual generation directories also contain readable Settler-NNN exports of state, knowledge, ties and memory. Editable profiles stay at Seed-N/Settler-NNN/SOUL.md. SOUL.md is read on reload. Preserve [offline] and [/offline] and all five keys. Giving, forgiveness and sociability are in [0,1], colour is in [-1,1], and consent is 0 or 1. Follow the lowercase keys in the file. The loader reports invalid entries and keeps the running world. Saving preserves an existing SOUL.md. Back up the entire Camp folder to keep multiple worlds. A reused seed and ID in this slot shares that editable file.
+F5 saves to `Saved/Worlds/Camp`. F9 restores a paused world. The packaged game uses `Genisis/Saved` inside the Windows directory. Each compressed `world.camp` holds the entire world. Manual/0 and Manual/1 alternate. Auto/0 through Auto/2 rotate daily. The `current` file selects the committed directory. A damaged payload falls back to the previous readable generation and emits a warning. A readable unsupported schema is rejected. An older world.txt remains readable until a manual generation exists.
+
+- Manual generations include an `Exports-<CRC>-<bytes>/roster.txt` manifest and the corresponding settler records. Load uses the packed world. A second manual save during a write queues the latest snapshot. Reload waits for pending writes while the game continues to process frames.
+- Each new camp gets its own `World-<GUID>/Settler-NNN/SOUL.md` files, including camps that share a seed. Older seed folders are copied on successful restore. Back up the entire Camp folder to keep multiple worlds.
+- Changes made in the paused editor survive reload. A profile field changed on disk since the checkpoint takes precedence for that field. Keep `[offline]`, `[/offline]` and all five lowercase keys. Giving, forgiveness and sociability are in [0,1], colour is in [-1,1], and consent is 0 or 1. The loader reports invalid entries and keeps the running world. Saving preserves existing profiles.
 
 ### Reproduce the checks
 
@@ -197,7 +203,9 @@ The two short profile runs use identical driver options and the same camera scri
 
 ### Replay
 
-Use `-RecordRun` for a single uninterrupted session. Exit normally. The optional export contains a starting snapshot, recorded control masks, weather, accepted actions and public explanations, and the final checkpoint. Keep it private. Player edits, loading another world and restarting are outside this format. The verifier checks the final state exactly and reports divergence. The normal autosave does not append replay data.
+Use `-RecordRun` for one uninterrupted session and exit normally. The private export includes a starting snapshot, recorded control masks, weather, accepted actions, public explanations and a final checkpoint. Player edits, loading another world and restarting are outside the format. Normal autosaves omit replay data.
+
+New recordings use replay version 2 because the simulation rules changed. Keep the verifier from commit `a16b0e8` for earlier version 1 recordings. Existing game saves and roster presets have separate compatibility paths.
 
 ```powershell
 & ./Tools/Route.ps1 localtest

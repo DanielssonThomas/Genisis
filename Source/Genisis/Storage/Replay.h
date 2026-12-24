@@ -17,7 +17,7 @@ struct Replay {
     }
     void begin(const wchar_t* path,Storm& s){
         out.open(path,std::ios::binary);
-        out<<std::setprecision(17)<<"ClearingReplay 1 "<<std::quoted(s.snapshot())<<'\n';
+        out<<std::setprecision(17)<<"ClearingReplay 2 "<<std::quoted(s.snapshot())<<'\n';
     }
     void input(Storm& s,char kind){
         out<<kind<<' '<<s.time<<' '<<s.start<<' '<<s.end<<' '<<int(s.weather)<<' '<<s.intensity
@@ -43,8 +43,12 @@ struct Replay {
     static bool play(std::istream& in,Storm& s){
         int version=0;
         std::string text;
-        if(!(in>>text>>version) || text!="ClearingReplay" || version!=1 ||
-            !(in>>std::quoted(text)) || !s.restore(text)) return false;
+        if(!(in>>text>>version) || text!="ClearingReplay") return false;
+        if(version==1){
+            fprintf(stderr,"Replay 1 requires the original simulation. Use the a16b0e8 verifier for the review tapes.\n");
+            return false;
+        }
+        if(version!=2 || !(in>>std::quoted(text)) || !s.restore(text)) return false;
         int time,climate,phase;
         unsigned active,waiting,fallback;
         char kind;

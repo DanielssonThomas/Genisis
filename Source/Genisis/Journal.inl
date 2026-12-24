@@ -46,6 +46,55 @@ std::string snapshot(){
     archive(out);
     return out.data.str()+" EndOfCamp";
 }
+// Check cross-references only after all indices are known to be safe.
+bool validWork(int i) {
+    auto& p=people[i];
+    auto& job=p.job;
+    if(p.partner==i || p.guest==i || p.bed==i || job.other==i) return false;
+    if(p.collapse<0 || p.collapse>18 || (p.collapse>0 && p.task!=Rest)) return false;
+    if(p.work<180 && p.work>0 && p.wood!=6) return false;
+    if(p.task==Build && (p.wood!=6 || p.work>=180)) return false;
+    if(p.wood<0 || p.wood>6 || p.sticks<0 || p.fibre<0 || p.stone<0 || p.provisions<0) return false;
+    if(p.task==Gather && (p.wood>=6 || p.work==180)) return false;
+    if(p.task==Deliver && p.wood>=6) return false;
+    if(p.guest>=0 && people[p.guest].bed!=i) return false;
+    if(p.bed>=0 && people[p.bed].guest!=i) return false;
+    if(p.task==Study && (p.trip<2 || p.trip>4)) return false;
+    bool joint=p.task==Lift || p.task==Carry;
+    if(joint!=(p.partner>=0)) return false;
+    if(joint){
+        auto& q=people[p.partner];
+        if(q.partner!=i || q.task!=p.task || (p.source>=0)==(q.source>=0)) return false;
+        if(p.source>=0 && (p.wood>3 || p.work==180 || p.guest!=p.partner || q.bed!=i || !p.obligation ||
+            (p.task==Lift && trees[p.source].stock<3))) return false;
+    }
+    const bool solo=p.task==Gather || (p.task==Study && p.trip==4);
+    if((p.source>=0)!=(solo || (joint && p.guest==p.partner))) return false;
+    if(solo && trees[p.source].stock<=0) return false;
+    int expected=p.task==Deliver?1:p.task==Carry && p.source>=0?3:0;
+    if(p.load!=expected) return false;
+    if(p.obligation){
+        auto* a=fact(p.obligation);
+        if(!a || a->outcome || a->from==a->to || (a->from!=i && a->to!=i)) return false;
+        if(a->kind==Ask){
+            if(a->from!=i || (joint && a->to!=p.partner)) return false;
+        } else if(job.other<0 || a->kind!=job.type ||
+                  (a->from==i?a->to:a->from)!=job.other) return false;
+    }
+    if(job.type==-1) return job.other==-1 && !job.remaining && job.skill==-1;
+    if(job.remaining<=0 || p.partner>=0 || p.source>=0 || p.load || p.collapse || p.task==Study) return false;
+    if(job.other>=0){
+        auto& q=people[job.other];
+        return (job.type==Lesson || job.type==Design) && p.obligation &&
+            q.obligation==p.obligation && q.job.type==job.type && q.job.other==i &&
+            q.job.remaining==job.remaining && q.job.skill==job.skill &&
+            (job.type==Design?job.skill==Footings:job.skill>=Rope && job.skill<Footings);
+    }
+    if(job.type==77) return job.skill>=Rope && job.skill<Footings && job.remaining<=recipes[job.skill].seconds;
+    if(job.type==79) return job.skill==0 && job.remaining<=4;
+    if(job.type==80) return job.skill==Meal && job.remaining<=9;
+    return job.type>100 && job.type<100+ItemCount && job.skill==0;
+}
 bool restore(const std::string& raw){
     Record in(raw);
     std::string title;
@@ -99,6 +148,11 @@ bool restore(const std::string& raw){
     }
     for(auto& t:next.trees) if(!valid(t.owner) || t.stock<0 || t.stock>9 || !std::isfinite(t.pos.x) ||
         !std::isfinite(t.pos.y) || std::abs(t.pos.x)>600 || std::abs(t.pos.y)>600) return false;
+    for(int k=0;k<int(next.trees.size());k++){
+        int owner=next.trees[k].owner;
+        if(owner>=0 && next.people[owner].source!=k) return false;
+    }
+    for(int i=0;i<next.size();i++) if(!next.validWork(i)) return false;
     next.rebuild();
     *this=std::move(next);
     return true;

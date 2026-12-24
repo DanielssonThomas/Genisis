@@ -20,19 +20,54 @@ static bool run(unsigned seed,int count,Biome region,double giving=-1){
     if(giving>=0) for(auto& p:sim.people) p.giving=giving;
     Storm control=sim;
     int first=0,cold=0,sleep=0,under=0,kept=0,alone=0,taught=0,occupancy[30]{};
+    int stalled[30]{},longest=0;
     int lastDrink[30]{},recover[30]{},finalEvent=0,stock=wood(sim);
     double satisfaction=0;
     auto fail=[&](const char* reason,int i){
         std::cerr<<"FAIL seed="<<seed<<" biome="<<region<<" n="<<count<<" t="<<sim.time<<" actor="<<i+1<<" "<<reason<<"\n";
         return false;
     };
+    int accounted=stock;
     for(int tick=1;tick<=7200;tick++){
+        struct State {
+            Task task;
+            Job job;
+            Point pos;
+            int work;
+            std::array<int,TechniqueCount> trials;
+        };
+        std::array<State,30> before;
+        for(int i=0;i<count;i++){
+            auto& p=sim.people[i];
+            before[i]={p.task,p.job,p.pos,p.work,{}};
+            std::copy_n(p.trials,TechniqueCount,before[i].trials.begin());
+        }
         control.step();
         for(int k=0;k<5;k++) sim.sense();
         sim.step();
         int left=wood(sim);
         if(left>stock) return fail("wood created",-1);
         stock=left;
+        int now=left;
+        for(int i=0;i<count;i++){
+            auto& current=sim.people[i];
+            auto& prev=before[i];
+            if(current.sticks<0 || current.stone<0 || current.fibre<0 || current.provisions<0 || current.wood<0)
+                return fail("negative stock",i);
+            for(int k=Rope;k<Footings;k++) accounted-=(current.trials[k]-prev.trials[k])*recipes[k].sticks;
+            if(current.job.type!=prev.job.type){
+                if(current.job.type==80) --accounted;
+                if(current.job.type>=100) accounted-=sim.kit[current.job.type-100].wood;
+            }
+            bool active=current.task==Gather || current.task==Lift || current.task==Carry ||
+                current.task==Deliver || current.task==Study || current.task==Build || current.job.type>=0;
+            if(!active || current.task!=prev.task || current.job.type!=prev.job.type ||
+               current.work!=prev.work || current.job.remaining!=prev.job.remaining || current.pos.distance(prev.pos)>.01)
+                stalled[i]=0;
+            else if(++stalled[i]>360) return fail("six minutes without work or movement",i);
+            longest=std::max(longest,stalled[i]);
+        }
+        if(accounted!=now) return fail("unexplained wood transfer",-1);
         if(!first && sim.roofs()) first=tick;
         if(sim.events.size()>960 || sim.trees.size()>2000 || sim.phaseIndex) return fail("bounds",-1);
         for(auto& a:sim.agreements){
@@ -83,7 +118,7 @@ static bool run(unsigned seed,int count,Biome region,double giving=-1){
     std::cout<<"PASS seed="<<seed<<" biome="<<region<<" n="<<count<<" hash="<<std::hex<<hashState(sim.snapshot())
              <<std::dec<<" bytes="<<sim.snapshot().size()<<" roofs="<<sim.roofs()<<" first="<<first<<" coldHours="<<cold/3600.
              <<" coveredSleep="<<under/double(std::max(sleep,1))<<" kept="<<kept<<" solo="<<alone<<" taught="<<taught
-             <<" mood="<<satisfaction/(7200*count)<<" giving="<<giving<<"\n";
+             <<" stationary="<<longest<<" mood="<<satisfaction/(7200*count)<<" giving="<<giving<<"\n";
     return true;
 }
 int main(){

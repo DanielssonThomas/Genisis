@@ -1,5 +1,10 @@
 // HUD implementation; the observer reads live state but all outcomes go through Storm.
 void AStormView::Recreate(){
+    auto& Sim=Camp().Sim;
+    auto& Minds=Camp().Minds;
+    auto& Seconds=Camp().Seconds;
+    HelpOpen=Editing=Previewing=Panel=HiddenUI=false;
+    VillageTab=0;InspectorSlide=LogSlide=0;LastMenu=-1;SpeedSlot=-1;
     Minds.invalidate(Sim);
     Minds.Pinned.Empty();
     Minds.Calls=Minds.Failed=Minds.Tokens=0;
@@ -20,28 +25,197 @@ void AStormView::Recreate(){
     Inspect=false;
 }
 
+
+void AStormView::NewCamp(){
+    auto& state=Camp();
+    auto& s=state.Sim;
+    WorldSeed=s.seed;Region=PreviousRegion=s.biome;Count=s.size();EqualRoster=s.equal;
+    s=Storm(WorldSeed,false,Count,s.biome,EqualRoster);
+    state.Setup=true;state.Rate=0;state.Message=Clearing::VillageFiles::definitions(s);
+    Recreate();
+}
+
+void AStormView::WeatherInput(FKey key){
+    auto& state=Camp();
+    auto& s=state.Sim;
+    state.Minds.invalidate(s);
+    if(key==EKeys::T) s.stormNow();
+    if(key==EKeys::I) s.intensity=s.intensity>=1?.35:std::min(1.,s.intensity+.35);
+    if(key==EKeys::C){
+        s.weather=Clearing::Climate((s.weather+1)%4);
+        if(!state.Setup){s.start=s.time;s.end=s.time+240;}
+    }
+}
+
 void AStormView::Observer(float width,float height,bool gate){
     using namespace Clearing;
-    auto* controller=GetOwningPlayerController();
-    auto key=[&](FKey button){return controller->WasInputKeyJustPressed(button);};
-    FLinearColor mint(.36,.86,.65),gold(1,.64,.21),paper(.87,.9,.82);
-    DrawRect(FLinearColor(.012,.036,.042,Setup?1:.95),12,12,Setup?width-24:575,height-24);
-    float line=28;
-    auto row=[&](FString value,FLinearColor ink=FLinearColor::White){
-        DrawText(value,ink,32,line,GEngine->GetSmallFont(),1.08f);
-        line+=21;
-    };
-    auto narrow=[](const std::string& value){return FString(UTF8_TO_TCHAR(value.c_str()));};
-    const TCHAR* biomes[]={TEXT("Woodland"),TEXT("Rocky upland"),TEXT("Wetland")};
-    const TCHAR* forecasts[]={TEXT("Clear"),TEXT("Rain"),TEXT("Wind"),TEXT("Cold")};
-    auto& world=Sim;
-    if(key(EKeys::F8)){
+    using namespace CampUI;
+    auto& state=Camp();
+    auto& Sim=state.Sim;
+    auto& Minds=state.Minds;
+    auto& Rate=state.Rate;
+    auto& Setup=state.Setup;
+    auto& Message=state.Message;
+    Sheet ui(*this,Canvas);
+    FKey command;
+    auto key=[&](FKey button){return command==button || GetOwningPlayerController()->WasInputKeyJustPressed(button);};
+    if(key(EKeys::F8) || (SettingsPage && key(EKeys::Escape))){
         SettingsPage=!SettingsPage;
         if(!Setup && SettingsPage) Rate=0;
+    } else if(!Setup && key(EKeys::Escape)){Panel=false;return;}
+    if(Setup) Preview();
+    int menu=SettingsPage?6:VillageTab+(Setup?0:3);
+    if(menu!=LastMenu){LastMenu=menu;MenuSlide=0;}
+    slide(MenuSlide,true,UIDelta);
+    if(SettingsPage){Experiment(width,height);return;}
+    Selected=FMath::Clamp(Selected,0,Sim.size()-1);
+    Partner%=Sim.size();
+    if(Partner==Selected) Partner=(Partner+1)%Sim.size();
+    auto& actor=Sim.people[Selected];
+    const TCHAR* biomes[]={TEXT("Woodland"),TEXT("Rocky upland"),TEXT("Wetland")};
+    const TCHAR* forecasts[]={TEXT("Clear"),TEXT("Rain"),TEXT("Wind"),TEXT("Cold")};
+    float x=Setup?ui.w*.045f:20.f,y=(ui.h-644)/2;
+    float base=y+166+12*(1-ease(MenuSlide));
+    ui.panel(x,y,446,644);
+    ui.emblem(x+26,y+22);
+    ui.heading(x+76,y+39,282,TEXT("G E N I S I S     /     FIRST STORM"));
+    if(!Setup && ui.close(x+394,y+24)){Panel=false;return;}
+    ui.text(x+26,y+85,389,Setup?TEXT("New clearing"):TEXT("Village"),Paper,23,true);
+    const TCHAR* tabs[]={Setup?TEXT("World"):TEXT("Overview"),TEXT("People"),TEXT("Saves")};
+    int tab=ui.tabs(x+26,y+117,394,tabs,VillageTab,VillageCursor,UIDelta);
+    if(tab!=VillageTab){VillageTab=tab;Editing=false;}
+    auto action=[&](float left,float top,float span,const FString& text,FKey k,bool active=false){
+        FString shortcut=k.GetDisplayName().ToString();
+        if(ui.button(x+left,base+top,span,36,text,active,shortcut)) command=k;
+    };
+    auto option=[&](float top,const TCHAR* title,const FString& value,FKey k){
+        ui.text(x+28,base+top+18,158,title,Muted,12);
+        action(190,top,230,value,k);
+    };
+    if(VillageTab==0 && Setup){
+        ui.heading(x+28,base+18,160,TEXT("LANDSCAPE"));
+        for(int i=0;i<3;i++){
+            if(ui.button(x+26+133*i,base+39,127,38,biomes[i],Region==i)){
+                Region=i;PreviousRegion=-1;
+            }
+        }
+        ui.text(x+28,base+105,242,Region==3?FString(TEXT("Roll   /   "))+biomes[Sim.biome]:FString::Printf(TEXT("Seed  %u"),Sim.seed),Paper,12,true);
+        action(269,87,151,TEXT("New seed"),EKeys::R);
+        ui.box(x+26,base+139,394,1,Rule);
+        ui.heading(x+28,base+165,200,TEXT("SETTLERS"));
+        action(26,186,60,TEXT("1"),EKeys::One,Count==1);
+        action(92,186,60,TEXT("8"),EKeys::Two,Count==8);
+        action(158,186,60,TEXT("30"),EKeys::Three,Count==30);
+        action(269,186,41,TEXT("-"),EKeys::Hyphen);
+        ui.text(x+310,base+204,69,number(Count),Paper,14,true,1);
+        action(379,186,41,TEXT("+"),EKeys::Equals);
+        option(242,TEXT("Weather"),forecasts[Sim.weather],EKeys::C);
+        option(287,TEXT("Intensity"),percent(Sim.intensity),EKeys::I);
+        option(332,TEXT("Starting stats"),Sim.equal?TEXT("Equal ranges"):TEXT("Varied ranges"),EKeys::E);
+    } else if(VillageTab==0){
+        ui.heading(x+28,base+19,394,FString(biomes[Sim.biome]).ToUpper()+FString::Printf(TEXT("    /    SEED %u"),Sim.seed));
+        ui.text(x+28,base+55,396,FString::Printf(TEXT("%d settlers    /    %d shelters"),Sim.size(),Sim.roofs()),Paper,15,true);
+        ui.pair(x+28,base+104,388,TEXT("Time"),FString::Printf(TEXT("Day %d    %s"),Sim.time/720+1,*stamp(Sim.time)));
+        ui.pair(x+28,base+141,388,TEXT("Conditions"),climate(Sim));
+        int next=Sim.active()?Sim.end:Sim.time<Sim.start?Sim.start:Sim.end+181;
+        ui.pair(x+28,base+178,388,TEXT("Next change"),number(next-Sim.time)+TEXT(" s"));
+        ui.pair(x+28,base+215,388,TEXT("Mud"),percent(Sim.mud));
+        ui.box(x+26,base+243,394,1,Rule);
+        ui.heading(x+28,base+268,330,TEXT("WEATHER CONTROLS"));
+        action(26,291,190,TEXT("Start storm   T"),EKeys::T);
+        action(225,291,195,TEXT("Cycle weather   C"),EKeys::C);
+        option(337,TEXT("Intensity"),percent(Sim.intensity),EKeys::I);
+    } else if(VillageTab==2){
+        ui.heading(x+28,base+22,370,TEXT("SAVED WORLDS"));
+        action(26,48,394,TEXT("Load manual save     F9"),EKeys::F9);
+        action(26,94,394,TEXT("Load last autosave     F10"),EKeys::F10);
+        if(!Setup) action(26,140,394,TEXT("Save this camp     F5"),EKeys::F5);
+        ui.box(x+26,base+196,394,1,Rule);
+        if(Setup){
+            ui.heading(x+28,base+226,370,TEXT("ROSTER AND WEATHER"));
+            action(26,252,190,TEXT("Save preset   F6"),EKeys::F6);
+            action(225,252,195,TEXT("Load preset   F7"),EKeys::F7);
+        } else {
+            action(26,228,394,TEXT("New clearing     N"),EKeys::N);
+            ui.text(x+28,base+300,390,TEXT("Save before leaving to keep recent progress."),Muted,11);
+        }
+    } else {
+        action(26,0,40,TEXT("<"),EKeys::LeftBracket);
+        ui.text(x+70,base+18,306,who(actor),Paper,16,true,1);
+        action(380,0,40,TEXT(">"),EKeys::RightBracket);
+        if(Setup || (!Rate && Editing)){
+            const TCHAR* labels[]={TEXT("Name"),TEXT("Sex"),TEXT("Appearance"),TEXT("Strength"),TEXT("Dexterity"),
+                TEXT("Endurance"),TEXT("Skill"),TEXT("Sharing"),TEXT("Sociability"),TEXT("Forgiveness"),
+                TEXT("Colour preference"),TEXT("Roof"),TEXT("Wall"),TEXT("Floor"),TEXT("Trim")};
+            auto stat=[](double n){return FString::Printf(TEXT("%.1f"),n);};
+            FString values[]={str(actor.name),actor.female?TEXT("Female"):TEXT("Male"),number(actor.style+1),
+                stat(actor.strength),stat(actor.dexterity),stat(actor.stamina),stat(actor.skill),stat(actor.giving),
+                stat(actor.social),stat(actor.forgive),stat(actor.colour),number(actor.styleRoof+1),
+                number(actor.styleWall+1),number(actor.styleFloor+1),number(actor.styleTrim+1)};
+            const TCHAR* sections[]={TEXT("Profile"),TEXT("Traits"),TEXT("Home")};
+            for(int j=0;j<3;j++) if(ui.button(x+26+133*j,base+51,127,33,sections[j],EditorRow/5==j)) EditorRow=j*5;
+            for(int j=0;j<5;j++){
+                int k=5*(EditorRow/5)+j;
+                float ty=base+98+43*j;
+                if(ui.hit(x+27,ty,392,36)) EditorRow=k;
+                ui.text(x+28,ty+18,172,labels[k],EditorRow==k?Mint:Paper,11,true);
+                ui.text(x+246,ty+18,125,values[k],actor.locked?Muted:Paper,12,true,1);
+                if(!actor.locked){action(202,ty-base,39,TEXT("-"),EKeys::Comma);action(381,ty-base,39,TEXT("+"),EKeys::Period);}
+            }
+            action(26,326,126,actor.locked?TEXT("Unlock   L"):TEXT("Lock   L"),EKeys::L,actor.locked);
+            if(!actor.locked) action(159,326,126,TEXT("Reroll   V"),EKeys::V);
+            if(!Setup) action(292,326,128,TEXT("Done   F4"),EKeys::F4);
+        } else {
+            ui.text(x+28,base+62,390,task(actor),Mint,14,true);
+            ui.text(x+28,base+92,390,str(actor.reason),Muted,12);
+            if(Sim.size()>1){
+                option(120,TEXT("Partner"),who(Sim.people[Partner]),EKeys::Tab);
+                auto& link=actor.ties[Partner];
+                ui.text(x+28,base+184,394,FString::Printf(TEXT("Trust %+.2f    Thanks %.2f    Anger %.2f"),link.trust,link.thanks,link.anger),Muted,11);
+                action(26,206,127,TEXT("Teach   Y"),EKeys::Y);action(159,206,127,TEXT("Design   J"),EKeys::J);
+                action(292,206,128,TEXT("Food   G"),EKeys::G);
+                action(26,251,127,TEXT("Invite   O"),EKeys::O);action(159,251,127,TEXT("Apologize   A"),EKeys::A);
+                action(292,251,128,TEXT("Camp   P"),EKeys::P);
+            }
+            action(26,323,127,TEXT("Focus   F"),EKeys::F);
+            action(159,323,127,TEXT("Interrupt   X"),EKeys::X);
+            if(!Rate) action(292,323,128,TEXT("Edit   F4"),EKeys::F4);
+            else action(292,323,128,TEXT("Pause"),EKeys::SpaceBar);
+        }
+        // The entire roster is accessible only when requested.
+        float rx=x+462;
+        int first=Selected/10*10;
+        ui.panel(rx,y+60,260,540);
+        ui.heading(rx+19,y+91,218,TEXT("SETTLERS     /     ")+number(Sim.size()));
+        for(int j=first;j<FMath::Min(first+10,Sim.size());j++){
+            auto& member=Sim.people[j];
+            if(ui.button(rx+16,y+119+(j-first)*41,228,36,who(member)+(member.locked?TEXT("   *"):TEXT("")),j==Selected)) Selected=j;
+        }
+        if(ui.button(rx+16,y+544,107,34,TEXT("Previous"))) Selected=first?first-10:(Sim.size()-1)/10*10;
+        if(ui.button(rx+131,y+544,113,34,TEXT("Next"))) Selected=first+10<Sim.size()?first+10:0;
     }
-    if(SettingsPage){
-        Experiment(width,height);
-        return;
+    auto status=Message.IsEmpty() && Setup && VillageTab==0?str(Sim.regeneration):Message;
+    if(!status.IsEmpty()) ui.text(x+27,y+560,392,status,Gold,10);
+    ui.box(x+26,y+580,394,1,Rule);
+    if(Setup){
+        if(ui.button(x+26,y+592,200,38,TEXT("Start simulation"),true,TEXT("Enter"))) command=EKeys::Enter;
+        if(ui.button(x+233,y+592,187,38,TEXT("Classic demo"),false,TEXT("Eight settlers   ·   D"))) command=EKeys::D;
+    } else {
+        if(ui.button(x+26,y+592,200,38,TEXT("Return   /   F2"),true)){Panel=false;return;}
+        if(ui.button(x+233,y+592,187,38,TEXT("Inspect settler"))){Panel=false;Inspect=true;Page=0;return;}
+    }
+    ui.panel(ui.w-220,20,200,56);
+    if(ui.button(ui.w-211,29,182,38,TEXT("Decisions    F8"))){
+        SettingsPage=true;Rate=0;Minds.StepRequested=false;return;
+    }
+    ui.tooltip();
+
+    if(!Setup){
+        if(command==EKeys::SpaceBar) Rate=0;
+        if(command==EKeys::F5) SaveCamp(false);
+        if(command==EKeys::F9 || command==EKeys::F10) LoadCamp(command==EKeys::F10);
+        if(command==EKeys::N){NewCamp();return;}
+        if(command==EKeys::T || command==EKeys::C || command==EKeys::I) WeatherInput(command);
     }
     if(Setup){
         if(key(EKeys::One)) Count=1;
@@ -62,25 +236,24 @@ void AStormView::Observer(float width,float height,bool gate){
                 next.people[j].social=Sim.people[j].social;
             }
             Sim=std::move(next);
+            Previewing=false;
             Message=VillageFiles::definitions(Sim);
             PreviousRegion=Region;
         }
         if(key(EKeys::F6)){
-            VillageFiles::preset(Sim,true);
-            Message=TEXT("Roster preset saved");
+            Message=VillageFiles::preset(Sim,true)?TEXT("Roster saved"):TEXT("Could not save roster");
         }
         if(key(EKeys::F7)){
-            VillageFiles::preset(Sim,false);
+            if(!VillageFiles::preset(Sim,false)){Message=TEXT("Preset missing or incompatible");return;}
+            Previewing=false;
             Count=Sim.size();Region=PreviousRegion=Sim.biome;WorldSeed=Sim.seed;EqualRoster=Sim.equal;
             Message=VillageFiles::definitions(Sim);
         }
         if(key(EKeys::F9)||key(EKeys::F10)){
-            FinishSave();
-            Message=VillageFiles::load(Sim,key(EKeys::F10));
-            if(Message==TEXT("Camp restored")){
-                Setup=false;Panel=false;Recreate();Rate=0;return;
-            }
+            LoadCamp(key(EKeys::F10));return;
         }
+        if(key(EKeys::C)) WeatherInput(EKeys::C);
+        if(key(EKeys::I)) WeatherInput(EKeys::I);
         if(key(EKeys::Enter)||key(EKeys::D)){
             if(key(EKeys::D)) Sim=Storm();
             Message=VillageFiles::definitions(Sim);
@@ -94,12 +267,14 @@ void AStormView::Observer(float width,float height,bool gate){
     Partner=Partner%Sim.size();
     if(key(EKeys::Tab)) Partner=(Partner+1)%Sim.size();
     if(Partner==Selected) Partner=(Partner+1)%Sim.size();
-    auto& p=world.people[Selected];
-    auto& q=world.people[Partner];
+    auto& p=Sim.people[Selected];
+
+    if(!Setup && !Rate && key(EKeys::F4)){Editing=!Editing;VillageTab=1;}
+    if(key(EKeys::LeftBracket)||key(EKeys::RightBracket)||key(EKeys::Down)||key(EKeys::Up)) VillageTab=1;
     bool editable=(Setup||(Rate==0&&Editing))&&!p.locked;
     if((Setup||Rate==0)&&key(EKeys::L)) p.locked=!p.locked;
     if(editable){
-        if(!Setup) Minds.invalidate(Sim);
+        if(!Setup && (key(EKeys::V)||key(EKeys::Comma)||key(EKeys::Period))) Minds.invalidate(Sim);
         auto old=p.style;
         if(key(EKeys::V)){
             ++p.rolls;
@@ -128,107 +303,31 @@ void AStormView::Observer(float width,float height,bool gate){
                 variant=(variant+3+direction)%3;
                 if(Grove) Grove->Refresh(Selected);
             }
-            Sim.note(Selected,"observer edit / field "+std::to_string(EditorRow));
+            const std::string edit="observer edit / field "+std::to_string(EditorRow);
+            Sim.note(Selected,edit);
+            if(!Setup) Sim.logEvent(Selected,Storm::Strategy,edit);
         }
-        if(old!=p.style && !Setup && Grove){
+        if(old!=p.style && Grove){
             Grove->Destroy();Grove=nullptr;
         }
     }
-    row(Setup?TEXT("G E N I S I S    /    NEW CLEARING"):TEXT("V I L L A G E    /    OBSERVER     F2 close"),mint);
-    row(FString::Printf(TEXT("Seed %u    %s    %d adults   %s"),Sim.seed,biomes[Sim.biome],Sim.size(),*narrow(Sim.regeneration)),gold);
-    if(Setup){
-        row(TEXT("1 solo    2 eight    3 thirty     +/- count     B biome     R roll seed     Left/Right seed"));
-        row(FString::Printf(TEXT("E equal stats %s     Climate %s    I intensity %.0f%%     B choice %s"),Sim.equal?TEXT("on"):TEXT("off"),forecasts[Sim.weather],Sim.intensity*100,Region==3?TEXT("roll"):biomes[Sim.biome]));
-        if(key(EKeys::I)) Sim.intensity=Sim.intensity>=1?.35:std::min(1.,Sim.intensity+.35);
-        if(key(EKeys::C)) Sim.weather=Climate((Sim.weather+1)%4);
-        row(TEXT("Enter start    D classic storm    F6 save roster    F7 restore roster    F9 manual    F10 autosave"),mint);
-        row(TEXT("F8 decisions    /    Optimized context OFF (planned)   Personal graph OFF (planned)"));
-    } else {
-        row(FString::Printf(TEXT("%02d:%02d    %dx    %s    %.0f%%    Next change %ds    Mud %.0f%%"),Sim.time/60,Sim.time%60,Rate,forecasts[Sim.active()?Sim.weather:0],Sim.intensity*100,Sim.active()?Sim.end-Sim.time:Sim.time>=Sim.end?Sim.end+181-Sim.time:Sim.start-Sim.time,100*Sim.mud));
-        row(TEXT("T storm    C cycle weather    I strength    F5 save    F9 reload    F10 auto    N new"));
-        row(TEXT("Optimized context off    /    Personal graph off    /    F8 decision settings"));
-    }
-    row(FString::Printf(TEXT("[ ]   %02d   %s   %s   /   L %s   V reroll   %s"),p.id,*narrow(p.name),p.female?TEXT("F"):TEXT("M"),p.locked?TEXT("unlock"):TEXT("lock"),editable?TEXT("Up/Down & , . edit"):TEXT("pause or unlock to edit")),mint);
-    if(!Setup && !Rate && key(EKeys::F4)) Editing=!Editing;
-    if(Setup || (Editing && !Rate)){
-        FString entries[]={
-            TEXT("Name   ")+narrow(p.name),p.female?TEXT("Female"):TEXT("Male"),FString::Printf(TEXT("Look   %d"),p.style),
-            FString::Printf(TEXT("Strength   %.1f"),p.strength),FString::Printf(TEXT("Dexterity   %.1f"),p.dexterity),
-            FString::Printf(TEXT("Endurance   %.1f"),p.stamina),FString::Printf(TEXT("Practice   %.1f"),p.skill),
-            FString::Printf(TEXT("Sharing   %.2f"),p.giving),FString::Printf(TEXT("Sociability   %.2f"),p.social),
-            FString::Printf(TEXT("Forgiveness   %.2f"),p.forgive),FString::Printf(TEXT("Colour preference   %+.1f"),p.colour),
-            FString::Printf(TEXT("Roof   %d"),p.styleRoof),FString::Printf(TEXT("Wall   %d"),p.styleWall),
-            FString::Printf(TEXT("Floor   %d"),p.styleFloor),FString::Printf(TEXT("Trim   %d"),p.styleTrim)};
-        for(int k=0;k<15;k++) row(entries[k],k==EditorRow?gold:paper);
-        row(TEXT("F4 toggle paused editor     Locked settlers keep their rolls"),mint);
-        if(Setup){
-            for(int j=0;j<Sim.size();j++){
-                auto& person=Sim.people[j];
-                DrawText(FString::Printf(TEXT("%02d   %s  %s"),j+1,*narrow(person.name),person.locked?TEXT("*"):TEXT("")),
-                    j==Selected?gold:paper,608+144*(j/15),155+23*(j%15),GEngine->GetSmallFont(),1.15);
-            }
-        }
-    } else {
-        if(key(EKeys::F)) Focus=p.pos;
 
-        if(key(EKeys::U)) Message=Sim.interact(Partner,Selected,Gift)?TEXT("Food given"):TEXT("Needs nearby food, space and consent");
-        if(key(EKeys::Y)){
-            bool started=false;
-            for(int k=Rope;k<Footings;k++) if(Sim.beginLesson(Selected,Partner,k)){started=true;break;}
-            Message=started?TEXT("Lesson accepted"):TEXT("Needs an available, willing learner with materials nearby");
-        }
-        if(key(EKeys::J)) Message=Sim.design(Selected,Partner)?TEXT("Joint design started"):TEXT("Needs joiner, mason, stone and proximity");
+    if(!Setup && !(Editing && !Rate)){
+        if(key(EKeys::F)){Focus=p.pos;Following=false;}
         if(key(EKeys::X)) Sim.cancelJob(Selected);
-        if(key(EKeys::A)) Message=Sim.interact(Partner,Selected,Sorry)?TEXT("Apology considered"):TEXT("No nearby unresolved breach");
-        if(key(EKeys::O)) Sim.interact(Partner,Selected,Invite);
-        auto& bond=p.ties[Partner];
-        row(narrow(p.status),gold);
-        row(FString::Printf(TEXT("Shoulder %d    Trips %d    Detours %d    Mood %.0f   %s"),p.injury,p.riverTrips,p.detours,p.mood*100,*narrow(p.goal)));
-        row(FString::Printf(TEXT("Strength %.0f > %.0f   Shoulder -%d   Dexterity %.0f   Endurance %.0f   Skill %.0f"),p.strength,p.effective(),p.injury,p.dexterity,p.stamina,p.skill));
-        row(FString::Printf(TEXT("Thirst %.0f   Hunger %.0f   Fatigue %.0f   Wet %.0f   Cold %.0f    Mood %.0f"),100*p.thirst,100*p.hunger,100*p.tired,100*p.wet,100*p.cold,p.mood*100));
-        row(FString::Printf(TEXT("Hands %d/2    %.1f kg    %.1f/%d L    Solo pole risk %.0f%%    Detours %d"),p.hands(),p.mass(),p.volume(),p.pack?15:4,p.risk(3,0,false)*100,p.detours));
-        row(FString::Printf(TEXT("Sticks %d    Stone %d    Fibre %d   %s   %s   %s"),p.sticks,p.stone,p.fibre,p.pack?TEXT("Pack"):TEXT("Pockets"),p.tool?TEXT("Axe"):TEXT(""),*narrow(Sim.kit[p.house].id)));
-        row(FString::Printf(TEXT("Cover %.2f    Comfort %.2f    Crowding %.2f    Beauty %+.2f"),p.protection,p.comfort,p.crowding,p.joy));
-        row(FString::Printf(TEXT("Tab  /  %02d %s   Trust %+.2f   Thanks %.2f   Anger %.2f"),Partner+1,*narrow(q.name),bond.trust,bond.thanks,bond.anger),mint);
-        if(key(EKeys::G)) Message=Sim.interact(Partner,Selected,Gift)?TEXT("Food shared"):TEXT("Needs nearby food, space and consent");
-        if(key(EKeys::P)) Message=Sim.interact(Partner,Selected,Camp)?TEXT("Proposal recorded"):TEXT("Partner must be nearby");
-        row(TEXT("F focus   Y teach   J design   A sorry   O invite   X interrupt   G give   P camp"));
-        row(FString::Printf(TEXT("F4 paused edit   /   Job %ds    Home %d    Promise %d"),p.job.remaining,p.bed+1,p.obligation),gold);
-        for(int k=0;k<TechniqueCount;k++){
-            if(!p.skills[k] && !p.clues[k]) continue;
-            row(FString::Printf(TEXT("%s   %s    trials %d   failed %d   teacher %d"),p.skills[k]?TEXT("Known"):TEXT("Clue"),
-                p.skills[k]?UTF8_TO_TCHAR(recipes[k].name):UTF8_TO_TCHAR(recipes[k].clue),p.trials[k],p.failures[k],p.trials[k] && p.teacher[k]>=0?p.teacher[k]+1:0));
-        }
-        for(auto it=p.story.rbegin();it!=p.story.rend() && line<height-94;it++) row(narrow(*it),paper);
-        const TCHAR* events[]={TEXT("Help"),TEXT("Breach"),TEXT("Gift"),TEXT("Apology"),TEXT("Invite"),TEXT("Camp"),TEXT("Talk"),TEXT("Haul"),TEXT("Departure"),TEXT("Design"),TEXT("Lesson")};
-        const TCHAR* outcomes[]={TEXT("Broken"),TEXT("Declined"),TEXT("Pending"),TEXT("Kept")};
-        if(!Sim.agreements.empty()){
-            auto& evt=Sim.agreements.back();
-            line=FMath::Min(line,height-78);
-            row(FString::Printf(TEXT("Event %d    %d > %d    %s    %s"),evt.id,evt.from+1,evt.to+1,
-                events[evt.kind],outcomes[evt.outcome+2]),mint);
-        }
-    }
-    if(!Setup && !Editing && height>540){
-        auto narrowName=[&](int id){return narrow(Sim.people[id].name);};
-        float right=width-410;
-        if(right>590){
-            DrawRect(FLinearColor(.025,.055,.06,.92),right,18,392,318);
-            DrawText(TEXT("C A M P    /    RECENT DECISIONS"),mint,right+14,34,GEngine->GetSmallFont(),1.08);
-            int k=0;
-            for(auto it=Sim.agreements.rbegin();it!=Sim.agreements.rend() && k<9;++it){
-                auto& event=*it;
-                const TCHAR* topics[]={TEXT("assisted"),TEXT("broke word"),TEXT("gave food"),TEXT("apologised"),TEXT("invited"),TEXT("proposed"),TEXT("spoke to"),TEXT("asked"),TEXT("left"),TEXT("designed with"),TEXT("taught")};
-                auto decision=event.outcome==1?TEXT("done"):event.outcome==0?TEXT("open"):event.outcome==-1?TEXT("declined"):TEXT("broken");
-                DrawText(FString::Printf(TEXT("%ds   %s %d  %s  %s %d   /   %s"),event.started,*narrowName(event.from),event.from+1,topics[event.kind],
-                    *narrowName(event.to),event.to+1,decision),paper,right+14,65+k++*23,GEngine->GetSmallFont(),1.05);
+        if(Selected!=Partner){
+            if(key(EKeys::G)||key(EKeys::U)) Message=Sim.interact(Partner,Selected,Gift)?TEXT("Food given"):TEXT("Needs nearby food, space and consent");
+            if(key(EKeys::Y)){
+                bool started=false;
+                for(int k=Rope;k<Footings;k++) if(Sim.beginLesson(Selected,Partner,k)){started=true;break;}
+                Message=started?TEXT("Lesson accepted"):TEXT("Needs a willing learner with materials nearby");
             }
-            DrawText(TEXT("P suggest site   G offer food   /   personal facts below"),gold,right+14,284,GEngine->GetSmallFont(),1.08);
-            DrawText(FString::Printf(TEXT("Room time %ds    Last meal %ds   Local rain %s"),p.roomTime,p.mealAt,p.localRain?TEXT("yes"):TEXT("no")),
-                paper,right+14,308,GEngine->GetSmallFont(),1.06);
+            if(key(EKeys::J)) Message=Sim.design(Selected,Partner)?TEXT("Joint design started"):TEXT("Needs joiner, mason, stone and proximity");
+            if(key(EKeys::A)) Message=Sim.interact(Partner,Selected,Sorry)?TEXT("Apology considered"):TEXT("No nearby unresolved breach");
+            if(key(EKeys::O)) Sim.interact(Partner,Selected,Invite);
+            if(key(EKeys::P)) Message=Sim.interact(Partner,Selected,Clearing::Camp)?TEXT("Proposal recorded"):TEXT("Partner must be nearby");
         }
     }
-    if(!Message.IsEmpty()) DrawText(Message,gold,32,height-44,GEngine->GetSmallFont(),1.14);
     if(gate && Sim.time>165 && !GatePicture){
         GatePicture=true;
         FScreenshotRequest::RequestScreenshot(TEXT("VillageCheck.png"),false,false);

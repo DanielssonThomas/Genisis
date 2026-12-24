@@ -3,6 +3,7 @@
 #include "Misc/Compression.h"
 #include "Misc/Paths.h"
 #include "HAL/FileManager.h"
+#include "HAL/PlatformProcess.h"
 #include "Windows/WindowsHWrapper.h"
 
 namespace Clearing {
@@ -23,13 +24,34 @@ int Slots::newest() const {
     }
     return index;
 }
+// A freshly closed file can still have an open handle without delete sharing.
+// Retry only transient Windows move errors. Never remove the previous target.
+static bool publishPath(const FString& source,const FString& target,DWORD flags){
+    for(int attempt=0;;attempt++){
+        if(::MoveFileExW(*source,*target,flags|MOVEFILE_WRITE_THROUGH)){
+            if(attempt) UE_LOG(LogTemp,Display,TEXT("Checkpoint move completed on attempt %d"),attempt+1);
+            return true;
+        }
+        DWORD error=::GetLastError();
+        bool busy=error==ERROR_SHARING_VIOLATION || error==ERROR_ACCESS_DENIED || error==ERROR_LOCK_VIOLATION;
+        if(!busy || attempt==5){
+            UE_LOG(LogTemp,Warning,TEXT("Checkpoint move failed (%u) for %s"),error,*target);
+            return false;
+        }
+        if(!attempt) UE_LOG(LogTemp,Display,TEXT("Retrying checkpoint move (%u) for %s"),error,*target);
+        FPlatformProcess::Sleep(.005f*(1<<attempt));
+    }
+}
+bool Slots::promote(const FString& staging,const FString& directory){
+    return publishPath(FPaths::ConvertRelativePathToFull(staging),FPaths::ConvertRelativePathToFull(directory),0);
+}
 bool Slots::replace(const FString& path,const TArray<uint8>& bytes){
     if(!IFileManager::Get().MakeDirectory(*FPaths::GetPath(path),true)) return false;
     auto absolute=FPaths::ConvertRelativePathToFull(path);
     auto temp=absolute+TEXT(".pending");
     if(!FFileHelper::SaveArrayToFile(bytes,*temp)) return false;
     // Keep the previous generation visible until the complete file is closed.
-    return ::MoveFileExW(*temp,*absolute,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)!=0;
+    return publishPath(temp,absolute,MOVEFILE_REPLACE_EXISTING);
 }
 static constexpr int limit=48*1024*1024;
 static constexpr uint32 magic=0x314E4547;

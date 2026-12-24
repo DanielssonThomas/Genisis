@@ -39,6 +39,8 @@ struct Tree {
 struct Storm : Watershed {
     Kit kit=defaults();
     bool equal=false,legacy=false;
+    // External profile namespace. Excluded from deterministic gameplay and replay.
+    std::string profileId;
     int revision=0,pathRequests=0;
     std::vector<Agreement> agreements;
     std::mt19937 rng;
@@ -184,8 +186,9 @@ struct Storm : Watershed {
         closePromise(i,-2);
         note(i,"promise abandoned");
     }
+    static constexpr double sightRange=26;
     void observe(Person& p){
-        constexpr double sight=26;
+        constexpr double sight=sightRange;
         for(int k=0;k<4;k++) if(p.pos.distance(resources[k])<=sight) p.known.set(k);
         auto first=p.discovered.size();
         p.discoveredMask.resize(trees.size());
@@ -212,6 +215,26 @@ struct Storm : Watershed {
         int roof=place(i);
         return roof>=0 && people[i].pos.distance(people[roof].site)<1;
     }
+    bool canHaul(int i,int j,int id) const {
+        auto& p=people[i];
+        auto& q=people[j];
+        return i!=j && id>=0 && trees[id].stock>=3 && !flooded(trees[id].pos) && !flooded(p.site) &&
+            p.work<180 && p.wood<=3 && p.guest<0 && p.bed<0 && q.bed<0 && q.work<180 &&
+            available(j) && q.task==Think && p.consent && p.pos.distance(q.pos)<=12;
+    }
+    void startHaul(int i,int j,bool firstUse){
+        auto& p=people[i];
+        auto& q=people[j];
+        p.firstUse=firstUse;
+        p.obligation=promise(i,j,Ask);
+        p.guest=j;
+        q.bed=i;
+        p.partner=j;
+        q.partner=i;
+        p.task=q.task=Lift;
+        p.until=time+90;
+        note(j,"accepts bed for help");
+    }
     void plan(int i){
         auto& p=people[i];
         if(p.load){p.task=Deliver;return;}
@@ -235,12 +258,11 @@ struct Storm : Watershed {
             }
             if(p.task!=Gather || id<0) return;
             auto& tree=trees[id];
-            tree.owner=i;
-            p.source=id;
+            if(!reserveWood(i,id)){p.task=Think;return;}
             if(time<p.retry||p.social<.35||tree.stock<3||p.bed>=0||p.wood>3||p.guest>=0) return;
             for(int j=0;j<size();j++){
                 auto& q=people[j];
-                if(i==j||controlled[j]||!available(j)||q.task!=Think||q.bed>=0||q.load||q.work==180||q.pos.distance(p.pos)>12) continue;
+                if(controlled[j] || !canHaul(i,j,id)) continue;
                 note(i,"offers bed for pole haul");
                 double willingness=q.assist(i)-q.pos.distance(tree.pos)*.008;
                 if(!q.consent || willingness<.55){
@@ -250,20 +272,13 @@ struct Storm : Watershed {
                     fact(refusal)->finished=time;
                     continue;
                 }
-                p.firstUse=false;
+                bool first=false;
                 if(willingness<.85){
                     note(j,"asks for first use");
                     if(p.social<.65) continue;
-                    p.firstUse=true;
+                    first=true;
                 }
-                p.obligation=promise(i,j,Ask);
-                p.guest=j;
-                q.bed=i;
-                p.partner=j;
-                q.partner=i;
-                q.task=p.task=Lift;
-                p.until=time+90;
-                note(j,"accepts bed for help");
+                startHaul(i,j,first);
                 break;
             }
         }
@@ -278,48 +293,24 @@ struct Storm : Watershed {
         while(phaseIndex<5) sense();
         phaseIndex=0;
         advanceWeather();
+        for(int i=0;i<size();i++) metabolism(i);
+        // Both partners must clear emergencies before either advances shared work.
+        std::array<bool,30> recovering{};
+        for(int i=0;i<size();i++) recovering[i]=emergency(i);
         for(int i=0;i<size();i++){
             auto& p=people[i];
+            if(recovering[i]) continue;
             bool occupied=live(i);
-            if(time%60==1){
-                logEvent(i,Shelter,covered(i)?"under cover":place(i)>=0?"bed assigned / away":"without bed");
-                if(std::max({p.hunger,p.thirst,p.tired,p.cold})>.72)
-                    logEvent(i,Needs,p.thirst>.72?"thirst":p.hunger>.72?"hunger":p.tired>.72?"fatigue":"cold");
-            }
-            if(occupied) continue;
-            bool dry=covered(i);
             if(!controlled[i] && !legacy && p.work>=180 && p.guest>=0 && time%40==0 &&
                p.pos.distance(people[p.guest].pos)<4 && people[p.guest].ties[i].breach &&
                p.forgive>.5) interact(p.guest,i,Sorry);
-            double exposure=legacy?1.:intensity*(biome==Ridge?1.15:1.);
-            p.wet=std::clamp(p.wet+(rain()&&!dry?.012*exposure:-.004),0.,1.);
-            p.cold=std::clamp(p.cold+(dry?-.012:p.wet*.008-.002),0.,1.);
-            p.tired=std::clamp(p.tired+.0016+p.wet*.002,0.,1.);
-            if(!legacy){
-                p.tired=std::min(1.,p.tired+p.mass()*.000065+(windy()?.001:0));
-                p.thirst+=p.mass()*.00008;
-                p.cold=std::clamp(p.cold+(freeze()?.009:windy()?.004:0)*intensity*(1-p.protection),0.,1.);
-            }
-            p.thirst+=.004;
-            p.hunger+=!legacy && time-p.mealAt<120 && p.mealAt>0?.002:.003;
+            if(occupied) continue;
             if(p.partner>=0 && p.source<0) continue;
-            if(p.partner>=0){
-                auto& q=people[p.partner];
-                if(time>p.until||std::max({p.thirst,q.thirst,p.hunger,q.hunger,p.tired,q.tired})>=.98){
-                    release(i);
-                    continue;
-                }
-            } else if(p.task!=Drink && p.task!=Eat && (p.thirst>=1 || p.hunger>=1)){
-                release(i);
-                p.task=p.thirst>=p.hunger?Drink:Eat;
-                p.reason=p.task==Drink?"Urgent thirst":"Urgent hunger";
-                decision(i,"Emergency",p.reason);
-            }
             if(p.task==Think && controlled[i] && !waiting[i] && !fallback[i] && boundary(i)) continue;
-            if(p.task==Think && (waiting[i] || awaitingAnswer(i)) && std::max({p.hunger,p.thirst,p.tired})<.86) continue;
+            if(p.task==Think && (waiting[i] || awaitingAnswer(i)) && !urgent(p)) continue;
             if(p.task==Think){
-                if(controlled[i] && std::max({p.hunger,p.thirst,p.tired})>=.86){
-                    p.task=p.thirst>=.86 && p.thirst>=p.hunger?Drink:p.hunger>=.86?Eat:Rest;
+                if(controlled[i] && urgent(p)){
+                    p.task=p.thirst>=.96 && p.thirst>=p.hunger?Drink:p.hunger>=.96?Eat:Rest;
                 } else plan(i);
                 if(p.job.type<0) switch(p.task){
                     case Drink: p.reason="Thirst / nearest spring"; break;

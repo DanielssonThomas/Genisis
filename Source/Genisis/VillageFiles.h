@@ -10,6 +10,9 @@
 namespace Clearing {
 class VillageFiles {
     static FString root(){
+        int delay=0;
+        if(FParse::Param(FCommandLine::Get(),TEXT("TickCheck")) && FParse::Value(FCommandLine::Get(),TEXT("CheckpointDelay="),delay) && delay>0)
+            return FPaths::ProjectSavedDir()/TEXT("Worlds")/TEXT("OverlapTest");
         int RouteValue=0;
         return FPaths::Combine(FPaths::ProjectSavedDir(),TEXT("Worlds"),
             FParse::Param(FCommandLine::Get(),TEXT("StorageCheck"))?TEXT("StorageTest"):
@@ -28,7 +31,10 @@ class VillageFiles {
         return TCHAR_TO_UTF8(*result);
     }
     static FString folder(const Storm& s,const Person& p){
-        return root()/FString::Printf(TEXT("Seed-%u/Settler-%03d"),s.seed,p.id);
+        // Old checkpoints use a seed folder until a validated import forks them.
+        auto world=s.profileId.empty()?FString::Printf(TEXT("Seed-%u"),s.seed):
+            FString(TEXT("World-"))+UTF8_TO_TCHAR(s.profileId.c_str());
+        return root()/world/FString::Printf(TEXT("Settler-%03d"),p.id);
     }
     static std::string soul(const Person& p){
         std::ostringstream out;
@@ -63,7 +69,74 @@ class VillageFiles {
         p.giving=values[0];p.forgive=values[1];p.colour=values[2];p.social=values[3];p.consent=values[4]!=0;
         return {};
     }
+    static void traits(Record& r,Person& p){
+        r(p.giving,p.forgive,p.colour,p.social,p.consent);
+    }
+    // A legacy SOUL can contain prose outside the prompt excerpt and numeric
+    // section. Fork the entire UTF-8 file once, preserving its original copy.
+    static bool migrateProfiles(Storm& candidate){
+        if(!candidate.profileId.empty()) return true;
+        std::vector<std::string> originals;
+        for(auto& actor:candidate.people)
+            originals.push_back(read(folder(candidate,actor)/TEXT("SOUL.md")));
+        identify(candidate);
+        for(auto& actor:candidate.people){
+            auto& profile=originals[actor.id-1];
+            if(!profile.empty() && !write(folder(candidate,actor)/TEXT("SOUL.md"),profile)) return false;
+        }
+        return true;
+    }
+    static bool unpackCamp(Storm& s,const std::string& raw,std::vector<Person>& baseline){
+        if(!raw.starts_with("CampFiles ")) return s.restore(raw);
+        Record input(raw);
+        std::string title,id;
+        int version=0,count=0;
+        input(title,version,id,count);
+        if(!input.data || version!=1 || count<1 || count>30 || id.size()!=32 ||
+           id.find_first_not_of("0123456789ABCDEFabcdef")!=std::string::npos) return false;
+        baseline.resize(count);
+        for(auto& p:baseline) traits(input,p);
+        input.data>>std::ws;
+        if(!input.data || !s.restore(raw.substr(size_t(input.data.tellg()))) || s.size()!=count) return false;
+        s.profileId=id;
+        return true;
+    }
+    static FString exports(const Slots& slots,int index,const std::string& raw){
+        return slots.path(index)/FString::Printf(TEXT("Exports-%08X-%d"),FCrc::MemCrc32(raw.data(),int(raw.size())),int(raw.size()));
+    }
+    static bool journal(Storm& s,const FString& directory){
+        std::ostringstream roster;
+        roster<<"Camp exports 1 / time "<<s.time<<" / residents "<<s.size()<<"\n";
+        for(auto& p:s.people){
+            auto resident=FString::Printf(TEXT("Settler-%03d"),p.id);
+            auto path=directory/resident;
+            roster<<TCHAR_TO_UTF8(*resident)<<" "<<p.name<<"\n";
+            Record state,skills,links,memory;
+            state.data<<"identity 1 ";
+            Storm::individual(state,p);
+            skills.data<<"techniques 1 ";
+            skills(p.skills,p.clues,p.trials,p.failures,p.teacher);
+            links.data<<"ties 1 ";
+            for(int j=0;j<s.size();j++){
+                auto& b=p.ties[j];
+                links(s.people[j].id,b.trust,b.thanks,b.anger,b.evidence);
+            }
+            memory.data<<"recent 1 ";
+            memory(p.status,p.goal,p.story,p.obligation);
+            if(!write(path/TEXT("state.txt"),state.data.str()) ||
+               !write(path/TEXT("knowledge.txt"),skills.data.str()) ||
+               !write(path/TEXT("relationships.txt"),links.data.str()) ||
+               !write(path/TEXT("memory.txt"),memory.data.str())) return false;
+        }
+        return write(directory/TEXT("roster.txt"),roster.str());
+    }
 public:
+    static void identify(Storm& s){
+        if(s.profileId.empty()){
+            auto id=FGuid::NewGuid().ToString(EGuidFormats::Digits);
+            s.profileId=TCHAR_TO_UTF8(*id);
+        }
+    }
     // The test slot never shares a directory with the player's camp.
     static bool exercise(){
         if(!FParse::Param(FCommandLine::Get(),TEXT("VillageCheck"))) return false;
@@ -98,37 +171,62 @@ public:
     static FString save(Storm& s,bool automatic=false){
         Slots slots{root(),automatic};
         int index=slots.next();
-        auto raw=s.snapshot();
-        int last=slots.newest();
-        std::string prior;
-        if(last>=0 && slots.unpack(last,prior) && prior==raw) return TEXT("Camp saved");
+        identify(s);
+        // Bind SOUL baselines to the packed generation. File edits made after
+        // this boundary override only the changed fields on the next restore.
+        Record envelope;
+        envelope.data<<"CampFiles 1 ";
+        int count=s.size();
+        envelope(s.profileId,count);
         for(auto& p:s.people){
             auto profile=folder(s,p)/TEXT("SOUL.md");
             if(!IFileManager::Get().FileExists(*profile) && !write(profile,soul(p))) return TEXT("Cannot create SOUL");
-            if(automatic) continue;
-            auto path=slots.path(index)/FString::Printf(TEXT("Settler-%03d"),p.id);
-            Record state,skills,links,memory;
-            state.data<<"identity 1 ";
-            Storm::individual(state,p);
-            skills.data<<"techniques 1 ";
-            skills(p.skills,p.clues,p.trials,p.failures,p.teacher);
-            links.data<<"ties 1 ";
-            for(int j=0;j<s.size();j++){
-                auto& b=p.ties[j];
-                links(s.people[j].id,b.trust,b.thanks,b.anger,b.evidence);
+            Person baseline=p;
+            auto error=applySoul(baseline,read(profile));
+            if(!error.IsEmpty()) return FString::Printf(TEXT("Settler %d / invalid %s"),p.id,*error);
+            traits(envelope,baseline);
+        }
+        auto raw=envelope.data.str()+s.snapshot();
+        int last=slots.newest();
+        std::string prior;
+        if(last>=0 && slots.unpack(last,prior) && prior==raw) return TEXT("Camp saved");
+        if(!automatic){
+            // Write the complete roster in a fresh directory first. Readers resolve
+            // the export key from the packed world selected by the current pointer.
+            auto& fs=IFileManager::Get();
+            auto directory=exports(slots,index,raw);
+            auto staging=directory+TEXT(".pending-")+FGuid::NewGuid().ToString();
+            if(!journal(s,staging)){
+                fs.DeleteDirectory(*staging,false,true);
+                return TEXT("Journal failed / previous camp retained");
             }
-            memory.data<<"recent 1 ";
-            memory(p.status,p.goal,p.story,p.obligation);
-            if(!write(path/TEXT("state.txt"),state.data.str()) ||
-               !write(path/TEXT("knowledge.txt"),skills.data.str()) ||
-               !write(path/TEXT("relationships.txt"),links.data.str()) ||
-               !write(path/TEXT("memory.txt"),memory.data.str())) return TEXT("Failed to write settler journal");
+            std::string replaced;
+            bool hadGeneration=slots.unpack(index,replaced);
+            auto old=hadGeneration?exports(slots,index,replaced):FString();
+            if(fs.DirectoryExists(*directory)){
+                if(old!=directory || replaced!=raw){
+                    fs.DeleteDirectory(*staging,false,true);
+                    return TEXT("Export conflict / files retained");
+                }
+                fs.DeleteDirectory(*staging,false,true);
+            } else if(!Slots::promote(staging,directory)){
+                fs.DeleteDirectory(*staging,false,true);
+                return TEXT("Cannot publish journal");
+            }
+            if(!slots.publish(index,raw)){
+                std::string actual;
+                if(!slots.unpack(index,actual) || actual!=raw) fs.DeleteDirectory(*directory,false,true);
+                return TEXT("Checkpoint failed / previous camp retained");
+            }
+            if(!old.IsEmpty() && old!=directory) fs.DeleteDirectory(*old,false,true);
+            return TEXT("Camp saved");
         }
         return slots.publish(index,raw)?TEXT("Camp saved"):TEXT("Checkpoint failed");
     }
     static FString load(Storm& s,bool automatic=false){
         Slots slots{root(),automatic};
         Storm candidate;
+        std::vector<Person> baseline;
         int last=slots.newest();
         if(last<0){
             if(automatic || !candidate.restore(read(root()/TEXT("world.txt")))) return TEXT("Missing, incompatible or invalid save");
@@ -137,7 +235,7 @@ public:
             for(int offset=0;offset<slots.count();offset++){
                 std::string raw;
                 if(!slots.unpack((last+slots.count()-offset)%slots.count(),raw)) continue;
-                if(!candidate.restore(raw)) return TEXT("Unsupported or invalid world / check version and memory settings");
+                if(!unpackCamp(candidate,raw,baseline)) return TEXT("Unsupported or invalid world / check version and memory settings");
                 if(offset) UE_LOG(LogTemp,Warning,TEXT("Recovered earlier checkpoint after damaged generation"));
                 loaded=true;
                 break;
@@ -148,15 +246,32 @@ public:
             auto path=folder(candidate,p)/TEXT("SOUL.md");
             if(!IFileManager::Get().FileExists(*path)) continue;
             auto raw=read(path);
-            auto error=applySoul(p,raw);
+            auto edited=p;
+            auto error=applySoul(edited,raw);
+            if(baseline.empty()) p=std::move(edited);
+            else {
+                auto& saved=baseline[p.id-1];
+                if(saved.giving!=edited.giving) p.giving=edited.giving;
+                if(saved.forgive!=edited.forgive) p.forgive=edited.forgive;
+                if(saved.colour!=edited.colour) p.colour=edited.colour;
+                if(saved.social!=edited.social) p.social=edited.social;
+                if(saved.consent!=edited.consent) p.consent=edited.consent;
+            }
             candidate.personalProfile[p.id-1]=raw.substr(0,std::min<size_t>(240,raw.find("[offline]")));
             if(!error.IsEmpty()) return FString::Printf(TEXT("Settler %d / invalid %s"),p.id,*error);
         }
+        if(!migrateProfiles(candidate)) return TEXT("Cannot migrate profiles / previous camp retained");
         s=std::move(candidate);
         return TEXT("Camp restored");
     }
     static bool storageCheck(){
         if(!FParse::Param(FCommandLine::Get(),TEXT("StorageCheck"))) return false;
+        auto checkpoint=[](Storm& world,bool automatic=false){
+            auto result=save(world,automatic);
+            if(result==TEXT("Camp saved")) return true;
+            UE_LOG(LogTemp,Error,TEXT("Checkpoint for %d settlers at %ds failed: %s"),world.size(),world.time,*result);
+            return false;
+        };
         Slots slots{root(),true};
         Storm s(731,false,30);
         auto before=s.snapshot();
@@ -164,7 +279,7 @@ public:
         for(int tick=1;tick<=7200;tick++){
             s.step();
             if(tick%720) continue;
-            if(save(s,true)!=TEXT("Camp saved")) return false;
+            if(!checkpoint(s,true)) return false;
             Storm check;
             auto result=load(check,true);
             if(result!=TEXT("Camp restored") || check.snapshot()!=s.snapshot()){
@@ -174,12 +289,12 @@ public:
             rawSize=int(check.snapshot().size());
             if(tick==6480) before=s.snapshot();
         }
-        if(save(s)!=TEXT("Camp saved")) return false;
+        if(!checkpoint(s)) return false;
         int newest=slots.newest();
         auto file=slots.path(newest)/TEXT("world.camp");
         auto& fs=IFileManager::Get();
         auto stamp=fs.GetTimeStamp(*file);
-        if(save(s,true)!=TEXT("Camp saved") || fs.GetTimeStamp(*file)!=stamp) return false;
+        if(!checkpoint(s,true) || fs.GetTimeStamp(*file)!=stamp) return false;
         UE_LOG(LogTemp,Display,TEXT("Ten days raw=%d packed=%lld events=%d facts=%d"),rawSize,fs.FileSize(*file),
             int(s.events.size()),int(s.agreements.size()));
         // Inject an interrupted write and then a truncated committed checkpoint in the test slot only.
@@ -187,20 +302,73 @@ public:
         if(!Slots::replace(file+TEXT(".pending"),invalid) || !Slots::replace(file,invalid)) return false;
         Storm older;
         if(load(older,true)!=TEXT("Camp restored") || older.snapshot()!=before) return false;
-        if(!slots.publish(newest,s.snapshot())) return false;
-        return load(older)!=TEXT("Camp restored")?false:older.snapshot()==s.snapshot();
+        if(!checkpoint(s,true)) return false;
+        if(load(older)!=TEXT("Camp restored") || older.snapshot()!=s.snapshot()) return false;
+        // Legacy imports preserve complete prose, including text after the numeric block.
+        Storm legacyCamp(8017,false,1);
+        auto& resident=legacyCamp.people[0];
+        auto legacyFile=folder(legacyCamp,resident)/TEXT("SOUL.md");
+        auto prose=std::string(320,'X')+"\n"+soul(resident)+"\nCustom notes.\n";
+        if(!write(legacyFile,prose) || !migrateProfiles(legacyCamp) ||
+           read(folder(legacyCamp,resident)/TEXT("SOUL.md"))!=prose || read(legacyFile)!=prose){
+            UE_LOG(LogTemp,Error,TEXT("Storage profile migration lost custom prose"));
+            return false;
+        }
+        // Reuse a manual slot with fewer people, including another camp at the same seed.
+        Slots manual{root(),false};
+        Storm small(731,false,8),single(731,false,1);
+        small.weather=Gale;
+        small.intensity=.35;
+        if(!preset(small,true) || !preset(older,false) || older.weather!=Gale || older.intensity!=.35) return false;
+        if(!checkpoint(small)) return false;
+        if(small.profileId==s.profileId) return false;
+        auto& actor=single.people[0];
+        if(!checkpoint(single)) return false;
+        auto profile=folder(single,actor)/TEXT("SOUL.md");
+        actor.giving=.25;
+        if(!checkpoint(single) || load(older)!=TEXT("Camp restored") || older.people[0].giving!=.25) return false;
+        // Same seed and ID can yield identical defaults in both rosters.
+        // Change an actual numeric field in the external file.
+        auto edited=actor;
+        edited.giving=small.people[0].giving<.5?.875:.125;
+        if(!write(profile,soul(edited)) || load(older)!=TEXT("Camp restored") ||
+           older.people[0].giving!=edited.giving){
+            UE_LOG(LogTemp,Error,TEXT("Storage profile gate: expected %.3f, got %.3f"),edited.giving,older.people[0].giving);
+            return false;
+        }
+        std::string packed;
+        auto selected=manual.newest();
+        if(!manual.unpack(selected,packed)) return false;
+        auto directory=exports(manual,selected,packed);
+        if(read(directory/TEXT("roster.txt")).find("residents 1")==std::string::npos ||
+           fs.DirectoryExists(*(directory/TEXT("Settler-002")))){
+            UE_LOG(LogTemp,Error,TEXT("Storage roster failed: %s"),*directory);
+            return false;
+        }
+        // A blocked write after a complete export must leave the visible manifest intact.
+        auto blocked=manual.path(manual.next())/TEXT("world.camp.pending");
+        if(!fs.MakeDirectory(*blocked,true)){UE_LOG(LogTemp,Error,TEXT("Cannot install write interruption at %s"),*blocked);return false;}
+        small.step();
+        auto blockedResult=save(small);
+        fs.DeleteDirectory(*blocked,false,false);
+        auto restoredResult=load(older);
+        UE_LOG(LogTemp,Display,TEXT("Storage fault result=%s selected=%d after=%d restore=%s roster=%d"),
+            *blockedResult,selected,manual.newest(),*restoredResult,older.size());
+        return blockedResult!=TEXT("Camp saved") && manual.newest()==selected &&
+            restoredResult==TEXT("Camp restored") && older.size()==1 && older.profileId==single.profileId;
+
     }
-    static void preset(Storm& s,bool savePreset){
+    static bool preset(Storm& s,bool savePreset){
         if(savePreset){
             Record out;
-            out.data<<"Roster 1 0 0 ";
+            out.data<<"Roster 2 0 0 ";
             int count=s.size();
-            out(s.seed,s.biome,s.equal,count,s.intensity);
+            out(s.seed,s.biome,s.equal,count,s.intensity,s.weather,s.start,s.end);
             for(auto& p:s.people){
                 Storm::profile(out,p);
                 out(p.social,p.styleRoof,p.styleWall,p.styleTrim,p.styleFloor);
             }
-            write(root()/TEXT("preset.txt"),out.data.str());
+            return write(root()/TEXT("preset.txt"),out.data.str());
         } else {
             Record in(read(root()/TEXT("preset.txt")));
             int schema=0,compact=0,graph=0,count=0;
@@ -210,16 +378,21 @@ public:
             bool same=false;
             double power=1;
             in(title,schema,compact,graph,seed,region,same,count,power);
-            if(!in.data||title!="Roster"||schema!=1||compact||graph||count<1||count>30||region>Marsh) return;
+            if(!in.data||title!="Roster"||(schema<1||schema>2)||compact||graph||count<1||count>30||region<Forest||region>Marsh||power<0||power>1||!std::isfinite(power)) return false;
             Storm draft(seed,false,count,region,same);
             draft.intensity=power;
+            if(schema>=2){
+                in(draft.weather,draft.start,draft.end);
+                if(!in.data || draft.weather<Fair || draft.weather>Frost || draft.start<0 || draft.end<draft.start) return false;
+            }
             for(int i=0;i<count;i++){
                 auto& p=draft.people[i];
                 Storm::profile(in,p);
                 in(p.social,p.styleRoof,p.styleWall,p.styleTrim,p.styleFloor);
-                if(!in.data||p.id!=i+1||p.style<0||p.style>=8) return;
+                if(!in.data||p.id!=i+1||p.style<0||p.style>=8) return false;
             }
             s=std::move(draft);
+            return true;
         }
     }
     static FString definitions(Storm& s){

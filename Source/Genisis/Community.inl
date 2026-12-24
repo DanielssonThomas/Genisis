@@ -13,7 +13,7 @@ void closePromise(int i,int result){
     auto& a=*fact(p.obligation);
     a.finished=time;
     a.outcome=result;
-    logEvent(i,result==1?Cooperation:Refused,(result==1?"fulfilled #":"broken #")+std::to_string(a.id),a.to);
+    logEvent(i,result==1?Cooperation:Refused,(result==1?"fulfilled #":result==-1?"failed #":"broken #")+std::to_string(a.id),a.to);
     p.obligation=0;
 }
 bool interact(int i,int j,int kind){
@@ -88,11 +88,17 @@ bool available(int i) const {
     auto& p=people[i];
     return p.job.type<0 && p.partner<0 && p.source<0 && !p.load && !p.collapse;
 }
-bool collaborate(int i,int j,int kind,int k,int duration){
+bool canWorkTogether(int i,int j) const {
     auto& a=people[i];
     auto& b=people[j];
-    if(i==j||!available(i)||!available(j)||a.pos.distance(b.pos)>3||
-       !a.consent||!b.consent||b.assist(i)<.45) return false;
+    return !(i==j||!available(i)||!available(j)||a.pos.distance(b.pos)>3||
+       !a.consent||!b.consent||b.assist(i)<.45);
+
+}
+bool collaborate(int i,int j,int kind,int k,int duration){
+    if(!canWorkTogether(i,j)) return false;
+    auto& a=people[i];
+    auto& b=people[j];
     a.job={kind,j,k,duration}; b.job={kind,i,k,duration};
     a.obligation=b.obligation=promise(i,j,kind);
     a.reason=kind==Lesson?"Demonstrate technique":"Plan stone supports";
@@ -100,18 +106,28 @@ bool collaborate(int i,int j,int kind,int k,int duration){
     note(i,a.reason);note(j,b.reason);
     return true;
 }
-bool beginLesson(int i,int j,int k){
+bool canTeach(int i,int j,int k) const {
     auto& learner=people[j];
     if(k<=Branches||k>=Footings||!people[i].skills[k]||learner.skills[k]||!learner.ready(k)) return false;
+    return true;
+}
+bool beginLesson(int i,int j,int k){
+    if(!canTeach(i,j,k)) return false;
+    auto& learner=people[j];
     if(!collaborate(i,j,Lesson,k,recipes[k].seconds+12)) return false;
     learner.consume(k);
     learner.clues.set(k);
     return true;
 }
-bool design(int i,int j){
+bool canDesign(int i,int j) const {
     auto& a=people[i];auto& b=people[j];
     if(!a.skills[Timber] || !b.skills[Masonry] || a.stone<1 || b.stone<1 ||
         (a.skills[Footings]&&b.skills[Footings])) return false;
+    return true;
+}
+bool design(int i,int j){
+    if(!canDesign(i,j)) return false;
+    auto& a=people[i];auto& b=people[j];
     if(!collaborate(i,j,Design,Footings,40)) return false;
     --a.stone; --b.stone;
     return true;
@@ -247,8 +263,7 @@ bool advanceJob(int i){
     p.task=Think;
     if(job.other>=0){
         auto& q=people[job.other];
-        int event=p.obligation;
-        closePromise(i,1);
+
         q.obligation=0;
         q.job={};
         q.task=Think;
@@ -262,13 +277,14 @@ bool advanceJob(int i){
             double odds=std::clamp(.26+.004*q.dexterity+.004*p.skill+.002*p.dexterity,.3,.98);
             if(q.trials[k]==1 && int(trialsRng()%1000)>=int(odds*1000)){
                 ++q.failures[k];
-                fact(event)->outcome=-1;
+                closePromise(i,-1);
                 note(job.other,"supervised trial failed / retained clue");
                 return true;
             }
             q.discover(k,i);
             note(job.other,"supervised success");
         }
+        closePromise(i,1);
         interact(job.other,i,Kept);
     } else if(job.type>=100){
         int item=job.type-100;
@@ -292,6 +308,36 @@ bool advanceJob(int i){
     }
     return true;
 }
+bool mayStudy(const Person& p,int resource) const {
+    if(resource==4) return p.spaceLeft()+.00001>=.9;
+    return (resource==2 || resource==3) && p.known[resource] && p.spaceLeft()+.00001>=.6 &&
+        reachable(resources[resource]) && !flooded(resources[resource]);
+}
+bool study(int i,int resource,int source){
+    auto& p=people[i];
+    if(!mayStudy(p,resource)) return false;
+    if(resource==4){
+        if(!reserveWood(i,source)) return false;
+    }
+    p.trip=resource;
+    p.task=Study;
+    return true;
+}
+bool canCook(const Person& p) const {
+    return p.work==180 && p.skills[Meal] && p.furniture[Hearth] && p.sticks>0 && p.provisions>0;
+}
+void startMeal(Person& p){
+    --p.provisions;
+    --p.sticks;
+    p.job={80,-1,Meal,9};
+}
+void startTrial(Person& p,int k){
+    p.consume(k);
+    p.job={77,-1,k,recipes[k].seconds};
+}
+bool canTry(const Person& p,int k) const {
+    return !p.skills[k] && p.clues[k] && p.ready(k);
+}
 bool pursue(int i){
     auto& p=people[i];
     if(p.work<180 && !(p.wood>=2 && !p.clues[Rope] && p.wood<6)) return false;
@@ -310,10 +356,8 @@ bool pursue(int i){
         }
     }
     if(p.work==180){
-        if(p.skills[Meal] && p.hunger>.32 && (p.mealAt==0||time-p.mealAt>380) && p.furniture[Hearth] && p.sticks && p.provisions){
-            --p.provisions;
-            --p.sticks;
-            p.job={80,-1,Meal,9};
+        if(canCook(p) && p.hunger>.32 && (p.mealAt==0||time-p.mealAt>380)){
+            startMeal(p);
             p.reason="Cook gathered roots";
             return true;
         }
@@ -330,9 +374,8 @@ bool pursue(int i){
         }
     }
     for(int k:{Rope,Masonry,Timber,Pack,Fire,Meal}){
-        if(!p.skills[k] && p.clues[k] && p.ready(k)){
-            p.consume(k);
-            p.job={77,-1,k,recipes[k].seconds};
+        if(canTry(p,k)){
+            startTrial(p,k);
             p.reason=recipes[k].clue;
             note(i,"trying a technique");
             return true;
@@ -356,30 +399,77 @@ bool pursue(int i){
             resource=p.fibre<def.fibre?3:p.stone<def.stone?2:4;
         }
     }
-    if(resource<4 && !p.known[resource]) return false;
-    if(p.spaceLeft()+.00001<(resource==4?.9:.6)) return false;
-    if(resource==4){
-        int best=-1;
-        double distance=1e6;
-        for(int k:p.discovered){
-            auto& tree=trees[k];
-            if(tree.owner<0 && tree.stock && tree.pos.distance(p.pos)<distance){
-                distance=tree.pos.distance(p.pos);
-                best=k;
-            }
-        }
-        if(best<0) return false;
-        p.source=best;
-        trees[best].owner=i;
-    }
-    p.trip=resource;
-    p.task=Study;
+    if(!study(i,resource,resource==4?nearestWood(i):-1)) return false;
     p.reason=resource==3?"Test reeds":resource==2?"Examine stone":"Gather trial wood";
     return true;
 }
-bool live(int i){
+void metabolism(int i){
     auto& p=people[i];
     p.localRain=rain();
+    bool dry=covered(i);
+    if(dry) scoreRoom(i,place(i));
+    else p.protection=p.comfort=p.joy=p.crowding=0;
+    double exposure=legacy?1.:intensity*(biome==Ridge?1.15:1.);
+    p.wet=std::clamp(p.wet+(rain()&&!dry?.012*exposure:-.004),0.,1.);
+    p.cold=std::clamp(p.cold+(dry?-.012:p.wet*.008-.002),0.,1.);
+    p.tired=std::clamp(p.tired+.0016+p.wet*.002,0.,1.);
+    if(!legacy){
+        p.tired=std::min(1.,p.tired+p.mass()*.000065+(windy()?.001:0));
+        p.thirst+=p.mass()*.00008;
+        p.cold=std::clamp(p.cold+(freeze()?.009:windy()?.004:0)*intensity*(1-p.protection),0.,1.);
+    }
+    p.thirst+=.004;
+    p.hunger+=!legacy && time-p.mealAt<120 && p.mealAt>0?.002:.003;
+    if(!dry){
+        p.mood=std::clamp(.48-p.wet*.2-p.cold*.25-p.tired*.2,0.,1.);
+    }
+    p.symptom=p.cold>.7?"Shivering":p.tired>.8?"Heavy limbs":p.thirst>.72?"Dry mouth":p.hunger>.7?"Empty stomach":p.injury?"Sore shoulder":"Steady";
+    p.status=p.symptom+" / "+p.reason;
+    p.goal=p.work==180?"Make home comfortable":"Get dry before night";
+    if(time%60==1){
+        logEvent(i,Shelter,dry?"under cover":place(i)>=0?"bed assigned / away":"without bed");
+        if(std::max({p.hunger,p.thirst,p.tired,p.cold})>.72)
+            logEvent(i,Needs,p.thirst>.72?"thirst":p.hunger>.72?"hunger":p.tired>.72?"fatigue":"cold");
+    }
+}
+bool emergency(int i){
+    auto& p=people[i];
+    const bool collapseRisk=!legacy || p.job.type>=0 || p.task==Study;
+    if(p.collapse>0){
+        --p.collapse;
+        p.tired=std::max(0.,p.tired-.025);
+        if(p.collapse==0){p.task=Think;p.injury=0;}
+        return true;
+    }
+    if(collapseRisk && (p.tired>=1 || p.hunger>1.18 || p.thirst>1.18)){
+        cancelJob(i);
+        release(p.partner>=0 && p.source<0?p.partner:i);
+        p.collapse=18;
+        p.task=Rest;
+        p.hunger=std::min(.88,p.hunger);
+        p.thirst=std::min(.9,p.thirst);
+        note(i,"collapsed / recovering");
+        return true;
+    }
+    if(p.job.type>=0 && std::max(p.thirst,p.hunger)>=.96) cancelJob(i);
+    if(p.partner>=0){
+        auto& q=people[p.partner];
+        int lead=p.source>=0?i:p.partner;
+        if(time>people[lead].until || std::max({p.thirst,q.thirst,p.hunger,q.hunger,p.tired,q.tired})>=.98){
+            release(lead);
+            return true;
+        }
+    }
+    if(p.task!=Drink && p.task!=Eat && (p.thirst>=1 || p.hunger>=1)){
+        release(i);
+        p.task=p.thirst>=p.hunger?Drink:Eat;
+        p.reason=p.task==Drink?"Urgent thirst":"Urgent hunger";
+        decision(i,"Emergency",p.reason);
+    }
+    return false;
+}
+bool live(int i){
+    auto& p=people[i];
     if(!controlled[i] && !legacy && p.work==0 && p.wood==0 && p.proposal<0 && p.source<0 &&
        time>=p.nextTalk && p.social>.5 && available(i)){
         p.nextTalk=time+80;
@@ -390,36 +480,11 @@ bool live(int i){
             interact(j,i,Camp);
         }
     }
-    if(legacy && p.job.type<0) return false;
-    if(covered(i)) scoreRoom(i,place(i));
-    else {
-        p.protection=p.comfort=p.joy=p.crowding=0;
-        p.mood=std::clamp(.48-p.wet*.2-p.cold*.25-p.tired*.2,0.,1.);
-    }
-    p.symptom=p.cold>.7?"Shivering":p.tired>.8?"Heavy limbs":p.thirst>.72?"Dry mouth":p.hunger>.7?"Empty stomach":p.injury?"Sore shoulder":"Steady";
-    p.status=p.symptom+" / "+p.reason;
-    p.goal=p.work==180?"Make home comfortable":"Get dry before night";
-    if(p.collapse>0){
-        --p.collapse;
-        p.tired=std::max(0.,p.tired-.025);
-        if(p.collapse==0){p.task=Think;p.injury=0;}
-        return true;
-    }
-    if(p.tired>=1 || p.hunger>1.18 || p.thirst>1.18){
-        cancelJob(i);
-        release(p.partner>=0 && p.source<0?p.partner:i);
-        p.collapse=18;
-        p.task=Rest;
-        p.hunger=std::min(.88,p.hunger);
-        p.thirst=std::min(.9,p.thirst);
-        note(i,"collapsed / recovering");
-        return true;
-    }
     if((p.retry==time || p.retry==time+1) && p.task==Think) return true;
     if(p.job.type>=0){
-        if(std::max(p.thirst,p.hunger)>=.96){cancelJob(i);return false;}
         return advanceJob(i);
     }
+    if(legacy && p.task!=Study) return false;
     if(p.task==Sleep && covered(i) && p.mood<.35 && p.roomTime>120 && p.bed>=0){
         auto& owner=people[p.bed];
         owner.guest=-1;

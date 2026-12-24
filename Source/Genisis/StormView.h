@@ -6,6 +6,36 @@
 #include "StormView.generated.h"
 
 UCLASS()
+class AStormMode : public AGameModeBase
+{
+    GENERATED_BODY()
+public:
+    AStormMode();
+    virtual void BeginPlay() override;
+    virtual void Tick(float DeltaSeconds) override;
+    float PreviousLimit=-1;
+    void ShareGpu(bool Active);
+    TFuture<FString> Saving;
+    void SaveCamp(bool Automatic);
+    void FinishSave();
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+    Storm Sim;
+    Clearing::Council Minds;
+    double Achieved=0,Elapsed=0;
+    int Progress=0;
+    FString Message;
+    double Seconds=0,SimMs=0;
+    int Rate=1,Restores=0;
+    bool Setup=true,Finished=false;
+    int LoadRequest=-1,TickFrame=0,StorageFrames=0;
+    bool TickPassed=true;
+    TOptional<Storm> QueuedSave;
+    void LoadCamp(bool Automatic);
+    void PollStorage();
+    void Write(Storm Copy,bool Automatic);
+};
+
+UCLASS()
 class AStormView : public AHUD
 {
     GENERATED_BODY()
@@ -15,48 +45,47 @@ class AStormView : public AHUD
     };
     TArray<Sample> Samples;
     FString SamplePath;
-    double RouteStart=0,LastFrame=0,NextMemory=0,SimMs=0;
+    double RouteStart=0,LastFrame=0,NextMemory=0;
     int RouteRate=0,Resident=0;
     bool Quick=false,StormLeg=false,Finished=false;
     void StartRoute();
     void Route();
-    float PreviousLimit=-1;
-    void ShareGpu(bool Active);
-    TFuture<FString> Saving;
+    AStormMode& Camp() const;
     void SaveCamp(bool Automatic);
-    void FinishSave();
-    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
-    Storm Sim;
-    Clearing::Council Minds;
+    void LoadCamp(bool Automatic);
+    int SeenRestore=0,LastCapture=-1;
     bool Following=false,Chronicle=false,SettingsPage=false;
     int Page=0,Filter=-1,Offset=0,DayOffset=0;
-    double Achieved=0,Elapsed=0;
-    int Progress=0;
     void Experiment(float W,float H);
     void Timeline(float W,float H);
     void Details(float W,float H);
-    FString Message;
     int Partner=1,EditorRow=0;
-    bool Setup=true,Panel=false,Editing=false,EqualRoster=false,GatePicture=false;
+    bool Panel=false,Editing=false,EqualRoster=false,GatePicture=false;
     int Count=30,Region=0,PreviousRegion=-1;
     unsigned WorldSeed=731;
     void Recreate();
     void Observer(float Width,float Height,bool Test);
-    double Seconds=0,Zoom=14,Desired=14,Angle=0,Tilt=55;
+    double Zoom=14,Desired=14,Angle=0,Tilt=55;
     bool Debug=false,HiddenUI=false,Inspect=false;
+    int VillageTab=0,DecisionTab=0,DetailOffset=0,LastPage=-1,LastPerson=-1;
+    bool HelpOpen=false,Previewing=false;
+    float InspectorSlide=0,LogSlide=0,SpeedSlot=-1,BodySlide=0,MenuSlide=0;
+    int LastMenu=-1;
+    float VillageCursor=-1,DecisionCursor=-1;
+    double UIStamp=0;
+    float UIDelta=0;
+    FString LastMessage;
+    double NoticeUntil=0;
+    void Preview();
+    void NewCamp();
+    void WeatherInput(FKey Key);
+    void Interface(int Hover);
+    void InterfaceCheck();
     UPROPERTY() TObjectPtr<class AGrove> Grove;
     UPROPERTY() TObjectPtr<class ACameraActor> Eye;
     virtual void BeginPlay() override;
     Clearing::Point Focus;
-    int Rate=1,Selected=0;
+    int Selected=0;
     int CheckFrame=0,Helper=-1;
     virtual void DrawHUD() override;
-};
-
-UCLASS()
-class AStormMode : public AGameModeBase
-{
-    GENERATED_BODY()
-public:
-    AStormMode();
 };

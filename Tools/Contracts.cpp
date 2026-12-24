@@ -140,6 +140,118 @@ static Totals matrix(){
     return {skipped,conflicts};
 }
 
+static bool bothPartners(){
+    for(int teacher:{0,1}) for(int urgent:{0,1}){
+        Storm s(731,false,2);
+        auto& a=s.people[teacher];
+        auto& b=s.people[1-teacher];
+        a.skills.set(Rope);
+        b.social=1;
+        b.fibre=1;
+        if(!s.beginLesson(teacher,1-teacher,Rope)) return false;
+        int promise=a.obligation;
+        a.job.remaining=b.job.remaining=1;
+        s.people[urgent].thirst=.957;
+        s.step();
+        if(s.fact(promise)->outcome!=-2 || a.obligation || b.obligation ||
+           b.skills[Rope] || a.job.type>=0 || b.job.type>=0) return false;
+    }
+    return true;
+}
+
+static bool rejectsInconsistentJobs(){
+    Storm live(97,false,1);
+    auto previous=live.snapshot();
+    auto rejected=[&](Storm damaged){
+        return !live.restore(damaged.snapshot()) && live.snapshot()==previous;
+    };
+    Storm clean(731,false,2),bad=clean;
+    bad.trees[0].owner=1;
+    if(!rejected(bad)) return false;
+    bad=clean;
+    bad.people[0].bed=1;
+    if(!rejected(bad)) return false;
+    bad=clean;
+    bad.people[0].task=Study;
+    bad.people[0].trip=1;
+    if(!rejected(bad)) return false;
+    bad=clean;
+    bad.people[0].job={77,-1,-1,4};
+    if(!rejected(bad)) return false;
+    bad=clean;
+    bad.people[0].task=Deliver;
+    if(!rejected(bad)) return false;
+    auto& teacher=clean.people[0];
+    auto& learner=clean.people[1];
+    teacher.skills.set(Rope);
+    learner.social=1;
+    learner.fibre=1;
+    if(!clean.beginLesson(0,1,Rope) || !live.restore(clean.snapshot())) return false;
+    previous=live.snapshot();
+    bad=clean;
+    ++bad.people[1].job.remaining;
+    if(!rejected(bad)) return false;
+    bad=clean;
+    bad.fact(teacher.obligation)->outcome=1;
+    return rejected(bad);
+}
+
+static bool menuRoundTrips(){
+    std::set<std::string> exercised;
+    auto run=[&](Storm& world,int actor){
+        auto before=world.options(actor);
+        for(auto choice:world.menu(actor)){
+            Storm copy=world;
+            if(!copy.commit(actor,choice,before)){
+                std::cout<<"unusable "<<choice.token()<<"\n";return false;
+            }
+            exercised.insert(choice.action);
+            Storm changed=world;
+            changed.people[actor].collapse=1;
+            if(changed.commit(actor,choice,before)) return false;
+            if(copy.inbox[1].sender!=0 || actor!=0) continue;
+            auto reply=copy.options(1);
+            if(!offered(copy,1,{"accept",1}) || !offered(copy,1,{"decline",1})) return false;
+            auto stale=copy;
+            stale.people[0].consent=false;
+            if(stale.commit(1,{"accept",1},reply)) return false;
+            if(!copy.commit(1,{"accept",1},reply)) return false;
+            exercised.insert("accept");
+        }
+        return true;
+    };
+    for(bool demo:{false,true}) for(bool controlled:{false,true}){
+        Storm s(731,demo,8);
+        for(auto& actor:s.people) s.observe(actor);
+        s.controlled.fill(controlled);
+        auto& a=s.people[0];
+        auto& b=s.people[1];
+        b.social=1;
+        a.provisions=1;
+        a.skills.set(Rope);b.fibre=1;
+        if(!run(s,0)) return false;
+        a.wood=6;
+        if(!run(s,0)) return false;
+        a.wood=0;
+        a.work=180;
+        a.clues.set(Masonry);
+        a.stone=1;
+        if(!run(s,0)) return false;
+        a.skills.set(Timber);b.skills.set(Masonry);b.stone=1;
+        if(!run(s,0)) return false;
+        a.skills.set();a.furniture.set(Hearth);
+        a.sticks=2;
+        if(!run(s,0)) return false;
+        a.guest=1;b.bed=0;
+        if(!run(s,1)) return false;
+    }
+    for(auto verb:{"drink","eat","rest","build","gather","sticks","reeds","stone","teach-Cordage",
+                   "design","invite","haul","accept","offer-food","leave","decline","cook","sleep"})
+        if(!exercised.contains(verb)){std::cout<<"uncovered "<<verb<<"\n";return false;}
+    std::cout<<"actions="<<exercised.size()<<"\n";
+    return true;
+}
+
 int main(){
     int failed=0;
     auto check=[&](bool ok,const char* name){
@@ -153,6 +265,9 @@ int main(){
     check(lessonOffer(0),"unequipped learner");
     check(remoteLease(),"perception and exclusive reservation");
     check(restoreGuard(),"restore invariants");
+    check(bothPartners(),"emergency before shared completion in either order");
+    check(rejectsInconsistentJobs(),"leases, beds, deliveries and linked work");
+    check(menuRoundTrips(),"advertised and stale actions");
     auto results=matrix();
     check(!results.skipped,"offline exposure");
     check(!results.conflicts,"agreement history");

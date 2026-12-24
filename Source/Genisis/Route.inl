@@ -4,6 +4,12 @@
 
 // The route uses wall time, so strict inference stalls cannot stretch a sample.
 void AStormView::StartRoute(){
+    auto& owner=Camp();
+    auto& Sim=owner.Sim;
+    auto& Minds=owner.Minds;
+    auto& Setup=owner.Setup;
+    auto& Message=owner.Message;
+
     const TCHAR* args=FCommandLine::Get();
     if(!FParse::Value(args,TEXT("Route="),RouteRate)) return;
     RouteRate=FMath::Clamp(RouteRate,1,25);
@@ -33,6 +39,13 @@ void AStormView::StartRoute(){
 }
 
 void AStormView::Route(){
+    auto& owner=Camp();
+    auto& Sim=owner.Sim;
+    auto& Minds=owner.Minds;
+    auto& Rate=owner.Rate;
+    auto& Seconds=owner.Seconds;
+    auto& Message=owner.Message;
+    auto SimMs=owner.SimMs;
     double now=FPlatformTime::Seconds();
     if(!RouteStart) RouteStart=now;
     double elapsed=now-RouteStart-(Quick?5:60);
@@ -55,7 +68,7 @@ void AStormView::Route(){
         LastFrame=now;
     }
     if(elapsed>=duration && !Finished){
-        Finished=true;
+        Finished=owner.Finished=true;
         FString data=TEXT("seconds,frame,gamems,gpu,backlog,time,paths,rss,arrivals,calls,completed,validated,decisions,failed,queue,roofs,leg\n");
         for(auto& row:Samples)
             data.Appendf(TEXT("%.6f,%.4f,%.5f,%.4f,%.4f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n"),
