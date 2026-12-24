@@ -1,5 +1,13 @@
 # Genisis
 
+## Playing the Windows build
+
+Launch `Saved/Package/Windows/Genisis.exe` from the intact package. The executable under Genisis/Binaries/Win64 is the direct Development target. Start with **D** for the classic eight-person storm on seed 731. For a new world press **1**, **2** or **3** for 1, 8 or 30 settlers, **B** for biome, then **Enter**. Leave the offline lock on for rules-only play. Both memory experiments are disabled.
+
+Click someone, use **Tab** to cycle inspector pages, **F** to follow, **K** for the chronicle and **F8** for decisions. Pause with **Space**, step a second with **period**, select 1×, 5× or 25× with **1–3** and check achieved speed in the top right. **F3** toggles debug and **H** hides the interface. Use **N** for a fresh setup. A manual save uses **F5**, **F9** loads the manual camp and **F10** loads the latest intact daily autosave.
+
+## Building the editor
+
 Run PowerShell from the repository root with UE 5.7.4 and Visual Studio 2022 C++ installed. Close any Genisis editor before rebuilding.
 
 ```powershell
@@ -20,24 +28,16 @@ Axiom Core v2 d15781e31eddd539d9e4401082613640931a6444. Empty master renamed mai
 
 ## First Storm
 
-Launch with the editor command above plus -game -windowed -ResX=1280 -ResY=720. Click a person to inspect. Use arrows to pan, scroll to zoom, Space to pause, 1/2/3 for 1x/4x/16x. D immediately resets to seed 731 and R starts random weather and terrain. F3 shows the detailed work and material counts. Six units and 180 work seconds finish a roof. A pole counts for three units.
+Launch with the editor command above plus -game -windowed -ResX=1280 -ResY=720. Click a person to inspect. Use arrows to pan, scroll to zoom, Space to pause, 1/2/3 for 1x/5x/25x. D immediately resets to seed 731 and R starts random weather and terrain. F3 shows the detailed work and material counts. Six units and 180 work seconds finish a roof. A pole counts for three units.
 
 Run from a VS 2022 x64 developer prompt after building:
 
     cl /nologo /EHsc /std:c++20 Tools\StormTest.cpp /Fo:Intermediate\StormTest.obj /Fe:Intermediate\StormTest.exe
     Intermediate\StormTest.exe
 
-### Frame baseline
-
-Run once from project root in PowerShell with the editor closed. Open Saved/Storm.utrace in Unreal Insights and select the game frames between storm seconds 300 and 540. The run exits after 720 simulated seconds.
-
-    & 'C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe' "$pwd/Genisis.uproject" -game -windowed -ResX=1280 -ResY=720 -StormTrace '-trace=cpu,frame,gpu' "-tracefile=$pwd/Saved/Storm.utrace" -NoLiveCoding -unattended
-
-The first run used the top-down HUD at 16x. Inspect Saved/Logs/Genisis.log for Storm t= lines. Solo and willing fixtures set social preference to zero and one respectively. Interruption forces helper exhaustion mid-haul.
-
 ### Observer regression and demo results
 
-For the in-game check, run the frame baseline command with -StormCheck instead of -StormTrace and StormGate.utrace as the trace name. Allow the game to control the pointer during this check. It sends key events through the player controller and clicks a helper at 600 seconds. Compare Saved/Screenshots/WindowsEditor/Observer12.png and Observer24.png for the paused pan and zoom. Observer10008.png should show the selected helper and their retained partner and delivery time. Weather180/360/540.png show the weather transitions.
+For the in-game check, append -StormCheck -OfflineLock to the standalone game command. Allow the game to control the pointer during this check. It sends key events through the player controller and clicks a helper at 600 seconds. Compare Saved/Screenshots/WindowsEditor/Observer12.png and Observer24.png for the paused pan and zoom. Observer10008.png should show the selected helper and their retained partner and delivery time. Weather180/360/540.png show the weather transitions.
 
 Seed 731, eight autonomous settlers, no overrides. D accepted C's bed offer at 1s, reached the pole at 14s and finished the delivery at 25s. Trust rose from .50 to .65. D then chose berries and ate at 32s. At 600s, after drinking at 575s, D still reported helping C at 25s. C's roof was available, but D was exposed while seeking food. Only five roofs were complete by the end. Guest places can reduce the need for separate roofs.
 
@@ -76,7 +76,7 @@ The runtime generates flat-shaded meshes from Source/Genisis/Facets.h and Grove.
 
 The six 1280 × 800 game captures use the same simulation code as regular play. Compare the pale clearing, faceted green crowns, teal water, soft shadows and charcoal/mint controls with the supplied town image. Here there is a small woodland camp with fewer human-made landmarks. Distant shelter silhouettes repeat. Character joints and eye shapes look angular up close. The pond has a stone bank and static highlights. Rain streaks are more legible from above than at face height. Tree crowns automatically clear the central sightline at close zoom and can pop back into view.
 
-The Win64 Development Editor build and standalone StormTest passed. At 1920 × 1080 the eight-settler -StormCheck run selected D at 600s, retained the haul with C at 25s and ended with five roofs and two pairs at 720s. The local CSV profile (13,209 positive frame samples, 100% requested screen percentage, VSync off, 16x play with pauses) averaged 291 FPS, p95 4.21 ms, p99 4.67 ms, maximum 237.47 ms. Frames over 100 ms included screenshot readbacks. This short editor smoke predates close-camera tree clearance. The packaged 30-person controlled inference benchmark remains outstanding. Do not extrapolate these figures to that workload.
+The Win64 Development Editor build and standalone StormTest passed. At 1920 × 1080 the eight-settler -StormCheck run selected D at 600s, retained the haul with C at 25s and ended with five roofs and two pairs at 720s. The local CSV profile (13,209 positive frame samples, 100% requested screen percentage, VSync off, 16x play with pauses) averaged 291 FPS, p95 4.21 ms, p99 4.67 ms, maximum 237.47 ms. Frames over 100 ms included screenshot readbacks. This short editor smoke predates close-camera tree clearance. Do not extrapolate these figures to that workload.
 
 Visual review is the gate for Milestone 2.
 
@@ -94,7 +94,7 @@ Use the editor build and standalone game command at the top. The new clearing sc
 
 ### Saves
 
-F5 saves to Saved/Worlds/Camp. F9 restores a paused world. The versioned world.txt checkpoint owns simulation state and references. Per-person state, techniques, ties and memory are exported beneath the seed and stable ID. SOUL.md is read on reload. Preserve [offline] and [/offline] and all five keys. Giving, forgiveness and sociability are in [0,1], colour is in [-1,1], and consent is 0 or 1. Follow the lowercase keys in the file. The loader reports invalid entries and keeps the running world. Saving preserves an existing SOUL.md. Back up the entire Camp folder to keep multiple worlds. A reused seed and ID in this slot shares that editable file.
+F5 saves to Saved/Worlds/Camp. F9 restores a paused world. The packaged game uses Genisis/Saved inside the Windows directory. Each world.camp file atomically stores a complete compressed world and its residents. Manual/0 and Manual/1 alternate. Auto/0 through Auto/2 rotate daily. A small current file selects the committed directory. A damaged payload falls back to the previous readable generation and emits a warning. A readable unsupported schema is rejected. An older world.txt remains readable until a manual generation exists. Manual generation directories also contain readable Settler-NNN exports of state, knowledge, ties and memory. Editable profiles stay at Seed-N/Settler-NNN/SOUL.md. SOUL.md is read on reload. Preserve [offline] and [/offline] and all five keys. Giving, forgiveness and sociability are in [0,1], colour is in [-1,1], and consent is 0 or 1. Follow the lowercase keys in the file. The loader reports invalid entries and keeps the running world. Saving preserves an existing SOUL.md. Back up the entire Camp folder to keep multiple worlds. A reused seed and ID in this slot shares that editable file.
 
 ### Reproduce the checks
 
@@ -157,3 +157,46 @@ Append one switch per launch to the standalone game command. Use a fresh game pr
 - The integration fixtures run offline with synthetic replies. Keep Ollama stopped to check disconnected discovery separately with `-LocalCheck`. Look for a disconnected status and zero generation calls.
 
 Fixture errors exercise the adapter boundary without using cloud quota. A separate live probe with Ollama stopped produced the disconnected status. Loopback and the server cloud lock were checked. Host firewall isolation remains unverified. Mixed model IDs, plan authentication and long-run performance remain outside the verified results. The personal memory experiments remain disabled.
+## Milestone 4 procedure
+
+From the repository root in PowerShell, use the same local engine as above. Regenerate the Development Editor before cooking. Keep the Windows package directory intact. The game archive includes /Game/Art and the editable shelter catalogue.
+
+```powershell
+$engine = 'C:/Program Files/Epic Games/UE_5.7/Engine'
+& "$engine/Build/BatchFiles/Build.bat" GenisisEditor Win64 Development "-Project=$pwd/Genisis.uproject" -WaitMutex -NoHotReloadFromIDE
+& "$engine/Build/BatchFiles/RunUAT.bat" BuildCookRun "-project=$pwd/Genisis.uproject" -noP4 -platform=Win64 -clientconfig=Development -unattended -utf8output -map=/Game/Maps/Clearing -build -cook -stage -pak -archive "-archivedirectory=$pwd/Saved/Package" -NoCompileEditor
+$game = "$pwd/Saved/Package/Windows/Genisis/Binaries/Win64/Genisis.exe"
+$gameSaved = "$pwd/Saved/Package/Windows/Genisis/Saved"
+$python = "$engine/Binaries/ThirdParty/Python3/Win64/python.exe"
+& ./Tools/Check.ps1
+Start-Process $game -ArgumentList '-StorageCheck -OfflineLock -windowed -unattended -NoSound' -Wait
+```
+
+Check the game log for `Storage gate: PASS`. StorageCheck writes a dedicated test slot and deliberately damages one of its generations. It verifies all ten daily snapshots, the dirty-write check, fallback and manual restore. The portable tests include 27 ten-day worlds, a separate pair of sharing playtests and the memory fixture. They require the MSVC x64 compiler and use precise floating point to match the game.
+
+### Benchmarks
+
+Use the loopback server above for local measurements. The harness selects the first eligible installed model and prints its exact ID. Verify that ID in the log. Shut down other demanding workloads. Allow the game to run without input. Wait for one procedure to exit before starting another. The route uses the packaged executable and an isolated save slot. It writes over prior results with the same names under Saved/Routes. Preserve any measurements you want to keep first.
+
+```powershell
+& ./Tools/Route.ps1 matrix
+& ./Tools/Route.ps1 extra
+& $python Tools/Report.py | Set-Content Saved/Results.csv
+& ./Tools/Footprint.ps1
+```
+
+The matrix starts a new process per trial and stops on launch, viewport or output failures. To resume from trial 7 use `./Tools/Route.ps1 matrix -First 7`. Each trial runs 30 woodland settlers from seed 731. A deterministic rules pre-roll reaches 165 seconds, followed by 60 wall seconds of warm-up at 1×. Five 36-second camera legs cover woodland, forced rain, the construction area, the decision inspector and a distant view. The extra procedure measures one 25× rules stress trial and one 5× strict local trial. The latter can advance much more slowly than requested. The report uses nearest-rank percentiles. Wall times are DrawHUD-to-DrawHUD intervals. The game-thread work counter includes the scheduling loop and the snapshot copy when due. It excludes worker and visual work. The path counter counts bounded local steering requests, including detours. The backlog includes fractions of a pending simulation second. The VRAM column uses the peak whole-device reading sampled by nvidia-smi approximately once per second throughout the launch. This includes other applications and may miss brief spikes. RSS is the game working set sampled once a second during capture. Decoded replies, validated commits and total simulation decisions are distinct. A strict wait or idle provider cannot qualify as a continuous local run.
+
+The two short profile runs use identical driver options and the same camera script with five seconds of warm-up and 20 seconds of measurement. Run `./Tools/Route.ps1 before` on an isolated package from e9995de and `./Tools/Route.ps1 after` on the optimized package. Run `./Tools/Profile.ps1 before` or `./Tools/Profile.ps1 after` on the respective traces to export the timer statistics in Unreal Insights. Do not mix trace or screenshot runs with acceptance runs. `./Tools/Footprint.ps1` is read-only and previews the named generated route files. Add `-CleanRoutes -WhatIf` for PowerShell's preview and `-CleanRoutes` to remove those files when the game and Insights are closed. Nothing in that cleanup touches saves, captures, replay exports, shared caches or models.
+
+### Replay
+
+Use `-RecordRun` for a single uninterrupted session. Exit normally. The optional export contains a starting snapshot, recorded control masks, weather, accepted actions and public explanations, and the final checkpoint. Keep it private. Player edits, loading another world and restarting are outside this format. The verifier checks the final state exactly and reports divergence. The normal autosave does not append replay data.
+
+```powershell
+& ./Tools/Route.ps1 localtest
+$tape = Get-ChildItem "$gameSaved/Replays/*.txt" | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+& ./Tools/Check.ps1 -Replay $tape.FullName
+```
+
+The verifier executes the recorded choices through the simulation's normal action checks. It does not contact a provider. Check the applied model count as well as the final MATCH. A seed cannot recover live choices.
