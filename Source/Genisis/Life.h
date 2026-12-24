@@ -126,7 +126,7 @@ struct Life : Identity {
             s<<" | "<<addressed.name<<" / "<<(link.anger>.15?"wary":link.trust>0?"trusted":"uncertain");
         }
         for(int j=int(story.size())-1;j>=0 && j>=int(story.size())-3;j--) s<<" | "<<story[j].substr(0,72);
-        s<<" | "<<request.substr(0,96)<<" | walk, drink, forage, rest, talk";
+        s<<" | "<<request.substr(0,96)<<" | Skills";
         for(int k=0;k<TechniqueCount;k++) if(skills[k]) s<<", "<<recipes[k].name;
         return s.str().substr(0,850);
     }

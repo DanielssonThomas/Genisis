@@ -20,6 +20,8 @@ class AStormView : public AHUD
     bool Quick=false,StormLeg=false,Finished=false;
     void StartRoute();
     void Route();
+    float PreviousLimit=-1;
+    void ShareGpu(bool Active);
     TFuture<FString> Saving;
     void SaveCamp(bool Automatic);
     void FinishSave();

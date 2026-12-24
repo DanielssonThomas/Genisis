@@ -2,6 +2,7 @@
 struct Choice {
     std::string action;
     int target=0;
+    std::string token() const {return action+":"+std::to_string(target);}
     bool operator==(const Choice&) const = default;
 };
 struct Event {
@@ -164,7 +165,7 @@ std::string options(int i) const {
         s<<" Incoming "<<request.choice.action<<" from #"<<request.sender+1;
     }
     std::bitset<30> included;
-    for(auto& c:feasible) s<<" "<<c.action<<":"<<c.target;
+    for(auto& c:feasible) s<<" "<<c.token();
     for(auto& c:feasible){
         if(c.action!="forgive" && c.action!="haul" && c.action!="offer-food" && c.action!="propose-site" && c.action!="invite" &&
            c.action!="design" && !c.action.starts_with("teach-")) continue;

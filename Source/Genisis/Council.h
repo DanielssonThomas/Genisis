@@ -44,8 +44,8 @@ struct Council {
     void scan();
     bool advance(Storm& world,bool running);
     void settings(bool save);
-    static Reply decode(Reply result,const FString& value,int actor,int serial);
+    static Reply decode(Reply result,const FString& value,int actor,int serial,const std::vector<Storm::Choice>& menu={});
     static bool fixtures();
-    static Reply invoke(FString model,int actor,int serial,int effort,std::string personal);
+    static Reply invoke(FString model,int actor,int serial,int effort,std::string personal,std::vector<Storm::Choice> menu={});
 };
 }

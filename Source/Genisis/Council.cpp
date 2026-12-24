@@ -52,6 +52,11 @@ bool Council::fixtures(){
     a.people[1].remember("PRIVATE_SENTINEL");
     auto data=a.options(0);
     if(data.find("PRIVATE_SENTINEL")!=std::string::npos) return false;
+    auto menu=a.menu(0);
+    auto valid=decode({},TEXT(R"({"actor":1,"decision":9,"choice":"eat:1","reason":"Hunger"})"),1,9,menu);
+    if(!valid.Error.IsEmpty() || valid.Action!=Storm::Choice{"eat",1} ||
+       decode({},TEXT(R"({"actor":1,"decision":9,"choice":"eat:0","reason":"Hunger"})"),1,9,menu).Error.IsEmpty() ||
+       decode({},TEXT(R"({"actor":1,"decision":9,"choice":"forage:1","reason":"Hunger"})"),1,9,menu).Error.IsEmpty()) return false;
     Storm b=a;
     auto drink=decode({},TEXT(R"({"actor":1,"decision":9,"action":"drink","target":0,"reason":"Dry mouth"})"),1,9);
     auto eat=decode({},TEXT(R"({"actor":1,"decision":9,"action":"eat","target":1,"reason":"Stock berries"})"),1,9);
@@ -207,8 +212,8 @@ bool Council::advance(Storm& world,bool running){
         } else {
             ++Calls;
             ++PerCalls[next];
-            Pending=Async(EAsyncExecution::ThreadPool,[model,next,token,budget=budgetFor(next),data=Snapshot]{
-                return invoke(model,next+1,token,budget,data);
+            Pending=Async(EAsyncExecution::ThreadPool,[model,next,token,budget=budgetFor(next),data=Snapshot,choices=world.menu(next)]{
+                return invoke(model,next+1,token,budget,data,choices);
             });
         }
     }

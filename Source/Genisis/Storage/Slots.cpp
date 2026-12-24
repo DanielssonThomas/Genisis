@@ -11,7 +11,8 @@ FString Slots::path(int index) const {
 }
 int Slots::newest() const {
     TArray<uint8> head;
-    if(FFileHelper::LoadFileToArray(head,*(FPaths::GetPath(path(0))/TEXT("current"))) &&
+    auto pointer=FPaths::GetPath(path(0))/TEXT("current");
+    if(IFileManager::Get().FileExists(*pointer) && FFileHelper::LoadFileToArray(head,*pointer) &&
        head.Num()==1 && head[0]<count()) return head[0];
     int index=-1;
     FDateTime newestTime=FDateTime::MinValue();

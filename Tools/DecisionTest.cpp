@@ -8,6 +8,8 @@ int main(){
     a.people[1].remember("PRIVATE_SENTINEL");
     auto request=a.options(0);
     assert(request.find("PRIVATE_SENTINEL")==std::string::npos);
+    assert(request.find("forage")==std::string::npos);
+    assert(!a.commit(0,{"forage",1},request));
     Storm b=a;
     assert(a.commit(0,{"drink",0},request));
     assert(b.commit(0,{"eat",1},request));

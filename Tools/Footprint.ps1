@@ -40,7 +40,7 @@ foreach ($entry in @("$root/Saved",$routes)) {
     if ((Get-Item -LiteralPath $entry).Attributes -band [IO.FileAttributes]::ReparsePoint) {throw 'Linked directories excluded'}
 }
 $eligible=Get-ChildItem -LiteralPath $routes -File | Where-Object {
-    $_.Name -match '^(before|after|test|strict|stress|(rules|local)-[15]-[123])(-timers|-insights)?\.(csv|log|vram|utrace|ucache)$' -and
+    $_.Name -match '^(before|after|test|strict|stress|(rules|local)-[15]-[123])(-timers|-insights)?(\.(csv|log|vram|utrace|ucache)|-backup-[0-9.\-]+\.log)$' -and
     !($_.Attributes -band [IO.FileAttributes]::ReparsePoint)
 }
 if ($CleanRoutes -and (Get-Process Genisis,UnrealInsights -ErrorAction SilentlyContinue)) {throw 'Close the game and Insights before cleanup'}

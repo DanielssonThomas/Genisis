@@ -39,7 +39,25 @@ void AStormView::SaveCamp(bool automatic){
         return automatic && result==TEXT("Camp saved")?FString():result;
     });
 }
+void AStormView::ShareGpu(bool active){
+    // Rendering at saturation can starve the same adapter's inference queue.
+    constexpr float limit=120;
+    if(active==(PreviousLimit>=0)) return;
+    static auto* fps=IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"));
+    if(!fps) return;
+    const float current=fps->GetFloat();
+    if(active){
+        if(current>0 && current<=limit) return;
+        PreviousLimit=current;
+        fps->SetWithCurrentPriority(limit);
+        UE_LOG(LogTemp,Display,TEXT("Local inference frame limit %.0f"),fps->GetFloat());
+    } else {
+        if(current==limit) fps->SetWithCurrentPriority(PreviousLimit);
+        PreviousLimit=-1;
+    }
+}
 void AStormView::EndPlay(const EEndPlayReason::Type reason){
+    ShareGpu(false);
     FinishSave();
     if(!Minds.Tape.finish(Sim)){UE_LOG(LogTemp,Error,TEXT("Replay write failed"));}
     Super::EndPlay(reason);
@@ -71,6 +89,10 @@ void AStormView::BeginPlay(){
 void AStormView::DrawHUD(){
     using namespace Clearing;
     auto* PC=GetOwningPlayerController();
+    bool local=false;
+    if(!Minds.Locked && !Minds.ForcedOffline)
+        for(int i=0;i<Sim.size() && !local;i++) local=!Minds.effective(i).IsEmpty();
+    ShareGpu(local);
     if(Saving.IsValid() && Saving.IsReady()) FinishSave();
     if(RouteRate) Route();
     PC->bShowMouseCursor=true;
