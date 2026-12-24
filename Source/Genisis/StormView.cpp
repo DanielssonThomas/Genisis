@@ -131,9 +131,9 @@ void AStormView::DrawHUD(){
         }
         int shot=((CheckFrame-1)%150)/50;
         Focus=shot==0?Sim.people[Sim.rain()?1:0].pos:shot==1?Clearing::Point{-9,0}:Clearing::Point{-6,0};
-        Zoom=shot==0?58:shot==1?15:6;
-        Angle=shot==0?(Sim.rain()?194:153):-12;
-        Tilt=shot==0?32:55;
+        Zoom=shot==0?104:shot==1?15:6;
+        Angle=shot==0?(Sim.rain()?225:153):-12;
+        Tilt=shot==0?26:55;
         if(CheckFrame%50==43){
             FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Grove%s%d.png"),Sim.rain()?TEXT("Rain"):TEXT("Sun"),shot),false,false);
         }
@@ -153,7 +153,7 @@ void AStormView::DrawHUD(){
     }
     FVector target=AGrove::Ground(Focus);
     FRotator view(-Tilt,Angle,0);
-    Eye->SetActorLocationAndRotation(target+FVector(0,0,Zoom>44?85:0)-view.Vector()*60000/Zoom,view);
+    Eye->SetActorLocationAndRotation(target+FVector(0,0,140*FMath::SmoothStep(24.,58.,Zoom))-view.Vector()*60000/Zoom,view);
     Grove->ClearSight(Eye->GetActorLocation(),target);
     Grove->Sync(Sim,Rate?dt:0,target);
     if(HiddenUI) return;

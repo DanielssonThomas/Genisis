@@ -179,6 +179,54 @@ void AGrove::Landscape(const Storm& S){
 }
 
 
+// The last skin ring is also the first hair ring. Its edge clears both eyes
+// and drops behind the ears, so there is no second scalp crossing the face.
+static void SculptHead(Shape& body,int skin,int hair,int style){
+    constexpr int sides=12;
+    bool tied=style%2!=0;
+    double width=tied?21.5:23;
+    V chin(5,0,124),top(-3,0,180.+style%3*2);
+    auto section=[&](int index){
+        double t=index*2*PI/sides;
+        double x=cos(t),y=sin(t);
+        double fringe=151+12*FMath::Max(0.,x)-6*FMath::Max(0.,-x);
+        if(tied) fringe+=x*3+y*3;
+        else if(index%sides==1) fringe-=4;
+        return std::array<V,5>{{
+            {4+16*x,width*.68*y,131},
+            {2+24*x,width*y,146},
+            {1+25*x,(width+1)*y,fringe},
+            {-1+28*x,(width+4)*y,fringe+6},
+            {-3+21*x,(width-2)*y,173}
+        }};
+    };
+    for(int j=0;j<sides;j++){
+        auto a=section(j),b=section(j+1);
+        body.Face(chin,b[0],a[0],skin);
+        for(int k=0;k<4;k++)
+            body.Quad(a[k],b[k],b[k+1],a[k+1],k<2?skin:hair);
+        body.Face(a[4],b[4],top,hair);
+    }
+    body.Crown({-19,0,148},{11,width*.81,tied?22.:14.},hair,8);
+    if(!tied){
+        body.Crown({19,5,170},{11,16,10},hair,7);
+        body.Crown({17,-12,169},{10,11,8},hair,6);
+    } else {
+        body.Crown({-20,0,177},{15,15,14},hair,8);
+        body.Crown({-30,0,161},{14,14,15},hair,7);
+        body.Beam({-32,0,149},{-33,0,154},10,0xb87742,8);
+        body.Crown({-32,0,138},{10,11,17},hair,7);
+    }
+    for(int side:{-1,1}){
+        body.Crown({-1,side*width,146},{5,4,7},skin,6);
+        body.Beam({24.7,side*5.,157},{23,side*11.,157.5},.95,hair,5);
+        body.Beam({22,side*8.,152},{25,side*8.,152},2.45,0x33231e,8);
+        body.Beam({24.9,side*8.-.65,152.8},{25.3,side*8.-.65,152.8},.65,0xffebc6,5);
+    }
+    body.Crown({26,0,146},{3,2.4,3.2},skin,5);
+    body.Beam({24, -2.6,141},{24,2.6,141},.72,0x854539,5);
+}
+
 void AGrove::Create(const Storm& S){
     for(TActorIterator<AStaticMeshActor> it(GetWorld());it;++it) it->SetActorHiddenInGame(true);
     for(TActorIterator<ADirectionalLight> it(GetWorld());it;++it) it->SetActorHiddenInGame(true);
@@ -213,11 +261,7 @@ void AGrove::Create(const Storm& S){
         body.Beam({0,0,65},{0,0,122},31,cloth[i],7,.83);
         body.Beam({0,0,83},{0,0,91},30,0x583929,7,.98);
         body.Beam({0,0,121},{0,0,132},12,flesh);
-        body.Crown({2,0,148},{24,23,27},flesh,8);
-        body.Crown({-4,0,161},{27,26,21},locks,8);
-        body.Crown({-17,0,145},{12,24,17.+i%3*8},locks,6);
-        if(i%2) body.Crown({-28,0,159},{14,14,15},locks);
-        for(int side:{-1,1}) body.Beam({21,side*9.,146},{24,side*9.,146},2.7,0x251e19,5);
+        SculptHead(body,flesh,locks,i);
         auto* torso=body.Bake(this);
         Batches.Add(*FString::Printf(TEXT("Body%d"),i),torso);
         torso->AddInstance(FTransform::Identity);
