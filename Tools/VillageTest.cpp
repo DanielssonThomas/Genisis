@@ -142,7 +142,18 @@ int main(){
     assert(lesson.beginLesson(0,1,Rope));
     for(int t=0;t<25;t++) lesson.step();
     assert(novice.failures[Rope] && !novice.skills[Rope] && novice.fibre==1);
-    // A design is permission to attempt, never a substitute for either craft.
+    // Each collaborator can build the shared design without learning the other's craft.
+    for(int i:{0,1}){
+        auto builder=copy;
+        builder.cancelJob(i);
+        builder.release(i);
+        auto& artisan=builder.people[i];
+        artisan.work=180;
+        artisan.skills.set(Rope);
+        artisan.sticks=4;artisan.fibre=2;artisan.stone=4;
+        assert(builder.upgrade(i,Cabin));
+    }
+    // Both individual crafts alone cannot unlock the joint design.
     {
     auto& owner=copy.people[0];
     copy.cancelJob(0);
@@ -150,8 +161,10 @@ int main(){
     owner.work=180;
     owner.skills.set(Rope);
     owner.sticks=4;owner.fibre=2;owner.stone=4;
-    assert(!copy.upgrade(0,Cabin));
     owner.skills.set(Masonry);
+    owner.skills.reset(Footings);
+    assert(!copy.upgrade(0,Cabin));
+    owner.skills.set(Footings);
     assert(copy.upgrade(0,Cabin));
     assert(!owner.stone && !owner.fibre && !owner.sticks);
     assert(!copy.upgrade(0,Cabin));
@@ -186,6 +199,27 @@ int main(){
     first.pos=lone.resources[1];
     lone.step();
     assert(!first.skills[Meal] && first.mealAt==0 && first.provisions==1);
+    assert(!first.ready(Footings));
+    first.discover(Timber);
+    assert(first.clues[Bucket] && !first.ready(Barrel));
+    first.discover(Bucket);
+    first.discover(Barrel);
+    first.gatherFood(10);
+    assert(first.provisions==5 && first.foodExpiry==1810);
+    first.tendStores(1809,false);
+    assert(first.provisions==5);
+    first.hunger=.8;
+    first.eatStored(1809);
+    assert(first.hunger==.4 && first.provisions==4);
+    first.tendStores(1810,false);
+    assert(!first.provisions);
+    first.discover(Farming);
+    first.water=2;
+    first.tendStores(1811,true);
+    assert(first.provisions==5 && first.water==1 && first.harvestAt==2411);
+    Storm pantry;
+    assert(pantry.restore(lone.snapshot()));
+    assert(pantry.people[0].water==1 && pantry.people[0].foodExpiry==3611 && pantry.people[0].harvestAt==2411);
     Storm solo(731,false,1,Marsh);
     for(int t=0;t<4800;t++) solo.step();
     auto& survivor=solo.people[0];

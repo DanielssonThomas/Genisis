@@ -2,6 +2,27 @@
 #include <iostream>
 using namespace Clearing;
 int main(){
+    {
+        Storm sample(731,false,2),copy;
+        auto& person=sample.people[0];
+        person.hunger=person.thirst=person.tired=0;
+        if(sample.satisfied(0)) return 20;
+        person.sleptWell=true;
+        if(!sample.satisfied(0)) return 21;
+        person.injury=1;
+        if(sample.satisfied(0)) return 22;
+        person.injury=0;person.thirst=.25;
+        if(sample.satisfied(0)) return 23;
+        sample.people[1].skills.set(Bucket);
+        if(sample.knowledge().count()!=2) return 24;
+        sample.usage.add(0,0,500,false,-1);
+        sample.usage.add(14,1,300,true,.012);
+        sample.usage.add(14,1,100,true,-1);
+        if(!copy.restore(sample.snapshot()) || copy.usage.lifetime.total()!=900 ||
+           copy.usage.on(0).total() || copy.usage.on(14).subscription!=400 ||
+           copy.usage.bySettler[1]!=400 || !copy.usage.missingPrice || copy.usage.dollars!=.012 ||
+           !copy.people[0].sleptWell) return 25;
+    }
     Storm world(731,false,2);
     auto& p=world.people[0];
     world.observe(p);

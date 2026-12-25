@@ -1,0 +1,126 @@
+// Positions are in world metres. Line of sight and earshot are independent.
+std::array<double,30> facing{};
+unsigned visitors=0,approaching=0,noticed=0;
+bool sees(const Person& p,Point point) const {
+    double d=p.pos.distance(point);
+    if(d>sightRange) return false;
+    if(!fireside || d<.01) return true;
+    double angle=facing[p.id-1];
+    if((point.x-p.pos.x)*cos(angle)+(point.y-p.pos.y)*sin(angle)<-1.e-8*d) return false;
+    auto blocks=[&](Point center,double radius){
+        return center.distance(point)>.01 && p.pos.distance(center)>radius &&
+            !misses(p.pos,point,center,radius);
+    };
+    for(auto& q:people) if(q.work && blocks(q.site,1.8)) return false;
+    for(int k=0;k<90;k++) if(blocks(trees[k].pos,.23)) return false;
+    bool clear=true;
+    nearbyTrunks(p.pos,d+.3,[&](Point t){if(blocks(t,.23)) clear=false;});
+    return clear;
+}
+std::vector<std::pair<double,int>> visiblePeople(int i) const {
+    std::vector<std::pair<double,int>> seen;
+    auto& p=people[i];
+    for(int j=0;j<size();++j) if(i!=j && sees(p,people[j].pos))
+        seen.emplace_back(p.pos.distance(people[j].pos),j);
+    std::sort(seen.begin(),seen.end());
+    return seen;
+}
+bool beside(int i,int j) const {
+    auto seen=visiblePeople(i);
+    for(auto [distance,k]:seen) if(j==k) return distance<=2. && distance<=seen.front().first+.05;
+    return false;
+}
+std::string viewData(int i) const {
+    auto& p=people[i];
+    std::ostringstream data;
+    data<<std::fixed<<std::setprecision(1)<<" | View (metres, +x east +y south, 180 degrees, range 26). Position "
+        <<p.pos.x<<","<<p.pos.y<<" heading "<<facing[i]*57.29578<<" degrees clockwise from east. Relative dx,dy:";
+    auto at=[&](Point a){data<<" "<<a.x-p.pos.x<<","<<a.y-p.pos.y;};
+    if(sees(p,{})){data<<" fire";at({});}
+    const char* labels[]={"water","berries","stone","reeds"};
+    for(int k=0;k<4;k++) if(sees(p,resources[k])){data<<" "<<labels[k];at(resources[k]);}
+    auto seen=visiblePeople(i);
+    data<<" | Visible people, nearest first (only those marked beside you are adjacent):";
+    if(seen.empty()) data<<" none";
+    for(auto [distance,j]:seen){
+        auto& q=people[j];
+        data<<" person#"<<j+1<<" "<<q.name<<" "<<distance<<"m";
+        if(distance<=2. && distance<=seen.front().first+.05) data<<" [beside you]";
+        data<<" dx,dy";at(q.pos);
+        if(q.load) data<<" carrying logs";
+    }
+    data<<" | Objects dx,dy:";
+    for(int j=0;j<size();j++){
+        auto& q=people[j];
+        if((q.work||q.wood) && sees(p,q.site)){
+            data<<(q.work==180?" shelter":" build site");at(q.site);
+        }
+    }
+    for(int k=0;k<int(trees.size());k++){
+        auto& t=trees[k];
+        if((k<90 || t.stock) && sees(p,t.pos)){
+            data<<(k<90?" tree":" wood");
+            if(!talking()) data<<"#"<<k;
+            data<<" stock="<<t.stock;at(t.pos);
+        }
+    }
+    nearbyTrunks(p.pos,sightRange,[&](Point t){if(sees(p,t)){data<<" trunk";at(t);}});
+    data<<(p.localRain?" rain":" dry");
+    return data.str();
+}
+bool canNotice(int i) const {
+    if(trips[i].guide>=0 || !hold || !turns || turn>=chatBudget || listener<0 || participant(i) || (noticed&(1u<<i))) return false;
+    auto& p=people[i];
+    return p.consent && !urgent(p) && !p.collapse && p.task!=Sleep && p.partner<0 &&
+        p.job.type<0 && p.source<0 && !p.load && p.pos.distance(people[initiator].pos)<=12 &&
+        (sees(p,people[initiator].pos) || sees(p,people[listener].pos));
+}
+void approachDiscussion(){
+    for(int i=0;i<size();i++) tickStart[i]=people[i].pos;
+    for(int i=0;i<size();i++){
+        auto bit=1u<<i;
+        if(canNotice(i) && (!controlled[i] || fallback[i])){
+            noticed|=bit;
+            if(people[i].social>.56) approaching|=bit;
+        }
+        if(!(approaching&bit) || !turns) continue;
+        auto& p=people[i];
+        Point center;
+        int n=0;
+        bool close=true;
+        for(int j=0;j<size();j++) if(participant(j)){
+            center.x+=people[j].pos.x;center.y+=people[j].pos.y;++n;
+            close&=hears(i,j);
+        }
+        if(!close){travel(p,{center.x/n,center.y/n},1.15);continue;}
+        visitors|=bit;approaching&=~bit;++turns;cooldown[i]=time+55;
+        logEvent(i,Cooperation,"joined nearby discussion",initiator);
+    }
+}
+static std::set<std::string> terms(const std::string& value){
+    std::set<std::string> result;
+    std::string word;
+    static const std::set<std::string> filler={"the","and","that","this","you","your","what","with","for","are","let","can","about","really","how","would","could","have","our","just"};
+    for(unsigned char ch:value+" "){
+        if(ch>='A' && ch<='Z') ch+=32;
+        if((ch>='a' && ch<='z') || ch>=128) word+=char(ch);
+        else {
+            if(word.size()>2 && !filler.count(word)) result.insert(word);
+            word.clear();
+        }
+    }
+    return result;
+}
+bool redundant(int i,const std::string& words,int parent) const {
+    auto keys=terms(words);
+    for(auto it=transcript.rbegin();it!=transcript.rend() && it->session==session;++it){
+        if(!(it->audience&(1u<<i))) continue;
+        if(it->words==words) return true;
+        auto prior=terms(it->words);
+        int common=0;
+        for(auto& token:keys) common+=int(prior.count(token));
+        bool sameThread=parent>0 && it->replyTo==parent;
+        if(common>=3 && 200*common>=(sameThread?55:75)*int(keys.size()+prior.size())) return true;
+    }
+    return false;
+}

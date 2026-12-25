@@ -2,7 +2,14 @@
 struct Choice {
     std::string action;
     int target=0;
-    std::string token() const {return action+":"+std::to_string(target);}
+    std::string token() const {
+        if(action=="delegate" || Storm::suggestion(action)){
+            std::string label=std::string("My job = ")+Storm::duty(target);
+            if(int request=Storm::suggestion(action)) label+=" | Request = "+std::string(Storm::duty(request));
+            return label;
+        }
+        return action+":"+std::to_string(target);
+    }
     bool operator==(const Choice&) const = default;
 };
 struct Event {
@@ -92,14 +99,17 @@ bool urgent(const Person& p) const {
     return std::max(p.hunger,p.thirst)>=.96 || p.tired>=.86;
 }
 bool boundary(int i) const {
+    if(talking()) return speaker()==i || canNotice(i);
+    if(trips[i].guide>=0) return false;
+    if(reconsider(i)) return true;
     auto& p=people[i];
     return !awaitingAnswer(i) && p.task==Think && available(i) && !p.load && p.retry!=time+1 &&
         !urgent(p);
 }
 bool visibleStock(const Person& p,int k) const {
     auto& stand=trees[k];
-    // Do the range test first. Remembered terrain is static, inventory and leases are not.
-    return p.pos.distance(stand.pos)<=sightRange && stand.owner<0 && stand.stock>0 &&
+    // Do the range test initiator. Remembered terrain is static, inventory and leases are not.
+    return sees(p,stand.pos) && stand.owner<0 && stand.stock>0 &&
         reachable(stand.pos) && !flooded(stand.pos);
 }
 bool reserveWood(int i,int k){
@@ -124,11 +134,56 @@ int nearestWood(int i) const {
     }
     return id;
 }
-std::vector<Choice> menu(int i) const {
+bool previewWalk(int i) const {
+    auto& p=people[i];
+    return fireside && trips[i].guide<0 && !talking() && p.task==Walk && available(i) && !urgent(p) &&
+        !reconsider(i) && !awaitingAnswer(i) && inbox[i].sender<0 && p.pos.distance(destination[i])<6;
+}
+std::vector<Choice> menu(int i,bool preview=false) const {
     auto& p=people[i];
     std::vector<Choice> result;
-    if(!boundary(i)) return result;
+    if(!boundary(i) && !(preview && previewWalk(i))) return result;
     auto add=[&](std::string verb,int target=0){result.push_back({verb,target});};
+    if(talking()){
+        if(listener<0){
+            if(turn) for(int job=1;job<=4;job++) add("delegate",job);
+            if(turn<size()+1 && extraReplies<2)
+                for(auto action:{"propose-wood","propose-food","propose-water","propose-scout"})
+                    for(int job=1;job<=4;job++) add(action,job);
+            return result;
+        }
+        if(canNotice(i)){add("approach");add("ignore");return result;}
+        if(exchange) return responses(i);
+        if(addressed()==i){
+            add("reply",int(transcript.size()));
+            return result;
+        }
+        {
+            if(addressed()!=i){
+                add("say");
+                if(turn) add("listen");
+            }
+            if(!introducing(i)) add("finish");
+            for(int id=int(transcript.size());id>0 && id>int(transcript.size())-8;--id){
+                auto& line=transcript[id-1];
+                if(line.session!=session) break;
+                if(line.actor==i || !(line.audience&(1u<<i))) continue;
+                int responses=0;
+                for(int n=id;n<int(transcript.size());n++)
+                    if(transcript[n].replyTo==id && (transcript[n].audience&(1u<<i))) ++responses;
+                if(responses>=2 && addressed()!=i) continue;
+                if(initiator<0 && (addressed()==i || id==int(transcript.size()))){
+                    add("trust",id);add("hesitate",id);add("dislike",id);
+                }
+                add("reply",id);add("join",id);add("disagree",id);
+                if(addressed()==i) break;
+            }
+        }
+        return result;
+    }
+    if(reconsider(i)){
+        add("continue");add("stop");return result;
+    }
     auto clearPath=[&](Point site){return reachable(site)&&!flooded(site);};
     auto& request=inbox[i];
     if(request.sender>=0 && request.expires>=time && nearby(i,request.sender) && p.consent){
@@ -136,10 +191,36 @@ std::vector<Choice> menu(int i) const {
         add("decline",request.sender+1);
         return result;
     }
+    if(fireside){
+        for(int j=0;j<size();j++) if(canAid(i,j)) add("first-aid",j+1);
+        if(p.pos.distance({})>3) add("return-camp");
+        if(!p.work && !p.wood && openSite(i,p.pos)) add("settle-here");
+        for(int k=0;k<8;k++) if(clearPath(waypoint(i,k))) add("walk",k);
+        for(int j=0;j<size();j++) if(canChat(i,j)){
+            bool group=guestFor(i,j)>=0;
+            for(int kind=1;kind<=4;++kind){
+                std::string topic=topicName(kind);
+                if(!doingWork(j,kind) && maySwitch(j)) add("order-"+topic,j+1);
+                if(kind==4) continue;
+                add("query-"+topic,j+1);
+                if(knownNode(i,kind)>=0 && !doingWork(j,kind)){
+                    add("together-"+topic,j+1);
+                    if(group && !doingWork(guestFor(i,j),kind)) add("together-group-"+topic,j+1);
+                }
+            }
+        }
+    }
+    if(fireside){
+        for(int k=0;k<8;k++) add("look",k);
+        int remembered=knownNode(i,1);
+        if(remembered>=0 && p.pos.distance(trees[remembered].pos)>1.5) add("visit-wood",remembered);
+        for(int k=0;k<4;k++) if(p.known[k] || sees(p,resources[k])) add("visit",k);
+        for(int j=0;j<size();j++) if(i!=j && sees(p,people[j].pos)) add("meet",j+1);
+    }
     add("decline");
     add("rest");
-    if(p.known[0] && clearPath(resources[0])) add("drink");
-    if(p.known[1] && clearPath(resources[1])) add("eat",1);
+    if((!fireside || p.thirst>=.2) && (p.water || (p.known[0] && clearPath(resources[0])))) add("drink");
+    if((!fireside || p.hunger>=.2) && ((p.skills[Barrel] && p.provisions) || (p.known[1] && clearPath(resources[1])))) add("eat",1);
     if(place(i)>=0 && clearPath(people[place(i)].site)) add("sleep",place(i)+1);
     if(p.wood==6 && p.work<180 && clearPath(p.site)) add("build");
     int id=nearestWood(i);
@@ -153,14 +234,15 @@ std::vector<Choice> menu(int i) const {
         add(std::string("try-")+recipes[k].name,k);
     if(p.work==180 && clearPath(p.site))
         for(int k=Hut;k<ItemCount;k++) if(canUpgrade(i,k)) add("make-"+kit[k].id,k);
-    if(p.bed>=0 && p.pos.distance(people[p.bed].pos)<=12 && p.bed!=i && people[p.bed].guest==i) add("leave",p.bed+1);
+    if(p.bed>=0 && p.pos.distance(people[p.bed].pos)<=(fireside?3:12) && p.bed!=i && people[p.bed].guest==i) add("leave",p.bed+1);
     if(canCook(p)) add("cook");
     if(!p.consent) return result;
-    for(int j=0;j<size() && result.size()<26;j++){
+    int offerLimit=fireside?int(result.size())+12:26;
+    for(int j=0;j<size() && int(result.size())<offerLimit;j++){
         auto& q=people[j];
         if(!nearby(i,j) || awaitingAnswer(j) || (inbox[j].sender>=0 && inbox[j].expires>=time)) continue;
         auto offer=[&](const std::string& verb){
-            if(result.size()<26 && canOffer(i,j,verb)) add(verb,j+1);
+            if(int(result.size())<offerLimit && canOffer(i,j,verb)) add(verb,j+1);
         };
         offer("haul");
         offer("offer-food");
@@ -168,47 +250,206 @@ std::vector<Choice> menu(int i) const {
         offer("design");
         offer("propose-site");
         offer("invite");
-        for(int k=Rope;k<Footings && result.size()<26;k++) if(p.skills[k]) offer(std::string("teach-")+recipes[k].name);
+        for(int k=Rope;k<Footings && int(result.size())<offerLimit;k++) if(p.skills[k]) offer(std::string("teach-")+recipes[k].name);
     }
     return result;
 }
-std::string options(int i) const {
+std::string options(int i,bool preview=false) const {
     auto& p=people[i];
     std::ostringstream s;
-    s<<p.brief(p,"Choose a feasible action")<<" | "<<(p.thirst>.45?"thirsty ":"")
+    if(fireside){
+        static constexpr const char* interests[]={"curious about unfamiliar places","values privacy",
+            "fond of company","likes making things","hates being told what to do","worries about getting lost",
+            "loves telling stories","likes solving puzzles","enjoys a challenge","protective of friends"};
+        static constexpr const char* voices[]={"dry humour","soft-spoken","blunt","earnest","playful","skeptical","reflective"};
+        s<<"You are "<<p.fullName()<<" (called "<<p.name<<")"<<" (#"<<p.id<<"). "<<interests[(seed+i*3+p.rolls)%10]<<", "<<voices[(seed+i+p.rolls)%7]<<" | ";
+        if(!talking()) s<<p.brief(p,"What do you want to do?")<<" | ";
+        s<<(p.giving>.5?"generous":"reserved")
+         <<" | "<<(p.social>.5?"outgoing":"independent")<<" | "<<personalProfile[i].substr(0,240);
+        s<<viewData(i);
+        if(preview) s<<" | You are still walking. Choose your next action for arrival at "<<destination[i].x<<","<<destination[i].y<<".";
+        if(leader>=0) s<<" | "<<government<<" "<<people[leader].name;
+        if(!talking()){
+            for(int kind=1;kind<=3;kind++){
+                int node=knownNode(i,kind);
+                if(node>=0){
+                    Point pos=nodePosition(kind,node);
+                    s<<" | Known "<<topicName(kind)<<" at "<<pos.x<<","<<pos.y;
+                }
+            }
+        }
+        if(!talking() && workPlan[i]) s<<" | Initial commitment: "<<duty(workPlan[i]);
+        if(canNotice(i)){
+            s<<" | A discussion between "<<people[initiator].name<<" and "<<people[listener].name
+             <<" is taking place nearby. Approach to try to join before it ends, or ignore it. You cannot hear the words.";
+        } else if(talking() && exchange){
+            if(exchange==Query){
+                int node=knownNode(i,subject);
+                if(node>=0){
+                    auto point=nodePosition(subject,node),origin=people[initiator].pos;
+                    s<<" | Verified "<<topicName(subject)<<" direction from the asker: "<<compassPoint(bearing(origin,point))
+                     <<", "<<int(origin.distance(point)+.5)<<" metres. For give-directions include this bearing from their position.";
+                } else s<<" | You have no verified location for that resource.";
+            }
+            s<<" | Goal: "<<objective()<<". "<<people[initiator].name<<" started this. Your current task: "<<p.reason
+             <<". Respond to "<<people[transcript.back().actor].name<<": "<<transcript.back().words
+             <<" Choose freely. Refuse preserves your task. Follow means physically walking behind the guide. Accept-order replaces your current task.";
+        } else if(talking()){
+            if(listener<0) s<<" | You are standing around a campfire with "<<size()-1
+                <<" other people. You did not know them before this encounter. Decide privately whom to trust. Your only required task is Delegate work. Choose your first job from wood for houses, water, food or scouting. Everyone may gather wood or divide tasks. No invented props or backstory. Names are labels for addressing people, not evidence of familiarity.";
+            s<<" Participants:";
+            for(int k=0;k<size();k++) if(k!=i && participant(k) && hears(i,k)) s<<" "<<people[k].name<<" #"<<k+1<<(listener<0?std::string(" ")+duty(workPlan[k])+" "+endorsement(ballots[k]):finishedTurn(k)?" (finished)":"");
+            s<<" | Earlier points you heard:";
+            int budget=2400;
+            for(int n=int(transcript.size())-9;n>=0 && budget>0;--n){
+                auto& prior=transcript[n];
+                if(prior.session!=session) break;
+                if(!(prior.audience&(1u<<i))) continue;
+                auto excerpt=prior.words.substr(0,160);
+                s<<" | "<<people[prior.actor].name<<" "<<excerpt;
+                budget-=int(excerpt.size());
+            }
+            s<<" | Recent discussion, oldest first:";
+            for(int n=std::max(0,int(transcript.size())-8);n<int(transcript.size());n++){
+                auto& line=transcript[n];
+                if(line.session!=session || !(line.audience&(1u<<i))) continue;
+                int replies=0;
+                for(int r=n+1;r<int(transcript.size());r++)
+                    if(transcript[r].replyTo==n+1 && (transcript[r].audience&(1u<<i))) ++replies;
+                s<<" | #"<<n+1<<" "<<people[line.actor].name;
+                if(line.replyTo && (transcript[line.replyTo-1].audience&(1u<<i))) s<<" replying to #"<<line.replyTo;
+                s<<" ["<<replies<<" responses]: "<<line.words;
+            }
+            if(listener<0){
+                s<<" | Decide assignments together now. My job is your own commitment. Request is what you ask others to do. Never say these field labels or codes. Do not claim anyone is next to you unless explicitly marked beside you. Speak in your own voice. Use at most one @FirstName, only for a specific request. For the group use no tags. Never list recipients. Never request work they already chose. Respond to existing proposals before making new ones.";
+                if(!turn) s<<" Open with one concrete proposal for dividing work. Use exactly one recipient or address everyone.";
+                if(int requested=proposedJob(i)) s<<" You were asked to take "<<duty(requested)<<". Accept with the same job or counter by committing to a different job.";
+                s<<" | Choose your actual job. Do not copy any part of another message or invent tools, assignments or facts.";
+                if(!meetingReply(i)) s<<" Only speak if adding something useful. Use empty utterance for silent commitment.";
+                s<<" Leadership is optional: none by default, vote for a person, claim leadership yourself or crown another as monarch. Use person IDs. Keep impressions private. Default to none. Only like or dislike a speaker for a specific thing they said. Explain the effect of their latest words in impressionReason, otherwise leave it empty. If someone already took the same job, simply agree by name instead of repeating their plan.";
+                if(meetingReply(i)){
+                    auto& question=transcript.back();
+                    s<<" | "<<people[question.actor].name<<" addressed YOU directly: "<<question.words
+                     <<" | Answer them in utterance before stating your own job. Accept, decline or explain uncertainty. "
+                       "Use their first name without @. Promise only your chosen job. If choosing different work, "
+                       "politely decline the request. In reason explain in first person how their request affected your decision.";
+                }
+                if(turn>=size()+1 || extraReplies>=2) s<<" No further challenges.";
+            } else {
+            s<<" | Speak as "<<p.name<<". Keep this brief. No maps, numbered landmarks, invented paths or directions. Only report what you have actually seen. Never treat another person's guesses as facts.";
+            if(addressed()==i)
+                s<<" Answer the question directly in one sentence, then return to work. Say you don't know if unsure. No follow-up question.";
+            else
+                s<<" Use listen to leave silently or finish to sign off once you have enough to act. Never restate a plan or debate a route. Reply, join or disagree targets a message number. Use @Name for a direct question only.";
+            if(turn>=chatBudget-1) s<<" Wrap up now. Do not ask another question.";
+            if(listener>=0){
+                s<<" Talking with";
+                for(int member=0;member<size();++member) if(participant(member) && member!=i) s<<" "<<people[member].name;
+            }
+        }
+        } else if(reconsider(i)) s<<" Low reserves. Continue "<<p.reason<<" or stop for relief?";
+        else s<<" Wood "<<p.wood<<", supplies "<<p.provisions<<". Walk or look in 45 degree steps: 0 east, 2 south, 4 west, 6 north. Visit 0 water, 1 berries, 2 stone, 3 reeds. Visit-wood walks to the closest known available wood. Meet targets a visible person by number. Query asks a person for a location or guide. Together invites them to follow you to a known place. Together-group invites a second nearby person. Order asks them to change their task. Choose the subject and person number only for a specific need. They can refuse.";
+        if(!talking()) for(int j=0;j<size();j++) if(canAid(i,j))
+            s<<" Nearby #"<<j+1<<" needs first-aid for "<<wounds[wound[j]]<<".";
+        s<<" Cold "<<int(p.cold*10)<<" wet clothes "<<int(p.wet*10);
+        s<<" Thirst "<<int(p.thirst*10)<<" hunger "<<int(p.hunger*10)<<" fatigue "<<int(p.tired*10)<<" out of 10.";
+    } else s<<p.brief(p,"Choose a feasible action")<<" | "<<(p.thirst>.45?"thirsty ":"")
      <<(p.hunger>.45?"hungry ":"")<<(p.tired>.45?"weary ":"")<<(p.wet>.4?"soaked ":"")
      <<"wood "<<p.wood<<"/6, sticks "<<p.sticks<<", fibre "<<p.fibre<<", stone "<<p.stone
      <<", roof "<<(p.work==180?"built":"needed")<<", giving "<<(p.giving>.5?"generous":"reserved")
      <<", supplies "<<p.provisions<<", hands used "<<p.hands()<<", work "<<p.work<<"/180"
      <<", personality "<<personalProfile[i].substr(0,240)
      <<". Allowed action:target pairs only:";
-    auto feasible=menu(i);
+    if(fireside) s<<" Available choices:";
+    auto feasible=menu(i,preview);
     auto& request=inbox[i];
     if(request.sender>=0 && request.expires>=time && nearby(i,request.sender)){
         s<<" Incoming "<<request.choice.action<<" from #"<<request.sender+1;
     }
     std::bitset<30> included;
-    for(auto& c:feasible) s<<" "<<c.token();
+    for(auto& c:feasible) s<<((talking() && listener<0)?" / ":" ")<<c.token();
     for(auto& c:feasible){
-        if(c.action!="forgive" && c.action!="haul" && c.action!="offer-food" && c.action!="propose-site" && c.action!="invite" &&
+        if(!purpose(c.action) && c.action!="ask-group" && c.action!="ask" && c.action!="forgive" && c.action!="haul" && c.action!="offer-food" && c.action!="propose-site" && c.action!="invite" &&
            c.action!="design" && !c.action.starts_with("teach-")) continue;
         int j=c.target-1;
         if(included[j]) continue;
         included.set(j);
         auto& link=p.ties[j];
-        s<<" | nearby #"<<j+1<<" "<<people[j].name.substr(0,24)
+        s<<" | nearby #"<<j+1<<" "<<people[j].name.substr(0,24)<<" doing "<<people[j].reason
          <<(link.anger>.15?" wary":link.trust>0?" trusted":" unfamiliar");
     }
     return s.str();
 }
-bool commit(int i,const Choice& c,const std::string& snapshotText){
+bool commit(int i,const Choice& c,const std::string& snapshotText,std::string speech={},int vote=0,int feeling=0,std::string thought={},std::string cause={}){
     if(i<0||i>=size() || !boundary(i) || options(i)!=snapshotText) return false;
     auto choices=menu(i);
     if(std::find(choices.begin(),choices.end(),c)==choices.end()) return false;
     auto& p=people[i];
     int k=c.target;
     auto& verb=c.action;
-    if(verb=="forgive"){
+    if(canNotice(i)){
+        noticed|=1u<<i;
+        if(verb=="approach") approaching|=1u<<i;
+        return true;
+    }
+    if(!speechIssue(i,c,speech).empty()) return false;
+    if(verb=="delegate" || suggestion(verb)){
+        if(vote<0 || vote>3*size() || (vote>2*size() && vote!=2*size()+i+1) || vote==size()+i+1 ||
+           feeling < -size() || feeling>size() || std::abs(feeling)==i+1 || speech.size()>1440) return false;
+        int other=std::abs(feeling)-1;
+        int line=feeling?evidenceFor(i,other):0;
+        if(!line || cause.size()<8 || cause.size()>720 || workCode(cause)) feeling=0;
+        int before=feeling?trustPoints(p.ties[other].trust):0;
+        int parent=meetingReply(i)?int(transcript.size()):0;
+        delegateWork(i,k,vote,feeling,speech,suggestion(verb));
+        int delta=feeling?trustPoints(p.ties[other].trust)-before:0;
+        recordReflection(i,duty(k),thought,feeling?other:-1,delta,feeling?cause:"",feeling?line:parent);
+        return true;
+    }
+    if(!talking() && purpose(verb)){openExchange(i,c,&speech);return true;}
+    if(talking() && exchange){resolveExchange(i,c,&speech);return true;}
+    if(talking() && verb=="listen"){standDown(i);return true;}
+    if(talking() || verb=="ask" || verb=="ask-group"){
+        if(speech.empty() || speech.size()>1440) return false;
+        if(talking() && listener>=0 && repeatedPoint(i,spokenLandmarks(speech))){
+            closeChat("Discussion ended / repeated point");
+            return true;
+        }
+        if(talking() && addressed()!=i && redundant(i,speech,k)){standDown(i);return true;}
+        if(verb=="trust" || verb=="hesitate" || verb=="dislike"){
+            auto& tie=p.ties[transcript[k-1].actor];
+            tie.trust=std::clamp(tie.trust+(verb=="trust"?.18:verb=="hesitate"?-.04:-.2),-.5,.5);
+            if(verb=="dislike") tie.anger=std::min(.6,tie.anger+.12);
+        }
+        speak(i,c,speech);
+        return true;
+    }
+    if(reconsider(i)){
+        warned[i]=time+30;
+        if(verb=="stop"){
+            release(i);
+            p.task=p.tired>=std::max(p.thirst,p.hunger)?Rest:p.thirst>=p.hunger?Drink:Eat;
+        }
+        note(i,verb+" / low reserves");
+        return true;
+    }
+    if(verb=="first-aid") giveAid(i,k-1);
+    else if(verb=="look"){facing[i]=k*.7853981633974483;observe(p);}
+    else if(verb=="return-camp"){
+        destination[i]=p.pos;
+        destination[i].walk({},p.pos.distance({})-2.25);
+        p.task=Walk;
+    }
+    else if(verb=="visit-wood"){destination[i]=trees[k].pos;p.task=Walk;}
+    else if(verb=="visit"){destination[i]=resources[k];p.task=Walk;}
+    else if(verb=="meet"){
+        destination[i]=p.pos;
+        destination[i].walk(people[k-1].pos,std::max(0.,p.pos.distance(people[k-1].pos)-1.4));
+        p.task=Walk;
+    }
+    else if(verb=="walk"){destination[i]=waypoint(i,k);p.task=Walk;}
+    else if(verb=="settle-here"){p.site=p.pos;note(i,"moved building site");}
+    else if(verb=="forgive"){
         if(!interact(i,k-1,Sorry)) return false;
     }
     else if(verb=="drink") p.task=Drink;
@@ -250,8 +491,9 @@ bool commit(int i,const Choice& c,const std::string& snapshotText){
     return true;
 }
 void decision(int i,std::string origin,std::string explanation){
+    intentUntil[i]=time+4;
     ++decisions;
-    modelDecisions+=origin=="Local";
+    modelDecisions+=origin=="Local" || origin=="ChatGPT";
     sourceLabel[i]=origin;
     publicReason[i]=explanation;
     logEvent(i,Strategy,origin+" / "+explanation);

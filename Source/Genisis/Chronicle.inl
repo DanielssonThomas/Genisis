@@ -1,3 +1,4 @@
+#include "SettlerPalette.h"
 void AStormView::Timeline(float w,float h){
     using namespace CampUI;
     auto& s=Camp().Sim;
@@ -7,6 +8,101 @@ void AStormView::Timeline(float w,float h){
     ui.panel(x,y,378,570);
     ui.text(x+19,y+31,184,TEXT("Chronicle"),Paper,17,true);
     if(ui.close(x+334,y+16)) Chronicle=false;
+    const TCHAR* sections[]={TEXT("Events"),TEXT("Meetings"),TEXT("Group chats")};
+    for(int k=0;k<3;k++) if(ui.button(x+16+116*k,y+56,113,31,sections[k],ChatTab==k)){
+        ChatTab=k;ChatOffset=0;
+    }
+    if(ChatTab==1){
+        FString status=s.leader>=0?str(s.government)+TEXT(" / ")+str(s.people[s.leader].name):TEXT("No leader");
+        if(s.turns && s.listener<0) status=TEXT("Delegate work ")+number(s.turn-s.extraReplies)+TEXT("/")+number(s.size());
+        ui.text(x+155,y+31,175,status,Mint,11,true,2);
+    }
+    if(ChatTab){
+
+        std::vector<int> messages;
+        for(int n=0;n<int(s.transcript.size());n++)
+            if((s.transcript[n].other<0)==(ChatTab==1)) messages.push_back(n);
+        int count=int(messages.size());
+        ChatOffset=FMath::Clamp(ChatOffset,0,FMath::Max(count-1,0));
+        int end=count-ChatOffset,begin=end,totalHeight=0;
+        auto outcome=[](const Storm::Line& item,FLinearColor& ink)->FString{
+            const auto& verb=item.choice;
+            ink=Mint;
+            if(verb=="accept-order") return TEXT("Accepted task");
+            if(verb=="follow") return TEXT("Agreed to follow");
+            if(verb=="refuse" || verb=="decline" || verb=="unable"){
+                ink=FLinearColor(1.f,.26f,.23f);
+                return verb=="unable"?TEXT("Unable to help"):TEXT("Declined");
+            }
+            if(verb=="hesitate"){ink=Gold;return TEXT("Hesitated");}
+            if(verb.starts_with("Accept / ")) return TEXT("Accepted task: ")+str(verb.substr(9));
+            if(verb.starts_with("Counter / ")){ink=Gold;return TEXT("Suggested instead: ")+str(verb.substr(10));}
+            if(item.other<0) for(int k=1;k<=4;k++)
+                if(verb==Storm::duty(k)) return TEXT("Chose job: ")+str(verb);
+            return {};
+        };
+        auto displayed=[&](const Storm::Line& item){
+            auto message=str(item.words);
+            if(item.other<0 && s.workPlan[item.actor]){
+
+                if(item.replyTo && message.IsEmpty()) message=TEXT("No spoken reply");
+                if(item.proposal) message+=TEXT("   /   Proposes ")+str(Storm::duty(item.proposal));
+                if(item.ballot) message+=TEXT("   /   ")+str(s.endorsement(item.ballot));
+            }
+            return message;
+        };
+        auto heightFor=[&](const Storm::Line& item){
+            FLinearColor ink;
+            return (item.replyTo?52:34)+(outcome(item,ink).IsEmpty()?0:17)+18*ui.wrap(329,displayed(item)).Num();
+        };
+        while(begin>0){
+            int span=heightFor(s.transcript[messages[begin-1]]);
+            if(totalHeight+span>420 && begin<end) break;
+            totalHeight+=span;--begin;
+        }
+        int perChatPage=end-begin;
+        float top=y+96;
+        for(int n=begin;n<end;n++){
+            int id=messages[n];
+            auto& line=s.transcript[id];
+            int span=heightFor(line);
+            ui.box(x+13,top,352,span-4,Field,11);
+            auto color=line.tone<0?Gold:Mint;
+            FLinearColor statusInk;
+            auto status=outcome(line,statusInk);
+            int style=s.people[line.actor].style;
+            auto tint=[](int rgb){return FLinearColor::FromSRGBColor(FColor(rgb>>16,(rgb>>8)&255,rgb&255));};
+            ui.box(x+20,top+17,20,8,tint(SettlerPalette::cloth[style]),4);
+            ui.box(x+23,top+6,14,14,tint(SettlerPalette::skin[style%4]),6);
+            ui.box(x+22,top+4,16,7,tint(SettlerPalette::hair[(style*3+style/4)%4]),3);
+            for(int offset:{26,32}) ui.box(x+offset,top+12,2,2,Ink);
+            auto label=str(s.people[line.actor].name)+TEXT("   #")+number(id+1);
+            ui.text(x+46,top+14,171,label,Paper,11,true);
+            if(status.IsEmpty()) ui.text(x+218,top+14,136,str(line.choice),Muted,10,true,2);
+            float baseline=top+33;
+            if(!status.IsEmpty()){
+                ui.text(x+46,baseline,308,status,statusInk,10,true);
+                baseline+=17;
+            }
+            if(line.replyTo){
+                auto& parent=s.transcript[line.replyTo-1];
+                auto reply=TEXT("Reply to ")+str(s.people[parent.actor].name)+TEXT(" #")+number(line.replyTo)+TEXT("   ")+str(parent.words);
+                ui.line(x+25,baseline-8,x+25,baseline+7,color);
+                ui.text(x+31,baseline,321,reply,Muted,10);
+                if(ui.hit(x+24,baseline-9,330,19)){
+                    auto pos=std::find(messages.begin(),messages.end(),line.replyTo-1);
+                    if(pos!=messages.end()) ChatOffset=count-1-int(pos-messages.begin());
+                }
+            }
+            ui.paragraph(x+24,baseline+(line.replyTo?18:0),329,displayed(line),Paper,11);
+            top+=span;
+        }
+        if(!count) ui.text(x+20,y+130,338,TEXT("No conversations yet"),Muted);
+        if(ui.button(x+16,y+522,108,32,TEXT("Older")) && begin>0) ChatOffset+=perChatPage;
+        if(ui.button(x+134,y+522,108,32,TEXT("Newer"))) ChatOffset=FMath::Max(0,ChatOffset-1);
+        if(ui.button(x+253,y+522,108,32,TEXT("Latest"),!ChatOffset)) ChatOffset=0;
+        return;
+    }
     DayOffset=FMath::Clamp(DayOffset,0,FMath::Min(9,s.time/720));
     if(ui.button(x+181,y+16,31,31,TEXT("<"),false,TEXT("Previous day"))){
         DayOffset=FMath::Min(FMath::Min(9,s.time/720),DayOffset+1);Offset=0;
@@ -24,9 +120,9 @@ void AStormView::Timeline(float w,float h){
     if(summary.day==day) for(int i=0;i<8;i++) if(i!=Storm::Promises) counts[i]=summary.counts[i];
     for(auto& a:s.agreements) counts[Storm::Promises]+=open(a);
     for(int k=0;k<8;k++){
-        float tx=x+16+k%2*176,ty=y+64+k/2*37;
-        if(ui.hit(tx,ty,170,32)){Filter=k;Offset=0;}
-        ui.box(tx,ty,170,32,k==Filter?Mint:ui.over(tx,ty,170,32)?Hovered:Field,7);
+        float tx=x+16+k%2*176,ty=y+90+k/2*32;
+        if(ui.hit(tx,ty,170,30)){Filter=k;Offset=0;}
+        ui.box(tx,ty,170,30,k==Filter?Mint:ui.over(tx,ty,170,30)?Hovered:Field,7);
         ui.text(tx+10,ty+16,116,topics[k],k==Filter?Ink:Paper,10,true);
         ui.text(tx+127,ty+16,34,number(counts[k]),k==Filter?Ink:Mint,10,true,2);
     }

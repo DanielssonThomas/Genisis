@@ -6,12 +6,16 @@
 namespace Clearing {
 void Council::invalidate(Storm& world){
     ++Serial;
+    TrackUsage=false;
+    Snapshot.clear();
+    ContextSession=-1;Preview=false;
+    ProviderPaused=false;
     StepRequested=false;
     Active=-1;
     Blocked=0;
     for(int i=0;i<30;i++){
         world.controlled[i]=Waiting[i]=Fallback[i]=false;
-        Queued[i]=0;
+        Queued[i]=0;Correction[i].clear();
     }
 }
 void Council::settings(bool save){
@@ -38,12 +42,13 @@ void Council::settings(bool save){
     }
     Status=TEXT("Experiment loaded / check offline lock");
 }
-void Council::scan(){
+void Council::scan(bool includeSubscription,bool manualSelection){
     if(ForcedOffline || Locked || Pending.IsValid() || Active>=0) return;
+    ChooseExplicitly=manualSelection;
     Models.Empty();
     Status=TEXT("Checking cloud lock and installed GGUF files...");
     int token=++Serial;
-    Pending=Async(EAsyncExecution::ThreadPool,[token]{return invoke({},0,token,0,{});});
+    Pending=Async(EAsyncExecution::ThreadPool,[token,includeSubscription]{return includeSubscription?discover(token):invoke({},0,token,0,{});});
 }
 // Completed futures exercise the real validation / scheduling path without transport.
 bool Council::fixtures(){
@@ -100,6 +105,7 @@ bool Council::fixtures(){
         }
         provider.Pending=MakeFulfilledPromise<Reply>(MoveTemp(drink)).GetFuture();
         provider.advance(trial,true);
+        if((test==1 || test==2) && (provider.Diagnostics.Num()!=1 || provider.Failed!=1)) return false;
         if(test==6 || test==7){
             if(trial.time!=0 || trial.modelDecisions || provider.Calls || !provider.Blocked) return false;
             continue;
@@ -110,6 +116,43 @@ bool Council::fixtures(){
             return false;
         }
     }
+    // A completed walking preview waits for arrival, and a new conversation supersedes it.
+    for(int test=0;test<2;test++){
+        Storm walking(731,false,2);
+        walking.settle();walking.turns=0;
+        walking.people[0].pos={0,0};walking.people[1].pos={0,2};
+        walking.people[0].task=Walk;walking.destination[0]={3,0};
+        Council live;
+        live.Locked=false;live.Global=live.Pinned=TEXT("fixture");
+        live.Serial=9;live.Active=0;live.Waiting[0]=live.Preview=true;
+        live.ContextSession=walking.session;
+        live.Queued[0]=live.Sent=FPlatformTime::Seconds();
+        live.Next=live.Sent+100;
+        live.Snapshot=walking.options(0,true);
+        Reply preview;
+        preview.Actor=1;preview.Serial=9;preview.Action={"look",1};
+        live.Pending=MakeFulfilledPromise<Reply>(MoveTemp(preview)).GetFuture();
+        if(!live.advance(walking,true) || walking.time!=1 || walking.people[0].pos.x<=0 || walking.modelDecisions) return false;
+        if(test){
+            walking.speak(1,{"ask",1},"Where can I find wood?");
+            live.advance(walking,true);
+            if(walking.modelDecisions || live.Active>=0) return false;
+            while(walking.hold) walking.step();
+            int before=walking.time;
+            if(!live.advance(walking,true) || walking.time!=before+1 || walking.speaker()!=0) return false;
+        } else {
+            for(int t=0;t<10 && !walking.modelDecisions;t++) live.advance(walking,true);
+            if(walking.modelDecisions!=1 || walking.people[0].pos.distance({3,0})>.15) return false;
+        }
+    }
+    // A slow decision must not turn into endless emergency trips while the model is queued.
+    Storm delayed(731,false,1);
+    delayed.settle();delayed.turns=0;
+    Council slow;
+    slow.Locked=false;slow.Global=TEXT("fixture");
+    slow.Next=FPlatformTime::Seconds()+100;
+    for(int tick=0;tick<30;tick++) slow.advance(delayed,true);
+    if(!slow.Pacing || delayed.time!=8 || slow.Calls) return false;
     Storm locked(731,false,30);
     Council offline;
     offline.Global=offline.Override[0]=TEXT("fixture");
@@ -120,37 +163,97 @@ bool Council::fixtures(){
 }
 bool Council::advance(Storm& world,bool running){
     double now=FPlatformTime::Seconds();
-    if(Pending.IsValid() && Pending.IsReady() && (running || Active<0)){
+    Timeout=Pinned.StartsWith(TEXT("Hermes / "))?150:Pinned.StartsWith(TEXT("ChatGPT / "))?100:12;
+    Pacing=false;
+    auto report=[&](int i,const FString& issue){
+        FString line=FString::Printf(TEXT("t=%d  #%d  %s  /  %s  /  %.1fs  /  %s"),world.time,Serial,
+            UTF8_TO_TCHAR(world.people[i].name.c_str()),*Pinned,now-Sent,*issue);
+        if(Diagnostics.Num()>=100) Diagnostics.RemoveAt(0);
+        Diagnostics.Add(line);
+        UE_LOG(LogTemp,Display,TEXT("Model diagnostic: %s"),*line);
+    };
+    auto relevant=[&](int i){
+        if(ContextSession<0) return true;
+        return world.session==ContextSession && world.talking()==Social &&
+            (!Social || world.turn==ContextTurn) && world.inbox[i].sender==ContextSender &&
+            world.reconsider(i)==Reconsidering && (world.boundary(i) || (Preview && world.previewWalk(i)));
+    };
+    if(Active>=0 && (!relevant(Active) || !Waiting[Active])){
+        if(!Expired) report(Active,TEXT("Cancelled / situation changed"));
+        Waiting[Active]=false;Correction[Active].clear();
+        ++Serial;
+        Active=-1;
+        Preview=false;
+    }
+    bool travelling=Active>=0 && Preview && world.previewWalk(Active);
+    if(Pending.IsValid() && Pending.IsReady() && !travelling && (running || Active<0)){
         auto answer=Pending.Get();
+        if(TrackUsage && RequestActor<world.size()){
+            world.usage.add(world.time/720,RequestActor,answer.Tokens,OnlineRequest,answer.Price);
+            Tape.usage(world,RequestActor,answer.Tokens,OnlineRequest,answer.Price);
+        }
+        TrackUsage=false;
         if(answer.Actor>0) ++Completed;
         Pending=TFuture<Reply>();
         if(answer.Serial==Serial && !Locked && !ForcedOffline){
             if(Active<0){
                 Models=answer.Models;
-                Status=answer.Error.IsEmpty()?FString::Printf(TEXT("Connected / %d installed"),Models.Num()):answer.Error;
-                if(!Models.IsEmpty() && Global.IsEmpty() && Pinned.IsEmpty()) Global=Models[0];
+                Status=answer.Error.IsEmpty()?FString::Printf(TEXT("Found %d models"),Models.Num()):answer.Error;
+                if(!ChooseExplicitly && !Models.IsEmpty() && !Models[0].StartsWith(TEXT("ChatGPT / ")) && Global.IsEmpty() && Pinned.IsEmpty()) Global=Models[0];
             } else {
                 int i=Active;
                 Latency=now-Sent;
                 Tokens+=answer.Tokens;
                 PerTokens[i]+=answer.Tokens;
                 ResponseTime[i]=Latency;
-                if(Expired || (!Strict && (Latency>Timeout || now-Queued[i]>Timeout))) answer.Error=TEXT("Timeout");
+                if(Expired || (!Strict && Latency>Timeout)) answer.Error=TEXT("Timeout");
                 if(!Waiting[i] || effective(i)!=Pinned) answer.Error=TEXT("Superseded");
-                if(answer.Error.IsEmpty() && answer.Actor==i+1 && world.commit(i,answer.Action,Snapshot)){
+                // Movement, weather and normal need drift change the observation string.
+                // Recheck the actual target and feasibility against the live menu.
+                bool live=!Strict && world.fireside && ContextSession>=0;
+                if(answer.Error.IsEmpty() && answer.Actor==i+1){
+                    if(!Storm::spokenAction(answer.Action) && !world.talking()) answer.Speech.Empty();
+                    auto issue=world.speechIssue(i,answer.Action,TCHAR_TO_UTF8(*answer.Speech));
+                    if(!issue.empty() && Correction[i].empty()){
+                        Correction[i]=" | Revise your previous choice and wording. "+issue;
+                        Status=TEXT("Checking facts / rephrasing");
+                        Waiting[i]=false;Active=-1;Cursor=i;Next=now;
+                        return false;
+                    }
+                    if(!issue.empty()){
+                        // A second unsupported claim is withheld, never replaced with scripted dialogue.
+                        if(world.meetingReply(i)){
+                            answer.Error=TEXT("Direct reply failed validation / ")+FString(UTF8_TO_TCHAR(issue.c_str()));
+                        }
+                        answer.Speech.Empty();
+                        if(world.exchange) answer.Action={"refuse",0};
+                        else if(Storm::purpose(answer.Action.action)) answer.Action={"decline",0};
+                        else if(Storm::suggestion(answer.Action.action) && world.turn) answer.Action.action="delegate";
+                    }
+                }
+                Correction[i].clear();
+                auto previousLines=world.transcript.size();
+                if(answer.Error.IsEmpty() && answer.Actor==i+1 && world.commit(i,answer.Action,live?world.options(i):Snapshot,TCHAR_TO_UTF8(*answer.Speech),answer.Vote,answer.Feeling,TCHAR_TO_UTF8(*answer.Reason),TCHAR_TO_UTF8(*answer.ImpressionReason))){
                     FString summary=UTF8_TO_TCHAR(answer.Action.action.c_str());
-                    summary+=TEXT(" / ")+answer.Reason;
-                    if(!answer.Speech.IsEmpty()) summary+=TEXT(" / ")+answer.Speech;
-                    Tape.validated(world,i,answer.Action,TCHAR_TO_UTF8(*summary));
-                    world.decision(i,"Local",TCHAR_TO_UTF8(*summary));
+                    if(answer.Action.action!="delegate" && !Storm::suggestion(answer.Action.action))
+                        world.recordReflection(i,answer.Action.action,TCHAR_TO_UTF8(*answer.Reason));
+                    if(!world.fireside) summary+=TEXT(" / ")+answer.Reason;
+                    if(world.transcript.size()>previousLines && !world.transcript.back().words.empty())
+                        summary+=TEXT(" / ")+FString(UTF8_TO_TCHAR(world.transcript.back().words.c_str()));
+                    Tape.validated(world,i,answer.Action,TCHAR_TO_UTF8(*summary),TCHAR_TO_UTF8(*answer.Speech),Pinned.StartsWith(TEXT("ChatGPT / ")),answer.Vote,answer.Feeling,TCHAR_TO_UTF8(*answer.Reason),TCHAR_TO_UTF8(*answer.ImpressionReason));
+                    world.decision(i,Pinned.StartsWith(TEXT("ChatGPT / "))?"ChatGPT":"Local",TCHAR_TO_UTF8(*summary));
                     Status=FString::Printf(TEXT("%s   %.2fs   %.1f tok/s"),*Pinned,Latency,answer.Throughput);
-                    UE_LOG(LogTemp,Display,TEXT("Local validated #%d actor %d %s %s ctx=2048 %.1f tok/s %.2fs action=%s target=%d"),
+                    UE_LOG(LogTemp,Display,TEXT("Local validated #%d actor %d %s %s ctx=8192 %.1f tok/s %.2fs action=%s target=%d"),
                         Serial,i+1,*Pinned,*answer.Quant,answer.Throughput,Latency,UTF8_TO_TCHAR(answer.Action.action.c_str()),answer.Action.target);
+                } else if(live && answer.Error.IsEmpty()){
+                    Status=TEXT("Situation changed / reconsidering");
                 } else if(!Expired){
                     ++Failed;
                     ++PerFailures[i];
                     Status=answer.Error.IsEmpty()?TEXT("Stale or infeasible"):answer.Error;
+                    report(i,Status);
                     Fallback[i]=!Strict && Waiting[i];
+                    ProviderPaused=Pinned.StartsWith(TEXT("ChatGPT / ")) && !answer.Error.IsEmpty();
                 }
                 Waiting[i]=false;
                 Active=-1;
@@ -158,7 +261,7 @@ bool Council::advance(Storm& world,bool running){
             }
         }
     }
-    if(!running) return false;
+    if(!running || ProviderPaused) return false;
     Blocked=0;
     Age=0;
     int next=-1;
@@ -167,8 +270,9 @@ bool Council::advance(Storm& world,bool running){
         int i=(Cursor+offset)%world.size();
         auto& p=world.people[i];
 
-        if(!world.controlled[i] || !world.boundary(i)){
-            Fallback[i]=false;
+        bool preview=!Strict && world.previewWalk(i);
+        if(!world.controlled[i] || (!world.boundary(i) && !preview)){
+            Fallback[i]=false;Correction[i].clear();
             if(i==Active && Waiting[i]){
                 ++Serial;
                 Active=-1;
@@ -180,44 +284,53 @@ bool Council::advance(Storm& world,bool running){
             Waiting[i]=true;
             ++Arrivals;
             Queued[i]=now;
+            WaitStart[i]=world.time;
             world.observe(p);
         }
-        if(Waiting[i] && !Strict && now-Queued[i]>=Timeout){
+        if(Waiting[i] && i==Active && !Strict && now-Sent>=Timeout){
             if(Active==i) Expired=true;
             Waiting[i]=false;
             Fallback[i]=true;
             Status=TEXT("Timeout / rules fallback");
+            report(i,Status);
             ++Failed;
             ++PerFailures[i];
         }
         if(!Waiting[i]) continue;
+        // Give other workers a short head start, but don't starve the queue during slow inference.
+        if(!preview && world.time-WaitStart[i]>=8) Pacing=true;
         Age=FMath::Max(Age,now-Queued[i]);
         ++Blocked;
-        if(next<0) next=i;
+        if(next<0 || (!preview && world.previewWalk(next))) next=i;
     }
     if(next>=0 && !Pending.IsValid() && now>=Next){
         Active=next;
         Cursor=(next+1)%world.size();
         auto model=effective(next);
-        if(Pinned.IsEmpty() && Models.Contains(model)) Pinned=model;
+        Pinned=model;
         Sent=now;
         Expired=false;
-        Snapshot=world.options(next);
+        ContextSession=world.session;ContextTurn=world.turn;ContextSender=world.inbox[next].sender;
+        Reconsidering=world.reconsider(next);Social=world.talking();Preview=!Strict && world.previewWalk(next);
+        Snapshot=world.options(next,Preview);
         int token=++Serial;
-        if(model!=Pinned || !Models.Contains(model)){
+        if(!Models.Contains(model)){
             Reply denied;
             denied.Serial=token;
-            denied.Error=TEXT("One resident model per run / change global or reset overrides");
+            denied.Error=TEXT("Model unavailable / refresh installed models");
             Pending=MakeFulfilledPromise<Reply>(MoveTemp(denied)).GetFuture();
         } else {
             ++Calls;
             ++PerCalls[next];
-            Pending=Async(EAsyncExecution::ThreadPool,[model,next,token,budget=budgetFor(next),data=Snapshot,choices=world.menu(next)]{
-                return invoke(model,next+1,token,budget,data,choices);
+            TrackUsage=true;RequestActor=next;
+            OnlineRequest=model.StartsWith(TEXT("ChatGPT / "));
+            Pending=Async(EAsyncExecution::ThreadPool,[model,next,token,budget=budgetFor(next),data=Snapshot+Correction[next],choices=world.menu(next,Preview),population=world.size()]{
+                return invoke(model,next+1,token,budget,data,choices,population);
             });
         }
     }
-    if(Strict && Blocked) return false;
+    if(Pacing && !(Active>=0 && Preview && world.previewWalk(Active))) return false;
+    if((Strict || (world.talking() && world.listener<0)) && Blocked) return false;
     for(int i=0;i<world.size();i++){
         world.waiting[i]=Waiting[i];
         world.fallback[i]=Fallback[i];

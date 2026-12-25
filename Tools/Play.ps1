@@ -25,7 +25,7 @@ function Get-LocalModelStatus {
             $_.details.quantization_level -and !$_.PSObject.Properties['remote_host']
         })
         if (!$models.Count) { return 'No eligible local models found. Offline play is available.' }
-        return "Ollama lists $($models.Count) local model(s). Press F8, L, M in setup to connect."
+        return "Ollama lists $($models.Count) local model(s). Setup scans automatically."
     } catch {
         return 'Local Ollama unavailable. Offline play is available.'
     } finally {
@@ -34,7 +34,7 @@ function Get-LocalModelStatus {
 }
 
 Write-Host (Get-LocalModelStatus)
-Write-Host 'Press D for First Storm or 2 then Enter for a new eight-person village.'
+Write-Host 'Press Enter for a campfire world or D for the classic First Storm demo.'
 $exe = Join-Path $package 'Genisis.exe'
 if (!$FromSource -and (Test-Path -LiteralPath $exe -PathType Leaf)) {
     if (!(Test-Path -LiteralPath "$package\Genisis\Binaries\Win64\Genisis.exe")) {

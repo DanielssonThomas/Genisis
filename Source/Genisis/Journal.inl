@@ -1,27 +1,67 @@
+static constexpr int CurrentSchema=13;
 static void profile(Record& r,Identity& p){
-    r(p.id,p.style,p.rolls,p.name,p.female,p.locked,p.strength,p.dexterity,p.stamina,p.skill,
-      p.colour,p.giving,p.forgive);
+    r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
+    // Previous checkpoints stored floating-point attributes.
+    for(int* stat:{&p.strength,&p.dexterity,&p.stamina,&p.skill}){
+        double value=*stat;
+        r(value);
+        if(r.reading && std::isfinite(value)) *stat=int(std::round(std::clamp(value,0.,99.)));
+    }
+    r(p.colour,p.giving,p.forgive);
 }
-static void individual(Record& r,Person& p){
+static void individual(Record& r,Person& p,int schema=CurrentSchema){
     profile(r,p);
     r(p.pos.x,p.pos.y,p.site.x,p.site.y,p.wet,p.cold,p.task,p.helped,p.helpedAt,p.wood,
       p.source,p.partner,p.bed,p.until,p.retry,p.memory,p.work,p.seen,p.known,p.discovered,
       p.guest,p.priorityUntil,p.firstUse,p.mealAt,p.taste,p.reason,p.last);
-    r(p.thirst,p.hunger,p.tired,p.social,p.trust,p.load,p.slowUntil,p.provisions,p.divert,p.bankSide,
-      p.skills,p.clues,p.trials,p.failures,p.teacher,p.stone,p.fibre,p.sticks,p.injury,p.collapse,
+    r(p.thirst,p.hunger,p.tired,p.social,p.trust,p.load,p.slowUntil,p.provisions,p.divert,p.bankSide);
+    if(schema>=12){
+        r(p.skills,p.clues,p.trials,p.failures,p.teacher,p.water,p.foodExpiry,p.harvestAt);
+        if(p.water<0 || p.water>2 || p.foodExpiry<0 || p.harvestAt<0) r.data.setstate(std::ios::failbit);
+    } else {
+        // Old saves ended immediately after the joint housing design.
+        constexpr int oldDesign=7;
+        std::bitset<oldDesign+1> learned,observed;
+        if(!r.reading) for(int k=0;k<=oldDesign;k++){
+            int source=k==oldDesign?int(Footings):k;
+            learned[k]=p.skills[source];
+            observed[k]=p.clues[source];
+        }
+        r(learned,observed);
+        auto restoreCounts=[&](int* values){
+            for(int k=0;k<oldDesign;k++) r(values[k]);
+            r(values[Footings]);
+        };
+        restoreCounts(p.trials);
+        restoreCounts(p.failures);
+        restoreCounts(p.teacher);
+        if(r.reading) for(int k=0;k<=oldDesign;k++){
+            int target=k==oldDesign?int(Footings):k;
+            p.skills[target]=learned[k];
+            p.clues[target]=observed[k];
+        }
+        if(r.reading) for(int k=StoneAxe;k<Footings;k++)
+            p.clues[k]=p.skills[recipes[k].prerequisite];
+    }
+    r(p.stone,p.fibre,p.sticks,p.injury,p.collapse,
       p.detours,p.visits,p.house,p.host,p.proposal,p.trip,p.nextTalk,p.nextStudy,p.obligation,
       p.roomTime,p.riverTrips,p.styleRoof,p.styleWall,p.styleFloor,p.styleTrim,p.pack,p.tool,
       p.consent,p.localRain,p.mood,p.comfort,p.protection,p.crowding,p.joy,p.furniture,
       p.job.type,p.job.other,p.job.skill,p.job.remaining,p.story,p.status,p.goal,p.symptom);
+    if(schema<12 && r.reading){
+        if(p.job.type==Design) p.job.skill=Footings;
+        p.tool=false;
+    }
     for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
 }
-void archive(Record& r,int schema=3){
+void archive(Record& r,int schema=CurrentSchema){
     r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
     for(auto& def:kit) r(def.id,def.wood,def.stone,def.fibre,def.capacity,def.footprint,def.protection,def.comfort,def.tag);
     for(auto& site:resources) r(site.x,site.y);
     r.list(trees,[&](Tree& t){r(t.pos.x,t.pos.y,t.stock,t.owner);});
     r.list(agreements,[&](Agreement& a){r(a.id,a.kind,a.from,a.to,a.started,a.finished,a.outcome);});
-    r.list(people,[&](Person& p){individual(r,p);});
+    r.list(people,[&](Person& p){individual(r,p,schema);});
+    if(schema<12 && r.reading) for(auto& p:people) if(p.provisions) p.foodExpiry=time+600;
     if(schema>=2){
         r(decisions,modelDecisions);
         for(int i=0;i<size();i++){
@@ -29,6 +69,46 @@ void archive(Record& r,int schema=3){
             r(sourceLabel[i],publicReason[i],offer.sender,offer.expires,offer.choice.action,offer.choice.target);
         }
         r.list(events,[&](Event& e){r(e.at,e.actor,e.other,e.topic,e.count,e.location.x,e.location.y,e.text);});
+    }
+    if(schema>=13){
+        usage.archive(r);
+        for(auto& p:people) r(p.sleptWell);
+    }
+    if(schema>=12) wildRecord(r);
+    if(schema>=11) for(int i=0;i<size();i++){
+        auto& crowd=crowds[i];
+        r(crowd.goal.x,crowd.goal.y,crowd.best,crowd.blocked,crowd.pass);
+    }
+    if(schema>=10){
+        r(exchange,subject,guideNode,accepted);
+        for(int i=0;i<size();++i) r(trips[i].guide,trips[i].kind,trips[i].node,trips[i].deadline);
+    }
+    if(schema>=9) for(int i=0;i<size();++i)
+        r.list(reflections[i],[&](Reflection& entry){
+            r(entry.at,entry.other,entry.delta,entry.line,entry.action,entry.thought,entry.cause);
+        });
+    if(schema>=8){
+        r(leader,extraReplies,government);
+        for(int k=0;k<size();k++) r(workPlan[k],ballots[k]);
+    }
+    if(schema>=7){
+        r(visitors,approaching,noticed);
+        for(int i=0;i<size();i++) r(facing[i]);
+    }
+    if(schema>=6){
+        r(finishedSpeaking);
+        for(auto& actor:people) r(actor.voiceId);
+    } else if(r.reading){
+        for(auto& actor:people) actor.assignVoice(seed*2654435761u);
+    }
+    if(schema>=4){
+        r(fireside,session,turn,turns,initiator,listener,third,hold);
+        for(int i=0;i<size();i++) r(warned[i],cooldown[i],intentUntil[i],destination[i].x,destination[i].y);
+        r.list(transcript,[&](Line& line){r(line.at,line.session,line.actor,line.other,line.tone,line.choice,line.words);if(schema>=5) r(line.replyTo);
+            if(schema>=8) r(line.proposal,line.ballot);
+            if(schema>=7) r(line.audience);
+            else if(r.reading && line.session==session)
+                for(int i=0;i<size();i++) if(participant(i)) line.audience|=1u<<i;});
     }
     if(schema>=3){
         r(lastAgreement,phaseIndex);
@@ -42,7 +122,7 @@ void archive(Record& r,int schema=3){
 }
 std::string snapshot(){
     Record out;
-    out.data<<"Genisis 2 3 0 0 ";
+    out.data<<"Genisis 2 "<<CurrentSchema<<" 0 0 ";
     archive(out);
     return out.data.str()+" EndOfCamp";
 }
@@ -72,6 +152,7 @@ bool validWork(int i) {
     if((p.source>=0)!=(solo || (joint && p.guest==p.partner))) return false;
     if(solo && trees[p.source].stock<=0) return false;
     int expected=p.task==Deliver?1:p.task==Carry && p.source>=0?3:0;
+    if(p.task==Deliver && p.skills[StoneAxe] && p.wood<=4 && p.load==2) expected=2;
     if(p.load!=expected) return false;
     if(p.obligation){
         auto* a=fact(p.obligation);
@@ -105,15 +186,65 @@ bool restore(const std::string& raw){
     if(version==2){
         int optimized=0,graph=0;
         in(schema,optimized,graph);
-        if((schema<1 || schema>3) || optimized || graph) return false;
+        if((schema<1 || schema>CurrentSchema) || optimized || graph) return false;
     }
     if(!raw.ends_with(" EndOfCamp")) return false;
     Storm next;
     next.archive(in,schema);
+    if(schema<12 && next.fireside) next.stockWilds();
     if(!in.data || next.size()<1 || next.size()>30 || next.trees.size()<90 ||
        next.biome>Marsh || next.weather>Frost) return false;
     auto valid=[&](int j){return j>=-1 && j<next.size();};
     if(next.time<0 || next.phaseIndex<0 || next.phaseIndex>5 || next.events.size()>960) return false;
+    for(int i=0;i<next.size();++i) for(auto& entry:next.reflections[i]){
+        if(!valid(entry.other) || entry.line<0 || entry.line>int(next.transcript.size()) ||
+           entry.at<0 || entry.at>next.time || entry.delta < -200 || entry.delta>200 ||
+           (entry.delta && entry.other<0) || entry.thought.size()>1440 || entry.cause.size()>1440) return false;
+        if(entry.line && !(next.transcript[entry.line-1].audience&(1u<<i))) return false;
+    }
+    if(!valid(next.leader)||next.extraReplies<0||next.extraReplies>2) return false;
+    for(int k=0;k<next.size();k++) if(next.workPlan[k]<0 || next.workPlan[k]>4 ||
+        next.ballots[k]<0 || next.ballots[k]>3*next.size()) return false;
+    if(schema<8 && next.listener<0 && next.turns) next.finishedSpeaking=0;
+    if(!valid(next.third)||!valid(next.initiator)||!valid(next.listener)||next.hold<0||next.hold>24||
+       next.turn<0||next.turn>int(next.transcript.size())||next.turns<0||next.turns>60 ||
+       (next.talking() && next.third>=0 && (next.listener<0 || next.initiator<0 ||
+         !next.hears(next.initiator,next.third) || !next.hears(next.listener,next.third))) ||
+       (next.talking() && next.turn>0 && next.transcript.empty()) ||
+       (next.hold && next.transcript.empty()) ||
+       (next.talking() && next.listener>=0 && (next.initiator<0 || next.initiator==next.listener ||
+        !next.hears(next.initiator,next.listener)))) return false;
+    for(auto& line:next.transcript) if(line.actor<0||!valid(line.actor)||!valid(line.other)||line.words.size()>1440) return false;
+    for(int n=0;n<int(next.transcript.size());n++){
+        auto& line=next.transcript[n];
+        if(line.proposal<0 || line.proposal>4 || line.ballot<0 || line.ballot>3*next.size()) return false;
+        if(line.replyTo<0 || line.replyTo>n || (line.replyTo && next.transcript[line.replyTo-1].session!=line.session)) return false;
+    }
+    for(auto point:next.destination) if(!std::isfinite(point.x)||!std::isfinite(point.y)||std::abs(point.x)>500||std::abs(point.y)>500) return false;
+    if(next.exchange<FreeChat || next.exchange>EscortOffer || next.subject<0 || next.subject>4 ||
+       (next.exchange && (!next.turns || next.listener<0 || next.subject<1 || next.transcript.empty() ||
+        (next.subject==4 && next.exchange!=Order)))) return false;
+    for(int k=0;k<next.size();++k){
+        auto& crowd=next.crowds[k];
+        if(!std::isfinite(crowd.goal.x) || !std::isfinite(crowd.goal.y) || !std::isfinite(crowd.best) ||
+            crowd.pass<0 || crowd.pass>6 || crowd.blocked<0 || crowd.blocked>=4) return false;
+        auto trip=next.trips[k];
+        if(!valid(trip.guide)) return false;
+        if(trip.guide>=0 && (next.trips[trip.guide].guide!=trip.guide || trip.kind<1 || trip.kind>3 ||
+            trip.node<0 || trip.node>=int(next.trees.size()) || (trip.kind!=1 && trip.node!=trip.kind-2))) return false;
+    }
+    if(schema<10 && next.listener>=0 && next.turns){
+        next.hold=0;
+        next.closeChat("Resumed work after an earlier conversation");
+    }
+    if(next.listener>=0 && next.turns && (next.turn>chatBudget ||
+        (next.turn==chatBudget && next.addressed()<0))){
+        next.hold=0;
+        next.closeChat("Resumed tasks after a long discussion");
+    }
+    if(next.turns && !next.hold && next.speaker()<0) return false;
+    std::set<unsigned> identities;
+    for(auto& actor:next.people) if(!identities.insert(actor.voiceId).second) return false;
     int previous=0;
     for(auto& a:next.agreements){
         if(a.id<=previous || a.id>next.lastAgreement) return false;
@@ -130,7 +261,7 @@ bool restore(const std::string& raw){
         auto& pending=next.inbox[i];
         if(!valid(pending.sender) || pending.sender==i || pending.choice.action.size()>64 ||
            (pending.sender>=0 && pending.choice.target!=i+1)) return false;
-        if(p.id!=i+1 || p.style<0 || p.style>7 || p.task<Think || p.task>Study || p.work<0 || p.work>180 || p.house<Lean || p.house>Cabin ||
+        if(p.id!=i+1 || p.style<0 || p.style>7 || p.task<Think || p.task>Walk || p.work<0 || p.work>180 || p.house<Lean || p.house>Cabin ||
            !valid(p.partner)||!valid(p.guest)||!valid(p.bed)||!valid(p.job.other)||
            p.source< -1 || p.source>=int(next.trees.size()) || p.obligation<0 ||
            (p.obligation && !next.fact(p.obligation)) || p.story.size()>12) return false;

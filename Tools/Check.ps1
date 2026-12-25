@@ -9,7 +9,7 @@ Enter-VsDevShell -VsInstallPath $tools -SkipAutomaticLocation -DevCmdArguments '
 Push-Location $root
 try {
     New-Item Intermediate -ItemType Directory -Force | Out-Null
-    foreach($test in 'StormTest','VillageTest','DecisionTest','CampTrial','StorageTest','Contracts','Soak','Replay'){
+    foreach($test in 'WildlifeTest','FiresideTest','StormTest','VillageTest','DecisionTest','CampTrial','StorageTest','Contracts','Soak','Replay'){
         cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise "Tools/$test.cpp" "/Fo:Intermediate/$test.obj" "/Fe:Intermediate/$test.exe"
         if ($LASTEXITCODE){throw "$test compile failed"}
         if ($test -eq 'Replay'){

@@ -13,9 +13,10 @@ inline const FLinearColor Ink(.014f,.039f,.046f,.985f),Field(.034f,.077f,.083f),
     Muted(.48f,.64f,.62f),Gold(1.f,.65f,.25f),Rule(.085f,.156f,.16f);
 inline FString str(const std::string& value){return UTF8_TO_TCHAR(value.c_str());}
 inline FString number(int n){return FString::FromInt(n);}
+inline int bond(double n){return FMath::Clamp(FMath::RoundToInt(n*99),0,99);}
 inline FString percent(double n){return FString::Printf(TEXT("%.0f%%"),100*n);}
 inline FString stamp(int t){return FString::Printf(TEXT("%02d:%02d"),(t/60)%12,t%60);}
-inline FString who(const Clearing::Person& p){return str(p.name)+FString::Printf(TEXT("  #%02d"),p.id);}
+inline FString who(const Clearing::Person& p){return str(p.fullName())+FString::Printf(TEXT("  #%02d"),p.id);}
 inline const TCHAR* task(const Clearing::Person& p){
     if(p.collapse) return TEXT("Recovering");
     if(p.job.type==Clearing::Lesson) return TEXT("Learning together");
@@ -26,7 +27,7 @@ inline const TCHAR* task(const Clearing::Person& p){
     if(p.job.type>=0) return TEXT("Experimenting");
     const TCHAR* verbs[]={TEXT("Planning"),TEXT("Getting water"),TEXT("Foraging"),TEXT("Resting"),
         TEXT("Gathering wood"),TEXT("Delivering wood"),TEXT("Lifting a pole"),TEXT("Hauling together"),
-        TEXT("Building shelter"),TEXT("Seeking rest"),TEXT("Collecting materials")};
+        TEXT("Building shelter"),TEXT("Seeking rest"),TEXT("Collecting materials"),TEXT("Exploring")};
     return verbs[p.task];
 }
 inline const TCHAR* climate(const Storm& s){
@@ -63,7 +64,7 @@ struct Sheet {
 
     Sheet(AHUD& view,UCanvas* surface):hud(view),canvas(*surface){
         scale=FMath::Min3(canvas.SizeX/1060.f,canvas.SizeY/700.f,FMath::Max(1.f,canvas.SizeY/880.f));
-        scale=FMath::Max(.01f,scale);
+        scale=FMath::Max(.01f,scale*.86f);
         w=canvas.SizeX/scale;
         h=canvas.SizeY/scale;
         auto* pc=hud.GetOwningPlayerController();
@@ -97,11 +98,69 @@ struct Sheet {
         if(b>t+2*r) hud.DrawRect(fill,l,t+r,d,b-t-2*r);
     }
     void panel(float x,float y,float width,float height){
-        box(x,y+4,width,height,FLinearColor(0,0,0,.16f),17);
-        box(x,y,width,height,Ink,17);
+        box(x,y+4,width,height,FLinearColor(0,0,0,.16f),10);
+        box(x,y,width,height,Ink,10);
     }
     void line(float x,float y,float x2,float y2,FLinearColor color,float thickness=2){
         hud.DrawLine(x*scale,y*scale,x2*scale,y2*scale,color,thickness*scale);
+    }
+    // Tiny vector pictograms stay sharp at every HUD scale, without an emoji font.
+    void activity(float x,float y,int symbol,float age){
+        using namespace Clearing;
+        float alpha=FMath::Clamp((3.2f-age)*2.5f,0.f,1.f);
+        auto tint=[&](FLinearColor c){c.A*=alpha;return c;};
+        y-=2*FMath::Sin(age*5);
+        box(x-20,y-18,40,36,tint(Ink),13);
+        auto stroke=[&](float a,float b,float c,float d,FLinearColor color,float width=2.4f){
+            line(x+a,y+b,x+c,y+d,tint(color),width);
+        };
+        auto dot=[&](float a,float b,float r,FLinearColor color){
+            box(x+a-r,y+b-r,r*2,r*2,tint(color),r);
+        };
+        float pulse=FMath::Sin(age*8);
+        if(symbol==Gather || symbol==Study){
+            stroke(-4,1,-4,11,Gold,3);
+            for(int j=0;j<3;j++){
+                float dy=-11+j*5,r=4+j*2;
+                stroke(-4-r,dy+7,-4,dy,Mint,3);
+                stroke(-4,dy,-4+r,dy+7,Mint,3);
+            }
+            float ax=7+3*pulse,ay=1-5*pulse;
+            stroke(13,10,ax,ay,Gold,2.5f);
+            stroke(ax-3,ay+2,ax+2,ay-2,Paper,5);
+        } else if(symbol==Drink){
+            FLinearColor blue(.2f,.68f,1.f);
+            dot(0,3,7,blue);
+            for(int j=0;j<6;j++) stroke(-j,-10+j*2,j+1,-10+j*2,blue);
+            dot(-3,4,1.7f,Paper);
+        } else if(symbol==Eat){
+            dot(-3,2,7,FLinearColor(1.f,.24f,.16f));dot(3,2,7,FLinearColor(1.f,.34f,.18f));
+            stroke(0,-4,0,-10,Gold);stroke(1,-7,7,-10,Mint,4);
+        } else if(symbol==Build){
+            stroke(-11,0,0,-10,Gold,3);stroke(0,-10,11,0,Gold,3);
+            stroke(-8,0,-8,9,Paper);stroke(8,0,8,9,Paper);stroke(-9,9,9,9,Paper);
+            stroke(0,9,0,2,Mint,5);
+        } else if(symbol==Carry || symbol==Deliver || symbol==Lift){
+            for(int j=0;j<2;j++){
+                float dy=j*9-3;
+                stroke(-10,dy+2,10,dy-3,Gold,7);dot(-9,dy+2,3.8f,Paper);dot(-9,dy+2,1.7f,Gold);
+            }
+        } else if(symbol==Rest || symbol==Sleep){
+            dot(-1,0,10,Gold);dot(4,-4,9,Ink);dot(8,-5,2+pulse*.5f,Paper);
+        } else if(symbol==Walk){
+            for(int side:{-1,1}){
+                float dy=pulse*4*side;
+                stroke(5*side,dy-5,5*side,dy+1,Mint,6);
+                dot(5*side,dy+6,2.6f,Mint);
+            }
+        } else if(symbol==99){
+            for(int j=0;j<3;j++){
+                float a=j*1.0472f;
+                stroke(-10*cosf(a),-10*sinf(a),10*cosf(a),10*sinf(a),Paper);
+            }
+        } else {
+            for(int j=-1;j<=1;j++) dot(j*8,-2*FMath::Sin(age*7-j),2.3f,Mint);
+        }
     }
     void emblem(float x,float y){
         box(x+24,y+1,9,9,Gold,5);
@@ -183,13 +242,39 @@ struct Sheet {
         box(x,y,width,6,Rule,3);
         box(x,y,width*FMath::Clamp(value,0.,1.),6,color,3);
     }
+    TArray<FString> wrap(float width,FString value,float pt=11){
+        TArray<FString> result;
+        auto face=font(pt,false);
+        while(!value.IsEmpty()){
+            int n=1,hi=value.Len();
+            while(n<hi){
+                int mid=(n+hi+1)/2;
+                if(measure(FStringView(value).Left(mid),face)<=width) n=mid;
+                else hi=mid-1;
+            }
+            int space=n;
+            if(n<value.Len()){
+                while(space && value[space-1]!=' ') --space;
+                if(space) n=space;
+            }
+            result.Add(value.Left(n));
+            value.RightChopInline(n);
+        }
+        return result;
+    }
+    void paragraph(float x,float y,float width,FString value,FLinearColor ink,float pt=11){
+        for(auto& row:wrap(width,value,pt)){
+            text(x,y,width,row,ink,pt);
+            y+=18;
+        }
+    }
     void tooltip(){
         if(hint.IsEmpty()) return;
         auto face=font(11,false);
         float width=FMath::Min(390.f,measure(hint,face)+2.f);
         TArray<FString> rows;
         FStringView rest(hint);
-        while(rest.Len() && rows.Num()<12){
+        while(rest.Len() && rows.Num()<int((h-32)/21)){
             int cut=FMath::Min(rest.Len(),80);
             while(cut>1 && measure(rest.Left(cut),face)>width) --cut;
             if(cut<rest.Len()){
@@ -201,7 +286,7 @@ struct Sheet {
             rest.RightChopInline(cut);
         }
         float tall=16+rows.Num()*21;
-        float x=FMath::Clamp(mx-16,6.f,w-width-34),y=my+tall+22>h?my-tall-12:my+18;
+        float x=FMath::Clamp(mx-16,6.f,w-width-34),y=FMath::Max(6.f,my+tall+22>h?my-tall-12:my+18);
         box(x,y,width+26,tall,Paper,9);
         for(int i=0;i<rows.Num();i++) text(x+13,y+18+i*21,width,rows[i],Ink,11);
     }

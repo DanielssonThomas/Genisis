@@ -77,7 +77,10 @@ struct Shape {
         batch->SetStaticMesh(mesh);
         batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         batch->SetupAttachment(actor->GetRootComponent());
-        batch->SetCullDistances(0,cull);
+        if(cull>0){
+            batch->ComponentTags.Add(TEXT("Scenery"));
+            batch->SetCullDistances(0,50000);
+        }
         batch->RegisterComponent();
         return batch;
     }

@@ -7,6 +7,8 @@ public class Genisis : ModuleRules
         FPSemantics = FPSemanticsMode.Precise;
         PrivateDependencyModuleNames.Add("SlateCore");
         PublicDependencyModuleNames.AddRange(new[] { "Core", "CoreUObject", "Engine", "InputCore", "MeshDescription", "StaticMeshDescription", "MeshConversion", "Json", "RHI" });
+        RuntimeDependencies.Add("$(ProjectDir)/Config/Voice.py", StagedFileType.NonUFS);
+        RuntimeDependencies.Add("$(ProjectDir)/Config/ChatGPT.cjs", StagedFileType.NonUFS);
         RuntimeDependencies.Add("$(ProjectDir)/Config/Shelters.txt", StagedFileType.NonUFS);
         PublicSystemLibraries.Add("winhttp.lib");
     }

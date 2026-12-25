@@ -1,4 +1,5 @@
 #include "Grove.h"
+#include "SettlerPalette.h"
 #include "Facets.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -18,8 +19,7 @@ AGrove::AGrove(){
 }
 
 static double Bank(double x,double y){
-    double t=atan2(y-4,x+21);
-    return std::hypot((x+21)*.82,y-4)-4.5-.46*sin(3*t)-.22*cos(7*t);
+    return Clearing::Watershed::lakeBank({x,y});
 }
 
 double AGrove::Height(double x,double y) const {
@@ -142,9 +142,12 @@ void AGrove::Landscape(const Storm& S){
         }
         forest.Add(scatter(*FString::Printf(TEXT("Tree%d"),k),tree,19500));
     }
+    bool solidTrees=false;
     auto place=[&](UInstancedStaticMeshComponent* batch,Point p,double scale){
         if(forest.Contains(batch)){
-            for(auto& settler:S.people) if(settler.site.distance(p)<3.35) return;
+            if(!S.dryTreeSite(p)) return;
+            if(S.fireside && !solidTrees) return;
+            if(!S.fireside) for(auto& settler:S.people) if(settler.site.distance(p)<3.35) return;
             if(p.distance({0,0})<4.2) return;
         }
         FTransform pose=At(Ground(p),random.FRand()*360,scale);
@@ -194,7 +197,7 @@ void AGrove::Landscape(const Storm& S){
     for(int j=0;j<5500;j++){
         double r=j<1900?33:124;
         Point a{random.FRandRange(-r,r),random.FRandRange(-r,r)};
-        if(Bank(a.x,a.y)<.45) continue;
+        if(Bank(a.x,a.y)<.45 || (S.fireside && a.distance({})<4)) continue;
         bool inside=false;
         for(auto& settler:S.people) if(settler.site.distance(a)<2.4) inside=true;
         if(inside) continue;
@@ -204,8 +207,14 @@ void AGrove::Landscape(const Storm& S){
         place(batch,a,random.FRandRange(.44,1.22));
     }
     for(int i=0;i<90;i++){
+        solidTrees=true;
         auto a=S.trees[i].pos;
-        if(Bank(a.x,a.y)>1.4) place(forest[i%6],a,.92);
+        place(forest[i%6],a,.92);
+    }
+    if(S.fireside){
+        int kind=0;
+        for(auto& item:S.woodland) for(auto point:item.second)
+            place(forest[kind++%6],point,random.FRandRange(.7,1.35));
     }
     for(int i=0;i<90;i++){
         auto a=edge(i,.99);
@@ -290,6 +299,7 @@ void AGrove::Create(const Storm& S){
         lamp->SetIntensity(power);
         lamp->SetLightColor(tint);
         lamp->SetCastShadows(shadow);
+        lamp->SetForwardShadingPriority(shadow?1:0);
         lamp->SetLightSourceAngle(3);
         lamp->DynamicShadowDistanceMovableLight=11000;
         lamp->RegisterComponent();
@@ -305,9 +315,27 @@ void AGrove::Create(const Storm& S){
     Mist->SetStartDistance(1800);
     Mist->RegisterComponent();
     Landscape(S);
-    const int cloth[]={0xce5b34,0x317a91,0xf0ac38,0x9e4440,0x557852,0x655984,0x228575,0xd78a52};
-    const int hair[]={0x4c3025,0xa84b23,0xe6b155,0x382629};
-    const int skin[]={0xffc18b,0xb96e45,0xf1ad78,0x965538};
+    if(S.fireside){
+        Shape cloud;
+        cloud.Crown({0,0,0},{960,960,620},0x788b9b,9);
+        cloud.Crown({330,-230,160},{500,540,370},0x98abba,7);
+        Batches.Add(TEXT("Uncharted"),cloud.Bake(this,130000));
+        for(int kind:{Storm::Hare,Storm::Boar,Storm::Bear}){
+            Shape animal;
+            int coat=kind==Storm::Hare?0xbd9167:kind==Storm::Boar?0x623b27:0x362a25;
+            animal.Crown({0,0,42},{47,24,26},coat,7);
+            animal.Crown({38,0,54},{22,20,20},coat,7);
+            animal.Crown({56,0,48},{11,12,9},0x291e18,6);
+            for(double side:{-1.,1.}){
+                animal.Crown({29,side*10,70},{6,5,kind==Storm::Hare?23.:8.},coat,6);
+                animal.Crown({49,side*15,58},{4,4,4},0x121419,5);
+                if(kind==Storm::Boar) animal.Beam({52,side*10,43},{65,side*16,60},3,0xffefcf);
+                for(double foot:{-26.,26.}) animal.Beam({foot,side*13,36},{foot,side*13,3},9,coat);
+            }
+            Batches.Add(*FString::Printf(TEXT("Fauna%d"),kind),animal.Bake(this,20000));
+        }
+    }
+    using namespace SettlerPalette;
     for(int i=0;i<S.size();i++){
         Shape body;
         int style=S.people[i].style;
@@ -326,6 +354,20 @@ void AGrove::Create(const Storm& S){
         auto* sleeves=arm.Bake(this,22000);
         Batches.Add(*FString::Printf(TEXT("Arms%d"),i),sleeves);
         for(int side=0;side<2;side++) sleeves->AddInstance(FTransform::Identity);
+    }
+    if(S.fireside){
+        Shape hearth,flames;
+        for(int k=0;k<12;k++){
+            double a=k*PI/6;
+            hearth.Crown({59*cos(a),59*sin(a),8},{17,15,12},k%2?0x64615c:0x867869,6);
+            if(k<6) hearth.Beam({45*cos(a*2),45*sin(a*2),9},{0,0,35},9,0x56372a,6);
+            flames.Crown({19*cos(a),19*sin(a),30},{14,14,25.+k%4*7},k%2?0xff8024:0xffb226,5);
+        }
+        flames.Crown({0,0,46},{17,17,42},0xffdd64,6);
+        hearth.Bake(this,22000)->AddInstance(At(Ground({})));
+        auto* fire=flames.Bake(this,22000);
+        Batches.Add(TEXT("Fire"),fire);
+        fire->AddInstance(At(Ground({})));
     }
     Shape leg;
     leg.Beam({0,0,0},{0,0,-51},11,0x423c39);
@@ -358,6 +400,7 @@ void AGrove::Create(const Storm& S){
     }
     for(int j=0;j<58;j++){
         V center=Ground({showers.FRandRange(-14,14),showers.FRandRange(1,11)})+V(0,0,5);
+        if(std::any_of(Trees.begin(),Trees.end(),[&](const Canopy& tree){return (tree.Pose.GetLocation()-center).Size2D()<105;})) continue;
         puddles.Crown(center,{52,34,4},0x6f9696,7);
         puddles.Beam(center+V(0,0,5),center+V(0,24,5),1.2,0xa2c8ce);
         wind.Beam(center+V(0,0,135),center+V(28,114,142),1.4,0xc2ded9);
@@ -482,6 +525,14 @@ void AGrove::Shelter(int i,int phase,V origin,const Person& p){
     Batches[key]->AddInstance(At(origin,(i%3-1)*11.+(i<4?18:158)));
 }
 
+void AGrove::SetRange(int metres){
+    TInlineComponentArray<UInstancedStaticMeshComponent*> batches(this);
+    for(auto* batch:batches) if(batch->ComponentHasTag(TEXT("Scenery"))){
+        batch->SetCullDistances(0,metres*100);
+        batch->MarkRenderStateDirty();
+    }
+}
+
 void AGrove::ClearSight(V eye,V aim,bool follow){
     if(Tracking==follow && eye.Equals(PreviousEye,1) && aim.Equals(PreviousAim,1)) return;
     PreviousEye=eye;
@@ -512,6 +563,8 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
     Deferred=0;
 
     if(S.time!=LastTime){
+        Blend=LastTime<0 || !rate?1:0;
+        for(int i=0;i<S.size();i++) From[i]=Last[i];
         bool flood=S.rain() && S.biome==Marsh && S.intensity>=.7;
         Batches[TEXT("Flood")]->SetVisibility(flood);
         Batches[TEXT("Wind")]->SetVisibility(S.windy());
@@ -528,9 +581,31 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
         Sun->SetIntensity(S.rain()?float(5-3.75*S.intensity):S.freeze()?2.6f:S.windy()?4.f:S.time>=S.start-120 && S.time<S.start?3.8f:7.f);
         Sun->SetLightColor(S.freeze()?FLinearColor(.51,.73,1):S.rain()?FLinearColor(.65,.82,1):FLinearColor(1,.87,.7));
         Mist->SetFogDensity(S.rain()?.046f:.009f);
+        if(S.fireside){
+            auto* veil=Batches[TEXT("Uncharted")];
+            if(LastTime<0 || Chart!=S.explored){
+                Chart=S.explored;
+                veil->ClearInstances();
+                TArray<FTransform> fogTiles;
+                for(int y=0;y<Storm::chartWidth;++y) for(int x=0;x<Storm::chartWidth;++x){
+                    auto spot=Storm::centreOfCell(x,y);
+                    if(!S.revealed(spot)) fogTiles.Add(At(Ground(spot)+V(0,0,515)));
+                }
+                veil->AddInstances(fogTiles,false);
+            }
+            for(int kind:{Storm::Hare,Storm::Boar,Storm::Bear}){
+                auto* animals=Batches[*FString::Printf(TEXT("Fauna%d"),kind)];
+                animals->ClearInstances();
+                for(auto& b:S.beasts) if(b.kind==kind && S.revealed(b.pos) && S.time>=b.awayUntil)
+                    animals->AddInstance(At(Ground(b.pos),0,kind==Storm::Hare?.55:kind==Storm::Bear?1.65:1.));
+            }
+        }
         LastTime=S.time;
     }
     Clock+=delta;
+    Blend=FMath::Min(1.,Blend+delta*rate);
+    if(auto* fire=Batches.FindRef(TEXT("Fire")))
+        fire->UpdateInstanceTransform(0,At(Ground({}),Clock*26,1+.07*sin(Clock*13)),false,true);
     Batches[TEXT("Wind")]->SetRelativeLocation(V(0,150*sin(Clock*2),0));
     Batches[TEXT("Grass")]->SetRelativeRotation(FRotator(0,0,S.windy()?.03*sin(Clock*5):0));
     auto* drops=Batches[TEXT("Rain")];
@@ -561,7 +636,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
             building->SetVisibility(!obstruct);
         }
         V pos=Ground(p.pos);
-        if(p.task==Sleep && S.covered(i)){
+        if(!S.fireside && p.task==Sleep && S.covered(i)){
             int home=S.place(i);
             pos=Ground(S.people[home].site)+FRotator(0,(home%3-1)*11.+(home<4?18:158),0).RotateVector(V(-68,home==i?-70:70,15));
         }
@@ -570,22 +645,36 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
             pos=site+FRotator(0,facing,0).RotateVector(V(-164,47,0));
             pos.Z=Height(pos.Y*.01,-pos.X*.01);
         }
-        if(p.partner>=0 && p.task==Carry) pos.Y+=p.source<0?55:-55;
+        if(!S.fireside && p.partner>=0 && p.task==Carry) pos.Y+=p.source<0?55:-55;
         if(Last[i].IsZero()) Heading[i]=atan2(p.pos.y,-p.pos.x)*180/PI;
         if(p.task==Build || p.job.type>=100) Heading[i]=(i%3-1)*11.+(i<4?18:158);
-        if(Last[i].IsZero() || (Last[i]-pos).Size()>450) Last[i]=pos;
+        if(Last[i].IsZero() || (Last[i]-pos).Size()>450) From[i]=Last[i]=pos;
         V offset=pos-Last[i];
         bool walking=offset.Size()>3;
         if(walking) Heading[i]=offset.Rotation().Yaw;
-        Last[i]=FMath::VInterpTo(Last[i],pos,delta,9);
+        else if(S.fireside) Heading[i]=90+S.facing[i]*180/PI;
+        Last[i]=FMath::Lerp(From[i],pos,Blend);
+        bool speaking=S.hold && S.transcript.back().actor==i;
+        int tone=speaking?S.transcript.back().tone:0;
+        if(S.talking()){
+            int other=i==S.initiator?S.listener:S.initiator;
+            V look=Ground(other<0?Point{}:S.people[other].pos);
+            if(S.participant(i)) Heading[i]=(look-Last[i]).Rotation().Yaw;
+        }
         bool rest=p.task==Rest || (p.task==Sleep && S.covered(i));
         double swing=walking?sin(Clock*10+i)*28:0;
         FTransform root=At(Last[i]+V(0,0,rest?-46:3+fabs(swing)*.11),Heading[i]);
+        if(speaking){
+            double beat=sin(Clock*(tone<0?12:7));
+            root.SetRotation(FRotator(tone<0?-8:3*beat,Heading[i]+(tone<0?10*beat:0),tone>0?4*beat:0).Quaternion());
+            root.AddToTranslation(V(0,0,tone>0?5*fabs(beat):0));
+        }
         auto* torso=Batches[*FString::Printf(TEXT("Body%d"),i)];
         auto* arms=Batches[*FString::Printf(TEXT("Arms%d"),i)];
         torso->UpdateInstanceTransform(0,root,false,true);
         for(int side:{-1,1}){
             double reach=p.load||p.task==Carry?68:p.task==Build||p.job.type>=100?64+40*sin(Clock*7):p.job.type>=0?45+20*sin(Clock*5+side):side*swing;
+            if(speaking) reach=(side>0 || tone!=0)?(tone<0?86:tone>0?56:33)+18*sin(Clock*8+side):0;
             FTransform sleeve(FRotator(reach,0,0),V(0,side*30.,112));
             arms->UpdateInstanceTransform((side+1)/2,sleeve*root,false,side==1);
             boots.Add(FTransform(FRotator(rest?85:-side*swing,0,0),V(0,side*13.,65))*root);

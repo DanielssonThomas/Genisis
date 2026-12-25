@@ -18,15 +18,17 @@ void closePromise(int i,int result){
 }
 bool interact(int i,int j,int kind){
     if(i<0||j<0||i>=size()||j>=size()||i==j) return false;
-    if(kind!=Broken && kind!=Kept && people[i].pos.distance(people[j].pos)>12) return false;
+    if(kind!=Broken && kind!=Kept && people[i].pos.distance(people[j].pos)>(fireside?3:12)) return false;
     auto& p=people[i];
     auto& q=people[j];
     auto& link=p.ties[j];
+    int previousTrust=trustPoints(link.trust);
     if(kind==Sorry && (!link.breach||link.breach==link.apology)) return false;
     if(kind==Gift){
         if(!p.consent) return false;
         if(!q.provisions || !q.consent || p.spaceLeft()<.2) return false;
         --q.provisions;
+        if(!p.provisions || (q.foodExpiry && q.foodExpiry<p.foodExpiry)) p.foodExpiry=q.foodExpiry;
         ++p.provisions;
     }
     if(kind==Chat){
@@ -59,7 +61,7 @@ bool interact(int i,int j,int kind){
             p.proposal=accepts?j:-1;
             if(kind==Camp && accepts && p.work==0 && p.wood==0 && available(i)){
                 Point candidate={q.site.x+5*(p.id%2?1:-1),q.site.y};
-                bool free=reachable(candidate) && !flooded(candidate);
+                bool free=reachable(candidate) && !flooded(candidate) && (!fireside || openSite(i,candidate));
                 for(auto& owner:people) if(owner.site.distance(candidate)<4) free=false;
                 if(free){
                     p.site=candidate;
@@ -76,6 +78,9 @@ bool interact(int i,int j,int kind){
         default: break;
     }
     link.trust=std::clamp(link.trust,-.5,.5);
+    if(trustPoints(link.trust)!=previousTrust)
+        recordReflection(i,"Agreement #"+std::to_string(event),"",j,trustPoints(link.trust)-previousTrust,
+            q.name+(kind==Kept?" kept a promise.":kind==Broken?" broke a promise.":" apologised."));
     link.thanks=std::min(.4,link.thanks);
     link.anger=std::min(.6,link.anger);
     if(link.evidence.size()>=4) link.evidence.erase(link.evidence.begin());
@@ -121,7 +126,7 @@ bool beginLesson(int i,int j,int k){
 }
 bool canDesign(int i,int j) const {
     auto& a=people[i];auto& b=people[j];
-    if(!a.skills[Timber] || !b.skills[Masonry] || a.stone<1 || b.stone<1 ||
+    if(i==j || !a.skills[Timber] || !b.skills[Masonry] || a.stone<1 || b.stone<1 ||
         (a.skills[Footings]&&b.skills[Footings])) return false;
     return true;
 }
@@ -152,6 +157,35 @@ void cancelJob(int i){
     p.retry=time+1;
     note(i,"work interrupted");
 }
+static int teachingOdds(const Person& mentor,const Person& learner){
+    return int(1000*std::clamp(.26+.004*learner.dexterity+.004*mentor.skill+.002*mentor.dexterity,.3,.98));
+}
+static int trialOdds(const Person& p){
+    int experience=4*(int(p.skills.count())-1);
+    return std::min(95,1+int(p.dexterity*.5+p.skill*.35)+experience);
+}
+// Chance of passing this task's roll, conditional on reaching it uninterrupted.
+double successChance(int i) const {
+    auto& p=people[i];
+    auto& job=p.job;
+    if(talking() && participant(i)) return -1;
+    if(job.type==Lesson && job.other>=0){
+        auto& q=people[job.other];
+        bool teacher=p.skills[job.skill];
+        auto& learner=teacher?q:p;
+        return learner.trials[job.skill]==1?teachingOdds(teacher?p:q,learner)/1000.:1.;
+    }
+    if(job.type==77) return p.trials[job.skill]==1?trialOdds(p)/100.:1.;
+    if(job.type==79 || (p.task==Think && job.type<0)) return -1;
+    if(!legacy && (p.task==Lift || p.task==Gather)){
+        if(p.source<0 && p.partner<0) return -1;
+        auto& carrier=p.source>=0?p:people[p.partner];
+        if(carrier.source<0) return -1;
+        double risk=carrier.risk(p.task==Lift?3:1,sin(trees[carrier.source].pos.x*.14)*.16,p.task==Lift);
+        return 1-std::ceil(risk*.42*10000)/10000;
+    }
+    return 1.;
+}
 bool haulFailed(int i){
     auto& p=people[i];
     double risk=p.risk(p.load,sin(p.pos.x*.14)*.16,p.partner>=0);
@@ -179,7 +213,7 @@ bool navigate(Person& p,Point goal,double speed){
         speed/=1+std::max(0.,relief(goal.x,goal.y)-relief(p.pos.x,p.pos.y))*.0005;
         if(flooded(p.pos)){
             p.detours++;
-            p.pos.walk({p.pos.x>=0?3.5:-3.5,p.pos.y},speed);
+            travel(p,{p.pos.x>=0?3.5:-3.5,p.pos.y},speed);
             return false;
         }
         Point next=p.pos;
@@ -194,21 +228,21 @@ bool navigate(Person& p,Point goal,double speed){
             }
             double side=goal.x<0?-1:1;
             if(p.pos.y<7 && p.pos.x*p.bankSide>0 && fabs(p.pos.x)<3.45){
-                p.pos.walk({3.5*p.bankSide,p.pos.y},speed);
+                travel(p,{3.5*p.bankSide,p.pos.y},speed);
             } else if(p.pos.y<8 && p.pos.x*p.bankSide>0){
-                p.pos.walk({4.*p.bankSide,8},speed);
-            } else if(p.pos.walk({4*side,8},speed)) p.divert=false;
+                travel(p,{4.*p.bankSide,8},speed);
+            } else if(travel(p,{4*side,8},speed)) p.divert=false;
             return false;
         }
         p.divert=false;
     }
-    return p.pos.walk(goal,speed);
+    return travel(p,goal,speed);
 }
 bool canUpgrade(int i,int item) const {
     auto& p=people[i];
     if(!available(i)||p.work<180||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
     if(item<=Cabin && item<=p.house) return false;
-    if(item==Cabin && !(p.skills[Footings] && p.skills[Masonry] && p.skills[Timber])) return false;
+    if(item==Cabin && !p.skills[Footings]) return false;
     if(item==Hearth && !p.skills[Fire]) return false;
     if(item==Hut && !p.skills[Timber]) return false;
     if(kit[item].fibre && !p.skills[Rope]) return false;
@@ -274,8 +308,8 @@ bool advanceJob(int i){
             note(job.other,"joint design / raised cabin");
         } else {
             int k=job.skill;
-            double odds=std::clamp(.26+.004*q.dexterity+.004*p.skill+.002*p.dexterity,.3,.98);
-            if(q.trials[k]==1 && int(trialsRng()%1000)>=int(odds*1000)){
+            int odds=teachingOdds(p,q);
+            if(q.trials[k]==1 && int(trialsRng()%1000)>=odds){
                 ++q.failures[k];
                 closePromise(i,-1);
                 note(job.other,"supervised trial failed / retained clue");
@@ -299,7 +333,7 @@ bool advanceJob(int i){
         note(i,"ate hot meal");
     } else {
         int k=job.skill;
-        if(p.trials[k]==1 && trialsRng()%100>p.dexterity*.5+p.skill*.35){
+        if(p.trials[k]==1 && int(trialsRng()%100)>=trialOdds(p)){
             ++p.failures[k];note(i,"trial failed / try again");
         } else {
             p.discover(k);
@@ -373,7 +407,7 @@ bool pursue(int i){
             note(i,"left an uncomfortable home");
         }
     }
-    for(int k:{Rope,Masonry,Timber,Pack,Fire,Meal}){
+    for(int k=Rope;k<Footings;k++){
         if(canTry(p,k)){
             startTrial(p,k);
             p.reason=recipes[k].clue;
@@ -387,7 +421,17 @@ bool pursue(int i){
     if(!p.skills[Rope] || !p.skills[Pack]) resource=3;
     else if(!p.skills[Masonry]) resource=2;
     else if(!p.skills[Fire] && !p.stone) resource=2;
+    else if(p.skills[Meal] && p.furniture[Hearth] && !p.mealAt && !p.sticks) resource=4;
     else if(p.skills[Meal]){
+        for(int k=StoneAxe;k<Footings;k++){
+            if(!p.clues[k] || p.skills[k]) continue;
+            auto& recipe=recipes[k];
+            resource=p.fibre<recipe.fibre?3:p.stone<recipe.stone?2:4;
+            if(study(i,resource,resource==4?nearestWood(i):-1)){
+                p.reason=recipe.clue;
+                return true;
+            }
+        }
         int wanted=-1;
         for(int item:{Screen,Roll,Hearth,Hut,Cabin,Hanging,Mat,Rack,Post,Pot}){
             if(p.furniture[item] || (item==Hanging && p.colour<0) || (item==Cabin && !p.skills[Footings])) continue;
@@ -418,14 +462,22 @@ void metabolism(int i){
         p.thirst+=p.mass()*.00008;
         p.cold=std::clamp(p.cold+(freeze()?.009:windy()?.004:0)*intensity*(1-p.protection),0.,1.);
     }
+    if(fireside){
+        // Physical exposure only. The policy receives no reward or instruction about the fire.
+        double heat=std::clamp((4.5-p.pos.distance({}))/3.,0.,1.);
+        p.wet=std::max(0.,p.wet-.028*heat);
+        p.cold=std::max(0.,p.cold-.024*heat);
+    }
+    if(p.tired>=.45) p.sleptWell=false;
     p.thirst+=.004;
     p.hunger+=!legacy && time-p.mealAt<120 && p.mealAt>0?.002:.003;
     if(!dry){
         p.mood=std::clamp(.48-p.wet*.2-p.cold*.25-p.tired*.2,0.,1.);
     }
     p.symptom=p.cold>.7?"Shivering":p.tired>.8?"Heavy limbs":p.thirst>.72?"Dry mouth":p.hunger>.7?"Empty stomach":p.injury?"Sore shoulder":"Steady";
+    if(wound[i] && p.collapse) p.symptom=wounds[wound[i]];
     p.status=p.symptom+" / "+p.reason;
-    p.goal=p.work==180?"Make home comfortable":"Get dry before night";
+    if(!fireside) p.goal=p.work==180?"Make home comfortable":"Get dry before night";
     if(time%60==1){
         logEvent(i,Shelter,dry?"under cover":place(i)>=0?"bed assigned / away":"without bed");
         if(std::max({p.hunger,p.thirst,p.tired,p.cold})>.72)
@@ -438,7 +490,11 @@ bool emergency(int i){
     if(p.collapse>0){
         --p.collapse;
         p.tired=std::max(0.,p.tired-.025);
-        if(p.collapse==0){p.task=Think;p.injury=0;}
+        if(p.collapse==0){
+            p.task=Think;
+            p.injury=wound[i]?12:0;
+            wound[i]=0;
+        }
         return true;
     }
     if(collapseRisk && (p.tired>=1 || p.hunger>1.18 || p.thirst>1.18)){
@@ -470,7 +526,7 @@ bool emergency(int i){
 }
 bool live(int i){
     auto& p=people[i];
-    if(!controlled[i] && !legacy && p.work==0 && p.wood==0 && p.proposal<0 && p.source<0 &&
+    if(!fireside && !controlled[i] && !legacy && p.work==0 && p.wood==0 && p.proposal<0 && p.source<0 &&
        time>=p.nextTalk && p.social>.5 && available(i)){
         p.nextTalk=time+80;
         // A proposal is local. Each neighbour makes a separate choice.
@@ -494,20 +550,25 @@ bool live(int i){
         note(i,"left crowded room");
     }
     if(p.task==Rest||covered(i)) p.injury=std::max(0,p.injury-1);
-    if(time%120==0 && p.injury) note(i,"strained shoulder");
+    if(time%120==0 && p.injury && !wound[i]) note(i,"strained shoulder");
     if(p.source<0 && p.partner>=0) return false;
     if(p.task==Study){
         Point goal=p.trip==4?trees[p.source].pos:resources[p.trip];
         if(navigate(p,goal,1.1)){
             if(p.trip==4){
                 auto& tree=trees[p.source];
-                --tree.stock;++stockRevision;tree.owner=-1;p.source=-1;p.sticks++;
+                int cut=p.skills[StoneAxe]?std::min({3,tree.stock,int(p.spaceLeft()/.9)}):1;
+                tree.stock-=cut;
+                ++stockRevision;
+                tree.owner=-1;
+                p.source=-1;
+                p.sticks+=cut;
             } else if(p.trip==3){
-                p.fibre+=std::min(int(p.spaceLeft()/.6),biome==Marsh?3:2);
+                p.fibre+=std::min(int(p.spaceLeft()/.6),(biome==Marsh?3:2)+int(p.skills[StoneAxe]));
                 if(!p.clues[Rope]) note(i,recipes[Rope].clue);
                 p.clues.set(Rope);
             } else {
-                p.stone+=std::min(int(p.spaceLeft()/.6),biome==Ridge?2:1);
+                p.stone+=std::min(int(p.spaceLeft()/.6),(biome==Ridge?2:1));
                 p.clues.set(Masonry);
             }
             p.task=Think;

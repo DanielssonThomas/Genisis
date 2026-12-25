@@ -1,0 +1,123 @@
+// Positions are in metres. Sweep the whole visible step, including the relative
+// motion of anyone who has already moved in this tick.
+static constexpr double spacing=.80, trunk=.75, houseRadius=2.32;
+std::array<Point,30> tickStart{};
+struct CrowdState {
+    Point goal{};
+    double best=1.e9;
+    int blocked=0,pass=0;
+};
+std::array<CrowdState,30> crowds{};
+std::map<std::pair<int,int>,std::vector<Point>> woodland;
+void scatterTrunks(){
+    woodland.clear();
+    if(!fireside) return;
+    std::mt19937 stream(seed+19283);
+    auto coordinate=[&](int radius){return (int(stream()%(radius*200))-radius*100)*.01;};
+    for(int k=0;k<11000;k++){
+        int radius=k<3000?128:500;
+        Point spot{coordinate(radius),coordinate(radius)};
+        if((fabs(spot.x)<15 && fabs(spot.y)<14) || !dryTreeSite(spot) || region(spot)!=Forest) continue;
+        bool clear=true;
+        for(auto node:resources) if(node.distance(spot)<2) clear=false;
+        if(clear) woodland[{cell(spot.x),cell(spot.y)}].push_back(spot);
+    }
+}
+template<class Visit> void nearbyTrunks(Point pos,double range,Visit visit) const {
+    for(int x=cell(pos.x-range);x<=cell(pos.x+range);x++)
+        for(int y=cell(pos.y-range);y<=cell(pos.y+range);y++){
+            auto it=woodland.find({x,y});
+            if(it!=woodland.end()) for(auto spot:it->second)
+                if(fabs(spot.x-pos.x)<range && fabs(spot.y-pos.y)<range) visit(spot);
+        }
+}
+static bool misses(Point a,Point b,Point center,double radius){
+    double x=a.x-center.x,y=a.y-center.y,dx=b.x-a.x,dy=b.y-a.y;
+    double d=dx*dx+dy*dy;
+    double t=d>1.e-10?std::clamp(-(x*dx+y*dy)/d,0.,1.):0.;
+    double nx=x+t*dx,ny=y+t*dy;
+    // Allow escape from an overlap in an old save, never go deeper.
+    return nx*nx+ny*ny+1.e-8>=std::min(radius*radius,x*x+y*y) &&
+        (x*x+y*y>=radius*radius || b.distance(center)>a.distance(center));
+}
+bool travel(Person& p,Point goal,double speed){
+    if(!fireside) return p.pos.walk(goal,speed);
+    int index=p.id-1;
+    facing[index]=atan2(goal.y-p.pos.y,goal.x-p.pos.x);
+    double reach=.06;
+    auto& crowd=crowds[index];
+    if(crowd.goal.distance(goal)>1.) crowd={};
+    crowd.goal=goal;
+    crowd.best=std::min(crowd.best,p.pos.distance(goal));
+    bool hitResident=false;
+    // A short recovery window only relaxes person-to-person sweeps.
+    bool passing=crowd.pass>0;
+    auto progress=[&](){
+        double remaining=p.pos.distance(goal);
+        if(remaining<=reach){crowd={};return true;}
+        if(passing){
+            bool separated=true;
+            for(int j=0;j<size();j++) if(j!=index && people[j].pos.distance(p.pos)<spacing) separated=false;
+            if(!--crowd.pass || (separated && remaining+.35<crowd.best)) crowd={};
+        } else if(remaining+.15<crowd.best){
+            crowd.best=remaining;crowd.blocked=0;
+        } else if(hitResident && ++crowd.blocked>=4){
+            crowd.pass=6;crowd.blocked=0;
+        }
+        return false;
+    };
+    if(passing) speed=std::max(speed,3.2);
+    std::vector<std::pair<Point,double>> obstacles;
+    auto obstacle=[&](Point center,double radius){
+        if(center.distance(p.pos)<speed+radius+.01) obstacles.emplace_back(center,radius);
+    };
+    obstacle({},1.02);
+    for(int k=0;k<std::min(90,int(trees.size()));k++){
+        obstacle(trees[k].pos,trunk);
+        if(trees[k].pos.distance(goal)<.01) reach=trunk+.16;
+    }
+    nearbyTrunks(p.pos,speed+trunk+.1,[&](Point spot){obstacle(spot,trunk);});
+    for(auto& q:people){
+        if(q.site.distance(goal)<.01) reach=houseRadius+.16;
+        if(q.work || q.wood || q.site.distance(goal)<.01) obstacle(q.site,houseRadius);
+    }
+    for(auto node:resources) if(node.distance(goal)<.01) reach=1.15;
+    auto clear=[&](Point endpoint){
+        if(passing) for(int step=1;step<12;step++){
+            double t=step/12.;
+            Point sample{p.pos.x+t*(endpoint.x-p.pos.x),p.pos.y+t*(endpoint.y-p.pos.y)};
+            if(!reachable(sample) || (flooded(sample) && !flooded(p.pos))) return false;
+        }
+        if(!reachable(endpoint) || (flooded(endpoint) && !flooded(p.pos))) return false;
+        for(auto& [center,r]:obstacles) if(!misses(p.pos,endpoint,center,r)) return false;
+        for(int j=0;j<size();j++){
+            if(j==index) continue;
+            Point from=tickStart[j],to=people[j].pos;
+            if(to.distance(p.pos)>speed+spacing+2) continue;
+            if(passing){
+                // Do not finish a trip on top of a resident or stop overlapping on the last tick.
+                if(endpoint.distance(to)<spacing) return false;
+            } else if(!misses({p.pos.x-from.x,p.pos.y-from.y},{endpoint.x-to.x,endpoint.y-to.y},{},spacing)){
+                hitResident=true;
+                return false;
+            }
+        }
+        return true;
+    };
+    double distance=p.pos.distance(goal);
+    if(distance<=reach){crowd={};return true;}
+    double angle=atan2(goal.y-p.pos.y,goal.x-p.pos.x);
+    // Keep a consistent passing side until clear. A short stride fits narrow gaps.
+    int side=(p.id%2?1:-1)*((time/13)%2?1:-1);
+    for(double fraction:{1.,.52,.24}){
+        double stride=std::min(speed*fraction,distance-std::max(0.,reach-.07));
+        for(int offset:{0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,7,-7,8,-8}){
+            double direction=angle+side*offset*.245;
+            Point endpoint{p.pos.x+stride*cos(direction),p.pos.y+stride*sin(direction)};
+            if(!clear(endpoint)) continue;
+            p.pos=endpoint;
+            return progress();
+        }
+    }
+    return progress();
+}

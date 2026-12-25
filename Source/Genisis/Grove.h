@@ -15,9 +15,11 @@ class AGrove : public AActor
     TMap<FName,UInstancedStaticMeshComponent*> Batches;
     UDirectionalLightComponent* Sun=nullptr;
     UExponentialHeightFogComponent* Mist=nullptr;
-    FVector Last[30]{};
+    FVector Last[30]{},From[30]{};
+    double Blend=1;
     double Heading[30]{};
     int Stage[30]{};
+    decltype(Clearing::Storm::explored) Chart;
     int LastTime=-1;
     double Clock=0,Deferred=0;
     int StockRevision=-1,Concealed=0;
@@ -38,6 +40,7 @@ public:
     void Refresh(int i){Stage[i]=-1;}
     FVector Character(int index) const {return Last[index]+FVector(0,0,85);}
     void Create(const Clearing::Storm& S);
+    void SetRange(int metres);
     void ClearSight(FVector Eye,FVector Aim,bool Follow=false);
     void Sync(const Clearing::Storm& S,double Delta,FVector Target,int Rate);
     FVector Ground(Clearing::Point P) const;

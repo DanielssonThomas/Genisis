@@ -1,5 +1,6 @@
 #include "StormView.h"
 #include "Grove.h"
+#include "Misc/ConfigCacheIni.h"
 #include "VillageFiles.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -13,6 +14,7 @@
 #include "GameFramework/PlayerController.h"
 
 #include "UI/Sheet.h"
+#include "UI/WorldOverview.inl"
 #include "UI/Interface.inl"
 #include "UI/Inspector.inl"
 #include "CampPanel.inl"
@@ -79,7 +81,8 @@ void AStormMode::PollStorage(){
         Write(MoveTemp(QueuedSave.GetValue()),false);
         QueuedSave.Reset();
     } else if(LoadRequest>=0){
-        Message=Clearing::VillageFiles::load(Sim,LoadRequest!=0);
+        Message=Clearing::VillageFiles::load(Sim,LoadRequest!=0,LoadId);
+        LoadId.Empty();
         LoadRequest=-1;
         if(Message==TEXT("Camp restored")){
             Minds.invalidate(Sim);
@@ -107,7 +110,44 @@ void AStormMode::ShareGpu(bool active){
         PreviousLimit=-1;
     }
 }
+void AStormMode::StopSpeech(){
+    if(Speaker.IsValid()){
+        if(FPlatformProcess::IsProcRunning(Speaker)) FPlatformProcess::TerminateProc(Speaker);
+        FPlatformProcess::CloseProc(Speaker);
+        Speaker=FProcHandle();
+    }
+    if(!VoiceJob.IsEmpty()) IFileManager::Get().Delete(*VoiceJob);
+    VoiceJob.Empty();
+}
+bool AStormMode::SpeechBusy(){
+    if(Setup || !Sim.hold || !Voices || FParse::Param(FCommandLine::Get(),TEXT("NoSound"))){
+        if(Speaker.IsValid()) StopSpeech();
+        return false;
+    }
+    if(Speaker.IsValid()){
+        if(FPlatformProcess::IsProcRunning(Speaker) && FPlatformTime::Seconds()-VoiceStarted<90) return true;
+        int32 code=-1;
+        if(!FPlatformProcess::GetProcReturnCode(Speaker,&code) || code) Message=TEXT("Voice unavailable / continuing with text");
+        StopSpeech();
+    }
+    if(!Rate || Spoken==int(Sim.transcript.size())) return false;
+    Spoken=int(Sim.transcript.size());
+    auto& line=Sim.transcript.back();
+    auto exe=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("VoiceRuntime/Python/python.exe"));
+    auto script=FPaths::ConvertRelativePathToFull(FPaths::ProjectConfigDir()/TEXT("Voice.py"));
+    VoiceJob=FPaths::CreateTempFilename(FPlatformProcess::UserTempDir(),TEXT("GenisisVoice"),TEXT(".txt"));
+    auto data=FString::Printf(TEXT("%u\n%s"),Sim.people[line.actor].voiceId,UTF8_TO_TCHAR(line.words.c_str()));
+    if(FFileHelper::SaveStringToFile(data,*VoiceJob,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)){
+        auto args=FString::Printf(TEXT("-B \"%s\" \"%s\""),*script,*VoiceJob);
+        Speaker=FPlatformProcess::CreateProc(*exe,*args,false,true,true,nullptr,0,nullptr,nullptr);
+    }
+    VoiceStarted=FPlatformTime::Seconds();
+    if(Speaker.IsValid()) return true;
+    StopSpeech();Voices=false;Message=TEXT("Local speech runtime missing");
+    return false;
+}
 void AStormMode::EndPlay(const EEndPlayReason::Type reason){
+    StopSpeech();
     ShareGpu(false);
     FinishSave();
     if(QueuedSave.IsSet()) {Write(MoveTemp(QueuedSave.GetValue()),false);FinishSave();}
@@ -116,6 +156,8 @@ void AStormMode::EndPlay(const EEndPlayReason::Type reason){
 }
 void AStormView::BeginPlay(){
     Super::BeginPlay();
+    GConfig->GetInt(TEXT("Genisis.Display"),TEXT("RenderPreset"),RenderPreset,GGameUserSettingsIni);
+    RenderPreset=FMath::Clamp(RenderPreset,0,3);
     Eye=GetWorld()->SpawnActor<ACameraActor>();
     auto* lens=Eye->GetCameraComponent();
     lens->SetFieldOfView(32);
@@ -154,6 +196,14 @@ void AStormView::DrawHUD(){
     auto* PC=GetOwningPlayerController();
     if(RouteRate) Route();
     PC->bShowMouseCursor=true;
+    if(FParse::Param(FCommandLine::Get(),TEXT("WorldLibraryCheck"))){
+        if(!CheckFrame++){
+            bool passed=VillageFiles::libraryCheck();
+            UE_LOG(LogTemp,Display,TEXT("Library gate: %s"),passed?TEXT("PASS"):TEXT("FAIL"));
+            UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+        }
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("StorageCheck"))){
         if(!CheckFrame++){
             bool passed=VillageFiles::storageCheck();
@@ -185,37 +235,67 @@ void AStormView::DrawHUD(){
             Panel=true;
         }
     }
-    const bool localGate=FParse::Param(FCommandLine::Get(),TEXT("LocalCheck"));
+    if(FParse::Param(FCommandLine::Get(),TEXT("ActivityCheck"))){
+        if(!CheckFrame++){
+            Setup=false;Rate=0;Sim=Storm(731,false,8);Sim.settle();
+            Sim.turns=0;
+            const Task actions[]={Gather,Drink,Eat,Walk,Build,Deliver,Rest,Study};
+            for(int i=0;i<8;i++){
+                Sim.people[i].task=actions[i];
+                Sim.people[i].pos={double(i%4)*2-3,i<4?1.5:-1.5};
+            }
+            Zoom=Desired=26;
+        }
+        if(CheckFrame==25) FScreenshotRequest::RequestScreenshot(TEXT("Activities.png"),false,false);
+        if(CheckFrame>26 && !FScreenshotRequest::IsScreenshotRequested()) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+    }
+    const bool firesideGate=FParse::Param(FCommandLine::Get(),TEXT("FiresideCheck"));
+    const bool localGate=FParse::Param(FCommandLine::Get(),TEXT("LocalCheck")) || firesideGate;
     if(localGate && !Minds.ForcedOffline && Setup){
         Setup=false;
-        Sim=Storm(731,false,1);
+        Sim=Storm(731,false,firesideGate?3:1);
+        if(firesideGate){
+            Sim.settle();
+            ChatTab=1;
+        }
         Chronicle=true;
         Desired=Zoom=10;
         Minds.Locked=false;
-        Minds.Strict=true;
-        Minds.scan();
+        Minds.Strict=!FParse::Param(FCommandLine::Get(),TEXT("ContinuousCheck"));
+        Minds.scan(firesideGate);
         Rate=25;
-        Inspect=true;
-        Following=true;
+        Inspect=!firesideGate;
+        Following=!firesideGate;
         Page=7;
     }
-    if(localGate && !Minds.ForcedOffline && ((CheckFrame>2 && !Minds.Pending.IsValid() && Minds.Models.IsEmpty()) || (Sim.modelDecisions>=3 && Sim.time>0) || Minds.Failed>=3 || ++CheckFrame>18000)){
+    if(localGate && !Minds.ForcedOffline && ((CheckFrame>2 && !Minds.Pending.IsValid() && Minds.Models.IsEmpty()) || (Sim.modelDecisions>=(firesideGate?6:3) && (Sim.time>0 || firesideGate)) || Minds.Failed>=3 || ++CheckFrame>18000)){
         if(!GatePicture){
             GatePicture=true;
             Rate=0;
             UE_LOG(LogTemp,Display,TEXT("Local gate models=%d calls=%d failed=%d task=%d time=%d status=%s"),Sim.modelDecisions,Minds.Calls,Minds.Failed,int(Sim.people[0].task),Sim.time,*Minds.Status);
-            FScreenshotRequest::RequestScreenshot(TEXT("Decision.png"),false,false);
+            FScreenshotRequest::RequestScreenshot(firesideGate?TEXT("Fireside.png"):TEXT("Decision.png"),false,false);
         } else if(!FScreenshotRequest::IsScreenshotRequested()){
             UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
         }
     }
     if(Setup){
+        if(!StartedDiscovery && !Minds.ForcedOffline){
+            StartedDiscovery=true;
+            Minds.Locked=false;
+            Minds.scan(true,true);
+        }
         if(FParse::Param(FCommandLine::Get(),TEXT("DecisionCheck")) && !CheckFrame){
             bool passed=Council::fixtures();
             UE_LOG(LogTemp,Display,TEXT("Decision fixtures: %s"),passed?TEXT("PASS"):TEXT("FAIL"));
             SettingsPage=true;
             Sim=Storm(WorldSeed,false,Count);
             CheckFrame=1;
+        }
+        if(!Minds.ForcedOffline && Minds.Active<0 && Minds.Pending.IsValid()){
+            CampUI::Sheet loading(*this,Canvas);
+            loading.box(0,0,loading.w,loading.h,CampUI::Ink);
+            loading.text(0,loading.h/2,loading.w,TEXT("Finding available models ..."),CampUI::Mint,16,true,1);
+            return;
         }
         Observer(Canvas->SizeX,Canvas->SizeY,false);
         if(FParse::Param(FCommandLine::Get(),TEXT("RosterCheck")) || FParse::Param(FCommandLine::Get(),TEXT("DecisionCheck"))){
@@ -280,6 +360,42 @@ void AStormView::DrawHUD(){
         if(Helper>=0 && CheckFrame==10020) Rate=16;
     }
     auto key=[&](FKey K){return PC->WasInputKeyJustPressed(K);};
+    if(WorldOpen){
+        WorldOverview();
+        if(!WorldOpen) Rate=ResumeRate;
+        return;
+    }
+    if(!QuitAfterSave && key(EKeys::Escape) && !SettingsPage && !Panel){
+        PauseMenu=!PauseMenu;
+        if(PauseMenu){ResumeRate=Rate;Rate=0;Minds.StepRequested=false;}
+        else Rate=ResumeRate;
+    }
+    if(PauseMenu){
+        using namespace CampUI;
+        Sheet ui(*this,Canvas);
+        float px=(ui.w-320)/2,py=(ui.h-398)/2;
+        ui.panel(px,py,320,398);
+        ui.heading(px+22,py+27,270,TEXT("PAUSED"));
+        if(QuitAfterSave && !owner.Saving.IsValid() && !owner.QueuedSave.IsSet()){
+            QuitAfterSave=false;
+            if(Message==TEXT("Camp saved")){UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return;}
+        }
+        ui.click&=!QuitAfterSave;
+        if(ui.button(px+20,py+47,280,40,TEXT("Resume"),true)){PauseMenu=false;Rate=ResumeRate;}
+        if(ui.button(px+20,py+96,280,40,TEXT("Save world"))) SaveCamp(false);
+        if(ui.button(px+20,py+145,280,40,TEXT("Save and close"))){SaveCamp(false);QuitAfterSave=true;}
+        if(ui.button(px+20,py+194,280,40,TEXT("Main menu without saving"))){PauseMenu=false;NewCamp();}
+        if(ui.button(px+20,py+243,280,40,owner.Voices?TEXT("Local voices   On"):TEXT("Local voices   Off"))) owner.Voices=!owner.Voices;
+        if(ui.button(px+20,py+292,280,40,TEXT("Exit game without saving"))){
+            UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return;
+        }
+        ui.text(px+20,py+361,280,Message,Gold,11);
+        return;
+    }
+    if(!Panel && key(EKeys::M)){
+        owner.Voices=!owner.Voices;
+        Message=owner.Voices?TEXT("Local speech on"):TEXT("Speech off");
+    }
     if(!SettingsPage && key(EKeys::SpaceBar)){
         Rate=Rate?0:1;
         if(!Rate) Minds.StepRequested=false;
@@ -294,7 +410,7 @@ void AStormView::DrawHUD(){
     if(!Panel && key(EKeys::F)){Following=!Following;Inspect=true;}
     if(key(EKeys::Home) && !Panel){Focus=Sim.people[Selected].pos;Following=false;}
     if(key(EKeys::K) && !Panel){Chronicle=!Chronicle;Offset=0;}
-    if(key(EKeys::Tab) && !Panel){Page=Inspect?(Page+1)%8:0;Inspect=true;}
+    if(key(EKeys::Tab) && !Panel){Page=Inspect?(Page+1)%9:0;Inspect=true;}
     if(!Panel && key(EKeys::LeftBracket)) Selected=(Selected+Sim.size()-1)%Sim.size();
     if(!Panel && key(EKeys::RightBracket)) Selected=(Selected+1)%Sim.size();
     if(key(EKeys::Period) && !Panel && !Rate){Seconds=1;Minds.StepRequested=true;}
@@ -306,6 +422,7 @@ void AStormView::DrawHUD(){
     if(!SettingsPage && (key(EKeys::R)||key(EKeys::D))){
         Sim=key(EKeys::R)?Storm(FMath::Rand(),false,Sim.size(),Sim.biome,Sim.equal):Storm();
         Message=VillageFiles::definitions(Sim);
+        if(!Sim.legacy) Sim.settle();
         Focus={};
         Recreate();
         Zoom=Desired=14;
@@ -322,14 +439,47 @@ void AStormView::DrawHUD(){
     if(key(EKeys::MouseScrollUp)) Desired=FMath::Min(110.,Desired*1.2);
     if(key(EKeys::MouseScrollDown)) Desired=FMath::Max(3.,Desired/1.2);
     double dt=GetWorld()->GetDeltaSeconds();
+    if(InConversation!=Sim.talking()){
+        InConversation=Sim.talking();
+        if(InConversation) ManualCamera=false;
+        if(InConversation){
+            OldFocus=Focus;OldZoom=Desired;OldTilt=Tilt;
+            if(Sim.listener<0){Chronicle=true;ChatTab=1;ChatOffset=0;}
+        }
+        else if(!ManualCamera){Focus=OldFocus;Desired=OldZoom;Tilt=OldTilt;}
+    }
+    if(InConversation && !ManualCamera){
+        Point center;
+        if(Sim.listener>=0){
+            auto a=Sim.people[Sim.initiator].pos,b=Sim.people[Sim.listener].pos;
+            center={(a.x+b.x)*.5,(a.y+b.y)*.5};
+            if(Sim.third>=0){
+                auto c=Sim.people[Sim.third].pos;
+                center={(a.x+b.x+c.x)/3,(a.y+b.y+c.y)/3};
+            }
+        }
+        Focus.x=FMath::FInterpTo(Focus.x,center.x,dt,6.);
+        Focus.y=FMath::FInterpTo(Focus.y,center.y,dt,6.);
+        Desired=Sim.listener>=0?39:Sim.size()>12?25:32;
+        Tilt=FMath::FInterpTo(Tilt,40.,dt,5.);
+    }
     Zoom=FMath::FInterpTo(Zoom,Desired,dt,9.);
     auto down=[&](FKey button){return int(PC->IsInputKeyDown(button));};
     if(!Panel) Angle+=dt*70*(down(EKeys::E)-down(EKeys::Q));
     Tilt=FMath::Clamp(Tilt+dt*42*(down(EKeys::PageUp)-down(EKeys::PageDown)),26.,81.);
     FVector move=FRotator(0,Angle,0).RotateVector(FVector(down(EKeys::Up)-down(EKeys::Down),down(EKeys::Right)-down(EKeys::Left),0))*dt*500/Zoom;
+    float cursorX=0,cursorY=0;
+    if(!Panel && down(EKeys::MiddleMouseButton) && PC->GetMousePosition(cursorX,cursorY)){
+        if(DraggingMap){
+            double metresPerPixel=1200.*tan(16.*PI/180.)/(Zoom*FMath::Max(1,Canvas->SizeX));
+            move+=FRotator(0,Angle,0).RotateVector(FVector((cursorY-DragY)/sin(Tilt*PI/180.),DragX-cursorX,0))*metresPerPixel;
+        }
+        DraggingMap=true;DragX=cursorX;DragY=cursorY;
+        Following=false;ManualCamera=true;
+    } else DraggingMap=false;
     if(Panel) move=FVector::ZeroVector;
     if(!move.IsNearlyZero()) Following=false;
-    if(Following){
+    if(Following && !InConversation){
         Focus.x=FMath::FInterpTo(Focus.x,Sim.people[Selected].pos.x,dt,9.);
         Focus.y=FMath::FInterpTo(Focus.y,Sim.people[Selected].pos.y,dt,9.);
     }
@@ -393,13 +543,15 @@ void AStormView::DrawHUD(){
     if(!Grove){
         Grove=GetWorld()->SpawnActor<AGrove>();
         Grove->Create(Sim);
+        Grove->SetRange(DrawMetres[RenderPreset]);
     }
     FVector target=Grove->Ground(Focus);
+    if(InConversation) target.Z+=84;
     FRotator view(-Tilt,Angle,0);
     Eye->SetActorLocationAndRotation(target+FVector(0,0,140*FMath::SmoothStep(24.,58.,Zoom))-view.Vector()*60000/Zoom,view);
     {
     TRACE_CPUPROFILER_EVENT_SCOPE(CampVisuals);
-    Grove->ClearSight(Eye->GetActorLocation(),target,Following && Inspect);
+    Grove->ClearSight(Eye->GetActorLocation(),target,InConversation || (Following && Inspect));
     Grove->Sync(Sim,Rate?dt:0,target,Rate);
     }
     if(gate && Sim.time>=1200) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
@@ -420,7 +572,86 @@ void AStormView::DrawHUD(){
         if(d<closest){hover=i;closest=d;}
     }
     if(Debug && key(EKeys::LeftMouseButton) && hover>=0) Selected=hover;
+    {
+        using namespace CampUI;
+        Sheet ui(*this,Canvas);
+        for(int i=0;i<Sim.size();i++){
+            auto& resident=Sim.people[i];
+            auto& icon=Icons[i];
+            int symbol=resident.task;
+            if(resident.job.type>=100) symbol=Build;
+            if(resident.job.type==80) symbol=Eat;
+            if(icon.intent!=symbol){
+                icon.intent=symbol;icon.began=UIStamp;
+            }
+            int need=resident.thirst>=.73?Drink:resident.hunger>=.73?Eat:resident.tired>=.73?Rest:resident.cold>=.73?99:0;
+            if(icon.need!=need){icon.need=need;icon.warning=UIStamp;}
+            FVector2D pixel;
+            if(!PC->ProjectWorldLocationToScreen(Grove->Character(i)+FVector(0,0,124),pixel)) continue;
+            float cx=pixel.X/ui.scale,cy=pixel.Y/ui.scale;
+            auto& flash=TrustFlash[i];
+            for(int j=0;j<Sim.size();j++) if(i!=j){
+                int value=FMath::RoundToInt(resident.ties[j].trust*100.);
+                if(flash.identity==resident.voiceId && value!=flash.points[j]){
+                    flash.change=value-flash.points[j];
+                    flash.other=j;
+                    flash.start=UIStamp;
+                }
+                flash.points[j]=value;
+            }
+            flash.identity=resident.voiceId;
+            if(Sim.hold && Sim.transcript.back().actor==i){
+                auto& line=Sim.transcript.back();
+                float lo=Chronicle?402.f:10.f;
+                float hi=ui.w-(Inspect?710.f:334.f);
+                float left=FMath::Clamp(cx-162,lo,FMath::Max(lo,hi));
+                float tall=44+18*ui.wrap(296,str(line.words)).Num();
+                float top=FMath::Clamp(cy-tall-6,90.f,ui.h-tall-12);
+                if(cy<tall+90) top=ui.h-tall-75;
+                ui.panel(left,top,324,tall);
+                FString title=str(resident.name);
+                if(line.replyTo) title+=TEXT("   /   Reply to ")+str(Sim.people[Sim.transcript[line.replyTo-1].actor].name)+TEXT(" #")+number(line.replyTo);
+                else title+=TEXT("   /   ")+str(line.choice);
+                ui.text(left+14,top+18,296,title,line.tone<0?Gold:line.tone>0?Mint:Muted,12,true);
+                ui.paragraph(left+14,top+40,296,str(line.words),Paper);
+                continue;
+            }
+            bool thinking=Minds.Active==i && Minds.Pending.IsValid() && !Minds.Pending.IsReady() && Minds.Waiting[i];
+            if(thinking || (!InConversation && symbol!=Think && UIStamp-icon.began<3.2)){
+                ui.activity(cx,cy-20,thinking?Think:symbol,thinking?float(fmod(UIStamp,2.)):float(UIStamp-icon.began));
+                cy-=40;
+            }
+            if(!InConversation && need && UIStamp-icon.warning<3.2){
+                ui.activity(cx,cy-20,need,float(UIStamp-icon.warning));
+                ui.text(cx+8,cy-32,14,TEXT("!"),Gold,14,true,1);
+            }
+        }
+    }
     Interface(hover);
+    if(Sim.fireside && !HelpOpen){
+        using namespace CampUI;
+        Sheet overlay(*this,Canvas);
+        if(Sim.combatant>=0 && Sim.time-Sim.encounterAt<6){
+            float left=(overlay.w-500)/2;
+            overlay.panel(left,92,500,91);
+            auto& survivor=Sim.people[Sim.combatant];
+            overlay.text(left+16,107,470,str(survivor.name)+TEXT("  /  ")+str(survivor.symptom),Gold,13,true);
+            overlay.paragraph(left+16,131,468,str(Sim.instinct)+(Rate?TEXT(""):TEXT("   Space to resume")),Paper);
+        }
+        for(int i=0;i<Sim.size();i++){
+            auto& flash=TrustFlash[i];
+            float age=float((UIStamp-flash.start)/2.8);
+            if(age<0 || age>=1 || flash.other<0 || flash.other>=Sim.size()) continue;
+            FVector2D pixel;
+            if(!PC->ProjectWorldLocationToScreen(Grove->Character(i)+FVector(0,0,132),pixel)) continue;
+            auto color=flash.change>0?Mint:Gold;
+            color.A=FMath::Min(1.f,(1-age)*3);
+            FString label=FString::Printf(TEXT("%+d trust  "),flash.change)+str(Sim.people[flash.other].name);
+            float x=pixel.X/overlay.scale-90,y=pixel.Y/overlay.scale-18-age*68;
+            overlay.box(x,y-12,180,24,FLinearColor(.025f,.055f,.065f,.9f*color.A),9);
+            overlay.text(x,y,180,label,color,12,true,1);
+        }
+    }
     auto& p=Sim.people[Selected];
     if(Check && Helper>=0 && CheckFrame==10008 && (Selected!=Helper || p.helped<0 || p.helpedAt<=0)){
         UE_LOG(LogTemp,Error,TEXT("Observer failed to select the helper and retrieve a haul"));
@@ -444,6 +675,7 @@ void AStormMode::BeginPlay(){
 void AStormMode::Tick(float dt){
     Super::Tick(dt);
     PollStorage();
+    bool voicing=SpeechBusy();
     bool local=false;
     if(!Minds.Locked && !Minds.ForcedOffline)
         for(int i=0;i<Sim.size() && !local;i++) local=!Minds.effective(i).IsEmpty();
@@ -514,7 +746,7 @@ void AStormMode::Tick(float dt){
     const bool Check=FParse::Param(args,TEXT("StormCheck"));
     const bool gate=FParse::Param(args,TEXT("VillageCheck"));
     const bool observerGate=FParse::Param(args,TEXT("ObserverCheck"));
-    const bool localGate=FParse::Param(args,TEXT("LocalCheck"));
+    const bool localGate=FParse::Param(args,TEXT("LocalCheck")) || FParse::Param(args,TEXT("FiresideCheck"));
 
     if(FParse::Param(FCommandLine::Get(),TEXT("RecordRun")) && !Minds.Tape.out.is_open() && !Finished){
         auto path=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Replays")/(FGuid::NewGuid().ToString()+TEXT(".txt")));
@@ -526,7 +758,7 @@ void AStormMode::Tick(float dt){
     double simStart=FPlatformTime::Seconds();
     {
     TRACE_CPUPROFILER_EVENT_SCOPE(CampStep);
-    Seconds=FMath::Min(Seconds+dt*Rate,1.4);
+    Seconds=FMath::Min(Seconds+dt*(Sim.talking()?FMath::Min(1,Rate):Rate),1.4);
     while(Sim.phaseIndex<5 && Seconds>=(Sim.phaseIndex+1)*.2) Sim.sense();
     Elapsed+=dt;
     if(Elapsed>=1){Achieved=Progress/Elapsed;Elapsed=0;Progress=0;}
@@ -534,12 +766,26 @@ void AStormMode::Tick(float dt){
         Minds.advance(Sim,false);
     }
     while(Seconds>=1 && (Rate || Minds.StepRequested) && (!localGate || !Minds.Models.IsEmpty())){
-        if(!Minds.advance(Sim,true)){Seconds=1;break;}
+        if(voicing && Sim.hold==1){Seconds=1;break;}
+        if(!Minds.advance(Sim,true)){
+            Seconds=1;
+            if(Minds.ProviderPaused){
+                Rate=0;Minds.StepRequested=false;
+                Message=TEXT("ChatGPT stopped. F8 for details or Space to retry.");
+                Minds.ProviderPaused=false;
+            }
+            break;
+        }
         ++Progress;
-        if(Sim.time%720==0 && !tickGate && !gate && !observerGate && !Check && !localGate &&
+        if(Sim.encounterAt==Sim.time && !gate && !tickGate && !observerGate && !localGate && !Check){
+            Rate=0;
+            Minds.StepRequested=false;
+            Seconds=1;
+        }
+        if(!Sim.talking() && Sim.time>0 && Sim.time%720==0 && !tickGate && !gate && !observerGate && !Check && !localGate &&
            !FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))) SaveCamp(true);
         Seconds--;
-        if(Sim.time%60==0){
+        if(!Sim.talking() && Sim.time%60==0){
             UE_LOG(LogTemp,Display,TEXT("Storm t=%d roofs=%d pairs=%d wetA=%.2f"),Sim.time,Sim.roofs(),Sim.pairs,Sim.people[0].wet);
         }
         if(Sim.time==720 && (Check||FParse::Param(FCommandLine::Get(),TEXT("StormTrace")))) UKismetSystemLibrary::QuitGame(this,GetWorld()->GetFirstPlayerController(),EQuitPreference::Quit,false);

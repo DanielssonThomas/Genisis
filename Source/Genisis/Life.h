@@ -11,7 +11,7 @@
 namespace Clearing {
 enum Biome { Forest, Ridge, Marsh, Surprise };
 enum Climate { Fair, Shower, Gale, Frost };
-enum Technique { Branches, Rope, Pack, Masonry, Timber, Fire, Meal, Footings, TechniqueCount };
+enum Technique { Branches, Rope, Pack, Masonry, Timber, Fire, Meal, StoneAxe, Bucket, Barrel, Farming, Snaring, Defence, Footings, TechniqueCount };
 enum Item { Lean, Hut, Cabin, Hearth, Roll, Rack, Mat, Post, Pot, Hanging, Screen, ItemCount };
 enum Meeting { Kept, Broken, Gift, Sorry, Invite, Camp, Chat, Ask, Depart, Design, Lesson };
 struct Definition {
@@ -40,17 +40,25 @@ struct Recipe {
     const char* name;
     int prerequisite,sticks,stone,fibre,seconds;
     const char* clue;
+    const char* branch;
 };
 inline constexpr Recipe recipes[]={
-    {"Lean-to",-1,0,0,0,0,"Branches interlock under load"},
-    {"Cordage",-1,0,0,1,12,"The strands twist together under tension"},
-    {"Pack",Rope,0,0,2,20,"Cords hold a loop"},
-    {"Shaped stone",-1,0,1,0,14,"Flakes leave sharp edges"},
-    {"Joinery",Branches,1,0,0,16,"A notch holds a beam"},
-    {"Fire",Masonry,1,1,0,18,"Striking stone gives sparks"},
-    {"Cook",Fire,1,0,0,14,"Heat softens roots"},
-    {"Raised design",-1,0,0,0,40,"Stone would lift a frame"}
+    {"Lean-to",-1,0,0,0,0,"Branches interlock under load","Wood"},
+    {"Cordage",-1,0,0,1,12,"The strands twist together under tension","Fibre"},
+    {"Pack",Rope,0,0,2,20,"Cords hold a loop","Fibre"},
+    {"Shaped stone",-1,0,1,0,14,"Flakes leave sharp edges","Stone"},
+    {"Joinery",Branches,1,0,0,16,"A notch holds a beam","Wood"},
+    {"Fire",Masonry,1,1,0,18,"Striking stone gives sparks","Food"},
+    {"Cook",Fire,1,0,0,14,"Heat softens roots","Food"},
+    {"Stone axe",Masonry,1,1,1,22,"Cut two logs or up to three sticks","Stone"},
+    {"Bucket",Timber,2,0,1,18,"Carry two extra drinks","Wood"},
+    {"Barrel",Bucket,3,0,2,30,"Keep five servings for 1800 seconds","Wood"},
+    {"Farming",Barrel,1,0,1,25,"Water a home garden for roots","Food"},
+    {"Snares",Rope,1,0,2,18,"A loop tightens on a trail","Hunting"},
+    {"Defence",StoneAxe,1,0,0,24,"A sharp edge wards off predators","Hunting"},
+    {"Raised design",-1,0,0,0,40,"Stone would lift a frame","Housing"}
 };
+static_assert(std::size(recipes)==TechniqueCount);
 struct Bond {
     double trust=0,thanks=0,anger=0;
     int breach=0,apology=0;
@@ -66,23 +74,54 @@ struct Agreement {
 };
 struct Identity {
     int id=0,style=0,rolls=0;
+    unsigned voiceId=0;
+    void assignVoice(unsigned key){
+        // Low bits reserve a distinct mix slot for every member of this world.
+        voiceId=(key&0xffffffc0u) | (female?32u:0u) | unsigned(id);
+    }
     std::string name;
+    std::string fullName() const {
+        static constexpr const char* families[]={"Isaksson","Berg","Lind","Holt","Vale","Dahl","Stone","Sato",
+            "Reyes","Ellis","Brooks","Khan","Lund","Voss","Frost","Tran","Nyberg","Park","Ward","Costa",
+            "Silva","Patel","Meyer","Chen","Reed","Kaur","Bennett","Lopez","Andersson","Hayes","Novak","Gray"};
+        unsigned key=unsigned(rolls)*7927u+unsigned(id)*17u;
+        for(unsigned char c:name) key=key*31u+c;
+        return name+" "+families[(key^(key>>16))%std::size(families)];
+    }
     bool female=false,locked=false;
-    double strength=50,dexterity=50,stamina=50,skill=30,colour=1,giving=.5,forgive=.5;
+    static constexpr int startingMax=35;
+    int strength=20,dexterity=20,stamina=20,skill=20;
+    double colour=1,giving=.5,forgive=.5;
+    void limitStartingStats(){
+        for(int* n:{&strength,&dexterity,&stamina,&skill}) *n=std::clamp(*n,0,startingMax);
+    }
+    static constexpr const char* women[]={
+        "Ada","Agnes","Alma","Amira","Anika","Anna","Aria","Astrid","Ava","Bea","Clara","Cleo",
+        "Dara","Dina","Elin","Elsa","Esme","Eva","Faye","Fern","Freya","Greta","Hana","Hazel",
+        "Ida","Iris","Isla","Jade","June","Kaia","Lena","Liv","Luna","Mae","Mara","Maya",
+        "Mila","Mira","Nia","Nora","Olive","Rosa","Ruth","Saga","Selma","Sofia","Tara","Zara"};
+    static constexpr const char* men[]={
+        "Adam","Alden","Ali","Aron","Ash","Axel","Ben","Bo","Caleb","Carl","Dante","David",
+        "Eli","Emil","Erik","Evan","Felix","Finn","Flint","Gabe","Hugo","Ian","Ivar","Jonas",
+        "Kai","Karl","Kit","Lars","Leo","Levi","Liam","Luca","Malik","Mateo","Max","Milo",
+        "Nils","Noah","Omar","Oren","Oscar","Otto","Ravi","Reed","Rowan","Theo","Tomas","Victor"};
+    static_assert(std::size(women)==std::size(men));
+    const char* givenName(int index) const {return (female?women:men)[index%std::size(men)];}
     void randomize(unsigned seed,int index,bool equal){
         id=index+1;
         auto draw=[&](unsigned channel){
             std::mt19937 stream(seed+id*73471u+channel*3121u+rolls*7927u);
             return stream()%10000/10000.;
         };
-        static constexpr const char* names[]={"Ash","Kit","Sage","Rowan","Finch","River","Reed","Robin","Flint","Lake","Fern","Ember"};
-        name=names[int(draw(1)*12)];
         female=draw(2)<.5;
+        name=givenName(int(draw(1)*std::size(men)));
+        assignVoice(seed*2654435761u+rolls*7927u);
         style=int(draw(3)*4)*2+int(female);
-        strength=(equal?27.5:female?25:30)+55*draw(4);
-        dexterity=(equal?27.5:female?30:25)+55*draw(5);
-        stamina=25+60*draw(6);
-        skill=10+65*draw(7);
+        auto initial=[&](unsigned channel){return equal?23:10+int((startingMax-9)*draw(channel));};
+        strength=initial(4);
+        dexterity=initial(5);
+        stamina=initial(6);
+        skill=initial(7);
         colour=draw(8)<.5?-1:1;
         giving=draw(9);
         forgive=draw(10);
@@ -112,6 +151,28 @@ struct Life : Identity {
     }
     double thirst=0,hunger=0,tired=0,social=0,trust=.5;
     int load=0;
+    int water=0,foodExpiry=0,harvestAt=0;
+    void gatherFood(int now){
+        provisions=skills[Barrel]?5:1;
+        foodExpiry=now+(skills[Barrel]?1800:600);
+    }
+    bool stale(int now) const {return foodExpiry>0 && foodExpiry-now<=120;}
+    void eatStored(int now){
+        --provisions;
+        hunger=stale(now)?hunger*.5:0;
+    }
+    void tendStores(int now,bool home){
+        if(provisions && foodExpiry && now>=foodExpiry){
+            provisions=0;
+            remember("Discarded spoiled food");
+        }
+        if(skills[Farming] && home && now>=harvestAt && water && !provisions){
+            --water;
+            gatherFood(now);
+            harvestAt=now+600;
+            remember("Watered garden and gathered roots");
+        }
+    }
     int nextStudy=0,slowUntil=0,provisions=0;
     bool divert=false;
     int bankSide=0;
@@ -147,7 +208,7 @@ struct Life : Identity {
     }
     bool ready(int k) const {
         auto& r=recipes[k];
-        return (r.prerequisite<0||skills[r.prerequisite]) &&
+        return k!=Footings && (r.prerequisite<0||skills[r.prerequisite]) &&
                sticks>=r.sticks && stone>=r.stone && fibre>=r.fibre;
     }
     void consume(int k){
@@ -159,11 +220,10 @@ struct Life : Identity {
         skills.set(k);
         teacher[k]=mentor;
         remember(std::string("Learned ")+recipes[k].name);
-        if(k==Rope) clues.set(Pack);
-        if(k==Masonry) clues.set(Fire);
-        if(k==Fire) clues.set(Meal);
+        for(int next=Rope;next<Footings;next++)
+            if(recipes[next].prerequisite==k) clues.set(next);
         if(k==Pack) pack=true;
-        if(k==Masonry) tool=true;
+        if(k==StoneAxe) tool=true;
     }
 };
 }

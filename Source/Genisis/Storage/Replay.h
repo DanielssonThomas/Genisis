@@ -17,16 +17,21 @@ struct Replay {
     }
     void begin(const wchar_t* path,Storm& s){
         out.open(path,std::ios::binary);
-        out<<std::setprecision(17)<<"ClearingReplay 2 "<<std::quoted(s.snapshot())<<'\n';
+        out<<std::setprecision(17)<<"ClearingReplay 5 "<<std::quoted(s.snapshot())<<'\n';
     }
     void input(Storm& s,char kind){
         out<<kind<<' '<<s.time<<' '<<s.start<<' '<<s.end<<' '<<int(s.weather)<<' '<<s.intensity
            <<' '<<s.phaseIndex<<' '<<mask(s.controlled)<<' ';
     }
-    void validated(Storm& s,int i,const Storm::Choice& action,const std::string& reason){
+    void validated(Storm& s,int i,const Storm::Choice& action,const std::string& reason,const std::string& speech={},bool online=false,int vote=0,int feeling=0,const std::string& thought={},const std::string& cause={}){
         if(!out.is_open()) return;
         input(s,'C');
-        out<<i<<' '<<std::quoted(action.action)<<' '<<action.target<<' '<<std::quoted(reason)<<'\n';
+        out<<i<<' '<<std::quoted(action.action)<<' '<<action.target<<' '<<std::quoted(reason)<<' '<<std::quoted(speech)<<' '<<online<<' '<<vote<<' '<<feeling<<' '<<std::quoted(thought)<<' '<<std::quoted(cause)<<'\n';
+    }
+    void usage(Storm& s,int actor,int tokens,bool online,double price){
+        if(!out.is_open()) return;
+        input(s,'T');
+        out<<actor<<' '<<tokens<<' '<<online<<' '<<price<<'\n';
     }
     void step(Storm& s){
         if(!out.is_open()) return;
@@ -48,7 +53,7 @@ struct Replay {
             fprintf(stderr,"Replay 1 requires the original simulation. Use the a16b0e8 verifier for the review tapes.\n");
             return false;
         }
-        if(version!=2 || !(in>>std::quoted(text)) || !s.restore(text)) return false;
+        if((version!=2 && version!=3 && version!=4 && version!=5) || !(in>>std::quoted(text)) || !s.restore(text)) return false;
         int time,climate,phase;
         unsigned active,waiting,fallback;
         char kind;
@@ -57,7 +62,11 @@ struct Replay {
             while(s.phaseIndex<phase) s.sense();
             s.weather=Climate(climate);
             apply(s.controlled,active);
-            if(kind=='S'){
+            if(kind=='T'){
+                int actor,tokens;bool online;double price;
+                if(!(in>>actor>>tokens>>online>>price) || actor<0 || actor>=s.size() || tokens<0 || !std::isfinite(price)) return false;
+                s.usage.add(time/720,actor,tokens,online,price);
+            } else if(kind=='S'){
                 if(!(in>>waiting>>fallback)) return false;
                 apply(s.waiting,waiting);
                 apply(s.fallback,fallback);
@@ -68,8 +77,17 @@ struct Replay {
                 if(!(in>>actor>>std::quoted(action.action)>>action.target>>std::quoted(text)) ||
                    actor<0 || actor>=s.size()) return false;
                 s.observe(s.people[actor]);
-                if(!s.commit(actor,action,s.options(actor))) return false;
-                s.decision(actor,"Local",text);
+                std::string speech;
+                bool online=false;
+                if(version>=3 && !(in>>std::quoted(speech)>>online)) return false;
+                int vote=0,feeling=0;
+                if(version>=4 && !(in>>vote>>feeling)) return false;
+                std::string thought,cause;
+                if(version>=5 && !(in>>std::quoted(thought)>>std::quoted(cause))) return false;
+                if(!s.commit(actor,action,s.options(actor),speech,vote,feeling,thought,cause)) return false;
+                if(action.action!="delegate" && !Storm::suggestion(action.action))
+                    s.recordReflection(actor,action.action,thought);
+                s.decision(actor,online?"ChatGPT":"Local",text);
             } else if(kind=='E'){
                 if(!(in>>std::quoted(text))) return false;
                 auto actual=s.snapshot();

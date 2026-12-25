@@ -10,6 +10,8 @@
 namespace Clearing {
 class VillageFiles {
     static FString root(){
+        if(FParse::Param(FCommandLine::Get(),TEXT("WorldLibraryCheck")))
+            return FPaths::ProjectSavedDir()/TEXT("Worlds/LibraryTest/Camp");
         int delay=0;
         if(FParse::Param(FCommandLine::Get(),TEXT("TickCheck")) && FParse::Value(FCommandLine::Get(),TEXT("CheckpointDelay="),delay) && delay>0)
             return FPaths::ProjectSavedDir()/TEXT("Worlds")/TEXT("OverlapTest");
@@ -38,8 +40,8 @@ class VillageFiles {
     }
     static std::string soul(const Person& p){
         std::ostringstream out;
-        out<<std::setprecision(17)<<"# "<<p.name<<"\n\n"
-           <<"I want a safe home. I value "<<(p.colour>0?"bright fabrics":"quiet rooms")
+        out<<std::setprecision(17)<<"# "<<p.fullName()<<"\n\n"
+           <<"I value "<<(p.colour>0?"bright fabrics":"quiet rooms")
            <<", remember broken promises and prefer "<<(p.giving>.5?"sharing":"keeping a reserve")<<".\n\n"
            <<"[offline]\ngiving "<<p.giving<<"\nforgive "<<p.forgive<<"\ncolour "<<p.colour
            <<"\nsocial "<<p.social<<"\nconsent "<<p.consent<<"\n[/offline]\n";
@@ -110,7 +112,7 @@ class VillageFiles {
         for(auto& p:s.people){
             auto resident=FString::Printf(TEXT("Settler-%03d"),p.id);
             auto path=directory/resident;
-            roster<<TCHAR_TO_UTF8(*resident)<<" "<<p.name<<"\n";
+            roster<<TCHAR_TO_UTF8(*resident)<<" "<<p.fullName()<<"\n";
             Record state,skills,links,memory;
             state.data<<"identity 1 ";
             Storm::individual(state,p);
@@ -131,6 +133,49 @@ class VillageFiles {
         return write(directory/TEXT("roster.txt"),roster.str());
     }
 public:
+    static bool separateWorlds(){return FPaths::GetCleanFilename(root())==TEXT("Camp");}
+    static FString worldPath(const FString& id){return root()/(TEXT("World-")+id);}
+    static bool validId(const FString& id){
+        FGuid guid;
+        return id.Len()==32 && FGuid::ParseExact(id,EGuidFormats::Digits,guid);
+    }
+    static TArray<FString> worlds(){
+        TArray<FString> folders,ids;
+        auto& fs=IFileManager::Get();
+        fs.FindFiles(folders,*(root()/TEXT("World-*")),false,true);
+        for(auto& name:folders) if(validId(name.Mid(6))) ids.Add(name.Mid(6));
+        for(bool automatic:{false,true}){
+            Slots slots{root(),automatic};
+            for(int i=0;i<slots.count();i++){
+                std::string raw;
+                if(!slots.unpack(i,raw)) continue;
+                Record header(raw);
+                std::string title,id;int version=0;
+                header(title,version,id);
+                if(title=="CampFiles" && validId(UTF8_TO_TCHAR(id.c_str()))) ids.AddUnique(UTF8_TO_TCHAR(id.c_str()));
+            }
+        }
+        ids.Sort();
+        return ids;
+    }
+    static bool eraseWorld(const FString& id){
+        if(!validId(id) || !separateWorlds()) return false;
+        auto& fs=IFileManager::Get();
+        for(bool automatic:{false,true}){
+            Slots slots{root(),automatic};
+            for(int i=0;i<slots.count();i++){
+                std::string raw;
+                if(!slots.unpack(i,raw)) continue;
+                Record header(raw);
+                std::string title,key;int version=0;
+                header(title,version,key);
+                if(title!="CampFiles" || id!=UTF8_TO_TCHAR(key.c_str())) continue;
+                if(slots.newest()==i) fs.Delete(*(FPaths::GetPath(slots.path(i))/TEXT("current")));
+                if(!fs.DeleteDirectory(*slots.path(i),false,true)) return false;
+            }
+        }
+        return !fs.DirectoryExists(*worldPath(id)) || fs.DeleteDirectory(*worldPath(id),false,true);
+    }
     static void identify(Storm& s){
         if(s.profileId.empty()){
             auto id=FGuid::NewGuid().ToString(EGuidFormats::Digits);
@@ -138,6 +183,18 @@ public:
         }
     }
     // The test slot never shares a directory with the player's camp.
+    static bool libraryCheck(){
+        if(!FParse::Param(FCommandLine::Get(),TEXT("WorldLibraryCheck"))) return false;
+        Storm a(731,false,4),b(731,false,4),restored;
+        a.settle();b.settle();a.step();
+        if(save(a)!=TEXT("Camp saved") || save(a,true)!=TEXT("Camp saved") || save(b)!=TEXT("Camp saved")) return false;
+        FString x=UTF8_TO_TCHAR(a.profileId.c_str()),y=UTF8_TO_TCHAR(b.profileId.c_str());
+        if(x==y || !worlds().Contains(x) || !worlds().Contains(y) ||
+           load(restored,true,x)!=TEXT("Camp restored") || restored.snapshot()!=a.snapshot()) return false;
+        if(!eraseWorld(x) || worlds().Contains(x) || eraseWorld(TEXT("../")) ||
+           load(restored,false,y)!=TEXT("Camp restored") || restored.profileId!=b.profileId) return false;
+        return eraseWorld(y);
+    }
     static bool exercise(){
         if(!FParse::Param(FCommandLine::Get(),TEXT("VillageCheck"))) return false;
         Storm original(882,false,3,Forest);
@@ -169,9 +226,11 @@ public:
              !restored.people[2].skills[Footings];
     }
     static FString save(Storm& s,bool automatic=false){
-        Slots slots{root(),automatic};
-        int index=slots.next();
         identify(s);
+        FString key=UTF8_TO_TCHAR(s.profileId.c_str());
+        if(!validId(key)) return TEXT("Invalid world ID");
+        Slots slots{separateWorlds()?worldPath(key):root(),automatic};
+        int index=slots.next();
         // Bind SOUL baselines to the packed generation. File edits made after
         // this boundary override only the changed fields on the next restore.
         Record envelope;
@@ -180,6 +239,8 @@ public:
         envelope(s.profileId,count);
         for(auto& p:s.people){
             auto profile=folder(s,p)/TEXT("SOUL.md");
+            auto voice=std::string("Kokoro-v1 ")+std::to_string(p.voiceId);
+            if(!write(folder(s,p)/TEXT("voice.txt"),voice)) return TEXT("Cannot save voice profile");
             if(!IFileManager::Get().FileExists(*profile) && !write(profile,soul(p))) return TEXT("Cannot create SOUL");
             Person baseline=p;
             auto error=applySoul(baseline,read(profile));
@@ -223,19 +284,36 @@ public:
         }
         return slots.publish(index,raw)?TEXT("Camp saved"):TEXT("Checkpoint failed");
     }
-    static FString load(Storm& s,bool automatic=false){
+    static FString load(Storm& s,bool automatic=false,FString key={}){
         Slots slots{root(),automatic};
+        if(separateWorlds()){
+            if(key.IsEmpty()) key=UTF8_TO_TCHAR(s.profileId.c_str());
+            if(!key.IsEmpty() && !validId(key)) return TEXT("Invalid world ID");
+            if(key.IsEmpty()){
+                FDateTime newest=FDateTime::MinValue();
+                for(auto& id:worlds()){
+                    Slots test{worldPath(id),automatic};
+                    auto stamp=IFileManager::Get().GetTimeStamp(*(FPaths::GetPath(test.path(0))/TEXT("current")));
+                    if(stamp>newest){key=id;newest=stamp;}
+                }
+            }
+            if(!key.IsEmpty()){
+                Slots test{worldPath(key),automatic};
+                if(test.newest()>=0) slots=test;
+            }
+        }
         Storm candidate;
         std::vector<Person> baseline;
         int last=slots.newest();
         if(last<0){
-            if(automatic || !candidate.restore(read(root()/TEXT("world.txt")))) return TEXT("Missing, incompatible or invalid save");
+            if(!key.IsEmpty() || automatic || !candidate.restore(read(root()/TEXT("world.txt")))) return TEXT("Missing, incompatible or invalid save");
         } else {
             bool loaded=false;
             for(int offset=0;offset<slots.count();offset++){
                 std::string raw;
                 if(!slots.unpack((last+slots.count()-offset)%slots.count(),raw)) continue;
                 if(!unpackCamp(candidate,raw,baseline)) return TEXT("Unsupported or invalid world / check version and memory settings");
+                if(!key.IsEmpty() && key!=UTF8_TO_TCHAR(candidate.profileId.c_str())) continue;
                 if(offset) UE_LOG(LogTemp,Warning,TEXT("Recovered earlier checkpoint after damaged generation"));
                 loaded=true;
                 break;
@@ -391,9 +469,43 @@ public:
                 in(p.social,p.styleRoof,p.styleWall,p.styleTrim,p.styleFloor);
                 if(!in.data||p.id!=i+1||p.style<0||p.style>=8) return false;
             }
+            for(auto& actor:draft.people){actor.limitStartingStats();actor.assignVoice(actor.voiceId);}
+            draft.uniqueNames();
             s=std::move(draft);
             return true;
         }
+    }
+    static std::string generatedSoul(const Person& person){return soul(person);}
+    static FString syncSoul(Storm& s,int i,const std::string& previous){
+        if(s.profileId.empty()) return {};
+        auto file=folder(s,s.people[i])/TEXT("SOUL.md");
+        if(!IFileManager::Get().FileExists(*file)) return {};
+        auto raw=read(file);
+        auto next=soul(s.people[i]);
+        if(next==previous) return {};
+        if(raw!=previous){
+            auto original=previous.find("[offline]");
+            auto block=raw.find("[offline]");
+            if(block==std::string::npos || raw.substr(block)!=previous.substr(original))
+                return TEXT("Custom SOUL.md / update offline fields in file");
+            next=raw.substr(0,block)+next.substr(next.find("[offline]"));
+        }
+        return write(file,next)?FString():FString(TEXT("Cannot update SOUL.md"));
+    }
+    static FString setupSoul(Storm& s,int i,bool open){
+        identify(s);
+        auto& p=s.people[i];
+        auto file=FPaths::ConvertRelativePathToFull(folder(s,p)/TEXT("SOUL.md"));
+        if(!IFileManager::Get().FileExists(*file) && !write(file,soul(p))) return TEXT("Cannot create SOUL.md");
+        if(open){
+            FPlatformProcess::CreateProc(TEXT("notepad.exe"),*FString::Printf(TEXT("\"%s\""),*file),true,false,false,nullptr,0,nullptr,nullptr);
+            return TEXT("Save in Notepad, then click Apply");
+        }
+        auto raw=read(file);
+        auto error=applySoul(p,raw);
+        if(!error.IsEmpty()) return TEXT("Invalid SOUL.md / ")+error;
+        s.personalProfile[i]=raw.substr(0,std::min<size_t>(240,raw.find("[offline]")));
+        return {};
     }
     static FString definitions(Storm& s){
         auto config=FPaths::ProjectConfigDir()/TEXT("Shelters.txt");

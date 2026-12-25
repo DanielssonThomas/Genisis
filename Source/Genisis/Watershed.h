@@ -41,6 +41,15 @@ struct Watershed {
         double taper=std::min({1.,(y+9)*.35,(7-y)*.34});
         return std::max(0.,taper*(2.25+.29*sin(y*1.6)+.19*cos(y*2.9)));
     }
+    static double lakeBank(Point a){
+        double t=atan2(a.y-4,a.x+21);
+        return std::hypot((a.x+21)*.82,a.y-4)-4.5-.46*sin(3*t)-.22*cos(7*t);
+    }
+    bool dryTreeSite(Point a) const {
+        // Include the lake's outer rim, river crossings and the full seasonal flood mesh.
+        return reachable(a) && lakeBank(a)>1.35 && fabs(a.y-channel(a.x))>3.9 &&
+            !(biome==Marsh && a.y>=-10 && a.y<=8 && fabs(a.x)<waterWidth(a.y)+1.);
+    }
     bool low(Point a) const {
         return region(a)==Marsh && fabs(a.x)<waterWidth(a.y);
     }
