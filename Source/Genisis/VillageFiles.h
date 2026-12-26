@@ -10,6 +10,8 @@
 namespace Clearing {
 class VillageFiles {
     static FString root(){
+        if(FParse::Param(FCommandLine::Get(),TEXT("UIReview")) || FParse::Param(FCommandLine::Get(),TEXT("DesktopCheck")))
+            return FPaths::ProjectSavedDir()/TEXT("Worlds/UIReview/Camp");
         if(FParse::Param(FCommandLine::Get(),TEXT("WorldLibraryCheck")))
             return FPaths::ProjectSavedDir()/TEXT("Worlds/LibraryTest/Camp");
         int delay=0;

@@ -14,9 +14,12 @@
 #include "GameFramework/PlayerController.h"
 
 #include "UI/Sheet.h"
+#include "UI/Portrait.h"
 #include "UI/WorldOverview.inl"
 #include "UI/Interface.inl"
+#include "UI/DesktopCheck.inl"
 #include "UI/Inspector.inl"
+#include "UI/ModelPicker.inl"
 #include "CampPanel.inl"
 #include "Experiment.inl"
 #include "Chronicle.inl"
@@ -191,6 +194,7 @@ void AStormView::DrawHUD(){
     UIDelta=FMath::Clamp(float(stamp-UIStamp),0.f,.066f);
     UIStamp=stamp;
     if(FParse::Param(FCommandLine::Get(),TEXT("UIReview"))) InterfaceCheck();
+    if(FParse::Param(FCommandLine::Get(),TEXT("DesktopCheck"))) DesktopCheck();
     if(SeenRestore!=owner.Restores){SeenRestore=owner.Restores;Panel=false;Recreate();}
     using namespace Clearing;
     auto* PC=GetOwningPlayerController();
@@ -359,13 +363,15 @@ void AStormView::DrawHUD(){
         if(Helper>=0 && CheckFrame==10006) input(EKeys::LeftMouseButton,IE_Released);
         if(Helper>=0 && CheckFrame==10020) Rate=16;
     }
-    auto key=[&](FKey K){return PC->WasInputKeyJustPressed(K);};
+    auto key=[&](FKey K){return !ModelMenu && !HelpOpen && PC->WasInputKeyJustPressed(K);};
     if(WorldOpen){
         WorldOverview();
         if(!WorldOpen) Rate=ResumeRate;
         return;
     }
-    if(!QuitAfterSave && key(EKeys::Escape) && !SettingsPage && !Panel){
+    // Let the topmost surface consume Escape before the pause menu.
+    if(!QuitAfterSave && key(EKeys::Escape) && !SettingsPage && !Panel &&
+       (PauseMenu || HiddenUI || Debug || (!HelpOpen && !Inspect && !Chronicle))){
         PauseMenu=!PauseMenu;
         if(PauseMenu){ResumeRate=Rate;Rate=0;Minds.StepRequested=false;}
         else Rate=ResumeRate;
@@ -436,8 +442,10 @@ void AStormView::DrawHUD(){
 
     if(key(EKeys::F3)) Debug=!Debug;
     if(key(EKeys::H)) HiddenUI=!HiddenUI;
-    if(key(EKeys::MouseScrollUp)) Desired=FMath::Min(110.,Desired*1.2);
-    if(key(EKeys::MouseScrollDown)) Desired=FMath::Max(3.,Desired/1.2);
+    if(!Panel && !HelpOpen){
+        if(key(EKeys::MouseScrollUp)) Desired=FMath::Min(110.,Desired*1.2);
+        if(key(EKeys::MouseScrollDown)) Desired=FMath::Max(3.,Desired/1.2);
+    }
     double dt=GetWorld()->GetDeltaSeconds();
     if(InConversation!=Sim.talking()){
         InConversation=Sim.talking();
@@ -464,7 +472,7 @@ void AStormView::DrawHUD(){
         Tilt=FMath::FInterpTo(Tilt,40.,dt,5.);
     }
     Zoom=FMath::FInterpTo(Zoom,Desired,dt,9.);
-    auto down=[&](FKey button){return int(PC->IsInputKeyDown(button));};
+    auto down=[&](FKey button){return int(!Panel && !HelpOpen && PC->IsInputKeyDown(button));};
     if(!Panel) Angle+=dt*70*(down(EKeys::E)-down(EKeys::Q));
     Tilt=FMath::Clamp(Tilt+dt*42*(down(EKeys::PageUp)-down(EKeys::PageDown)),26.,81.);
     FVector move=FRotator(0,Angle,0).RotateVector(FVector(down(EKeys::Up)-down(EKeys::Down),down(EKeys::Right)-down(EKeys::Left),0))*dt*500/Zoom;

@@ -8,35 +8,29 @@ void AStormView::PickModel(float x,float y){
     if(m.Pending.IsValid() && m.Active<0){
         ui.panel(x,y,300,46);
         ui.text(x+14,y+23,272,TEXT("Finding available models ..."),Mint,11,true);
-        if(ui.click && !ui.over(x,y,300,46)) ModelMenu=0;
+        if(ui.click || GetOwningPlayerController()->WasInputKeyJustPressed(EKeys::Escape)) ModelMenu=0;
+        ModelCursor=-1;
         return;
     }
-    int count=FMath::Min(6,options.Num());
-    ModelOffset=FMath::Clamp(ModelOffset,0,options.Num()-count);
-    float height=count*34+60;
-    y=FMath::Min(y,ui.h-height-8);
-    ui.panel(x,y,350,height);
-    for(int k=0;k<count;k++){
-        auto id=options[k+ModelOffset];
-        FString label=id.IsEmpty()?TEXT("Offline rules"):id==TEXT("*")?TEXT("Inherit global"):id;
-        if(ui.button(x+8,y+8+k*34,334,31,label,id==(ModelMenu==3?m.Override[Selected]:m.Global))){
-            m.invalidate(Camp().Sim);
-            m.Locked=false;
-            if(Camp().Setup) m.Pinned.Empty();
-            if(ModelMenu==3) m.Override[Selected]=id;
-            else m.Global=id;
-            if(ModelMenu==1){
-                m.Strict=false;
-            }
-            ModelMenu=0;
-        }
+    TArray<FString> labels=options;
+    for(auto& id:labels){
+        if(id.IsEmpty()) id=TEXT("Offline rules");
+        else if(id==TEXT("*")) id=TEXT("Inherit global");
     }
-    if(ui.button(x+8,y+height-44,80,34,TEXT("Up"))) ModelOffset-=6;
-    if(ui.button(x+90,y+height-44,80,34,TEXT("Down"))) ModelOffset+=6;
-    if(ui.button(x+174,y+height-44,168,34,TEXT("Refresh models"))){m.Locked=false;m.scan(true,true);}
-    if(ui.click && !ui.over(x,y,350,height)) ModelMenu=0;
+    int selected=options.IndexOfByKey(ModelMenu==3?m.Override[Selected]:m.Global);
+    int choice=ui.popup(x,y,labels,selected,ModelCursor,ModelOffset);
+    if(choice==INDEX_NONE-1) return;
+    if(options.IsValidIndex(choice)){
+        m.invalidate(Camp().Sim);
+        m.Locked=false;
+        if(Camp().Setup) m.Pinned.Empty();
+        if(ModelMenu==3) m.Override[Selected]=options[choice];
+        else m.Global=options[choice];
+        if(ModelMenu==1) m.Strict=false;
+    }
+    ModelMenu=0;
+    ModelCursor=-1;
 }
-// HUD implementation; the observer reads live state but all outcomes go through Storm.
 void AStormView::Recreate(){
     Camp().StopSpeech();Camp().Spoken=0;ModelMenu=0;
     auto& Sim=Camp().Sim;
@@ -107,8 +101,7 @@ void AStormView::Observer(float width,float height,bool gate){
     bool picking=ModelMenu!=0;
     if(picking) ui.click=false;
     FKey command;
-    auto key=[&](FKey button){return command==button || GetOwningPlayerController()->WasInputKeyJustPressed(button);};
-    if(ModelMenu && key(EKeys::Escape)){ModelMenu=0;return;}
+    auto key=[&](FKey button){return !picking && (command==button || GetOwningPlayerController()->WasInputKeyJustPressed(button));};
     if(key(EKeys::F8) || (SettingsPage && key(EKeys::Escape))){
         SettingsPage=!SettingsPage;
         if(!Setup && SettingsPage) Rate=0;
@@ -124,28 +117,45 @@ void AStormView::Observer(float width,float height,bool gate){
     auto& actor=Sim.people[Selected];
     const TCHAR* biomes[]={TEXT("Woodland"),TEXT("Rocky upland"),TEXT("Wetland")};
     const TCHAR* forecasts[]={TEXT("Clear"),TEXT("Rain"),TEXT("Wind"),TEXT("Cold")};
-    float x=Setup?(ui.w-1082)/2:20.f,y=(ui.h-644)/2;
+    auto frame=ui.workspace();
+    float x=Setup?frame.x:20.f,y=(ui.h-644)/2;
     float base=y+166+12*(1-ease(MenuSlide));
-    ui.panel(x,y,446,644);
-    ui.emblem(x+26,y+22);
-    ui.heading(x+76,y+39,282,TEXT("G E N I S I S     /     FIRST STORM"));
-    if(!Setup && ui.close(x+394,y+24)){Panel=false;return;}
-    ui.text(x+26,y+85,389,Setup?TEXT("New clearing"):TEXT("Village"),Paper,19,true);
     const TCHAR* tabs[]={Setup?TEXT("World"):TEXT("Overview"),Setup?TEXT("Roster"):TEXT("People"),TEXT("Saves")};
-    int tab=ui.tabs(x+26,y+117,394,tabs,VillageTab,VillageCursor,UIDelta);
+    int tab=VillageTab;
+    if(Setup){
+        ui.panel(x,frame.y,frame.w,frame.body-frame.y);
+        ui.emblem(x+20,frame.y+10);
+        ui.text(x+72,frame.y+27,142,TEXT("G E N I S I S"),Paper,Body,true);
+        tab=ui.tabs(x+220,frame.y+8,394,tabs,VillageTab,VillageCursor,UIDelta);
+        ui.panel(x,frame.body,446,frame.foot-frame.body);
+        ui.text(x+26,frame.body+32,394,tab==0?TEXT("New clearing"):tabs[tab],Paper,15,true);
+        base=frame.body+60;
+    } else {
+        ui.panel(x,y,446,644);
+        ui.emblem(x+26,y+22);
+        ui.heading(x+76,y+39,282,TEXT("G E N I S I S     /     FIRST STORM"));
+        if(ui.close(x+394,y+24)){Panel=false;return;}
+        ui.text(x+26,y+85,389,TEXT("Village"),Paper,19,true);
+        tab=ui.tabs(x+26,y+117,394,tabs,VillageTab,VillageCursor,UIDelta);
+    }
     if(Setup && tab==1 && tab!=VillageTab) RosterExpanded=true;
     if(tab!=VillageTab){Listed=false;DeleteId.Empty();VillageTab=tab;Editing=false;}
-    auto action=[&](float left,float top,float span,const FString& text,FKey k,bool active=false){
-        FString shortcut=k.GetDisplayName().ToString();
-        if(ui.button(x+left,base+top,span,36,text,active,shortcut)) command=k;
-    };
-    auto option=[&](float top,const TCHAR* title,const FString& value,FKey k){
-        ui.text(x+28,base+top+18,158,title,Muted,12);
-        action(190,top,230,value,k);
-    };
     const TCHAR* labels[]={TEXT("Name"),TEXT("Sex"),TEXT("Appearance"),TEXT("Strength"),TEXT("Dexterity"),
         TEXT("Endurance"),TEXT("Skill"),TEXT("Sharing"),TEXT("Sociability"),TEXT("Forgiveness"),
         TEXT("Colour preference"),TEXT("Roof"),TEXT("Wall"),TEXT("Floor"),TEXT("Trim")};
+    auto action=[&](float left,float top,float span,const FString& text,FKey k,bool active=false){
+        FString detail=text;
+        if(k==EKeys::Equals) detail=TEXT("Add settler");
+        if(k==EKeys::Hyphen) detail=TEXT("Remove settler");
+        if(k==EKeys::One || k==EKeys::Two || k==EKeys::Three) detail=TEXT("Set settler count to ")+text;
+        if(k==EKeys::Comma || k==EKeys::Period)
+            detail=FString(k==EKeys::Comma?TEXT("Decrease "):TEXT("Increase "))+labels[EditorRow];
+        if(ui.button(x+left,base+top,span,36,text,active,detail)) command=k;
+    };
+    auto option=[&](float top,const TCHAR* title,const FString& value,FKey k){
+        ui.text(x+28,base+top+18,158,title,Muted,Body);
+        if(ui.selectField(x+190,base+top,230,36,value,FString(TEXT("Change "))+title)) command=k;
+    };
     auto trait=[](double n){return number(FMath::Clamp(FMath::RoundToInt(n*99),0,99));};
     FString values[]={str(actor.name),actor.female?TEXT("Female"):TEXT("Male"),number(actor.style+1),
         number(actor.strength),number(actor.dexterity),number(actor.stamina),number(actor.skill),trait(actor.giving),
@@ -169,11 +179,11 @@ void AStormView::Observer(float width,float height,bool gate){
         ui.text(x+310,base+204,69,number(Count),Paper,14,true,1);
         action(379,186,41,TEXT("+"),EKeys::Equals);
         if(!Minds.ForcedOffline){
-            if(ui.button(x+26,base+225,122,34,TEXT("Find models"),false,TEXT("Check Hermes, Codex and offline Ollama."))){
+            if(ui.button(x+26,base+225,122,34,TEXT("Refresh models"),false,TEXT("Refresh models"))){
                 Minds.Locked=false;Minds.scan(true,true);
             }
             FString current=Minds.Locked || Minds.Global.IsEmpty()?FString(TEXT("Offline rules")):Minds.Global;
-            if(ui.button(x+154,base+225,266,34,current+TEXT("    v"))){ModelMenu=1;ModelOffset=0;}
+            if(ui.selectField(x+154,base+225,266,34,current,TEXT("Choose world model"))){ModelMenu=1;ModelOffset=0;}
             if(Message.IsEmpty() && (Minds.Pending.IsValid() || !Minds.Locked)) ui.text(x+28,base+383,392,
                 current.StartsWith(TEXT("ChatGPT / "))?TEXT("Online   /   Sends personal game context and uses plan quota"):Minds.Status,Gold,10);
         }
@@ -273,7 +283,8 @@ void AStormView::Observer(float width,float height,bool gate){
     }
     if(Setup){
         float rx=x+462;
-        ui.panel(rx,y,620,644);
+        y=frame.body;
+        ui.panel(rx,y,frame.w-462,frame.foot-y);
         ui.heading(rx+24,y+34,230,TEXT("ROSTER    /    ")+number(Sim.size()));
         bool showDetails=RosterExpanded;
         int first=Selected/9*9;
@@ -304,8 +315,8 @@ void AStormView::Observer(float width,float height,bool gate){
                 ui.text(sx,sy+8,183,labels[k],EditorRow==k?Mint:Muted,10,true);
                 ui.text(sx+34,sy+30,116,values[k],Paper,12,true,1);
                 if(!resident.locked){
-                    if(ui.button(sx,sy+17,32,27,TEXT("-"))){EditorRow=k;command=EKeys::Comma;}
-                    if(ui.button(sx+152,sy+17,32,27,TEXT("+"))){EditorRow=k;command=EKeys::Period;}
+                    if(ui.button(sx,sy+17,32,27,TEXT("-"),false,FString(TEXT("Decrease "))+labels[k])){EditorRow=k;command=EKeys::Comma;}
+                    if(ui.button(sx+152,sy+17,32,27,TEXT("+"),false,FString(TEXT("Increase "))+labels[k])){EditorRow=k;command=EKeys::Period;}
                 }
             }
             if(ui.button(rx+24,y+570,180,44,resident.locked?TEXT("Unlock   L"):TEXT("Lock   L"))) command=EKeys::L;
@@ -314,7 +325,7 @@ void AStormView::Observer(float width,float height,bool gate){
             FString model=Minds.Override[Selected];
             if(model==TEXT("*")) model=TEXT("Default   /   ")+(Minds.Global.IsEmpty()?FString(TEXT("Offline rules")):Minds.Global);
             if(model.IsEmpty() || Minds.ForcedOffline) model=TEXT("Offline rules");
-            if(ui.button(rx+24,y+260,572,38,TEXT("Model     ")+model+TEXT("    v")) && !Minds.ForcedOffline){
+            if(ui.selectField(rx+24,y+260,572,38,TEXT("Model     ")+model,TEXT("Choose settler model")) && !Minds.ForcedOffline){
                 ModelMenu=3;ModelOffset=0;
             }
         } else {
@@ -333,24 +344,25 @@ void AStormView::Observer(float width,float height,bool gate){
         }
     }
     auto status=Message.IsEmpty() && Setup && VillageTab==0?str(Sim.regeneration):Message;
-    if(!status.IsEmpty() && !(Setup && VillageTab==0 && !Minds.Locked && Message.IsEmpty())) ui.text(x+27,y+560,392,status,Gold,10);
-    ui.box(x+26,y+580,394,1,Rule);
+    if(!status.IsEmpty() && !(Setup && VillageTab==0 && !Minds.Locked && Message.IsEmpty())) ui.text(x+27,base+394,392,status,Gold,10);
     if(Setup){
-        if(ui.button(x+26,y+592,200,38,TEXT("Start simulation"),true,TEXT("Enter"))) command=EKeys::Enter;
-        if(ui.button(x+233,y+592,187,38,TEXT("Classic demo"),false,TEXT("Eight settlers   ·   D"))) command=EKeys::D;
+        ui.panel(x,frame.foot,frame.w,72);
+        if(ui.button(x+frame.w-226,frame.foot+18,200,36,TEXT("Start simulation"),true,TEXT("Start simulation   ·   Enter"))) command=EKeys::Enter;
+        if(ui.button(x+26,frame.foot+18,187,36,TEXT("Classic demo"),false,TEXT("Eight settlers   ·   D"))) command=EKeys::D;
     } else {
         if(ui.button(x+26,y+592,200,38,TEXT("Return   /   F2"),true)){Panel=false;return;}
         if(ui.button(x+233,y+592,187,38,TEXT("Inspect settler"))){Panel=false;Inspect=true;Page=0;return;}
     }
-    float toolsY=Setup?y-57:20;
-    ui.panel(ui.w-220,toolsY,200,56);
-    if(ui.button(ui.w-211,toolsY+9,182,38,TEXT("Settings    F8"))){
+    float right=Setup?frame.x+frame.w:ui.w;
+    float toolsY=Setup?frame.y:20;
+    if(!Setup) ui.panel(right-220,toolsY,200,56);
+    if(ui.button(right-211,toolsY+9,182,36,TEXT("Settings    F8"))){
         SettingsPage=true;Rate=0;Minds.StepRequested=false;return;
     }
-    if(Setup && ui.button(ui.w-414,toolsY+9,182,38,TEXT("Exit game"))){
+    if(Setup && ui.button(right-414,toolsY+9,182,36,TEXT("Exit game"))){
         UKismetSystemLibrary::QuitGame(this,GetOwningPlayerController(),EQuitPreference::Quit,false);return;
     }
-    if(picking){PickModel(ModelMenu==3?x+604:x+70,base+140);return;}
+    if(picking){PickModel(ModelMenu==3?x+486:x+154,ModelMenu==3?y+298:base+259);return;}
     ui.tooltip();
 
     if(!Setup){

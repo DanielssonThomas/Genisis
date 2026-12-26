@@ -44,7 +44,8 @@ void AStormView::Interface(int hover){
         ui.tooltip();
         return;
     }
-    const float x=ui.w-408;
+    const float x=ui.w-338;
+    if(HelpOpen) ui.click=false;
     if(Inspect && Grove){
         FVector2D pixel;
         if(GetOwningPlayerController()->ProjectWorldLocationToScreen(Grove->Character(Selected)+FVector(0,0,124),pixel)){
@@ -55,13 +56,13 @@ void AStormView::Interface(int hover){
             }
         }
     }
-    float iconY=ui.h-84;
-    bool overStats=ui.over(18,iconY,66,66);
-    if(!HelpOpen && ui.hit(18,iconY,66,66)){
+    float iconY=ui.h-50;
+    bool overStats=ui.over(18,iconY,128,32);
+    if(!HelpOpen && ui.hit(18,iconY,128,32)){
         WorldOpen=true;WorldTab=0;ResumeRate=state.Rate;state.Rate=0;m.StepRequested=false;
         return;
     }
-    bool onUI=overStats || ui.over(18,18,370,66)||ui.over(x,18,390,66)||
+    bool onUI=overStats || ui.over(18,18,434,34)||ui.over(x,18,320,34)||
         (Chronicle && ui.over(18,96,378,ui.h-112))||(Inspect && ui.over(ui.w-378,96,360,ui.h-112));
     if(key(EKeys::F1)) HelpOpen=!HelpOpen;
     if(key(EKeys::Escape)){
@@ -74,31 +75,38 @@ void AStormView::Interface(int hover){
         if(Inspect){Selected=hover;Page=0;}
         else Following=false;
     }
-    ui.panel(18,18,370,66);
-    ui.emblem(35,34);
-    ui.text(83,40,130,TEXT("First Storm"),Paper,15,true);
-    ui.text(83,63,130,number(s.size())+TEXT(" settlers"),Mint,11);
-    if(ui.over(18,18,174,66)) ui.hint=TEXT("Village   ·   F2");
-    if(ui.hit(18,18,174,66) || ui.button(192,33,78,36,TEXT("Village"),false,TEXT("Village   ·   F2"))) {Panel=true;VillageTab=0;}
-    if(ui.button(276,33,58,36,TEXT("Log"),Chronicle,TEXT("Chronicle   ·   K"))) Chronicle=!Chronicle;
-    if(ui.button(340,33,34,36,TEXT("?"),HelpOpen,TEXT("Controls   ·   F1"))) HelpOpen=!HelpOpen;
+    ui.panel(18,18,434,34);
+    for(int j=0;j<3;j++){
+        float spread=4+j*1.5f,top=26+j*4;
+        ui.line(36-spread,top+5,36,top,Mint,1.5f);
+        ui.line(36,top,36+spread,top+5,Mint,1.5f);
+    }
+    ui.line(36,38,36,44,Mint,1.5f);
+    ui.text(52,35,92,TEXT("First Storm"),Paper,Body,true);
+    ui.text(149,35,88,number(s.size())+TEXT(" settlers"),Paper,Body);
+    for(float left:{139.f,232.f,321.f,411.f}) ui.box(left,26,1,18,Rule);
+    if(ui.over(18,18,214,34)) ui.hint=TEXT("Village   ·   F2");
+    if(ui.hit(18,18,214,34) || ui.button(237,22,80,Control,TEXT("Village"),false,TEXT("Village   ·   F2"))) {Panel=true;VillageTab=0;}
+    if(ui.button(326,22,80,Control,TEXT("Chronicle"),Chronicle,TEXT("Chronicle   ·   K"))) Chronicle=!Chronicle;
+    if(ui.button(416,22,30,Control,TEXT("?"),HelpOpen,TEXT("Controls   ·   F1"))) HelpOpen=!HelpOpen;
 
-    ui.panel(x,18,390,66);
-    ui.text(x+18,40,149,FString::Printf(TEXT("Day %d   %s"),s.time/720+1,*stamp(s.time)),Paper,14,true);
+    ui.panel(x,18,320,34);
+    ui.text(x+10,35,101,FString::Printf(TEXT("Day %d   %s"),s.time/720+1,*stamp(s.time)),Paper,Body,true);
     FString actual=state.Rate?FString::Printf(TEXT("%.1fx"),state.Achieved):FString(TEXT("Paused"));
-    ui.text(x+18,63,152,FString(climate(s))+TEXT("   /   ")+actual,Mint,11);
+    ui.text(x+114,35,55,climate(s),Muted,Body);
+    if(ui.over(x,18,173,34)) ui.hint=TEXT("Simulation speed   ·   ")+actual;
     const int speeds[]={0,1,5,25};
     int slot=state.Rate==0?0:state.Rate==1?1:state.Rate==5?2:3;
     if(SpeedSlot<0) SpeedSlot=slot;
     SpeedSlot=FMath::Lerp(SpeedSlot,float(slot),1-FMath::Exp(-22*UIDelta));
-    ui.box(x+174,31,202,40,Field,11);
-    ui.box(x+177+49*SpeedSlot,34,49,34,Mint,8);
+    ui.box(x+173+35*SpeedSlot,22,35,Control,Mint,Corner);
     for(int j=0;j<4;j++){
-        float sx=x+177+j*49;
-        FLinearColor fg=FMath::Abs(SpeedSlot-j)<.5f?Ink:ui.over(sx,31,49,40)?Mint:Paper;
-        if(!j){ui.box(sx+18,44,4,14,fg,1);ui.box(sx+26,44,4,14,fg,1);}
-        else ui.text(sx,51,49,number(speeds[j])+TEXT("x"),fg,12,true,1);
-        if(ui.hit(sx,31,49,40)){state.Rate=speeds[j];if(!j) m.StepRequested=false;}
+        float sx=x+173+j*35;
+        FLinearColor fg=FMath::Abs(SpeedSlot-j)<.5f?Ink:ui.over(sx,22,35,Control)?Mint:Paper;
+        if(!j){ui.box(sx+13,29,3,12,fg,1);ui.box(sx+20,29,3,12,fg,1);}
+        else ui.text(sx,35,35,number(speeds[j])+TEXT("x"),fg,Body,true,1);
+        if(ui.over(sx,22,35,Control)) ui.hint=j?TEXT("Set speed to ")+number(speeds[j])+TEXT("x"):FString(TEXT("Pause simulation"));
+        if(ui.hit(sx,22,35,Control)){state.Rate=speeds[j];if(!j) m.StepRequested=false;}
     }
     slide(LogSlide,Chronicle,UIDelta);
     slide(InspectorSlide,Inspect,UIDelta);
@@ -111,10 +119,12 @@ void AStormView::Interface(int hover){
         ui.text(tx+16,ty+22,188,who(p),Paper,13,true);
         ui.text(tx+16,ty+46,188,task(p),Mint,11);
     }
-    ui.box(18,iconY,66,66,overStats?Hovered:Ink,14);
-    worldIcon(ui,51,iconY+33);
+    ui.panel(18,iconY,128,32);
+    for(int j=0;j<3;j++) ui.box(30+5*j,iconY+23-(7+4*j),3,7+4*j,overStats?Mint:Paper,1);
+    ui.text(54,iconY+16,86,TEXT("World status"),overStats?Mint:Paper,Body);
     if(overStats && !HelpOpen) ui.hint=TEXT("World status and knowledge tree");
     if(HelpOpen){
+        ui.click=GetOwningPlayerController()->WasInputKeyJustPressed(EKeys::LeftMouseButton);
         float tx=(ui.w-418)/2,ty=(ui.h-438)/2;
         ui.panel(tx,ty,418,438);
         if(ui.close(tx+368,ty+16)) HelpOpen=false;

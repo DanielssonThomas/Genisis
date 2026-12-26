@@ -78,7 +78,7 @@ class AStormView : public AHUD
     FString DeleteId;
     bool Listed=false;
     bool StartedDiscovery=false,RosterExpanded=false;
-    int ModelMenu=0,ModelOffset=0;
+    int ModelMenu=0,ModelOffset=0,ModelCursor=-1;
     void PickModel(float X,float Y);
     int WorldIndex=0;
     int Count=8,Region=0,PreviousRegion=-1;
@@ -118,6 +118,8 @@ class AStormView : public AHUD
     void WorldOverview();
     void Interface(int Hover);
     void InterfaceCheck();
+    void DesktopCheck();
+    bool DesktopPassed=true;
     UPROPERTY() TObjectPtr<class AGrove> Grove;
     UPROPERTY() TObjectPtr<class ACameraActor> Eye;
     virtual void BeginPlay() override;
