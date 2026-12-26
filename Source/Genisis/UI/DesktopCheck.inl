@@ -99,7 +99,44 @@ void AStormView::DesktopCheck(){
             VillageTab=0;
         }
     }
-    if(CheckFrame==235){
+    // Test picker and override precedence with a synthetic inventory. Remain in setup.
+    auto& minds=state.Minds;
+    if(CheckFrame==232){
+        StartedDiscovery=true;
+        minds.ForcedOffline=minds.Locked=false;
+        minds.Global.Empty();
+        minds.Override[0]=TEXT("*");
+        minds.Models={TEXT("Fixture local model with a deliberately long variant and quantization label Q4")};
+        SettingsPage=true;DecisionTab=0;
+        expect(CampUI::ModelFit(minds,minds.Models[0]).Size==TEXT("Unknown"),TEXT("unavailable estimate"));
+    }
+    press(235,EKeys::G);
+    press(239,EKeys::Down);
+    press(242,EKeys::Enter);
+    if(CheckFrame==246) expect(state.Setup && !ModelMenu && !minds.Global.IsEmpty() && minds.effective(0)==minds.Global,TEXT("model inheritance"));
+    press(247,EKeys::O);
+    press(251,EKeys::Down);
+    press(254,EKeys::Enter);
+    if(CheckFrame==257) expect(minds.effective(0).IsEmpty() && minds.effective(1)==minds.Global,TEXT("offline override"));
+    press(258,EKeys::L);
+    if(CheckFrame==262){
+        expect(minds.Locked && minds.effective(1).IsEmpty(),TEXT("offline lock wins"));
+        minds.ForcedOffline=true;
+        minds.Models.Empty();minds.Global.Empty();
+        SettingsPage=false;
+        state.Setup=false;
+        state.Sim=Storm(731,false,30);
+        state.Sim.settle();
+        Recreate();
+        state.Rate=0;
+        state.Sim.time=20*720;
+        state.Sim.usage.add(20,29,730,false,-1);
+        WorldOpen=true;WorldTab=0;ChartDay=-1;RankOffset=0;
+    }
+    press(265,EKeys::Left);
+    press(268,EKeys::PageDown);
+    if(CheckFrame==271) expect(ChartDay==20 && RankOffset>0 && !state.Rate,TEXT("day inspection and rankings"));
+    if(CheckFrame==275){
         expect(!state.Minds.Calls,TEXT("zero inference"));
         UE_LOG(LogTemp,Display,TEXT("Desktop gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
         UKismetSystemLibrary::QuitGame(this,controller,EQuitPreference::Quit,false);

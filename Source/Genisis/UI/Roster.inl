@@ -27,6 +27,10 @@ bool AStormView::RosterPage(FKey& command){
     for(int i=0;i<sim.size();i++) if(filter.IsEmpty() || who(sim.people[i]).Contains(filter)) matches.Add(i);
     float first=top+80;
     int rows=FMath::Max(1,int((frame.foot+62-first)/39));
+    if(r.index!=Selected){
+        int match=matches.Find(Selected);
+        if(match>=0) r.offset=FMath::Clamp(r.offset,FMath::Max(0,match-rows+1),match);
+    }
     if(ui.over(frame.x,first,rail,ui.h-first)){
         if(key(EKeys::MouseScrollDown)) ++r.offset;
         if(key(EKeys::MouseScrollUp)) --r.offset;

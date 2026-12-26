@@ -79,6 +79,8 @@ $engine = (Get-ItemProperty 'HKCU:/Software/Epic Games/Unreal Engine/Builds').'5
 
 Press Alt+P in Clearing. Check Saved/Logs/Genisis.log for UEDPIE_0_Clearing and the world entering play.
 
+For the desktop regression run, add `-game -windowed -ResX=1920 -ResY=1080 -ForceRes -OfflineLock -NoSound -DesktopCheck` to the editor command. Look for `Desktop gate: PASS` in the log. This exercises controller input, preset and world restore, pause restoration, native text editing, dirty draft decisions, a synthetic model inventory and chart navigation. Replace `-DesktopCheck` with `-UIReview` for the 21-screen tour. Both runs use disposable data under `Saved/Worlds/UIReview`. The tour writes PNGs to `Saved/Screenshots/WindowsEditor` and includes Slate in the roster and document captures.
+
 ## Setup record
 
 The [architectural review](Evidence/Architecture.md) and [remediation and UI verification](Evidence/Interface.md) use the original local commit IDs. In the public history, `784ef7d` corresponds to `16fd6d0`, `a16b0e8` to `9aa0d71` and `568b562` to `d50bd30`. See the [performance and storage report](Evidence/Results.md) and [per-trial results](Evidence/Runs.csv) for measurements and limits.

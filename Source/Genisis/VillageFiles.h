@@ -153,6 +153,7 @@ public:
         for(bool automatic:{false,true}){
             Slots slots{root(),automatic};
             for(int i=0;i<slots.count();i++){
+                if(!fs.FileExists(*(slots.path(i)/TEXT("world.camp")))) continue;
                 std::string raw;
                 if(!slots.unpack(i,raw)) continue;
                 Record header(raw);
