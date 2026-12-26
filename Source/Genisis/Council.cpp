@@ -46,12 +46,14 @@ void Council::scan(bool includeSubscription,bool manualSelection){
     if(ForcedOffline || Locked || Pending.IsValid() || Active>=0) return;
     ChooseExplicitly=manualSelection;
     Models.Empty();
+    Capacity.Empty();
     Status=TEXT("Checking cloud lock and installed GGUF files...");
     int token=++Serial;
     Pending=Async(EAsyncExecution::ThreadPool,[token,includeSubscription]{return includeSubscription?discover(token):invoke({},0,token,0,{});});
 }
 // Completed futures exercise the real validation / scheduling path without transport.
 bool Council::fixtures(){
+    if(ModelCapacity{}.estimate()!=0 || ModelCapacity{4*ModelCapacity::GiB,TEXT("Q4")}.estimate()!=6) return false;
     Storm a(731,false,8);
     a.observe(a.people[0]);
     a.people[1].remember("PRIVATE_SENTINEL");
@@ -198,6 +200,7 @@ bool Council::advance(Storm& world,bool running){
         if(answer.Serial==Serial && !Locked && !ForcedOffline){
             if(Active<0){
                 Models=answer.Models;
+                Capacity=MoveTemp(answer.Capacity);
                 Status=answer.Error.IsEmpty()?FString::Printf(TEXT("Found %d models"),Models.Num()):answer.Error;
                 if(!ChooseExplicitly && !Models.IsEmpty() && !Models[0].StartsWith(TEXT("ChatGPT / ")) && Global.IsEmpty() && Pinned.IsEmpty()) Global=Models[0];
             } else {

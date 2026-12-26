@@ -3,7 +3,11 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/GameModeBase.h"
 #include "Council.h"
+#include "UI/SetupState.h"
+#include "UI/RosterState.h"
 #include "StormView.generated.h"
+
+namespace CampUI {struct Sheet;}
 
 UCLASS()
 class AStormMode : public AGameModeBase
@@ -31,6 +35,7 @@ public:
     double Achieved=0,Elapsed=0;
     int Progress=0;
     FString Message,LoadId;
+    bool LoadEarlier=false;
     double Seconds=0,SimMs=0;
     int Rate=1,Restores=0;
     bool Setup=true,Finished=false;
@@ -46,6 +51,20 @@ UCLASS()
 class AStormView : public AHUD
 {
     GENERATED_BODY()
+    friend struct CampUI::Sheet;
+    int FocusIndex=-1,ControlCount=0,FocusPage=-1;
+    bool Traverse=false;
+    CampUI::SetupState Form;
+    FRosterState Roster;
+    void WorldSetup(FKey& command);
+    void Saves(FKey& command);
+    void SetupFooter(FKey& command);
+    bool SetupHeader(FKey& command);
+    bool RosterPage(FKey& command);
+    void ModelField(float x,float y,float width,int menu);
+    int SettingsOffset=0,SettingsScroll=0;
+    TSharedPtr<Storm> PreviewWorld;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     struct Sample {
         double Seconds,Frame,Sim,Gpu,Backlog;
         int Time,Paths,Memory,Arrivals,Calls,Completed,Validated,Decisions,Failed,Queue,Roofs,Leg;
@@ -62,6 +81,9 @@ class AStormView : public AHUD
     void LoadCamp(bool Automatic);
     int SeenRestore=0,LastCapture=-1;
     bool Following=false,Chronicle=false,SettingsPage=false;
+    bool InspectorMore=false;
+    int ChatPage=0;
+    float LogHeight=0,InspectorHeight=0;
     bool PauseMenu=false,QuitAfterSave=false,InConversation=false;
     int ResumeRate=0,ChatTab=0,ChatOffset=0;
     double OldZoom=0,OldTilt=0;
@@ -114,7 +136,7 @@ class AStormView : public AHUD
     void NewCamp();
     void WeatherInput(FKey Key);
     bool WorldOpen=false;
-    int WorldTab=0;
+    int WorldTab=0,RankOffset=0,ChartDay=-1;
     void WorldOverview();
     void Interface(int Hover);
     void InterfaceCheck();

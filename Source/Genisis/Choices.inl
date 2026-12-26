@@ -73,6 +73,11 @@ bool executeOffer(int i,int j,const std::string& verb){
 }
 std::array<bool,30> controlled{},waiting{},fallback{};
 std::array<std::string,30> sourceLabel{},publicReason{},personalProfile{};
+static std::string introduction(const std::string& raw){
+    size_t end=std::min<size_t>(240,raw.find("[offline]"));
+    while(end<raw.size() && end>0 && (static_cast<unsigned char>(raw[end])&0xc0)==0x80) --end;
+    return raw.substr(0,end);
+}
 int decisions=0,modelDecisions=0;
 void logEvent(int i,int topic,std::string text,int other=-1){
     countReport(time,topic);
@@ -265,7 +270,7 @@ std::string options(int i,bool preview=false) const {
         s<<"You are "<<p.fullName()<<" (called "<<p.name<<")"<<" (#"<<p.id<<"). "<<interests[(seed+i*3+p.rolls)%10]<<", "<<voices[(seed+i+p.rolls)%7]<<" | ";
         if(!talking()) s<<p.brief(p,"What do you want to do?")<<" | ";
         s<<(p.giving>.5?"generous":"reserved")
-         <<" | "<<(p.social>.5?"outgoing":"independent")<<" | "<<personalProfile[i].substr(0,240);
+         <<" | "<<(p.social>.5?"outgoing":"independent")<<" | "<<introduction(personalProfile[i]);
         s<<viewData(i);
         if(preview) s<<" | You are still walking. Choose your next action for arrival at "<<destination[i].x<<","<<destination[i].y<<".";
         if(leader>=0) s<<" | "<<government<<" "<<people[leader].name;
@@ -358,7 +363,7 @@ std::string options(int i,bool preview=false) const {
      <<"wood "<<p.wood<<"/6, sticks "<<p.sticks<<", fibre "<<p.fibre<<", stone "<<p.stone
      <<", roof "<<(p.work==180?"built":"needed")<<", giving "<<(p.giving>.5?"generous":"reserved")
      <<", supplies "<<p.provisions<<", hands used "<<p.hands()<<", work "<<p.work<<"/180"
-     <<", personality "<<personalProfile[i].substr(0,240)
+     <<", personality "<<introduction(personalProfile[i])
      <<". Allowed action:target pairs only:";
     if(fireside) s<<" Available choices:";
     auto feasible=menu(i,preview);

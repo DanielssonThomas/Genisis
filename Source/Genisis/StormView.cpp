@@ -14,12 +14,15 @@
 #include "GameFramework/PlayerController.h"
 
 #include "UI/Sheet.h"
+#include "UI/Icons.h"
 #include "UI/Portrait.h"
+#include "UI/Navigation.inl"
 #include "UI/WorldOverview.inl"
 #include "UI/Interface.inl"
-#include "UI/DesktopCheck.inl"
 #include "UI/Inspector.inl"
 #include "UI/ModelPicker.inl"
+#include "UI/Roster.inl"
+#include "UI/DesktopCheck.inl"
 #include "CampPanel.inl"
 #include "Experiment.inl"
 #include "Chronicle.inl"
@@ -84,7 +87,8 @@ void AStormMode::PollStorage(){
         Write(MoveTemp(QueuedSave.GetValue()),false);
         QueuedSave.Reset();
     } else if(LoadRequest>=0){
-        Message=Clearing::VillageFiles::load(Sim,LoadRequest!=0,LoadId);
+        Message=Clearing::VillageFiles::load(Sim,LoadRequest!=0,LoadId,LoadEarlier,Setup);
+        LoadEarlier=false;
         LoadId.Empty();
         LoadRequest=-1;
         if(Message==TEXT("Camp restored")){
@@ -159,6 +163,10 @@ void AStormMode::EndPlay(const EEndPlayReason::Type reason){
 }
 void AStormView::BeginPlay(){
     Super::BeginPlay();
+    if(auto* viewport=GetWorld()->GetGameViewport()){
+        auto& closing=viewport->OnWindowCloseRequested();
+        if(!closing.IsBound()) closing.BindWeakLambda(this,[this](){return !Roster.guard();});
+    }
     GConfig->GetInt(TEXT("Genisis.Display"),TEXT("RenderPreset"),RenderPreset,GGameUserSettingsIni);
     RenderPreset=FMath::Clamp(RenderPreset,0,3);
     Eye=GetWorld()->SpawnActor<ACameraActor>();
@@ -182,6 +190,15 @@ void AStormView::BeginPlay(){
     StartRoute();
 }
 
+void AStormView::EndPlay(const EEndPlayReason::Type reason){
+    if(auto* viewport=GetWorld()->GetGameViewport()){
+        auto& closing=viewport->OnWindowCloseRequested();
+        if(closing.IsBoundToObject(this)) closing.Unbind();
+    }
+    Roster.release();
+    Super::EndPlay(reason);
+}
+
 void AStormView::DrawHUD(){
     auto& owner=Camp();
     auto& Sim=owner.Sim;
@@ -198,6 +215,17 @@ void AStormView::DrawHUD(){
     if(SeenRestore!=owner.Restores){SeenRestore=owner.Restores;Panel=false;Recreate();}
     using namespace Clearing;
     auto* PC=GetOwningPlayerController();
+    Traverse=WorldOpen || (Setup && !Form.focus && !Form.menu && !ModelMenu && !Roster.typing() && DeleteId.IsEmpty());
+    int page=WorldOpen?4+WorldTab:SettingsPage?3:VillageTab;
+    if(!Traverse || page!=FocusPage || PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))
+        FocusIndex=-1;
+    if(Traverse && PC->WasInputKeyJustPressed(EKeys::Tab) && ControlCount){
+        bool reverse=PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+        FocusIndex=(FMath::Max(reverse?0:-1,FocusIndex)+ControlCount+(reverse?-1:1))%ControlCount;
+    }
+    FocusPage=page;
+    ControlCount=0;
+    if(!Setup) PreviewWorld.Reset();
     if(RouteRate) Route();
     PC->bShowMouseCursor=true;
     if(FParse::Param(FCommandLine::Get(),TEXT("WorldLibraryCheck"))){
@@ -416,7 +444,7 @@ void AStormView::DrawHUD(){
     if(!Panel && key(EKeys::F)){Following=!Following;Inspect=true;}
     if(key(EKeys::Home) && !Panel){Focus=Sim.people[Selected].pos;Following=false;}
     if(key(EKeys::K) && !Panel){Chronicle=!Chronicle;Offset=0;}
-    if(key(EKeys::Tab) && !Panel){Page=Inspect?(Page+1)%9:0;Inspect=true;}
+    if(key(EKeys::Tab) && !Panel){Page=Inspect?(Page+1)%9:0;Inspect=true;InspectorMore=false;}
     if(!Panel && key(EKeys::LeftBracket)) Selected=(Selected+Sim.size()-1)%Sim.size();
     if(!Panel && key(EKeys::RightBracket)) Selected=(Selected+1)%Sim.size();
     if(key(EKeys::Period) && !Panel && !Rate){Seconds=1;Minds.StepRequested=true;}
@@ -442,7 +470,12 @@ void AStormView::DrawHUD(){
 
     if(key(EKeys::F3)) Debug=!Debug;
     if(key(EKeys::H)) HiddenUI=!HiddenUI;
-    if(!Panel && !HelpOpen){
+    CampUI::Sheet pointer(*this,Canvas);
+    bool overOverlay=!HiddenUI && ((Chronicle && pointer.over(18,80,308,LogHeight)) ||
+        (Inspect && pointer.over(pointer.w-326,80,308,InspectorHeight)) ||
+        pointer.over(18,18,434,34) || pointer.over(pointer.w-338,18,320,34) ||
+        pointer.over(18,pointer.h-50,128,32));
+    if(!Panel && !HelpOpen && !overOverlay){
         if(key(EKeys::MouseScrollUp)) Desired=FMath::Min(110.,Desired*1.2);
         if(key(EKeys::MouseScrollDown)) Desired=FMath::Max(3.,Desired/1.2);
     }
@@ -452,7 +485,7 @@ void AStormView::DrawHUD(){
         if(InConversation) ManualCamera=false;
         if(InConversation){
             OldFocus=Focus;OldZoom=Desired;OldTilt=Tilt;
-            if(Sim.listener<0){Chronicle=true;ChatTab=1;ChatOffset=0;}
+            if(Sim.listener<0){Chronicle=true;ChatTab=1;ChatOffset=ChatPage=0;}
         }
         else if(!ManualCamera){Focus=OldFocus;Desired=OldZoom;Tilt=OldTilt;}
     }
@@ -477,7 +510,7 @@ void AStormView::DrawHUD(){
     Tilt=FMath::Clamp(Tilt+dt*42*(down(EKeys::PageUp)-down(EKeys::PageDown)),26.,81.);
     FVector move=FRotator(0,Angle,0).RotateVector(FVector(down(EKeys::Up)-down(EKeys::Down),down(EKeys::Right)-down(EKeys::Left),0))*dt*500/Zoom;
     float cursorX=0,cursorY=0;
-    if(!Panel && down(EKeys::MiddleMouseButton) && PC->GetMousePosition(cursorX,cursorY)){
+    if(!Panel && !overOverlay && down(EKeys::MiddleMouseButton) && PC->GetMousePosition(cursorX,cursorY)){
         if(DraggingMap){
             double metresPerPixel=1200.*tan(16.*PI/180.)/(Zoom*FMath::Max(1,Canvas->SizeX));
             move+=FRotator(0,Angle,0).RotateVector(FVector((cursorY-DragY)/sin(Tilt*PI/180.),DragX-cursorX,0))*metresPerPixel;
@@ -610,8 +643,8 @@ void AStormView::DrawHUD(){
             flash.identity=resident.voiceId;
             if(Sim.hold && Sim.transcript.back().actor==i){
                 auto& line=Sim.transcript.back();
-                float lo=Chronicle?402.f:10.f;
-                float hi=ui.w-(Inspect?710.f:334.f);
+                float lo=Chronicle?336.f:10.f;
+                float hi=ui.w-(Inspect?660.f:334.f);
                 float left=FMath::Clamp(cx-162,lo,FMath::Max(lo,hi));
                 float tall=44+18*ui.wrap(296,str(line.words)).Num();
                 float top=FMath::Clamp(cy-tall-6,90.f,ui.h-tall-12);

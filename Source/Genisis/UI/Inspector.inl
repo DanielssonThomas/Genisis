@@ -5,12 +5,24 @@ void AStormView::Details(float w,float h){
     auto& m=Camp().Minds;
     Sheet ui(*this,Canvas);
     ui.click&=Inspect && !HelpOpen;
-    float x=w-378+384*(1-ease(InspectorSlide)),y=96;
+    float x=w-326+316*(1-ease(InspectorSlide)),y=80;
     auto& p=s.people[Selected];
     const TCHAR* titles[]={TEXT("Plan"),TEXT("Body"),TEXT("Pack"),TEXT("Bonds"),TEXT("Memory"),TEXT("Tech tree"),TEXT("Home"),TEXT("Model"),TEXT("Inner thought")};
     Page=FMath::Clamp(Page,0,8);
-    for(int j=0;j<9;j++)
-        if(ui.hit(x+16+110*(j%3),y+76+31*(j/3),108,28)) Page=j;
+    if(!Inspect || LastPerson!=Selected) InspectorMore=false;
+    if(ui.hit(x+229,y+43,72,29)) InspectorMore=!InspectorMore;
+    else if(ui.click && !ui.over(x+7,y+76,294,56)) InspectorMore=false;
+    for(int j=0;j<3;j++)
+        if(ui.hit(x+7+j*74,y+43,74,29)) Page=j;
+    const bool showSections=InspectorMore;
+    float contentTop=y+80+(showSections?58:0);
+    if(showSections) for(int j=3;j<9;j++){
+        if(ui.hit(x+7+(j%3)*98,y+76+(j/3-1)*28,98,27)){
+            Page=j;
+            InspectorMore=false;
+            ui.click=false;
+        }
+    }
     if(LastPage!=Page || LastPerson!=Selected){
         BodySlide=0;DetailOffset=0;HistoryTop=OpenThought=-1;ThoughtPage=0;OpinionsOnly=false;LastPage=Page;LastPerson=Selected;
     }
@@ -26,8 +38,16 @@ void AStormView::Details(float w,float h){
     auto resident=[&](int i){return i>=0?who(s.people[i]):FString(TEXT("None"));};
     int techniqueRow[TechniqueCount]{};
     if(Page==0){
-        note(FString::Printf(TEXT("Thirst %d     Hunger %d     Fatigue %d"),bond(p.thirst),bond(p.hunger),bond(p.tired)),Mint);
-        note(FString::Printf(TEXT("STR %d     DEX %d     Skill %d     STA %d"),p.strength,p.dexterity,p.skill,p.stamina));
+        field(TEXT("Current task"),task(p),Mint);
+        gauge(TEXT("Wood"),p.wood/6.,false);
+        rows.Last().value=number(p.wood)+TEXT(" / 6");
+        gauge(TEXT("Shelter"),p.work/180.,false);
+        gauge(TEXT("Thirst"),p.thirst);gauge(TEXT("Hunger"),p.hunger);gauge(TEXT("Fatigue"),p.tired);
+        field(TEXT("Strength"),number(p.strength));
+        field(TEXT("Dexterity"),number(p.dexterity));
+        field(TEXT("Endurance"),number(p.stamina));
+        field(TEXT("Skill"),number(p.skill));
+        field(TEXT("Decision source"),s.sourceLabel[Selected].empty()?FString(TEXT("No decision yet")):str(s.sourceLabel[Selected]));
         if(Selected==s.leader) note(str(s.government),Gold);
         if(!p.goal.empty()) field(TEXT("Goal"),str(p.goal),Mint);
         if(p.task==Clearing::Walk){
@@ -37,12 +57,9 @@ void AStormView::Details(float w,float h){
         }
         note(str(p.reason));
         note(str(p.symptom),Gold);
-        field(TEXT("Wood"),number(p.wood)+TEXT(" / 6"));
-        gauge(TEXT("Shelter"),p.work/180.,false);
         if(p.job.type>=0) field(TEXT("Time left"),number(p.job.remaining)+TEXT(" s"));
         if(p.obligation) field(TEXT("Agreement"),TEXT("#")+number(p.obligation));
         if(!p.last.empty()) note(str(p.last),Muted);
-        if(!s.sourceLabel[Selected].empty()) field(TEXT("Decision"),str(s.sourceLabel[Selected]));
     } else if(Page==1){
         gauge(TEXT("Thirst"),p.thirst);gauge(TEXT("Hunger"),p.hunger);gauge(TEXT("Fatigue"),p.tired);
         gauge(TEXT("Wetness"),p.wet);gauge(TEXT("Cold"),p.cold);gauge(TEXT("Mood"),p.mood,false);
@@ -67,7 +84,7 @@ void AStormView::Details(float w,float h){
     } else if(Page==3){
         if(s.size()==1) note(TEXT("No other settlers yet."),Muted);
         else {
-            if(GetOwningPlayerController()->WasInputKeyJustPressed(EKeys::Y) || ui.hit(x+16,y+164,328,32)) ++Partner;
+            if(GetOwningPlayerController()->WasInputKeyJustPressed(EKeys::Y) || (!DetailOffset && ui.hit(x+12,contentTop+(m.Waiting[Selected]?24:0),284,22))) ++Partner;
             Partner%=s.size();
             if(Partner==Selected) Partner=(Partner+1)%s.size();
             auto& link=p.ties[Partner];
@@ -123,22 +140,23 @@ void AStormView::Details(float w,float h){
     FString status;
     if(active) status=m.Pending.IsValid() && m.Pending.IsReady()?TEXT("Ready on arrival"):FString::Printf(TEXT("Thinking  %.1fs"),FMath::Max(0.,UIStamp-m.Sent));
     else if(pending) status=TEXT("Queued ...");
-    float listTop=y+175+(pending?24:0);
-    int perPage=FMath::Clamp(int((h-listTop-71)/25),3,Page==5?16:12);
-    DetailOffset=FMath::Clamp(DetailOffset,0,FMath::Max(0,(rows.Num()-1)/perPage));
+    const float listTop=contentTop+(pending?24:0);
+    constexpr int rowHeight=22;
+    int perPage=FMath::Clamp(int((h-listTop-71)/rowHeight),3,Page==5?16:14);
+    int detailPages=FMath::Max(1,FMath::DivideAndRoundUp(rows.Num(),perPage));
+    DetailOffset=FMath::Clamp(DetailOffset,0,detailPages-1);
     int start=DetailOffset*perPage,count=FMath::Min(perPage,rows.Num()-start);
-    float footer=listTop+count*25+6;
-    if(Page==8) footer=FMath::Min(h-74,y+626);
-    ui.panel(x,y,360,footer-y+56);
-    double chance=s.successChance(Selected);
-    float cx=x+45,cyRing=y+38;
-    for(int n=0;n<64;n++){
-        float a=(n-16)*PI/32,b=(n-15)*PI/32;
-        ui.line(cx+28*cosf(a),cyRing+28*sinf(a),cx+28*cosf(b),cyRing+28*sinf(b),
-            n<chance*64?(chance<.5?Gold:Mint):Rule,3);
+    float footer=listTop+count*rowHeight+6;
+    if(Page==8){
+        int visible=0;
+        for(auto& record:s.reflections[Selected]) if(!OpinionsOnly || record.delta) ++visible;
+        float needed=OpenThought>=0?448.f:42.f+57*FMath::Clamp(visible,1,6);
+        footer=FMath::Min(h-70,listTop+needed);
     }
-    ui.text(cx-28,cyRing-6,56,chance<0?FString(TEXT("--")):percent(chance),Paper,12,true,1);
-    ui.text(cx-27,cyRing+9,54,TEXT("success"),Muted,8,false,1);
+    InspectorHeight=footer-y+42;
+    ui.panel(x,y,308,InspectorHeight);
+    double chance=s.successChance(Selected);
+    portrait(ui,x+11,y+7,34,p);
     FString action=task(p);
     if(p.job.type==77) action=TEXT("Trying ")+str(recipes[p.job.skill].name);
     if(p.job.type==Lesson) action=p.skills[p.job.skill]?TEXT("Teaching"):TEXT("Learning");
@@ -147,18 +165,29 @@ void AStormView::Details(float w,float h){
     if(p.job.type==80) action=TEXT("Cooking");
     if(s.trips[Selected].guide>=0) action=s.trips[Selected].guide==Selected?TEXT("Leading"):TEXT("Following guide");
     if(s.talking() && s.participant(Selected)) action=s.exchange?str(s.objective()):TEXT("In discussion");
-    ui.text(x+84,y+27,129,str(p.fullName()),Paper,12,true);
-    ui.text(x+84,y+51,129,action,Mint,11,true);
-    if(ui.over(x+12,y+5,64,65)) ui.hint=chance<0?TEXT("No success roll for this activity"):TEXT("Chance of success if uninterrupted. Travel and emergencies can interrupt a task.");
-    if(ui.button(x+216,y+20,85,32,Following?TEXT("Following"):TEXT("Follow"),Following,TEXT("Follow settler   ·   F"))) Following=!Following;
-    if(ui.close(x+311,y+20)) Inspect=Following=false;
-    for(int j=0;j<9;j++){
-        float tx=x+16+110*(j%3),ty=y+76+31*(j/3);
-        ui.button(tx,ty,108,28,titles[j],Page==j);
+    ui.text(x+54,y+15,144,str(p.fullName()),Paper,Body,true);
+    ui.box(x+54,y+29,6,6,Mint,3);
+    ui.text(x+65,y+32,133,action,Muted,Secondary);
+    if(Page==0) rows[0].value=action;
+    if(ui.over(x+11,y+7,34,34)) ui.hint=chance<0?FString(TEXT("No success roll for this activity")):percent(chance)+TEXT(" chance of success if uninterrupted. Travel and emergencies can interrupt a task.");
+    if(ui.button(x+201,y+9,70,Control,Following?TEXT("Following"):TEXT("Follow"),Following,TEXT("Follow settler   ·   F"))) Following=!Following;
+    if(ui.close(x+274,y+7)) Inspect=Following=false;
+    ui.box(x+7,y+71,294,1,Rule);
+    for(int j=0;j<4;j++){
+        float tx=x+7+74*j;
+        bool tabActive=j==3?Page>=3:Page==j;
+        if(ui.over(tx,y+43,74,28)) ui.box(tx,y+43,74,28,Hovered,Corner);
+        if(tabActive) ui.box(tx,y+70,72,2,Mint);
+        ui.text(tx,y+57,j==3?57:74,j==3?TEXT("More"):titles[j],tabActive?Mint:Paper,Body,tabActive,1);
     }
+    float arrow=y+(showSections?59:55);
+    ui.line(x+282,arrow,x+286,y+57,Mint,1.5f);
+    ui.line(x+286,y+57,x+290,arrow,Mint,1.5f);
+    if(showSections) for(int j=3;j<9;j++)
+        ui.button(x+7+(j%3)*98,y+76+(j/3-1)*28,96,26,titles[j],Page==j);
     if(pending){
-        ui.text(x+18,y+182,164,status,Gold,10,true);
-        ui.box(x+181,y+181,158*float(.5+.5*sin(UIStamp*4)),2,Mint);
+        ui.text(x+12,contentTop+10,146,status,Gold,Body,true);
+        ui.box(x+161,contentTop+10,130*float(.5+.5*sin(UIStamp*4)),2,Mint);
     }
     if(Page==8){
         #include "ThoughtLog.inl"
@@ -166,7 +195,9 @@ void AStormView::Details(float w,float h){
     }
     for(int i=0;i<count;i++){
         auto& row=rows[start+i];
-        float cy=listTop+12+i*25+4*(1-ease(BodySlide));
+        float cy=listTop+11+i*rowHeight+4*(1-ease(BodySlide));
+        if(Page==0 && (start+i==3 || start+i==6 || start+i==10))
+            ui.box(x+10,cy-11,288,1,Rule);
         if(Page==5 && start+i>0){
             int node=0;
             while(node<TechniqueCount && techniqueRow[node]!=start+i) ++node;
@@ -178,19 +209,22 @@ void AStormView::Details(float w,float h){
                 joins|=techniqueRow[k]==start+i-1 && i>0;
                 continues|=techniqueRow[k]==start+i+1 && i+1<count;
             }
-            if(!joins) ui.text(x+20,cy,75,str(recipe.branch),Muted,10,true);
-            if(joins || continues) ui.line(x+97,cy-(joins?13:0),x+97,cy+(continues?13:0),Rule,2);
-            ui.line(x+97,cy,x+110,cy,Rule,2);
-            ui.box(x+93,cy-4,8,8,row.ink,4);
-            ui.text(x+116,cy,132,row.name,row.ink,11);
-            ui.text(x+246,cy,94,row.value,row.ink,10,true,2);
+            if(!joins) ui.text(x+12,cy,64,str(recipe.branch),Muted,10,true);
+            if(joins || continues) ui.line(x+80,cy-(joins?13:0),x+80,cy+(continues?13:0),Rule,2);
+            ui.line(x+80,cy,x+90,cy,Rule,2);
+            ui.box(x+76,cy-4,8,8,row.ink,4);
+            ui.text(x+96,cy,114,row.name,row.ink,11);
+            ui.text(x+211,cy,85,row.value,row.ink,10,true,2);
         } else if(row.gauge>=0){
-            ui.text(x+20,cy,109,row.name,Paper,11);
-            ui.meter(x+132,cy-3,148,row.gauge,row.ink);
-            ui.text(x+284,cy,54,row.value,row.ink,11,true,2);
-        } else if(row.name.IsEmpty()) ui.text(x+20,cy,320,row.value,row.ink,11);
-        else ui.pair(x+20,cy,320,row.name,row.value,row.ink);
-        if(Page==5 && ui.over(x+20,cy-12,320,25)){
+            ui.text(x+12,cy,85,row.name,Paper,11);
+            ui.meter(x+100,cy-3,148,row.gauge,row.ink);
+            ui.text(x+250,cy,46,row.value,row.ink,11,true,2);
+        } else if(row.name.IsEmpty()) ui.text(x+12,cy,284,row.value,row.ink,11);
+        else {
+            ui.text(x+12,cy,112,row.name,Muted,Body);
+            ui.text(x+126,cy,170,row.value,row.ink,Body,true,2);
+        }
+        if(Page==5 && ui.over(x+12,cy-11,284,rowHeight)){
             for(int k=0;k<TechniqueCount;k++) if(techniqueRow[k]==start+i){
                 auto& recipe=recipes[k];
                 FString owners;
@@ -206,12 +240,13 @@ void AStormView::Details(float w,float h){
             }
         }
     }
-    ui.box(x+16,footer-6,328,1,Rule);
-    if(ui.button(x+16,footer+6,36,32,TEXT("<"),false,TEXT("Previous settler   ["))) Selected=(Selected+s.size()-1)%s.size();
-    if(ui.button(x+56,footer+6,36,32,TEXT(">"),false,TEXT("Next settler   ]"))) Selected=(Selected+1)%s.size();
-    if(rows.Num()>perPage){
-        if(ui.button(x+171,footer+6,173,32,DetailOffset?TEXT("Back to start"):TEXT("More details")))
-            DetailOffset=(DetailOffset+1)%((rows.Num()+perPage-1)/perPage);
-    } else ui.text(x+102,footer+22,236,TEXT("Tab   /   Next section"),Muted,10,false,2);
-    ui.tooltip();
+    ui.box(x+10,footer-5,288,1,Rule);
+    if(ui.button(x+10,footer+3,30,Control,TEXT("<"),false,TEXT("Previous settler   ["))) Selected=(Selected+s.size()-1)%s.size();
+    if(ui.button(x+44,footer+3,30,Control,TEXT(">"),false,TEXT("Next settler   ]"))) Selected=(Selected+1)%s.size();
+    if(detailPages>1){
+        ui.text(x+80,footer+16,60,number(DetailOffset+1)+TEXT(" / ")+number(detailPages),Muted,Body,false,1);
+        if(ui.button(x+146,footer+3,74,Control,TEXT("Previous"))) DetailOffset=FMath::Max(0,DetailOffset-1);
+        if(ui.button(x+224,footer+3,74,Control,TEXT("Next"))) DetailOffset=(DetailOffset+1)%detailPages;
+    } else ui.text(x+82,footer+16,214,FString(titles[Page])+TEXT("   /   Tab for next"),Muted,Secondary,false,2);
+    if(!HelpOpen) ui.tooltip();
 }

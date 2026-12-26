@@ -1,16 +1,26 @@
 void AStormView::Preview(){
-    auto& world=Camp().Sim;
+    const auto& world=Camp().Sim;
+    if(!PreviewWorld || PreviewWorld->weather!=world.weather || PreviewWorld->intensity!=world.intensity)
+        Previewing=false;
     if(!Previewing && Grove){Grove->Destroy();Grove=nullptr;}
     Previewing=true;
     if(!Grove){
+        // Show the selected forecast now, without advancing the simulation or its save.
+        PreviewWorld=MakeShared<Storm>(world);
+        if(!world.legacy) PreviewWorld->settle();
+        PreviewWorld->explored.set();
+        PreviewWorld->start=PreviewWorld->time;
+        PreviewWorld->end=PreviewWorld->time+240;
         Grove=GetWorld()->SpawnActor<AGrove>();
-        Grove->Create(world);
-        FVector target=Grove->Ground({-5,2});
+        Grove->Create(*PreviewWorld);
+        FVector target=Grove->Ground({});
         FRotator view(-54,-25,0);
-        Eye->SetActorLocationAndRotation(target-view.Vector()*5200,view);
+        FRotationMatrix axes(view);
+        FVector centre=target-axes.GetUnitAxis(EAxis::Y)*720+axes.GetUnitAxis(EAxis::Z)*-70;
+        Eye->SetActorLocationAndRotation(centre-view.Vector()*6100,view);
         Grove->ClearSight(Eye->GetActorLocation(),Grove->Ground({0,0}),true);
-        Grove->Sync(world,0,target,0);
     }
+    if(VillageTab==0 && !SettingsPage) Grove->Sync(*PreviewWorld,UIDelta,Grove->Ground({}),0);
 }
 
 // One strip per corner. Secondary actions live in the village and journal.
@@ -59,11 +69,13 @@ void AStormView::Interface(int hover){
     float iconY=ui.h-50;
     bool overStats=ui.over(18,iconY,128,32);
     if(!HelpOpen && ui.hit(18,iconY,128,32)){
-        WorldOpen=true;WorldTab=0;ResumeRate=state.Rate;state.Rate=0;m.StepRequested=false;
+        WorldOpen=true;WorldTab=0;RankOffset=0;ChartDay=-1;
+        ResumeRate=state.Rate;state.Rate=0;m.StepRequested=false;
         return;
     }
     bool onUI=overStats || ui.over(18,18,434,34)||ui.over(x,18,320,34)||
-        (Chronicle && ui.over(18,96,378,ui.h-112))||(Inspect && ui.over(ui.w-378,96,360,ui.h-112));
+        (LogSlide>0 && ui.over(18-316*(1-ease(LogSlide)),80,308,LogHeight))||
+        (InspectorSlide>0 && ui.over(ui.w-326+316*(1-ease(InspectorSlide)),80,308,InspectorHeight));
     if(key(EKeys::F1)) HelpOpen=!HelpOpen;
     if(key(EKeys::Escape)){
         if(HelpOpen) HelpOpen=false;
@@ -72,7 +84,7 @@ void AStormView::Interface(int hover){
     }
     if(!onUI && !HelpOpen && ui.click){
         Inspect=hover>=0;
-        if(Inspect){Selected=hover;Page=0;}
+        if(Inspect){Selected=hover;Page=0;InspectorMore=false;}
         else Following=false;
     }
     ui.panel(18,18,434,34);
@@ -124,6 +136,7 @@ void AStormView::Interface(int hover){
     ui.text(54,iconY+16,86,TEXT("World status"),overStats?Mint:Paper,Body);
     if(overStats && !HelpOpen) ui.hint=TEXT("World status and knowledge tree");
     if(HelpOpen){
+        ui.hint.Empty();
         ui.click=GetOwningPlayerController()->WasInputKeyJustPressed(EKeys::LeftMouseButton);
         float tx=(ui.w-418)/2,ty=(ui.h-438)/2;
         ui.panel(tx,ty,418,438);
@@ -150,68 +163,4 @@ void AStormView::Interface(int hover){
         ui.text((ui.w-width)/2+10,ui.h-40,width-20,notice,Gold,11,true,1);
     }
     ui.tooltip();
-}
-
-// Deterministic UI tour. Use a disposable world and never touch player saves.
-void AStormView::InterfaceCheck(){
-    auto& owner=Camp();
-    const bool film=FParse::Param(FCommandLine::Get(),TEXT("UIFilm"));
-    UIDelta=film?1.f/30:1.f/60;
-    ++CheckFrame;
-    const int frames=film?54:34;
-    int leg=(CheckFrame-1)/frames;
-    if(CheckFrame%frames==1){
-        switch(leg){
-        case 0: break;
-        case 1: VillageTab=1;RosterExpanded=true;break;
-        case 2: SettingsPage=true;DecisionTab=4;break;
-        case 3:
-            owner.Setup=false;owner.Rate=0;owner.Sim=Storm(731,false,8);
-            owner.Sim.settle();owner.Sim.turns=0;
-            Recreate();Zoom=Desired=4;Angle=-15;Focus={0,0};break;
-        case 4:
-            owner.Sim.fireside=true;
-            owner.Sim.people[0].name="Agnes";
-            owner.Sim.transcript.push_back({0,1,0,-1,0,"wood","Let's all gather wood for houses.",255});
-            owner.Sim.recordReflection(2,"wood for houses","I can help with shelter, but I want a say in how we divide the work.",0,-12,"Agnes assigned everyone the same job without asking us.",1);
-            owner.Sim.recordReflection(2,"scouting","I can see the edge of the forest from here. I should bring back enough wood before the rain starts.");
-            Inspect=true;Selected=2;Following=true;Page=8;Desired=14;break;
-        case 5:
-            owner.Sim.transcript.push_back({0,1,1,-1,0,"Accept / wood for houses","",255});
-            owner.Sim.transcript.push_back({0,1,2,-1,0,"Counter / scouting","",255});
-            owner.Sim.transcript.push_back({0,1,3,-1,0,"refuse","",255});
-            Chronicle=true;ChatTab=1;HistoryTop=OpenThought=0;break;
-        case 6: Chronicle=false;Page=5;break;
-        case 7: Panel=true;VillageTab=0;Following=false;break;
-        case 8: VillageTab=1;break;
-        case 9:{
-            Panel=Inspect=false;Following=true;Selected=0;Zoom=Desired=18;
-            ++owner.Sim.time;
-            auto bearSite=owner.Sim.people[0].pos;
-            bearSite.x*=1.6;bearSite.y*=1.6;
-            owner.Sim.beasts={{bearSite,Storm::Bear}};
-            owner.Sim.wildlifeStep();break;}
-        case 10:
-            Panel=SettingsPage=true;DecisionTab=5;
-            owner.Minds.Diagnostics.Add(TEXT("t=128  #42  Agnes  /  Test provider  /  12.0s  /  Timeout / rules fallback"));
-            break;
-        case 11:
-            Panel=SettingsPage=false;WorldOpen=true;WorldTab=0;
-            owner.Sim.time=6*720;
-            for(int d=0;d<7;d++){
-                owner.Sim.usage.add(d,d,2400+(d*3091)%7100,false,-1);
-                owner.Sim.usage.add(d,2,500+(d*901)%2900,true,-1);
-            }
-            owner.Sim.people[0].skills.set(Clearing::Timber);
-            owner.Sim.people[1].skills.set(Clearing::Masonry);
-            break;
-        case 12: WorldTab=1;break;
-        default: UKismetSystemLibrary::QuitGame(this,GetOwningPlayerController(),EQuitPreference::Quit,false);return;
-        }
-    }
-    const TCHAR* names[]={TEXT("Setup"),TEXT("Roster"),TEXT("Choices"),TEXT("Play"),TEXT("Plan"),TEXT("Log"),TEXT("Knowledge"),TEXT("Village"),TEXT("Actions"),TEXT("Encounter"),TEXT("Diagnostics"),TEXT("Status"),TEXT("Tree")};
-    if(film && leg<13 && CheckFrame>6)
-        FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("CampUI%04d.png"),CheckFrame),false,false);
-    else if(CheckFrame%frames==28 && leg<13)
-        FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("UI%d%s.png"),Canvas->SizeX,names[leg]),false,false);
 }

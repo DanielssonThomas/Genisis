@@ -52,7 +52,9 @@ class VillageFiles {
     static FString applySoul(Person& p,const std::string& raw){
         auto start=raw.find("[offline]");
         auto stop=raw.find("[/offline]");
-        if(start==std::string::npos || stop==std::string::npos || stop<=start+9) return TEXT("missing offline section");
+        if(start==std::string::npos || stop==std::string::npos || stop<=start+9 ||
+           raw.find("[offline]",start+9)!=std::string::npos || raw.find("[/offline]",stop+10)!=std::string::npos)
+            return TEXT("expected one offline section");
         std::istringstream input(raw.substr(start+9,stop-start-9));
         std::string key;
         std::bitset<5> seen;
@@ -90,6 +92,7 @@ class VillageFiles {
         }
         return true;
     }
+public:
     static bool unpackCamp(Storm& s,const std::string& raw,std::vector<Person>& baseline){
         if(!raw.starts_with("CampFiles ")) return s.restore(raw);
         Record input(raw);
@@ -105,6 +108,7 @@ class VillageFiles {
         s.profileId=id;
         return true;
     }
+private:
     static FString exports(const Slots& slots,int index,const std::string& raw){
         return slots.path(index)/FString::Printf(TEXT("Exports-%08X-%d"),FCrc::MemCrc32(raw.data(),int(raw.size())),int(raw.size()));
     }
@@ -195,6 +199,15 @@ public:
            load(restored,true,x)!=TEXT("Camp restored") || restored.snapshot()!=a.snapshot()) return false;
         if(!eraseWorld(x) || worlds().Contains(x) || eraseWorld(TEXT("../")) ||
            load(restored,false,y)!=TEXT("Camp restored") || restored.profileId!=b.profileId) return false;
+        std::string source;
+        if(!openSoul(b,0,source)) return false;
+        auto custom=std::string(239,'a')+"\xc3\xa9\n"+source+"\nAfterword.\n";
+        auto broken=custom;
+        broken.replace(broken.find("consent "),9,"consent 2");
+        if(saveSoul(b,0,source,broken).IsEmpty() || saveSoul(b,0,source,custom).Len() ||
+           b.personalProfile[0]!=std::string(239,'a') || saveSoul(b,0,source,source).IsEmpty() ||
+           !openSoul(b,0,source) || source!=custom || load(restored,false,y)!=TEXT("Camp restored") ||
+           restored.personalProfile[0]!=b.personalProfile[0]) return false;
         return eraseWorld(y);
     }
     static bool exercise(){
@@ -286,10 +299,11 @@ public:
         }
         return slots.publish(index,raw)?TEXT("Camp saved"):TEXT("Checkpoint failed");
     }
-    static FString load(Storm& s,bool automatic=false,FString key={}){
+    static FString load(Storm& s,bool automatic=false,FString key={},bool earlier=false,bool fromSetup=false){
         Slots slots{root(),automatic};
-        if(separateWorlds()){
-            if(key.IsEmpty()) key=UTF8_TO_TCHAR(s.profileId.c_str());
+        if(separateWorlds() && !earlier){
+            // Opening a setup profile assigns it an ID before it has any checkpoints.
+            if(key.IsEmpty() && !fromSetup) key=UTF8_TO_TCHAR(s.profileId.c_str());
             if(!key.IsEmpty() && !validId(key)) return TEXT("Invalid world ID");
             if(key.IsEmpty()){
                 FDateTime newest=FDateTime::MinValue();
@@ -337,7 +351,7 @@ public:
                 if(saved.social!=edited.social) p.social=edited.social;
                 if(saved.consent!=edited.consent) p.consent=edited.consent;
             }
-            candidate.personalProfile[p.id-1]=raw.substr(0,std::min<size_t>(240,raw.find("[offline]")));
+            candidate.personalProfile[p.id-1]=Storm::introduction(raw);
             if(!error.IsEmpty()) return FString::Printf(TEXT("Settler %d / invalid %s"),p.id,*error);
         }
         if(!migrateProfiles(candidate)) return TEXT("Cannot migrate profiles / previous camp retained");
@@ -494,19 +508,36 @@ public:
         }
         return write(file,next)?FString():FString(TEXT("Cannot update SOUL.md"));
     }
-    static FString setupSoul(Storm& s,int i,bool open){
+    // Keep an exact revision for conflict checks, including BOM and line endings.
+    static bool openSoul(Storm& s,int i,std::string& raw){
         identify(s);
-        auto& p=s.people[i];
-        auto file=FPaths::ConvertRelativePathToFull(folder(s,p)/TEXT("SOUL.md"));
-        if(!IFileManager::Get().FileExists(*file) && !write(file,soul(p))) return TEXT("Cannot create SOUL.md");
-        if(open){
-            FPlatformProcess::CreateProc(TEXT("notepad.exe"),*FString::Printf(TEXT("\"%s\""),*file),true,false,false,nullptr,0,nullptr,nullptr);
-            return TEXT("Save in Notepad, then click Apply");
-        }
-        auto raw=read(file);
-        auto error=applySoul(p,raw);
+        auto file=folder(s,s.people[i])/TEXT("SOUL.md");
+        if(!IFileManager::Get().FileExists(*file) && !write(file,soul(s.people[i]))) return false;
+        TArray<uint8> bytes;
+        if(!FFileHelper::LoadFileToArray(bytes,*file) || !bytes.Num() || bytes.Contains(0)) return false;
+        raw.assign(reinterpret_cast<const char*>(bytes.GetData()),bytes.Num());
+        FString decoded=UTF8_TO_TCHAR(raw.c_str());
+        return raw==TCHAR_TO_UTF8(*decoded);
+    }
+    static FString saveSoul(Storm& s,int i,const std::string& expected,const std::string& raw){
+        auto edited=s.people[i];
+        auto error=applySoul(edited,raw);
         if(!error.IsEmpty()) return TEXT("Invalid SOUL.md / ")+error;
-        s.personalProfile[i]=raw.substr(0,std::min<size_t>(240,raw.find("[offline]")));
+        auto file=folder(s,edited)/TEXT("SOUL.md");
+        std::string current;
+        if(!IFileManager::Get().FileExists(*file) || !openSoul(s,i,current) || current!=expected)
+            return TEXT("File changed on disk. Copy your draft before reloading.");
+        if(raw!=current && !write(file,raw)) return TEXT("Cannot write SOUL.md");
+        s.people[i]=std::move(edited);
+        s.personalProfile[i]=Storm::introduction(raw);
+        return {};
+    }
+    static FString setupSoul(Storm& s,int i,bool){
+        std::string raw;
+        if(!openSoul(s,i,raw)) return TEXT("Cannot read UTF-8 SOUL.md");
+        auto error=applySoul(s.people[i],raw);
+        if(!error.IsEmpty()) return TEXT("Invalid SOUL.md / ")+error;
+        s.personalProfile[i]=Storm::introduction(raw);
         return {};
     }
     static FString definitions(Storm& s){

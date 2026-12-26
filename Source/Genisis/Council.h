@@ -5,7 +5,24 @@
 #include "Storage/Replay.h"
 
 namespace Clearing {
+struct ModelCapacity {
+    // One resident GGUF, 8K context. Allow an FP16 KV cache at 32 layers
+    // and 1024 KV channels plus 1 GiB for compute buffers and the runtime.
+    static constexpr int Context=8192;
+    static constexpr double GiB=1073741824.;
+    double Weights=0;
+    FString Quant;
+    double estimate() const {
+        if(Weights<=0 || Quant.IsEmpty()) return 0;
+        return Weights/GiB+Context*32.*1024*2*2/GiB+1;
+    }
+};
+struct GpuCapacity {
+    double Available=0,Total=0;
+    static GpuCapacity sample();
+};
 struct Reply {
+    TMap<FString,ModelCapacity> Capacity;
     TArray<FString> Models;
     FString Error,Reason,Speech,Quant,ImpressionReason;
     int Vote=0,Feeling=0;
@@ -18,6 +35,7 @@ struct Council {
     // Empty = rules, "*" = inherit. Local IDs must be installed and verified.
     Replay Tape;
     FString Global;
+    TMap<FString,ModelCapacity> Capacity;
     TArray<FString> Models;
     FString Override[30],Status=TEXT("Rules only   /   M to discover local models"),Pinned;
     bool ChooseExplicitly=false,ProviderPaused=false;
