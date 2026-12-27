@@ -27,6 +27,10 @@ try {
         if ($LASTEXITCODE){throw "$test failed"}
     }
     & "$PSScriptRoot/Wildlife/BaselineTest.ps1"
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/EcologyTest.cpp /Fo:Intermediate/EcologyTest.obj /Fe:Intermediate/EcologyTest.exe
+    if($LASTEXITCODE){throw 'EcologyTest compile failed'}
+    & "Intermediate/EcologyTest.exe"
+    if($LASTEXITCODE){throw 'EcologyTest failed'}
 } finally {
     Pop-Location
 }
