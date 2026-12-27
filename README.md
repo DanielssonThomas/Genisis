@@ -78,6 +78,8 @@ In **F8 → Rendering**, click Scale, Textures, Geometry, Shadow or Horizon to c
 
 In an offline generated world, select a settler or animal and press **F** to follow. Use the wheel for close or village distance, **Space** to pause, **period** for one simulation step and **1**, **2**, **3** for 1×, 5× and 25×. **H** hides the interface. Movement, carrying, work and conversation cues come from the simulation. The low step over timber, cautious gait and running are automatic. No new commands are required. Pack remains the inventory record.
 
+[M3.1 gesture and work review](Evidence/Expression-3.1.md) · [Blender actions](Art/Motion/README.md#milestone-31). Watch ordinary offline camp meetings, follow a worker with **F** and use **Space** to pause. No new gameplay controls. Open `Saved/Lake/Expression.html` for the local comparison. Space controls both players and the arrow keys step at 30 fps.
+
 [Motion review and measurements](Evidence/Motion-3.md) · [Coverage by activity](Evidence/Motion-coverage.csv) · [Editing and regeneration](Art/Motion/README.md). After recording and assembling the local review, open `Saved/Lake/Motion.html`.
 
 ### Lakeside graphics review

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genisis · Gesture and effort</title>
+<style>
+:root{color-scheme:dark;--ink:#f6eedc;--paper:#101d1b;--sage:#acc5b8;--gold:#ffcc87;--line:#36544b}
+*{box-sizing:border-box}body{margin:auto;width:min(95%,1510px);background:var(--paper);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header,footer,.controls,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--line);padding:18px 0}strong{font:26px Georgia;margin-right:auto}
+a,small,output{color:var(--gold)}a{text-underline-offset:.25em}small{font-size:12px;text-transform:uppercase;letter-spacing:.13em}
+h1{font:clamp(34px,4vw,62px)/1.08 Georgia;margin:.2em 0;letter-spacing:-.03em}p{color:var(--sage);margin:.3em 0 .9em;max-width:90ch}
+nav{margin:18px 0;gap:6px}button,select{background:#1b332d;border:1px solid var(--line);border-radius:7px;padding:8px 13px;color:var(--ink);font:inherit;cursor:pointer}
+nav button{font-size:14px}button[aria-pressed=true],button:hover{background:var(--gold);color:var(--paper)}
+section{display:grid;grid-template-columns:1fr 1fr;gap:10px}figure{margin:0;min-width:0}figcaption{display:flex;justify-content:space-between;font-size:14px;color:var(--sage);margin-bottom:6px}
+video{display:block;width:100%;aspect-ratio:16/9;background:#07110e;border-radius:8px}input{accent-color:var(--gold)}#seek{flex:1;min-width:120px}
+.controls{padding:14px 0}output{font-variant-numeric:tabular-nums}footer{margin:15px 0 32px;border-top:1px solid var(--line);padding-top:16px;color:var(--sage);font-size:14px}
+@media(max-width:740px){section{grid-template-columns:1fr}nav{flex-wrap:nowrap;overflow-x:auto}nav button{white-space:nowrap}header a{font-size:13px}}
+</style>
+<header><strong>Genisis <small>3.1</small></strong><a href="Genisis-M31.mp4">Watch the film</a><a href="../../Evidence/Expression-3.1.md">Technical notes</a><a href="M31Final/Windows/Genisis.exe">Windows build</a></header>
+<nav aria-label="Scenes"></nav>
+<main><small id="kind"></small><h1 id="title"></h1><p id="note"></p>
+<section><figure><figcaption>Before <span>M3.2 baseline</span></figcaption><video muted playsinline preload="auto"></video></figure>
+<figure><figcaption>After <span>M3.1 review candidate</span></figcaption><video muted playsinline preload="auto"></video></figure></section>
+<div class="controls"><button id="play">Play</button><button id="back" aria-label="Previous frame">−1</button><button id="next" aria-label="Next frame">+1</button>
+<select aria-label="Playback speed"><option value="1">1×</option><option value=".5">½×</option><option value=".25">¼×</option></select>
+<label><input type="checkbox" id="loop" checked> Loop</label>
+<input type="range" min="0" value="0" aria-label="Frame" id="seek"><output></output></div>
+<p id="error" role="alert"></p></main>
+<footer>Offline Unreal captures · 30 fps · Space toggles playback · Arrow keys step one frame <a href="After19.mp4">Extra study · paired load, speech and threat</a><a href="../../Evidence/Motion-coverage.csv">Activity coverage</a></footer>
+<script>
+const scenes=[
+['Personality','Two ways to offer help','17','Both settlers offer to fetch water. Compare the first two turns, then watch their agreement, refusal, disbelief and concern.'],
+['Emotion','From agreement to alarm','2','Three seconds per cue. Neutral, agreement, refusal, disapproval, anger, disbelief, confusion, concern, joy, sadness, fear and instruction.'],
+['Listeners','Who has the floor?','11','Track the silent partner as the speaker changes. The first turn is already underway when recording starts.'],
+['Groups','At the village meeting','FieldRun','Eight settlers, two lines. Watch the teal sleeve rise on the left, then follow the turn toward the speaker on the right.',true],
+['Gathering','From the ground to a carry','6','Compare the lift, light and heavy loads, and the change to gathering fibre. Eating, drinking and sleep follow.'],
+['Tools','From quarry to post','7','The fixture moves the worker between stations every three seconds. Compare the low strike and the short construction stroke.'],
+['Interruptions','From work to rest','18','Watch the loose log, pickup and release. A change to rest cuts short work at the post.'],
+['Retasking','Clearing the hands','8','Chopping gives way to crafting, carrying, injury, stone collection and a drink.'],
+['Gameplay','A builder changes tasks','Camp','Eight settlers at tick 1200. The roof hides some of the work. Watch the builder leave the post to get a drink.',true],
+['Encounter','Following a settler','10','The four-person camp advances from tick 1200. The encounter interrupts normal activity. Only observer controls are scripted.',true],
+['Overview','Changing the pace','9','Pause, single step, 1×, 5× and 25×, followed by a return to 1×. The camera pulls back.',true],
+['Limits','What remains approximate','7','The face and fingers are fixed. Contact varies with terrain and range. The stone axe doubles as a mining and construction tool. Widely separated carriers keep an owner-side grip.']
+];
+const $=q=>document.querySelector(q), [a,b]=document.querySelectorAll('video'), play=$('#play'),seek=$('#seek'),speed=$('select');
+let ready=false;
+function pause(){a.pause();b.pause();play.textContent='Play'}
+function show(){const f=Math.round(a.currentTime*30);seek.value=f;$('output').value=(f/30).toFixed(2)+' s · '+f}
+function jump(f){if(!ready)return;const t=Math.min(+seek.max,Math.max(0,f))/30;a.currentTime=b.currentTime=t;show()}
+function choose(i){
+ pause();ready=false;const [tab,name,key,note,natural]=scenes[i];
+ $('#kind').textContent=(natural?'Generated camp':'Controlled study')+'  /  '+String(i+1).padStart(2,'0');
+ $('#title').textContent=name;$('#note').textContent=note;$('#error').textContent='';
+ document.querySelectorAll('nav button').forEach((el,k)=>el.setAttribute('aria-pressed',i===k));
+ a.src='Before'+key+'.mp4';b.src='After'+key+'.mp4';seek.value=0;
+}
+scenes.forEach(([label],i)=>{const el=document.createElement('button');el.textContent=label;el.onclick=()=>choose(i);$('nav').append(el)});
+for(const v of [a,b]){
+ v.onloadedmetadata=()=>{if(a.readyState&&b.readyState){ready=true;seek.max=Math.round(30*Math.min(a.duration,b.duration))-1;show()}};
+ v.onerror=()=>{$('#error').textContent='Could not load '+v.src;pause()};
+}
+async function start(){
+ if(!ready)return;
+ if(a.ended||b.ended||+seek.value>=+seek.max)jump(0);
+ b.currentTime=a.currentTime;a.playbackRate=b.playbackRate=+speed.value;
+ try{await Promise.all([a.play(),b.play()]);play.textContent='Pause'}catch(e){if(e.name!='AbortError')$('#error').textContent=e.message}
+}
+function toggle(){a.paused?start():pause()}
+function step(d){pause();jump(Math.round(a.currentTime*30)+d)}
+play.onclick=toggle;$('#next').onclick=()=>step(1);$('#back').onclick=()=>step(-1);
+speed.onchange=()=>a.playbackRate=b.playbackRate=+speed.value;
+seek.oninput=()=>{pause();jump(+seek.value)};
+a.onended=()=>{pause();if($('#loop').checked){jump(0);start()}};
+function sync(){if(ready&&!a.paused){show();if(Math.abs(a.currentTime-b.currentTime)>.065)b.currentTime=a.currentTime}requestAnimationFrame(sync)}
+document.onkeydown=e=>{if(e.target.matches('select,input'))return;if(['Space','ArrowLeft','ArrowRight'].includes(e.code)){e.preventDefault();e.code==='Space'?toggle():step(e.code==='ArrowLeft'?-1:1)}};
+choose(0);sync();
+</script></html>
