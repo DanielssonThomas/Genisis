@@ -58,6 +58,8 @@ struct Project {
     double fraction=0, condition=1, risk=0;
     bool prepare=false, reinforced=false, repaired=false;
     std::string choice;
+    static constexpr double evacuation=.25;
+    bool safe() const {return condition>=evacuation;}
     bool claimed() const {return design>=0;}
     const Blueprint& plan() const {return plans[claimed()?design:Bough];}
     Point out() const {

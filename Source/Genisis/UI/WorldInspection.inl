@@ -114,15 +114,14 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
             auto land=s.assessGround(p.site);
             field(TEXT("Stability"),percent(land.stability));
             field(TEXT("Flood risk"),percent(land.flood));
-            field(TEXT("Phase"),str(Construction::sequence[k].name));
+            field(TEXT("Phase"),a.safe()?str(Construction::sequence[k].name):FString(TEXT("Evacuated")));
             bool working=s.constructionAnchor(id).active;
-            field(TEXT("Builder"),working?str(p.name):p.task==Build?TEXT("Approaching"):p.work==180?TEXT("At home / away"):
-                p.task==Gather || p.task==Lift?TEXT("Gathering"):p.load?TEXT("Hauling"):!s.ready(p)?TEXT("Needs timber"):str(p.symptom));
+            field(TEXT("Builder"),working?str(p.name):p.task==Build?FString(TEXT("Approaching")):FString(CampUI::task(p)));
             if(k!=Construction::Occupied) field(TEXT("Technique"),s.aptitude(id,k)>.7?TEXT("Practised"):TEXT("Needs help"));
             if(p.partner>=0) field(TEXT("Helper"),name(p.partner));
             field(TEXT("Condition"),percent(a.condition));
             field(TEXT("Structure"),str(s.warning(p)));
-            if(a.condition<.72) field(TEXT("Repair"),number(a.plan().patch)+TEXT(" sticks"));
+            if(a.condition<.72) field(TEXT("Repair"),a.plan().patch==1?TEXT("1 stick"):TEXT("2 sticks"));
             field(TEXT("Held / moving"),number(stock.reserved)+TEXT(" / ")+number(stock.transit));
             field(TEXT("Pile / fitted"),number(stock.loose)+TEXT(" / ")+number(stock.used));
             if(a.fitted || a.stone || a.cord) field(TEXT("Extra kit"),FString::Printf(TEXT("%d boards %d rock %d ties"),a.fitted,a.stone,a.cord));

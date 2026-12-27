@@ -16,7 +16,7 @@ void AGrove::Architecture(const Storm& s,V focus){
         auto& p=s.people[i];
         auto& a=p.project;
         int key=a.claimed()?1+int(stage(p.work))+16*(a.design+4*a.orientation)+256*p.wood+
-            2048*s.materials(i).loose+16384*((a.condition<.72)+2*(a.condition<.35)+4*a.repaired+8*a.reinforced+16*(a.fitted>0)):0;
+            2048*s.materials(i).loose+16384*((a.condition<.72)+2*(!a.safe())+4*a.repaired+8*a.reinforced+16*(a.fitted>0)):0;
         if(cutaway[i]) key+=1048576;
         if(LotState[i]!=key || LotOrigin[i].distance(p.site)>.01) changed=true;
         LotState[i]=key;
@@ -74,13 +74,13 @@ void AGrove::Architecture(const Storm& s,V focus){
             add(TEXT("Rock"),base+FRotator(0,yaw,0).RotateVector(V(98*x,128*y,4)));
         if(k>=Walls) add(family+TEXT("Frame"),floor);
         if(k>=Roof) add(family+TEXT("Wall"),floor);
-        if(k>=Inspect && !cutaway[i] && a.condition>=.25) add(family+TEXT("Roof"),floor);
+        if(k>=Inspect && !cutaway[i] && a.safe()) add(family+TEXT("Roof"),floor);
         if(a.condition<.72) add(TEXT("Damage"),floor);
         if(a.repaired) add(TEXT("Brace"),floor);
         V pile=Ground(a.pile(p.site));
         for(int j=0;j<s.materials(i).loose;++j)
             add(TEXT("Stock"),pile+FRotator(0,yaw,0).RotateVector(V(26*(j%3-1),0,12+24*(j/3))));
-        if(k<Deck) for(int j=0;j<a.stone;++j) add(TEXT("Rock"),pile+V(0,0,11+21*j));
-        if(k<Frame) for(int j=0;j<a.fitted;++j) add(TEXT("Plank"),pile+V(0,0,7+12*j));
+        if(k<Deck) for(int j=0;j<a.stone;++j) add(TEXT("Rock"),pile+FRotator(0,yaw,0).RotateVector(V(-60,0,11+21*j)));
+        if(k<Frame) for(int j=0;j<a.fitted;++j) add(TEXT("Plank"),pile+FRotator(0,yaw,0).RotateVector(V(60,0,7+12*j)));
     }
 }

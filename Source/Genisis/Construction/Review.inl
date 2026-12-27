@@ -57,12 +57,18 @@ if(FParse::Param(args,TEXT("ConstructionAtlas"))){
         Inspect=true;InspectorSlide=1;Inspected=Picking::Subject::Site;ObjectIndex=0;HiddenUI=false;
         if(frame%50==44) shot(TEXT("Inspector"));
     }
-    if(frame>=0 && frame%50==30 && !FParse::Param(args,TEXT("Reel"))) shot(FString::Printf(TEXT("Plate%02d"),panel));
+    if(frame>=0 && frame<800 && frame%50==30 && !FParse::Param(args,TEXT("Reel"))) shot(FString::Printf(TEXT("Plate%02d"),panel));
     if(frame>=0 && frame<800 && FParse::Param(args,TEXT("Reel"))) {
         Angle+=9.*((frame%50)/50.);
         shot(FString::Printf(TEXT("Frame%04d"),frame));
     }
-    if(frame>801) quit();
+    if(frame==802 && !FParse::Param(args,TEXT("Reel"))){
+        p.site={5.5,6.8};a.design=Stilt;p.work=12;p.wood=3;
+        p.sticks=4;p.stone=4;p.fibre=2;
+        if(!s.stageKit(p)){UE_LOG(LogTemp,Error,TEXT("Missing raised kit"));}
+    }
+    if(frame==838 && !FParse::Param(args,TEXT("Reel"))) shot(TEXT("Kit"));
+    if(frame>842) quit();
     return;
 }
 // Offline observer tape. Only the camera and cadence are scripted.

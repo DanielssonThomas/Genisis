@@ -89,6 +89,13 @@ static void integrity(){
     a.reinforced=false;
     for(int t=0;t<4;t++){s.time+=30;s.inspectStructure(0);}
     assert(a.condition<.72 && a.condition>0);
+    auto evacuated=s;
+    evacuated.people[0].project.condition=.22;
+    auto unsafeRoof=evacuated.shelter(0);
+    if(unsafeRoof.capacity || unsafeRoof.roof || unsafeRoof.protection){
+        std::cerr<<"FAIL unsafe roof reports "<<unsafeRoof.roof<<" cover, "<<unsafeRoof.protection<<" protection\n";
+        std::exit(1);
+    }
     auto doomed=s;
     p.sticks=2;p.task=Build;
     for(int j=0;j<24;j++) s.advanceBuild(0);
@@ -179,4 +186,3 @@ int main(){
     assert(types.size()>1);
     std::cout<<"Construction PASS: claims, carriage, phases, reload, wear and repairs. Roofs "<<world.roofs()<<"\n";
 }
-
