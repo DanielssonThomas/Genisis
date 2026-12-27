@@ -96,6 +96,39 @@ static Storm shell(Wood type){
     return s;
 }
 
+static void mixed(){
+    auto s=lot();
+    auto& p=s.people[0];
+    p.task=Build;p.wood=6;p.pos=p.project.entry(p.site);
+    Wood delivered[]={Willow,Birch,Spruce,Oak,Oak,Spruce};
+    std::copy(std::begin(delivered),std::end(delivered),p.deliveries);
+    int before=0;
+    for(int tick=0;tick<600 && p.work<180;++tick){
+        s.advanceBuild(0);
+        auto stock=s.materials(0);
+        assert(stock.used>=before && stock.used+stock.loose==6);
+        if(stock.used!=before){
+            for(int j=0;j<stock.used;++j)
+                assert(p.deliveries[j]==C::sequence[C::Footing+j].preferred);
+            reload(s);
+        }
+        before=stock.used;
+    }
+    assert(before==6 && p.work==180);
+    auto old=s.trees.size();
+    s.retireSite(0,true);
+    int recovered[Unsorted+1]{};
+    for(auto k=old;k<s.trees.size();++k) recovered[s.trees[k].species]+=s.trees[k].stock;
+    assert(recovered[Oak]==1 && recovered[Birch]==1 && recovered[Spruce]==1 &&
+           !recovered[Willow] && !recovered[Unsorted]);
+    // Unknown inventory stays unknown, even when known and old stock mix.
+    p.sticks=5;p.packWood.add(Birch,2);p.packWood.add(Oak,1);
+    auto spent=p.spendSticks(2,Oak);
+    assert(spent.count[Oak]==1 && spent.count[Birch]==1 && p.packWood.count[Birch]==1);
+    p.spendSticks(2);
+    assert(p.sticks==1 && p.packWood.valid(0));
+}
+
 static void invalid(){
     auto s=lot(),bad=s;
     auto before=s.snapshot();
@@ -119,6 +152,6 @@ int main(){
         world->inspectStructure(0);
     }
     assert(oak.people[0].project.condition>willow.people[0].project.condition);
-    invalid();
+    invalid();mixed();
     std::cout<<"Stock PASS four species, staged and fitted timber, debit, refund, mending, salvage, wear, corrupt receipt rejection\n";
 }

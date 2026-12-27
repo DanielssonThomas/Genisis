@@ -236,7 +236,7 @@ void wildlifeStep(){
         auto& p=people[closest];
         if(b.kind==Hare && p.skills[Snaring] && p.fibre && p.sticks && !p.collapse){
             --p.fibre;
-            --p.sticks;
+            p.spendSticks(1,Willow);
             b.keeper=closest;
             b.activity="Tamed";
             ++herd[closest];

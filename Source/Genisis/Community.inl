@@ -56,7 +56,7 @@ bool interact(int i,int j,int kind){
         case Invite:
         case Camp:{
             bool accepts=p.consent && ((controlled[i] && controlled[j]) || p.assist(j)>.9);
-            if(q.work==180 && kind==Invite && (q.guest>=0||p.bed>=0||p.partner>=0)) accepts=false;
+            if(kind==Invite && (!spareBed(j)||p.bed>=0||p.partner>=0)) accepts=false;
             record.outcome=accepts?1:-1;
             p.proposal=accepts?j:-1;
             if(kind==Camp && !fireside && accepts && p.work==0 && p.wood==0 && available(i)){
@@ -68,7 +68,7 @@ bool interact(int i,int j,int kind){
                     logEvent(i,Moves,"moved building site",j);
                 }
             }
-            if(accepts && kind==Invite && q.work==180 && q.guest<0 && p.bed<0 && p.partner<0){
+            if(accepts && kind==Invite){
                 p.bed=j; q.guest=i;
                 note(i,"moves in by invitation");
             } else note(i,accepts?"endorses camp":"declines camp");
@@ -160,9 +160,11 @@ void cancelJob(int i){
         q.retry=time+1;
         note(other,"joint work interrupted");
     }
-    if(p.project.claimed() && p.job.type>=100){
+    if(p.job.type>=100){
         auto& bill=kit[p.job.type-100];
         p.sticks+=bill.wood;p.stone+=bill.stone;p.fibre+=bill.fibre;
+        p.packWood.merge(p.jobWood);
+        p.jobWood={};
     }
     p.job={};
     p.task=Think;
@@ -253,7 +255,7 @@ bool navigate(Person& p,Point goal,double speed){
 }
 bool canUpgrade(int i,int item) const {
     auto& p=people[i];
-    if(!available(i)||p.work<180||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
+    if(!available(i)||!shelter(i).capacity||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
     if(item<=Cabin && item<=p.house) return false;
     if(item==Cabin && !p.skills[Footings]) return false;
     if(item==Hearth && !p.skills[Fire]) return false;
@@ -267,7 +269,8 @@ bool upgrade(int i,int item){
     if(!canUpgrade(i,item)) return false;
     auto& p=people[i];
     auto& d=kit[item];
-    p.fibre-=d.fibre;p.sticks-=d.wood;p.stone-=d.stone;
+    p.fibre-=d.fibre;p.stone-=d.stone;
+    p.jobWood=p.spendSticks(d.wood,Construction::fittingWood(item));
     p.job={100+item,-1,0,12+d.wood*4};
     p.reason="Improve home / "+d.id;
     return true;
@@ -276,17 +279,16 @@ void scoreRoom(int i,int owner){
     auto& p=people[i];
     auto& room=people[owner];
     auto& def=kit[room.house];
-    p.protection=shelter(owner).protection;
+    auto cover=shelter(owner);
+    p.protection=cover.protectionNow();
     p.comfort=def.comfort;
     for(int k=Hearth;k<ItemCount;k++) if(room.furniture[k]){
         p.comfort+=kit[k].comfort;
-        p.protection+=kit[k].protection;
     }
-    p.protection=std::min(1.,p.protection);
     double warmth=room.furniture[Hearth]?.6:.12;
     if(room.furniture[Roll]) warmth+=.12;
     if(!ecology()) p.cold=std::max(0.,p.cold-warmth*.005);
-    p.crowding=std::max(0.,(1.+(room.guest>=0))/def.capacity-.5)*.24;
+    p.crowding=std::max(0.,double(cover.occupants)/std::max(1,cover.capacity)-.5)*.24;
     p.joy=p.beauty(room);
     p.mood=std::clamp(.42+p.comfort*.35+p.joy-p.crowding-p.cold*.35-p.hunger*.15,0.,1.);
     ++p.roomTime;
@@ -304,6 +306,7 @@ bool advanceJob(int i){
         if(fact(p.obligation)->from!=i) return true;
         q.job.remaining--;
     }
+    if((job.type>=100 || job.type==80) && !p.project.safe()){cancelJob(i);return true;}
     if(job.type>=100 && !navigate(p,p.project.claimed()?p.project.entry(p.site):p.site,1.1)) return true;
     if(--p.job.remaining>0) return true;
     p.job={};
@@ -336,14 +339,18 @@ bool advanceJob(int i){
     } else if(job.type>=100){
         int item=job.type-100;
         p.furniture.set(item);
+        if(p.project.claimed()){
+            p.project.stone+=kit[item].stone;
+            p.project.cord+=kit[item].fibre;
+            p.project.fitted+=kit[item].wood;
+            p.project.fittings.merge(p.jobWood);
+        }
+        p.jobWood={};
         if(item<=Cabin){
             p.house=item;
             if(p.project.claimed()){
                 p.project.design=item==Hut?Construction::Lodge:Construction::Stilt;
                 p.project.reinforced|=item==Cabin;
-                p.project.stone+=kit[item].stone;
-                p.project.cord+=kit[item].fibre;
-                p.project.fitted+=kit[item].wood;
             }
         }
         note(i,"finished "+kit[item].id);
@@ -381,11 +388,11 @@ bool study(int i,int resource,int source){
     return true;
 }
 bool canCook(const Person& p) const {
-    return p.work==180 && p.skills[Meal] && p.furniture[Hearth] && p.sticks>0 && p.provisions>0;
+    return p.work==180 && p.project.safe() && p.skills[Meal] && p.furniture[Hearth] && p.sticks>0 && p.provisions>0;
 }
 void startMeal(Person& p){
     --p.provisions;
-    --p.sticks;
+    p.spendSticks(1);
     p.job={80,-1,Meal,9};
 }
 void startTrial(Person& p,int k){
@@ -408,7 +415,7 @@ bool pursue(int i){
             for(int k=Rope;k<Footings;k++) if(beginLesson(i,j,k)) return true;
             interact(i,j,Chat);
             if(p.provisions && q.hunger>.52 && p.giving>.5) interact(j,i,Gift);
-            if(q.work==180 && p.bed<0 && q.guest<0 && p.mood<.4) interact(i,j,Invite);
+            if(p.bed<0 && p.mood<.4 && spareBed(j)) interact(i,j,Invite);
             break;
         }
     }
@@ -603,6 +610,7 @@ bool live(int i){
                 tree.owner=-1;
                 p.source=-1;
                 p.sticks+=cut;
+                p.packWood.add(tree.species,cut);
             } else if(p.trip==3){
                 int picked=std::min(int(p.spaceLeft()/.6),(biome==Marsh?3:2)+int(p.skills[StoneAxe]));
                 if(ecology()){

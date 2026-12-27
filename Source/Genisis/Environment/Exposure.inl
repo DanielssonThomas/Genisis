@@ -7,15 +7,16 @@ double ambient(Point at) const {
 Exposure exposureAt(int i) const {
     auto& p=people[i];
     int owner=place(i);
-    if(owner<0) owner=i;
-    bool inside=p.pos.distance(people[owner].site)<(fireside?houseRadius+.2:1.);
+    bool admitted=owner>=0;
+    if(!admitted) owner=i;
+    bool inside=(admitted || p.work<180) && p.pos.distance(people[owner].site)<(fireside?houseRadius+.2:1.);
     double warmth=fireside?unit((4.5-p.pos.distance({}))/3.):0;
-    if(inside && people[owner].furniture[Hearth]) warmth=std::max(warmth,.7);
+    if(admitted && inside && people[owner].furniture[Hearth]) warmth=std::max(warmth,.7);
     double effort=p.load || p.task==Build || p.task==Lift || p.task==Gather?1.:
         p.task==Sleep || p.task==Rest?0.:.43;
     double clothing=p.outfit==Outfit::Winter?1.:p.outfit==Outfit::Summer?.48:0;
     return climateBalance.sample(ambient(p.pos),rain()?intensity:0,breeze(),p.wet,clothing,effort,
-        p.task==Sleep && inside,warmth,inside?shelter(owner):ShelterSample{});
+        p.task==Sleep && admitted && inside,warmth,inside?shelter(owner):ShelterSample{});
 }
 void exposureStep(int i){
     auto& p=people[i];

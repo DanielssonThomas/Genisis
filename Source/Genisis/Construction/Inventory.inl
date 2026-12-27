@@ -27,8 +27,27 @@ bool stageKit(Person& p){
     auto& bill=kit[room];
     if(p.sticks<bill.wood || p.stone<bill.stone || p.fibre<bill.fibre) return false;
     site.fitted=bill.wood;site.stone=bill.stone;site.cord=bill.fibre;
-    p.sticks-=bill.wood;p.stone-=bill.stone;p.fibre-=bill.fibre;
+    site.fittings=p.spendSticks(bill.wood,Construction::fittingWood(room));
+    p.stone-=bill.stone;p.fibre-=bill.fibre;
     return true;
+}
+// Installed boards are a prefix. A new course can only reorder loose stock.
+// If the preferred wood is absent, use the next board already at the site.
+int boardFor(const Person& p,const Construction::Course& course) const {
+    int slot=course.timber-1;
+    if(slot<0 || slot>=p.wood) return -1;
+    if(slot>=Construction::used(p.work)){
+        for(int n=slot;n<p.wood;++n) if(p.deliveries[n]==course.preferred) return n;
+    }
+    return slot;
+}
+double durability(const Person& p) const {
+    int n=Construction::used(p.work);
+    auto& a=p.project;
+    double neutral=timber(Unsorted).durability,sum=0;
+    for(int k=0;k<n;++k) sum+=timber(p.deliveries[k]).durability-neutral;
+    for(int k=0;k<Unsorted;++k) sum+=a.fittings.count[k]*(timber(Wood(k)).durability-neutral);
+    return neutral+sum/std::max(1,n+a.fitted);
 }
 void retireSite(int i,bool failed){
     auto& p=people[i];
@@ -43,20 +62,25 @@ void retireSite(int i,bool failed){
         if(guest.task==Sleep) guest.task=Think;
         p.guest=-1;
     }
-    int returned=materials(i).recoverable;
-    if(returned){
-        trees.push_back({a.pile(p.site),returned,-1});
-        indexStand(int(trees.size())-1);
-        ++stockRevision;
+    // Keep every loose delivery, then recover the first sound installed
+    // boards in construction order. The existing salvage fraction owns quantity.
+    auto ledger=materials(i);
+    int returned=ledger.recoverable;
+    TimberBatch salvaged;
+    for(int k=0;k<6;++k){
+        if(k<returned-ledger.loose || (k>=ledger.used && k<p.wood))
+            salvaged.add(p.deliveries[k],1);
+        p.deliveries[k]=Unsorted;
     }
-    // Loose timber remains at the lot. Reusable small fittings return to inventory.
     double yield=p.work<54?1.:a.plan().salvage;
     int reclaimed=int(yield*a.fitted);
-    for(int left=reclaimed;left>0;left-=9){
-        trees.push_back({a.pile(p.site),std::min(9,left),-1});
-        indexStand(int(trees.size())-1);
-        ++stockRevision;
+    salvaged.merge(a.fittings.take(reclaimed,Oak));
+    int unknown=returned+reclaimed;
+    for(int k=0;k<Unsorted;++k){
+        putTimber(a.pile(p.site),salvaged.count[k],Wood(k));
+        unknown-=salvaged.count[k];
     }
+    putTimber(a.pile(p.site),unknown,Unsorted);
     p.stone+=int(yield*a.stone);
     p.fibre+=int(yield*a.cord);
     logEvent(i,Shelter,std::string(failed?"Collapse":"Site abandoned")+" / "+

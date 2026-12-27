@@ -87,7 +87,10 @@ void AStormView::Details(float w,float h){
         field(TEXT("Weight"),FString::Printf(TEXT("%.1f kg"),p.mass()));
         field(TEXT("Hands used"),number(p.hands())+TEXT(" / 2"));
         field(TEXT("Sticks"),number(p.sticks));field(TEXT("Stone"),number(p.stone));field(TEXT("Fibre"),number(p.fibre));
-        field(TEXT("Provisions"),number(p.provisions));field(TEXT("Timber"),number(p.load));
+        field(TEXT("Provisions"),number(p.provisions));
+        field(TEXT("Timber"),p.load?number(p.load)+TEXT(" × ")+str(timber(p.cargo).name):number(0));
+        timberRows(field,TEXT("Sticks"),p.packWood,p.sticks);
+        if(p.job.type>=100) timberRows(field,TEXT("Set aside"),p.jobWood,s.kit[p.job.type-100].wood);
         if(p.tool) field(TEXT("Tool"),TEXT("Stone axe / cutting"));
         field(TEXT("Defence"),p.skills[StoneAxe]?TEXT("Stone axe"):p.tool?TEXT("Stone tool"):p.stone?TEXT("Loose stone"):TEXT("Fists"));
         if(p.skills[Bucket] || p.water) field(TEXT("Bucket / drinks"),number(p.water)+TEXT(" / 2"));

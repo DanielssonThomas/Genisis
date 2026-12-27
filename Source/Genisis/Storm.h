@@ -116,10 +116,18 @@ struct Storm : Watershed {
         recipients.fill(0);
         for(int j=0;j<size();j++) if(inbox[j].sender>=0) recipients[inbox[j].sender]|=1u<<j;
     }
+    void putTimber(Point spot,int units,Wood type){
+        while(units>0){
+            int stack=std::min(9,units);
+            trees.push_back({spot,stack,-1,type,0});
+            indexStand(int(trees.size())-1);
+            ++stockRevision;
+            units-=stack;
+        }
+    }
     void drop(Person& p){
-        trees.push_back({p.pos,p.load,-1});
-        indexStand(int(trees.size())-1);
-        ++stockRevision;
+        putTimber(p.pos,p.load,p.cargo);
+        p.cargo=Unsorted;
         p.load=0;
     }
     #include "Environment/Plants.inl"
@@ -308,7 +316,11 @@ struct Storm : Watershed {
     }
     int place(int i) const {
         auto& p=people[i];
-        if(p.bed>=0 && shelter(p.bed).capacity>0) return p.bed;
+        if(p.bed>=0){
+            auto& host=people[p.bed];
+            int reserved=host.bed<0 && time>=host.priorityUntil;
+            if(host.guest==i && shelter(p.bed).capacity>reserved) return p.bed;
+        }
         return p.work==180 && shelter(i).capacity && time>=p.priorityUntil?i:-1;
     }
     bool covered(int i) const {
@@ -423,7 +435,7 @@ struct Storm : Watershed {
         if(fireside) for(int i=0;i<size();++i) inspectStructure(i);
         growPlants();
         for(int i=0;i<size();i++) {
-            people[i].tendStores(time,people[i].work==180 && people[i].pos.distance(people[i].site)<3);
+            people[i].tendStores(time,shelter(i).capacity && people[i].pos.distance(people[i].site)<3);
             if(!engaged(i)){
                 metabolism(i);
                 if(ecology() && !people[i].collapse && time%2==0) gatherNearby(i);
@@ -545,6 +557,7 @@ struct Storm : Watershed {
                     tree.owner=-1;
                     p.source=-1;
                 }
+                p.cargo=tree.species;
                 extract(tree,p.load,p);
                 if(!legacy && haulFailed(i)) break;
                 note(i,p.load==3?"lifted pole":p.load==2?"cut two logs":"picked branch");
@@ -574,7 +587,9 @@ struct Storm : Watershed {
                     pairs++;
                 }
                 if(done){
+                    for(int n=0;n<p.load;++n) p.deliveries[p.wood+n]=p.cargo;
                     p.wood+=p.load;
+                    p.cargo=Unsorted;
                     if(p.project.claimed()){
                         p.project.lastChange=time;
                         ++p.project.trips;

@@ -6,6 +6,13 @@ double aptitude(int i,int stageId) const {
     if(course.tool==Tool::Axe) score+=.19*p.tool+.12*p.skills[Timber];
     if(course.tool==Tool::Maul) score+=.21*p.skills[Masonry];
     if(course.tool==Tool::Lash) score+=.23*p.skills[Rope];
+    int board=boardFor(p,course);
+    if(board>=0 && p.deliveries[board]!=Unsorted){
+        auto type=p.deliveries[board];
+        auto& spec=timber(type);
+        score+=.16*(spec.quality-.75)-(.08-.05*p.tool)*(spec.hardness-.5);
+        score+=type==course.preferred?.04:-.015;
+    }
     if(p.guest>=0 && people[p.guest].helped==i && course.heavy) score+=.11;
     return std::clamp(score+.017*std::min(p.project.practice,18)-.19*p.tired-.1*mud,0.,1.4);
 }
@@ -35,6 +42,9 @@ void advanceBuild(int i){
         if(!stageKit(p)){retireSite(i,false);return;}
         auto k=stage(p.work);
         auto& course=sequence[k];
+        int board=boardFor(p,course);
+        if(board>=0 && board!=course.timber-1)
+            std::swap(p.deliveries[board],p.deliveries[course.timber-1]);
         double skillScore=aptitude(i,k);
         double speed=(.64+.9*skillScore)/a.plan().effort;
         if(k==Drain) speed*=a.prepare?.68/(1+assessGround(p.site).preparation):2.4;

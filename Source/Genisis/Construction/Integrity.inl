@@ -2,17 +2,25 @@ Construction::Shelter shelter(int i) const {
     auto& p=people[i];
     auto& a=p.project;
     auto& def=kit[p.house];
-    double roof=a.safe()?std::clamp((p.work-137)/31.,0.,1.):0.;
-    double integrity=a.condition<.35?.44*a.condition:a.condition;
+    if(!a.safe() || !p.work) return {0,0,0,0,a.condition};
+    double roof=std::clamp((p.work-137)/31.,0.,1.);
     double enclosure=std::clamp((p.work-112)/25.,0.,1.)*a.plan().enclosure;
-    int capacity=p.work==180 && a.safe()?def.capacity:0;
-    return {enclosure,roof,roof*def.protection*integrity*(a.claimed()?.7+.3*enclosure:1.),
-        a.plan().insulation*integrity*(p.work>=78),a.condition,
-        capacity?int(p.bed<0)+int(p.guest>=0):0,capacity};
+    int capacity=p.work==180?def.capacity:0;
+    int occupants=int(p.bed<0 && time>=p.priorityUntil)+int(p.guest>=0);
+    double protection=roof*def.protection*(a.claimed()?.7+.3*enclosure:1.);
+    if(capacity) for(int k=Hearth;k<ItemCount;++k) if(p.furniture[k]) protection+=kit[k].protection;
+    return {enclosure,roof,std::min(1.,protection),a.plan().insulation*(p.work>=78),
+            a.condition,std::min(capacity,occupants),capacity};
 }
-static double wear(const Construction::Project& a,bool wet,bool flood){
+bool spareBed(int owner) const {
+    auto& host=people[owner];
+    auto room=shelter(owner);
+    return host.guest<0 && room.capacity>room.occupants && !flooded(host.site);
+}
+static double wear(const Construction::Project& a,bool wet,bool flood,double life=timber(Unsorted).durability){
     double load=a.risk*(a.reinforced?.19:1.)+.04*a.defects;
-    return (.00065+load*load*.11+wet*.002+flood*.04)/a.plan().strength;
+    double factor=1+.8*(timber(Unsorted).durability-life);
+    return factor*(.00065+load*load*.11+wet*.002+flood*.04)/a.plan().strength;
 }
 const char* warning(const Person& p) const {
     auto& a=p.project;
@@ -33,7 +41,7 @@ void inspectStructure(int i){
         return;
     }
     double old=a.condition;
-    a.condition-=wear(a,rain(),flooded(p.site));
+    a.condition-=wear(a,rain(),flooded(p.site),durability(p));
     if(a.condition<=0){retireSite(i,true);return;}
     for(double limit:{.72,.42,Construction::Project::evacuation}) if(old>=limit && a.condition<limit)
         logEvent(i,Shelter,std::string(warning(p))+" / repair with "+std::to_string(a.plan().patch)+" sticks");
@@ -43,9 +51,12 @@ void mend(int i){
     auto& a=p.project;
     if(!ready(p)){p.task=Think;return;}
     if(++a.mending<24) return;
-    p.sticks-=a.plan().patch;
+    auto brace=p.spendSticks(a.plan().patch,Oak);
     // The stick becomes a permanent brace. Subsequent patches replace worn lashings.
-    if(!a.repaired) a.fitted+=a.plan().patch;
+    if(!a.repaired){
+        a.fitted+=a.plan().patch;
+        a.fittings.merge(brace);
+    }
     a.condition=.98;a.mending=a.defects=0;a.repaired=a.reinforced=true;
     p.task=Think;
     logEvent(i,Shelter,"Braced foundation and sealed leaks");

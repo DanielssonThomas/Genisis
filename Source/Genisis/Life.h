@@ -228,9 +228,13 @@ struct Life : Identity {
         return k!=Footings && (r.prerequisite<0||skills[r.prerequisite]) &&
                sticks>=r.sticks && stone>=r.stone && fibre>=r.fibre;
     }
+    TimberBatch spendSticks(int units,Wood preferred=Unsorted){
+        sticks-=units;
+        return packWood.take(units,preferred);
+    }
     void consume(int k){
         auto& r=recipes[k];
-        sticks-=r.sticks; stone-=r.stone; fibre-=r.fibre;
+        spendSticks(r.sticks); stone-=r.stone; fibre-=r.fibre;
         trials[k]++;
     }
     void discover(int k,int mentor=-1){

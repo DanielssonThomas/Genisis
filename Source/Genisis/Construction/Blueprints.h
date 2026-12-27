@@ -11,16 +11,17 @@ struct Course {
     Tool tool;
     double height;
     bool heavy;
+    Wood preferred=Unsorted;
 };
 inline constexpr Course sequence[]={
     {"Clear brush",12,0,Tool::Axe,.4,true},
     {"Prepare bed",30,0,Tool::Maul,.35,true},
-    {"Lay footings",54,1,Tool::Maul,.48,true},
-    {"Fit floor",78,2,Tool::Axe,.56,false},
-    {"Raise frame",112,3,Tool::Hands,1.1,true},
-    {"Fit walls",137,4,Tool::Axe,1.05,false},
-    {"Bind roof",168,5,Tool::Lash,1.55,false},
-    {"Check joints",180,6,Tool::Hands,1.1,false},
+    {"Lay footings",54,1,Tool::Maul,.48,true,Oak},
+    {"Fit floor",78,2,Tool::Axe,.56,false,Birch},
+    {"Raise frame",112,3,Tool::Hands,1.1,true,Spruce},
+    {"Fit walls",137,4,Tool::Axe,1.05,false,Spruce},
+    {"Bind roof",168,5,Tool::Lash,1.55,false,Willow},
+    {"Check joints",180,6,Tool::Hands,1.1,false,Oak},
     {"Occupied",180,6,Tool::Hands,0,false}
 };
 struct Blueprint {
@@ -38,6 +39,9 @@ inline constexpr Blueprint plans[]={
     {"stilt","Raised lodge","Stilt",Cabin,Footings,1.3,.96,.89,1.18,.8,2}
 };
 static_assert(std::size(plans)==Designs);
+inline Wood fittingWood(int item){
+    return item==Cabin?Oak:item==Hut?Spruce:item==Screen?Willow:Birch;
+}
 inline Stage stage(int work){
     for(int k=0;k<Occupied;k++) if(work<sequence[k].end) return Stage(k);
     return Occupied;
@@ -71,6 +75,10 @@ struct Project {
 struct Shelter {
     double enclosure=0,roof=0,protection=0,insulation=0,condition=0;
     int occupants=0,capacity=0;
+    // Components are nominal. Leaks reduce resistance once, here.
+    double integrity() const {return condition<.35?.44*condition:condition;}
+    double protectionNow() const {return protection*integrity();}
+    double insulationNow() const {return insulation*integrity();}
 };
 struct Anchor {
     bool active=false;

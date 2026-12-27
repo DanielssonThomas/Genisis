@@ -69,6 +69,7 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         field(TEXT("Stability"),percent(g.stability));
         field(TEXT("Flood risk"),percent(g.flood));
         field(TEXT("Foundation"),percent(g.suitability));
+        if(g.footing(true)>g.suitability) field(TEXT("After drainage"),percent(g.footing(true)));
         field(TEXT("Preparation"),str(g.prepare()));
         field(TEXT("Surface clues"),str(g.geology()));
         field(TEXT("Deposits"),TEXT("Unconfirmed"));
@@ -127,6 +128,7 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         if(id>=int(s.trees.size())){Inspect=false;return;}
         auto& tree=s.trees[id];
         title=id<90?TEXT("Timber stand"):TEXT("Dropped timber");
+        if(id>=90) field(TEXT("Wood"),str(timber(tree.species).name));
         if(id<90 && s.ecology()){
             auto& wood=timber(tree.species);
             title=str(wood.name)+TEXT(" stand");
@@ -173,13 +175,27 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
             if(a.condition<.72) field(TEXT("Repair"),a.plan().patch==1?TEXT("1 stick"):TEXT("2 sticks"));
             field(TEXT("Held / moving"),number(stock.reserved)+TEXT(" / ")+number(stock.transit));
             field(TEXT("Pile / fitted"),number(stock.loose)+TEXT(" / ")+number(stock.used));
+            auto& course=Construction::sequence[k];
+            if(course.preferred!=Unsorted){
+                field(TEXT("Preferred"),str(timber(course.preferred).name));
+                int board=s.boardFor(p,course);
+                if(board>=0) field(p.deliveries[board]==course.preferred?TEXT("Using"):TEXT("Substitute"),
+                                   str(timber(p.deliveries[board]).name));
+            }
+            TimberBatch loose,installed;
+            for(int j=0;j<p.wood;++j) (j<stock.used?installed:loose).add(p.deliveries[j],1);
+            timberRows(field,TEXT("On pile"),loose,stock.loose);
+            timberRows(field,TEXT("Installed"),installed,stock.used);
+            timberRows(field,TEXT("Fittings"),a.fittings,a.fitted);
+            if(stock.used || a.fitted) field(TEXT("Durability"),percent(s.durability(p)));
             if(a.fitted || a.stone || a.cord) field(TEXT("Extra kit"),FString::Printf(TEXT("%d boards %d rock %d ties"),a.fitted,a.stone,a.cord));
             field(TEXT("Beds"),number(cover.occupants)+TEXT(" / ")+number(cover.capacity));
         }
         field(TEXT("Construction"),percent(p.work/180.));
         field(TEXT("Timber in"),number(p.wood)+TEXT(" / 6"));
         if(p.guest>=0) field(TEXT("Guest"),name(p.guest));
-        field(TEXT("Protection"),percent(cover.protection));
+        field(TEXT("Protection"),percent(cover.protectionNow()));
+        field(TEXT("Insulation"),percent(cover.insulationNow()));
         for(int j=Hearth;j<ItemCount;++j) if(p.furniture[j]) field(TEXT("Installed"),str(s.kit[j].id));
         break;
     }
@@ -197,7 +213,11 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
     if(s.ecology()) field(TEXT("Air"),FString::Printf(TEXT("%.1f °C"),s.ambient(ObjectSpot)));
     field(TEXT("Ground"),s.flooded(ObjectSpot)?TEXT("Flooded"):TEXT("Above flood"));
     field(TEXT("Location"),FString::Printf(TEXT("%.1f, %.1f m"),ObjectSpot.x,ObjectSpot.y));
-    InspectorHeight=60+22*facts.Num();
+    const int perPage=FMath::Max(3,int((ui.h-y-115)/22));
+    const int pages=FMath::Max(1,FMath::DivideAndRoundUp(facts.Num(),perPage));
+    DetailOffset=FMath::Clamp(DetailOffset,0,pages-1);
+    const int first=DetailOffset*perPage,count=FMath::Min(perPage,facts.Num()-first);
+    InspectorHeight=60+22*count+(pages>1?34:0);
     ui.panel(x,y,308,InspectorHeight);
     icon(ui,Inspected==Subject::Wildlife?Symbol::Heart:Symbol::World,x+22,y+21,Mint);
     ui.text(x+42,y+21,Inspected==Subject::Wildlife?154:223,title,Paper,Section,true);
@@ -208,9 +228,15 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
     if(ui.close(x+274,y+7)) Inspect=Following=false;
     ui.box(x+10,y+42,288,1,Rule);
     float cy=y+57;
-    for(auto& fact:facts){
+    for(int j=0;j<count;++j){
+        auto& fact=facts[first+j];
         ui.text(x+12,cy,112,fact.label,Muted,Body);
         ui.text(x+126,cy,170,fact.value,Paper,Body,true,2);
         cy+=22;
+    }
+    if(pages>1){
+        ui.text(x+12,cy+12,88,number(DetailOffset+1)+TEXT(" / ")+number(pages),Muted,Body);
+        if(ui.button(x+146,cy,74,Control,TEXT("Previous"))) DetailOffset=FMath::Max(0,DetailOffset-1);
+        if(ui.button(x+224,cy,74,Control,TEXT("Next"))) DetailOffset=(DetailOffset+1)%pages;
     }
 }

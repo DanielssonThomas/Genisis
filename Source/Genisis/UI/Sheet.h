@@ -19,6 +19,15 @@ struct Workspace {
 };
 inline FString str(const std::string& value){return UTF8_TO_TCHAR(value.c_str());}
 inline FString number(int n){return FString::FromInt(n);}
+template<typename Field>
+inline void timberRows(Field field,const TCHAR* label,const Clearing::TimberBatch& stock,int total){
+    for(int k=0;k<Clearing::Unsorted;++k){
+        int n=stock.count[k];
+        if(n) field(label,number(n)+TEXT(" × ")+str(Clearing::timber(Clearing::Wood(k)).name));
+        total-=n;
+    }
+    if(total) field(label,number(total)+TEXT(" × unsorted"));
+}
 inline int bond(double n){return FMath::Clamp(FMath::RoundToInt(n*99),0,99);}
 inline FString percent(double n){return FString::Printf(TEXT("%.0f%%"),100*n);}
 inline FString stamp(int t){return FString::Printf(TEXT("%02d:%02d"),(t/30)%24,(t%30)*2);}
