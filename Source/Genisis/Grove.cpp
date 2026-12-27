@@ -11,6 +11,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/StaticMesh.h"
 #include "Engine/DirectionalLight.h"
 #include "EngineUtils.h"
 #include "Components/DirectionalLightComponent.h"
@@ -1078,6 +1079,8 @@ void AGrove::ClearSight(V eye,V aim,bool follow){
     // In a wide shot the ray may pass a crown even though neither actor is behind it.
     const bool clear=distance<2200 || (follow && !Shoreline);
     if(!clear && !Concealed) return;
+    V body=aim;
+    if(clear && follow) body.Z=Height(aim.Y*.01,-aim.X*.01)+85;
     for(auto& tree:Trees){
         if(tree.Cleared) continue;
         V base=tree.Pose.GetLocation();
@@ -1087,6 +1090,12 @@ void AGrove::ClearSight(V eye,V aim,bool follow){
         double radius=(tree.Shrub?68.:224.)*scale;
         double margin=FMath::Clamp(1500.-distance,0.,155.);
         bool obstructs=clear && FMath::PointDistToSegment(crown,eye,aim)<radius+margin;
+        if(!obstructs && clear && follow && !tree.Shrub && tree.Mesh->GetStaticMesh()){
+            // A willow's curtain hangs far below the old generic crown.
+            const Picking::TreeShape shape(tree.Pose,tree.Mesh->GetStaticMesh()->GetBounds());
+            obstructs=shape.crown.obscures(eye,body,tree.Pose.GetRotation()) ||
+                shape.trunk.obscures(eye,body,FQuat::Identity);
+        }
         if(obstructs==tree.Hidden) continue;
         Concealed+=obstructs?1:-1;
         tree.Hidden=obstructs;

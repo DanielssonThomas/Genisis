@@ -126,15 +126,15 @@ TArray<Hit> AGrove::Query(const Storm& s,FVector eye,FVector ray,double focal,do
             return;
         }
         const auto bounds=piece.batch->GetStaticMesh()->GetBounds();
-        auto size=bounds.BoxExtent*pose.GetScale3D().GetAbs();
-        auto center=pose.TransformPosition(bounds.Origin);
         if(canopy){
             if(at.Z< -1000) return; // Hidden by ClearSight.
-            test(key,at+FVector(0,0,size.Z*.58),{24,24,size.Z*.68});
-            center.Z+=size.Z*.32;
-            size*=FVector(.85,.85,.67);
+            const TreeShape shape(pose,bounds);
+            test(key,shape.trunk.center,shape.trunk.extent);
+            test(key,shape.crown.center,shape.crown.extent,pose.Rotator());
+            return;
         }
-        test(key,center,size.ComponentMax(FVector(5)),pose.Rotator());
+        const auto size=bounds.BoxExtent*pose.GetScale3D().GetAbs();
+        test(key,pose.TransformPosition(bounds.Origin),size.ComponentMax(FVector(5)),pose.Rotator());
     };
     for(int i=0;i<s.size();i++){
         Target body{Subject::Resident,i};
