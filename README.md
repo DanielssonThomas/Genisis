@@ -72,6 +72,8 @@ In World setup, click **ChatGPT: sequential** to cycle through limits of one to 
 
 **With a Windows package** the launcher runs `Saved/Package/Windows/Genisis.exe` directly. Keep the entire package together. No Unreal Editor installation is needed.
 
+To make a Windows archive after building the Editor, use `./Tools/Package.ps1` from a clean checkout. Use `-Archive` with a new folder name under `Saved` for another build. The [build notes](Evidence/Integration.md#reproduce) describe the contents and verification.
+
 **From a fresh clone** install Unreal Engine 5.7 and Visual Studio 2022 with Game development with C++ and the Windows SDK. The launcher builds GenisisEditor and runs the project in standalone game mode. The first build and shader compilation can take several minutes. Use `.\Play.cmd -FromSource` in PowerShell to play code changes when an older package is present.
 
 **Local AI is optional.** The launcher checks Ollama on loopback. The game scans automatically and defaults to offline rules. Pass `-GameArgs "-OfflineLock"` to skip in-game discovery and force rules. Use `.\Play.cmd -CheckOnly` to check availability without launching or building. See [Local decisions](#local-decisions) to opt in. Both memory experiments are disabled by default.

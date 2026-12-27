@@ -93,6 +93,10 @@ Use a checkout with the pinned Git history and an empty test save area. Reserve 
 
 `ConstructionStory` follows resident eight on 473 in eleven cuts. Only the camera and cadence are scripted. The two single-log trips play at 1×. The rest samples activity at 5× and 10× and cuts between events. The story round-trips the snapshot during the second trip, then shows the wall, interruption, rain, roof, sleep and return to daily activity. The final wide shot reaches call 1,200. Use `-Reel` for all 1,992 frames at 30 fps. This is a deterministic presentation sequence. Use timed play for simulation throughput.
 
+From a clean source revision with a current Editor build, run `./Tools/Package.ps1`. The default archive is `Saved/Package`. Use `-Archive CombinedRun2` to keep a previous build. For a Shipping build use `-Configuration Shipping`. Each archive contains `Build.json` with the commit, tree and SHA-256 digests of the launchers and content containers. The build checks source cleanliness before and after the cook.
+
+The unused Android file server is disabled at the project level. UE 5.7 generated a token in the tracked engine config during a Windows cook even with the server and network settings off. The check rejects a generated token before it can enter a verified archive. Keep any credentials out of Git.
+
 For a fresh packaged Development build set `$game="$pwd/Saved/Package/Windows/Genisis/Binaries/Win64/Genisis.exe"`. Pass `-Game $game` to Gates, Settlement, Lakeside and Ecology, or `-exe $game` to Construction. The interactive input tours need a desktop session. Run Low first so later replay tests can compare bytes against it.
 
 ```powershell
