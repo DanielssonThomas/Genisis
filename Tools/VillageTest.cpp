@@ -49,7 +49,12 @@ int main(){
     world.cancelJob(1);
     world.release(0);
     world.release(1);
-    a.task=b.task=Think;
+    a.task=Think;
+    b.task=Study;
+    b.trip=2;
+    assert(!world.design(0,1));
+    assert(a.stone==2 && b.stone==2 && b.task==Study);
+    b.task=Think;
     assert(world.design(0,1));
     world.step();
     auto save=world.snapshot();

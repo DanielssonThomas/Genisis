@@ -1,10 +1,15 @@
 #include "StormView.h"
 #include "Grove.h"
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#include "ShaderCompiler.h"
+#endif
 #include "Misc/ConfigCacheIni.h"
 #include "VillageFiles.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/Canvas.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/GameViewportClient.h"
 #include "InputKeyEventArgs.h"
 #include "UnrealClient.h"
@@ -14,13 +19,22 @@
 #include "GameFramework/PlayerController.h"
 
 #include "UI/Sheet.h"
+#include "UI/Icons.h"
+#include "UI/Portrait.h"
+#include "UI/Navigation.inl"
 #include "UI/WorldOverview.inl"
+#include "UI/WorldInspection.inl"
 #include "UI/Interface.inl"
 #include "UI/Inspector.inl"
+#include "UI/ModelPicker.inl"
+#include "UI/Roster.inl"
+#include "UI/DesktopCheck.inl"
 #include "CampPanel.inl"
 #include "Experiment.inl"
 #include "Chronicle.inl"
 #include "Route.inl"
+#include "Selection/Review.inl"
+#include "Lakeside/Review.inl"
 
 AStormMode::AStormMode(){
     PrimaryActorTick.bCanEverTick=true;
@@ -81,7 +95,8 @@ void AStormMode::PollStorage(){
         Write(MoveTemp(QueuedSave.GetValue()),false);
         QueuedSave.Reset();
     } else if(LoadRequest>=0){
-        Message=Clearing::VillageFiles::load(Sim,LoadRequest!=0,LoadId);
+        Message=Clearing::VillageFiles::load(Sim,LoadRequest!=0,LoadId,LoadEarlier,Setup);
+        LoadEarlier=false;
         LoadId.Empty();
         LoadRequest=-1;
         if(Message==TEXT("Camp restored")){
@@ -154,11 +169,71 @@ void AStormMode::EndPlay(const EEndPlayReason::Type reason){
     if(!Minds.Tape.finish(Sim)){UE_LOG(LogTemp,Error,TEXT("Replay write failed"));}
     Super::EndPlay(reason);
 }
+void AStormView::ApplyFidelity(){
+    const auto& level=Meadow::Levels[Graphics.Resolution];
+    const auto& shadow=Meadow::Levels[Graphics.Shadow];
+    auto set=[](const TCHAR* name,float value){
+        if(auto* var=IConsoleManager::Get().FindConsoleVariable(name)) var->Set(value,ECVF_SetByGameSetting);
+    };
+    set(TEXT("r.ScreenPercentage"),level.Scale);
+    set(TEXT("r.AntiAliasingMethod"),level.AA);
+    bool shadows=(EnvironmentEffects&Meadow::Shadows)!=0;
+    bool indirect=(EnvironmentEffects&Meadow::Lighting)!=0;
+    bool reflective=(EnvironmentEffects&Meadow::Reflections)!=0;
+    set(TEXT("r.ShadowQuality"),shadows?shadow.Shadow:0);
+    set(TEXT("r.ContactShadows"),shadows && Graphics.Shadow>=2);
+    set(TEXT("r.VolumetricFog"),(EnvironmentEffects&Meadow::Atmosphere)!=0);
+    set(TEXT("r.AmbientOcclusionLevels"),indirect?2:1);
+    set(TEXT("r.SSGI.Quality"),indirect?2:1);
+    set(TEXT("r.Shadow.MaxResolution"),shadow.ShadowSize);
+    set(TEXT("r.Shadow.MaxCSMResolution"),shadow.ShadowSize);
+    set(TEXT("r.Shadow.RadiusThreshold"),.003f);
+    set(TEXT("r.Streaming.MipBias"),Meadow::Levels[Graphics.Textures].TextureBias);
+    const bool m1=FParse::Param(FCommandLine::Get(),TEXT("LakeM1Light"));
+    set(TEXT("r.Tonemapper.Sharpen"),m1?(level.AA==2?.45f:.12f):(level.AA==2?.26f:.08f));
+    set(TEXT("r.SSR.Quality"),reflective?4:0);
+    if(Eye){
+        auto& post=Eye->GetCameraComponent()->PostProcessSettings;
+        post.bOverride_ReflectionMethod=true;
+        post.bOverride_DynamicGlobalIlluminationMethod=true;
+        post.DynamicGlobalIlluminationMethod=indirect?EDynamicGlobalIlluminationMethod::ScreenSpace:EDynamicGlobalIlluminationMethod::None;
+        post.ReflectionMethod=reflective?EReflectionMethod::ScreenSpace:EReflectionMethod::None;
+        post.bOverride_ScreenSpaceReflectionQuality=true;
+        post.ScreenSpaceReflectionQuality=100;
+        post.bOverride_ScreenSpaceReflectionMaxRoughness=true;
+        post.ScreenSpaceReflectionMaxRoughness=.65f;
+        post.bOverride_ColorGain=true;
+        post.ColorGain=m1 && Fidelity==3?FVector4(1.035,1.,.98,1):FVector4(1,1,1,1);
+        post.bOverride_ColorContrast=true;
+        post.ColorContrast=Fidelity>=2?(m1?FVector4(1.06,1.055,1.04,1):FVector4(.99,.995,1.,1)):FVector4(1,1,1,1);
+        post.bOverride_BloomIntensity=true;
+        post.BloomIntensity=.14f;
+    }
+    if(Grove){Grove->Destroy(); Grove=nullptr;}
+}
+
 void AStormView::BeginPlay(){
     Super::BeginPlay();
+    if(auto* viewport=GetWorld()->GetGameViewport()){
+        auto& closing=viewport->OnWindowCloseRequested();
+        if(!closing.IsBound()) closing.BindWeakLambda(this,[this](){return !Roster.guard();});
+    }
     GConfig->GetInt(TEXT("Genisis.Display"),TEXT("RenderPreset"),RenderPreset,GGameUserSettingsIni);
     RenderPreset=FMath::Clamp(RenderPreset,0,3);
+    GConfig->GetInt(TEXT("Genisis.Display"),TEXT("Fidelity"),Fidelity,GGameUserSettingsIni);
+    bool forcedTier=FParse::Value(FCommandLine::Get(),TEXT("Fidelity="),Fidelity);
+    Fidelity=FMath::Clamp(Fidelity,0,3);
+    Graphics.Preset(Fidelity);
+    if(!forcedTier) Graphics.Each([](const TCHAR* option,int& value){
+        GConfig->GetInt(TEXT("Genisis.Display"),option,value,GGameUserSettingsIni);
+        value=FMath::Clamp(value,0,3);
+    });
+    EnvironmentEffects=Meadow::Effects[Fidelity];
+    if(!forcedTier) GConfig->GetInt(TEXT("Genisis.Display"),TEXT("EnvironmentEffects"),EnvironmentEffects,GGameUserSettingsIni);
+    FParse::Value(FCommandLine::Get(),TEXT("EnvironmentEffects="),EnvironmentEffects);
     Eye=GetWorld()->SpawnActor<ACameraActor>();
+    int routeSpeed=0;
+    if(!FParse::Value(FCommandLine::Get(),TEXT("Route="),routeSpeed)) ApplyFidelity();
     auto* lens=Eye->GetCameraComponent();
     lens->SetFieldOfView(32);
     auto& settings=lens->PostProcessSettings;
@@ -172,11 +247,20 @@ void AStormView::BeginPlay(){
     settings.bOverride_MotionBlurAmount=true;
     settings.MotionBlurAmount=0;
     settings.bOverride_AmbientOcclusionIntensity=true;
-    settings.AmbientOcclusionIntensity=.8f;
+    settings.AmbientOcclusionIntensity=FParse::Param(FCommandLine::Get(),TEXT("LakeM1Light"))?.8f:(Fidelity>=2?1.14f:.85f);
     settings.bOverride_VignetteIntensity=true;
     settings.VignetteIntensity=.16f;
     GetOwningPlayerController()->SetViewTarget(Eye);
     StartRoute();
+}
+
+void AStormView::EndPlay(const EEndPlayReason::Type reason){
+    if(auto* viewport=GetWorld()->GetGameViewport()){
+        auto& closing=viewport->OnWindowCloseRequested();
+        if(closing.IsBoundToObject(this)) closing.Unbind();
+    }
+    Roster.release();
+    Super::EndPlay(reason);
 }
 
 void AStormView::DrawHUD(){
@@ -191,9 +275,59 @@ void AStormView::DrawHUD(){
     UIDelta=FMath::Clamp(float(stamp-UIStamp),0.f,.066f);
     UIStamp=stamp;
     if(FParse::Param(FCommandLine::Get(),TEXT("UIReview"))) InterfaceCheck();
+    if(FParse::Param(FCommandLine::Get(),TEXT("DesktopCheck"))) DesktopCheck();
+    if(FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))) InspectionCheck();
+    const bool lake=FParse::Param(FCommandLine::Get(),TEXT("Lakeside"));
+    if(lake && !LakeFrame){
+        Setup=false;
+        if(FParse::Param(FCommandLine::Get(),TEXT("LakeAtlas"))){
+            int worldSeed=731;
+            FParse::Value(FCommandLine::Get(),TEXT("LakeSeed="),worldSeed);
+            const bool original=FParse::Param(FCommandLine::Get(),TEXT("LakeLegacyAtlas"));
+            Sim=Clearing::Storm(worldSeed,false,8,Clearing::Forest,false,original?0:1);
+            Clearing::VillageFiles::definitions(Sim);
+            Sim.settle();
+            Sim.explored.set();
+            Sim.time=360;
+            Sim.start=605; Sim.end=699;
+        }else if(FParse::Param(FCommandLine::Get(),TEXT("LakeField"))){
+            int population=8;
+            FParse::Value(FCommandLine::Get(),TEXT("LakePopulation="),population);
+            Sim=Clearing::Storm(473,false,FMath::Clamp(population,1,30));
+            Clearing::VillageFiles::definitions(Sim);
+            Sim.settle();
+            if(FParse::Param(FCommandLine::Get(),TEXT("LakeMature"))){
+                for(int ticks=0;Sim.time<1200 && ticks<12000;ticks++) Sim.step();
+                UE_LOG(LogTemp,Display,TEXT("Aged camp t=%d roofs=%d"),Sim.time,Sim.roofs());
+            }else Sim.time=285;
+        }else Sim=Clearing::Lakeside::opening();
+        Rate=0; owner.Voices=false;
+        if(FCString::Strifind(FCommandLine::Get(),TEXT("-LakeOutput="))){
+            RenderPreset=3;
+            FParse::Value(FCommandLine::Get(),TEXT("LakeRange="),RenderPreset);
+            RenderPreset=FMath::Clamp(RenderPreset,0,3);
+            UE_LOG(LogTemp,Display,TEXT("Survey range=%d population=%d terrain=%d"),DrawMetres[RenderPreset],Sim.size(),Sim.terrainVersion);
+        }
+        Focus=Clearing::Lakeside::Meeting;
+        Angle=0; Tilt=26; Zoom=Desired=69;
+        InConversation=ManualCamera=true;
+        OldFocus=Focus; OldTilt=Tilt; OldZoom=Zoom;
+        Recreate();
+    }
     if(SeenRestore!=owner.Restores){SeenRestore=owner.Restores;Panel=false;Recreate();}
     using namespace Clearing;
     auto* PC=GetOwningPlayerController();
+    Traverse=WorldOpen || (Setup && !Form.focus && !Form.menu && !ModelMenu && !Roster.typing() && DeleteId.IsEmpty());
+    int page=WorldOpen?4+WorldTab:SettingsPage?3:VillageTab;
+    if(!Traverse || page!=FocusPage || PC->WasInputKeyJustPressed(EKeys::LeftMouseButton))
+        FocusIndex=-1;
+    if(Traverse && PC->WasInputKeyJustPressed(EKeys::Tab) && ControlCount){
+        bool reverse=PC->IsInputKeyDown(EKeys::LeftShift) || PC->IsInputKeyDown(EKeys::RightShift);
+        FocusIndex=(FMath::Max(reverse?0:-1,FocusIndex)+ControlCount+(reverse?-1:1))%ControlCount;
+    }
+    FocusPage=page;
+    ControlCount=0;
+    if(!Setup) PreviewWorld.Reset();
     if(RouteRate) Route();
     PC->bShowMouseCursor=true;
     if(FParse::Param(FCommandLine::Get(),TEXT("WorldLibraryCheck"))){
@@ -359,18 +493,22 @@ void AStormView::DrawHUD(){
         if(Helper>=0 && CheckFrame==10006) input(EKeys::LeftMouseButton,IE_Released);
         if(Helper>=0 && CheckFrame==10020) Rate=16;
     }
-    auto key=[&](FKey K){return PC->WasInputKeyJustPressed(K);};
+    auto key=[&](FKey K){return !ModelMenu && !HelpOpen && PC->WasInputKeyJustPressed(K);};
     if(WorldOpen){
+        if(Grove) Grove->Highlight({},Current());
         WorldOverview();
         if(!WorldOpen) Rate=ResumeRate;
         return;
     }
-    if(!QuitAfterSave && key(EKeys::Escape) && !SettingsPage && !Panel){
+    // Let the topmost surface consume Escape before the pause menu.
+    if(!QuitAfterSave && key(EKeys::Escape) && !SettingsPage && !Panel &&
+       (PauseMenu || HiddenUI || Debug || (!HelpOpen && !Inspect && !Chronicle))){
         PauseMenu=!PauseMenu;
         if(PauseMenu){ResumeRate=Rate;Rate=0;Minds.StepRequested=false;}
         else Rate=ResumeRate;
     }
     if(PauseMenu){
+        if(Grove) Grove->Highlight({},Current());
         using namespace CampUI;
         Sheet ui(*this,Canvas);
         float px=(ui.w-320)/2,py=(ui.h-398)/2;
@@ -407,10 +545,12 @@ void AStormView::DrawHUD(){
     if(key(EKeys::F2)){Panel=!Panel;SettingsPage=false;}
     if(SettingsPage && !Panel) SettingsPage=false;
     if(key(EKeys::F8)){Panel=true;Rate=0;Minds.StepRequested=false;}
-    if(!Panel && key(EKeys::F)){Following=!Following;Inspect=true;}
-    if(key(EKeys::Home) && !Panel){Focus=Sim.people[Selected].pos;Following=false;}
+    if(!Inspect || (!Panel && (key(EKeys::Tab) || key(EKeys::LeftBracket) || key(EKeys::RightBracket))))
+        Inspected=Subject::Resident;
+    if(!Panel && key(EKeys::F)){Following=!Following;Inspect=true;if(Following) ManualCamera=true;}
+    if(key(EKeys::Home) && !Panel){Focus=Inspected==Subject::Resident?Sim.people[Selected].pos:ObjectSpot;Following=false;}
     if(key(EKeys::K) && !Panel){Chronicle=!Chronicle;Offset=0;}
-    if(key(EKeys::Tab) && !Panel){Page=Inspect?(Page+1)%9:0;Inspect=true;}
+    if(key(EKeys::Tab) && !Panel){Page=Inspect?(Page+1)%9:0;Inspect=true;InspectorMore=false;}
     if(!Panel && key(EKeys::LeftBracket)) Selected=(Selected+Sim.size()-1)%Sim.size();
     if(!Panel && key(EKeys::RightBracket)) Selected=(Selected+1)%Sim.size();
     if(key(EKeys::Period) && !Panel && !Rate){Seconds=1;Minds.StepRequested=true;}
@@ -436,15 +576,22 @@ void AStormView::DrawHUD(){
 
     if(key(EKeys::F3)) Debug=!Debug;
     if(key(EKeys::H)) HiddenUI=!HiddenUI;
-    if(key(EKeys::MouseScrollUp)) Desired=FMath::Min(110.,Desired*1.2);
-    if(key(EKeys::MouseScrollDown)) Desired=FMath::Max(3.,Desired/1.2);
+    CampUI::Sheet pointer(*this,Canvas);
+    bool overOverlay=!HiddenUI && ((Chronicle && pointer.over(18,80,308,LogHeight)) ||
+        (Inspect && pointer.over(pointer.w-326,80,308,InspectorHeight)) ||
+        pointer.over(18,18,434,34) || pointer.over(pointer.w-338,18,320,34) ||
+        pointer.over(18,pointer.h-50,128,32));
+    if(!Panel && !HelpOpen && !overOverlay){
+        if(key(EKeys::MouseScrollUp)) Desired=FMath::Min(110.,Desired*1.2);
+        if(key(EKeys::MouseScrollDown)) Desired=FMath::Max(.16,Desired/1.2);
+    }
     double dt=GetWorld()->GetDeltaSeconds();
     if(InConversation!=Sim.talking()){
         InConversation=Sim.talking();
         if(InConversation) ManualCamera=false;
         if(InConversation){
             OldFocus=Focus;OldZoom=Desired;OldTilt=Tilt;
-            if(Sim.listener<0){Chronicle=true;ChatTab=1;ChatOffset=0;}
+            if(Sim.listener<0){Chronicle=true;ChatTab=1;ChatOffset=ChatPage=0;}
         }
         else if(!ManualCamera){Focus=OldFocus;Desired=OldZoom;Tilt=OldTilt;}
     }
@@ -464,12 +611,12 @@ void AStormView::DrawHUD(){
         Tilt=FMath::FInterpTo(Tilt,40.,dt,5.);
     }
     Zoom=FMath::FInterpTo(Zoom,Desired,dt,9.);
-    auto down=[&](FKey button){return int(PC->IsInputKeyDown(button));};
+    auto down=[&](FKey button){return int(!Panel && !HelpOpen && PC->IsInputKeyDown(button));};
     if(!Panel) Angle+=dt*70*(down(EKeys::E)-down(EKeys::Q));
     Tilt=FMath::Clamp(Tilt+dt*42*(down(EKeys::PageUp)-down(EKeys::PageDown)),26.,81.);
     FVector move=FRotator(0,Angle,0).RotateVector(FVector(down(EKeys::Up)-down(EKeys::Down),down(EKeys::Right)-down(EKeys::Left),0))*dt*500/Zoom;
     float cursorX=0,cursorY=0;
-    if(!Panel && down(EKeys::MiddleMouseButton) && PC->GetMousePosition(cursorX,cursorY)){
+    if(!Panel && !overOverlay && down(EKeys::MiddleMouseButton) && PC->GetMousePosition(cursorX,cursorY)){
         if(DraggingMap){
             double metresPerPixel=1200.*tan(16.*PI/180.)/(Zoom*FMath::Max(1,Canvas->SizeX));
             move+=FRotator(0,Angle,0).RotateVector(FVector((cursorY-DragY)/sin(Tilt*PI/180.),DragX-cursorX,0))*metresPerPixel;
@@ -479,9 +626,17 @@ void AStormView::DrawHUD(){
     } else DraggingMap=false;
     if(Panel) move=FVector::ZeroVector;
     if(!move.IsNearlyZero()) Following=false;
-    if(Following && !InConversation){
-        Focus.x=FMath::FInterpTo(Focus.x,Sim.people[Selected].pos.x,dt,9.);
-        Focus.y=FMath::FInterpTo(Focus.y,Sim.people[Selected].pos.y,dt,9.);
+    if(Following && (!InConversation || ManualCamera)){
+        Point destination=Sim.people[Selected].pos;
+        // Camera follows the interpolated visual. Simulation may already be
+        // a full stride or an entire bound ahead of the displayed pose.
+        if(Grove && Inspect && Grove->Locate(Sim,Current(),destination) &&
+            (Inspected==Subject::Resident || Inspected==Subject::Wildlife)){
+            FVector shown=Inspected==Subject::Resident?Grove->Character(Selected):Grove->Animal(ObjectIndex);
+            destination={shown.Y*.01,-shown.X*.01};
+        }
+        Focus.x=FMath::FInterpTo(Focus.x,destination.x,dt,9.);
+        Focus.y=FMath::FInterpTo(Focus.y,destination.y,dt,9.);
     }
     Focus.x=FMath::Clamp(Focus.x+move.Y,-480.,480.);
     Focus.y=FMath::Clamp(Focus.y-move.X,-480.,480.);
@@ -512,7 +667,67 @@ void AStormView::DrawHUD(){
     }
     float W=Canvas->SizeX,H=Canvas->SizeY;
     bool review=FParse::Param(FCommandLine::Get(),TEXT("GroveReview"));
-    if(review){
+    bool poseReview=review && Fidelity==3 && FParse::Param(FCommandLine::Get(),TEXT("DetailReview"));
+    bool strideReview=poseReview && CheckFrame>=309 && !FParse::Param(FCommandLine::Get(),TEXT("CharacterGallery"));
+    const bool gallery=review && FParse::Param(FCommandLine::Get(),TEXT("CharacterGallery"));
+    double galleryHeight=0;
+    const bool environment=review && FParse::Param(FCommandLine::Get(),TEXT("EnvironmentReview"));
+    if(environment){
+        ++CheckFrame;
+        Rate=0;
+        HiddenUI=true;
+        if(CheckFrame==1){
+            Sim=Storm(731,false,8);
+            Sim.settle();
+            Sim.explored.set();
+            if(Grove) Grove->Destroy();
+            Grove=nullptr;
+        }
+        int scene=FMath::Min(2,(CheckFrame-1)/60);
+        Sim.time=scene==0?115:scene==1?268:690;
+        Focus={0,0};
+        Zoom=scene==0?14:scene==1?28:41;
+        Angle=scene==0?30:128;
+        Tilt=scene==0?35:23;
+        if(CheckFrame%60==54){
+            const TCHAR* views[]={TEXT("Morning"),TEXT("Clearing"),TEXT("Firelight")};
+            FScreenshotRequest::RequestScreenshot(FString(views[scene])+TEXT(".png"),false,false);
+        }
+        if(CheckFrame==180) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+    } else if(gallery){
+        // Isolated, paused presentation of the actual eight selectable styles.
+        constexpr int views=6,frames=12;
+        int view=(CheckFrame/frames)%views,style=CheckFrame/(frames*views);
+        if(style>=8){
+            UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+            return;
+        }
+        HiddenUI=true;
+        Rate=0;
+        if(!view && CheckFrame%frames==0){
+            Sim=Storm(731,false,1);
+            auto& resident=Sim.people[0];
+            resident.style=style;
+            resident.female=style%2!=0;
+            resident.pos={-1,0};
+            resident.task=Clearing::Think;
+            if(Grove) Grove->Destroy();
+            Grove=nullptr;
+        }
+        auto& model=Sim.people[0];
+        model.outfit=view==4?Clearing::Outfit::Winter:view==5?Clearing::Outfit::Unclothed:Clearing::Outfit::Summer;
+        Focus=model.pos;
+        const double angles[]={151,242,22,151,151,151};
+        Angle=angles[view];
+        Tilt=view<3?10:14;
+        Zoom=view<3?160:81;
+        galleryHeight=view<3?149:96;
+        if(CheckFrame%frames==frames-2){
+            const TCHAR* labels[]={TEXT("Front"),TEXT("Profile"),TEXT("Back"),TEXT("Summer"),TEXT("Winter"),TEXT("Bare")};
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Design%d-%s.png"),style+1,labels[view]),false,false);
+        }
+        ++CheckFrame;
+    } else if(review){
         ++CheckFrame;
         Rate=0;
         HiddenUI=true;
@@ -527,7 +742,35 @@ void AStormView::DrawHUD(){
         Zoom=shot==0?104:shot==1?15:6;
         Angle=shot==0?(Sim.rain()?225:153):-12;
         Tilt=shot==0?26:55;
-        if(CheckFrame%50==43){
+        if(FParse::Param(FCommandLine::Get(),TEXT("DetailReview"))){
+            if(CheckFrame<=50){
+                auto& outfit=Sim.people[0].outfit;
+                if(CheckFrame==1) outfit=Clearing::Outfit::Winter;
+                if(CheckFrame==18) FScreenshotRequest::RequestScreenshot(TEXT("Winter.png"),false,false);
+                if(CheckFrame==21) outfit=Clearing::Outfit::Unclothed;
+                if(CheckFrame==30) FScreenshotRequest::RequestScreenshot(TEXT("Unclothed.png"),false,false);
+                if(CheckFrame==33) outfit=Clearing::Outfit::Summer;
+                if(Fidelity==3 && CheckFrame==49)
+                    FScreenshotRequest::RequestScreenshot(TEXT("Portrait.png"),false,false);
+            }
+            if(shot==0){Zoom=Fidelity==3 && CheckFrame>=45 && CheckFrame<=50?145:78; Tilt=19; Angle=153;}
+            if(Fidelity==3 && CheckFrame==191){
+                Sim=Storm();
+                while(Sim.time<361) Sim.step();
+            }
+            if(Fidelity==3 && CheckFrame>150 && CheckFrame<=190){
+                auto& model=Sim.people[0];
+                Focus=model.pos;
+                model.task=CheckFrame<=161?Clearing::Rest:CheckFrame<=173?Clearing::Gather:Clearing::Deliver;
+                model.tool=true;
+                model.load=CheckFrame>173?1:0;
+                if(CheckFrame==159 || CheckFrame==171 || CheckFrame==186)
+                    FScreenshotRequest::RequestScreenshot(CheckFrame==159?TEXT("Seated.png"):
+                        CheckFrame==171?TEXT("Gathering.png"):TEXT("Hauling.png"),false,false);
+            }
+            if(shot==1){Focus={-21,4};Zoom=67; Tilt=16; Angle=-49;}
+        }
+        if(CheckFrame<=300 && CheckFrame%50==43){
             FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Grove%s%d.png"),Sim.rain()?TEXT("Rain"):TEXT("Sun"),shot),false,false);
         }
         if(CheckFrame>=301){
@@ -538,40 +781,88 @@ void AStormView::DrawHUD(){
             Debug=CheckFrame==308;
             FScreenshotRequest::RequestScreenshot(Debug?TEXT("GroveDebug.png"):TEXT("GroveHUD.png"),false,false);
         }
-        if(CheckFrame==310) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+        if(strideReview){
+            auto& walker=Sim.people[0];
+            walker.task=Clearing::Walk;
+            walker.load=0;
+            if(CheckFrame==310 || CheckFrame==340){
+                ++Sim.time;
+                walker.pos.x+=CheckFrame==310?1.3:2.6;
+            }
+            Focus=walker.pos;
+            Focus.x-=(CheckFrame<340?1.3:2.6)*(1.-((CheckFrame-310)%30+1)/30.);
+            Zoom=74;Angle=154;Tilt=16;
+            if(CheckFrame==334 || CheckFrame==354)
+                FScreenshotRequest::RequestScreenshot(CheckFrame==334?TEXT("Walking.png"):TEXT("Running.png"),false,false);
+        }
+        if(CheckFrame==(poseReview?365:310)) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
     }
+    if(lake) LakeReview();
+    const bool audit=(review && CheckFrame%30==1) || (lake && LakeFrame%30==1);
+    auto state=audit?Sim.snapshot():std::string{};
     if(!Grove){
         Grove=GetWorld()->SpawnActor<AGrove>();
-        Grove->Create(Sim);
+        Grove->Create(Sim,Graphics,EnvironmentEffects);
+        auto& post=Eye->GetCameraComponent()->PostProcessSettings;
+        post.WeightedBlendables.Array.Reset();
+        if(auto* material=Grove->ObserverMaterial()) post.AddBlendable(material,1.f);
         Grove->SetRange(DrawMetres[RenderPreset]);
+#if WITH_EDITOR
+        if(review || lake) FAssetCompilingManager::Get().FinishAllCompilation();
+        if(lake && GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
+#endif
     }
     FVector target=Grove->Ground(Focus);
-    if(InConversation) target.Z+=84;
+    if(gallery) target.Z+=galleryHeight-140;
+    if(review && (Zoom==78 || strideReview)) target.Z-=44;
+    if(review && Zoom==67) target.Z=24;
+    if(environment && Zoom==41) target.Z-=53;
+    if(lake && (Sim.bankStone>=0 || FParse::Param(FCommandLine::Get(),TEXT("LakeField")))) target.Z-=52*FMath::SmoothStep(24.,58.,Zoom);
+    else if(InConversation) target.Z+=84;
+    if(lake && (FParse::Param(FCommandLine::Get(),TEXT("LakeHare")) ||
+        (Zoom==133 && (FParse::Param(FCommandLine::Get(),TEXT("LakeOrbit")) || FParse::Param(FCommandLine::Get(),TEXT("LakeProof")))))) target.Z-=51;
+    if(lake && FParse::Param(FCommandLine::Get(),TEXT("LakeGarden"))){
+        if(Zoom>100) target.Z+=41;
+        else if(Zoom>60) target.Z-=52;
+        else if(Zoom==26) target.Z+=189;
+        else if(Zoom==22) target.Z+=260;
+        else if(Zoom==45 && Focus.x<-14) target.Z+=34;
+    }
+    int bodyStudy=0;
+    if(lake && FParse::Value(FCommandLine::Get(),TEXT("MotionStudy="),bodyStudy)){
+        if(bodyStudy==4) target.Z-=48;
+        if(bodyStudy==5) target.Z-=33;
+        if(bodyStudy>=12 && bodyStudy<=15) target.Z-=bodyStudy==13?47:23;
+    }
     FRotator view(-Tilt,Angle,0);
-    Eye->SetActorLocationAndRotation(target+FVector(0,0,140*FMath::SmoothStep(24.,58.,Zoom))-view.Vector()*60000/Zoom,view);
+    Eye->SetActorLocationAndRotation(target+FVector(0,0,review && Zoom==67?0.:140*FMath::SmoothStep(24.,58.,Zoom))-view.Vector()*60000/Zoom,view);
     {
     TRACE_CPUPROFILER_EVENT_SCOPE(CampVisuals);
     Grove->ClearSight(Eye->GetActorLocation(),target,InConversation || (Following && Inspect));
-    Grove->Sync(Sim,Rate?dt:0,target,Rate);
+    Grove->Prioritize(Current());
+    int study=0;
+    if(lake) FParse::Value(FCommandLine::Get(),TEXT("MotionStudy="),study);
+    bool poses=study>0 && study!=9 && study!=10 && study!=16;
+    Grove->Sync(Sim,(environment || strideReview || poses)?1./30:Rate?dt:0,target,strideReview || poses?1:Rate);
+    if(audit){
+        if(state!=Sim.snapshot()){UE_LOG(LogTemp,Error,TEXT("Rendering changed simulation state"));}
+        else UE_LOG(LogTemp,Display,TEXT("Graphics invariant PASS frame %d state %08x"),lake?LakeFrame:CheckFrame,FCrc::MemCrc32(state.data(),int32(state.size())));
+    }
     }
     if(gate && Sim.time>=1200) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+    if(Inspect && !Grove->Locate(Sim,Current(),ObjectSpot)) Inspect=Following=false;
+    if(HiddenUI || Panel){
+        UnderCursor={};
+        Grove->Highlight({},HiddenUI?Picking::Target{}:Current());
+    }
     if(HiddenUI) return;
     if(Panel){
         Observer(W,H,gate);
         return;
     }
     LastMenu=-1;
-    float mx=0,my=0;
-    PC->GetMousePosition(mx,my);
-    double closest=FMath::Max(22.,Zoom*1.6);
-    int hover=-1;
-    for(int i=0;i<Sim.size();i++){
-        FVector2D pixel;
-        if(!PC->ProjectWorldLocationToScreen(Grove->Character(i),pixel)) continue;
-        double d=std::hypot(mx-pixel.X,my-pixel.Y);
-        if(d<closest){hover=i;closest=d;}
-    }
-    if(Debug && key(EKeys::LeftMouseButton) && hover>=0) Selected=hover;
+    OverSpeech=false;
+
     {
         using namespace CampUI;
         Sheet ui(*this,Canvas);
@@ -602,12 +893,13 @@ void AStormView::DrawHUD(){
             flash.identity=resident.voiceId;
             if(Sim.hold && Sim.transcript.back().actor==i){
                 auto& line=Sim.transcript.back();
-                float lo=Chronicle?402.f:10.f;
-                float hi=ui.w-(Inspect?710.f:334.f);
+                float lo=Chronicle?336.f:10.f;
+                float hi=ui.w-(Inspect?660.f:334.f);
                 float left=FMath::Clamp(cx-162,lo,FMath::Max(lo,hi));
                 float tall=44+18*ui.wrap(296,str(line.words)).Num();
                 float top=FMath::Clamp(cy-tall-6,90.f,ui.h-tall-12);
                 if(cy<tall+90) top=ui.h-tall-75;
+                OverSpeech|=ui.over(left,top,324,tall);
                 ui.panel(left,top,324,tall);
                 FString title=str(resident.name);
                 if(line.replyTo) title+=TEXT("   /   Reply to ")+str(Sim.people[Sim.transcript[line.replyTo-1].actor].name)+TEXT(" #")+number(line.replyTo);
@@ -616,7 +908,7 @@ void AStormView::DrawHUD(){
                 ui.paragraph(left+14,top+40,296,str(line.words),Paper);
                 continue;
             }
-            bool thinking=Minds.Active==i && Minds.Pending.IsValid() && !Minds.Pending.IsReady() && Minds.Waiting[i];
+            bool thinking=Minds.busy(i) && Minds.Waiting[i];
             if(thinking || (!InConversation && symbol!=Think && UIStamp-icon.began<3.2)){
                 ui.activity(cx,cy-20,thinking?Think:symbol,thinking?float(fmod(UIStamp,2.)):float(UIStamp-icon.began));
                 cy-=40;
@@ -627,15 +919,23 @@ void AStormView::DrawHUD(){
             }
         }
     }
-    Interface(hover);
+    Interface();
+    Grove->Highlight(UnderCursor,Current());
     if(Sim.fireside && !HelpOpen){
         using namespace CampUI;
         Sheet overlay(*this,Canvas);
         if(Sim.combatant>=0 && Sim.time-Sim.encounterAt<6){
             float left=(overlay.w-500)/2;
-            overlay.panel(left,92,500,91);
+            overlay.panel(left,92,500,112);
             auto& survivor=Sim.people[Sim.combatant];
-            overlay.text(left+16,107,470,str(survivor.name)+TEXT("  /  ")+str(survivor.symptom),Gold,13,true);
+            FString title=str(survivor.name)+TEXT("  /  Encounter resolved");
+            if(Sim.tactical()){
+                int actor=Sim.turnActor();
+                title=FString::Printf(TEXT("Clock held   /   Round %d   /   "),Sim.turnRound);
+                if(actor<0) title+=TEXT("Resolving");
+                else title+=str(Sim.people[actor].name)+TEXT(" deciding");
+            }
+            overlay.text(left+16,107,470,title,Gold,13,true);
             overlay.paragraph(left+16,131,468,str(Sim.instinct)+(Rate?TEXT(""):TEXT("   Space to resume")),Paper);
         }
         for(int i=0;i<Sim.size();i++){
@@ -759,7 +1059,7 @@ void AStormMode::Tick(float dt){
     {
     TRACE_CPUPROFILER_EVENT_SCOPE(CampStep);
     Seconds=FMath::Min(Seconds+dt*(Sim.talking()?FMath::Min(1,Rate):Rate),1.4);
-    while(Sim.phaseIndex<5 && Seconds>=(Sim.phaseIndex+1)*.2) Sim.sense();
+    while(!Sim.tactical() && Sim.phaseIndex<5 && Seconds>=(Sim.phaseIndex+1)*.2) Sim.sense();
     Elapsed+=dt;
     if(Elapsed>=1){Achieved=Progress/Elapsed;Elapsed=0;Progress=0;}
     if((!Rate && !Minds.StepRequested) || Seconds<1 || (localGate && Minds.Models.IsEmpty())){
@@ -777,12 +1077,7 @@ void AStormMode::Tick(float dt){
             break;
         }
         ++Progress;
-        if(Sim.encounterAt==Sim.time && !gate && !tickGate && !observerGate && !localGate && !Check){
-            Rate=0;
-            Minds.StepRequested=false;
-            Seconds=1;
-        }
-        if(!Sim.talking() && Sim.time>0 && Sim.time%720==0 && !tickGate && !gate && !observerGate && !Check && !localGate &&
+        if(!Sim.tactical() && !Sim.talking() && Sim.time>0 && Sim.time%720==0 && !tickGate && !gate && !observerGate && !Check && !localGate &&
            !FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))) SaveCamp(true);
         Seconds--;
         if(!Sim.talking() && Sim.time%60==0){

@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genisis · Motion studies</title>
+<style>
+:root{color-scheme:dark;--bg:#111c19;--ink:#f3ecdb;--muted:#aec1b6;--rule:#395048;--gold:#edbc7b}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.53 system-ui,sans-serif}
+main,nav{width:min(1350px,93%);margin:auto}a{color:var(--gold);text-underline-offset:.25em}
+nav,header,footer,.row{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+nav{padding:18px 0;border-bottom:1px solid var(--rule);font-size:14px}nav a{text-decoration:none}
+strong{font-weight:620}nav strong,footer strong{margin-right:auto}nav strong{font:24px Georgia,serif}
+header{margin:46px 0 24px;align-items:end;justify-content:space-between}
+h1,h2,h3{font-family:Georgia,serif;font-weight:400;line-height:1.13;margin:0}
+h1{font-size:clamp(42px,5.6vw,88px);letter-spacing:-.043em}h2{font-size:clamp(33px,3.8vw,56px);letter-spacing:-.028em}
+h3{font-size:26px;margin:12px 0 6px}
+p{color:var(--muted);max-width:76ch;margin:.4em 0 1em}header p{max-width:44ch;margin:0}
+small,summary,.tag{font:600 12px/1.5 system-ui,sans-serif;letter-spacing:.13em;text-transform:uppercase;color:var(--gold)}
+section{padding:45px 0 15px;border-top:1px solid var(--rule);margin-top:42px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(465px,100%),1fr));gap:36px 26px;margin-top:24px}
+.mini{grid-template-columns:repeat(auto-fit,minmax(min(315px,100%),1fr))}
+figure{margin:0;min-width:0}figure.full{grid-column:1/-1}figure video{display:block;width:100%;max-height:76vh;object-fit:contain;background:#08110f;border-radius:6px}
+figure p{margin-bottom:0;font-size:15px}.row{margin-top:12px;gap:7px;line-height:1.2}.row a{margin-left:auto;font-size:14px}
+button,input,select{font:inherit;background:#20332d;border:1px solid #446056;border-radius:5px;color:var(--ink);padding:7px 10px}
+button,select{cursor:pointer}button:hover,button[aria-pressed=true]{background:#eebd80;color:#111c19}
+.row button{padding:4px 9px;font-size:14px}
+output{color:var(--muted);font:13px monospace;font-variant-numeric:tabular-nums}
+footer{padding:30px 0 55px;border-top:1px solid var(--rule);margin-top:44px}
+.wide{overflow:auto;max-height:73vh;margin:22px 0}table{border-collapse:collapse;text-align:left;width:100%;font-size:14px;min-width:780px}
+td,th{border-bottom:1px solid var(--rule);padding:13px 10px;vertical-align:top}
+th{position:sticky;top:0;background:#233a33;color:var(--ink)}
+td:first-child{color:var(--gold)}td:nth-child(3),td:nth-child(4){color:#cedbd1}
+#perf{font-variant-numeric:tabular-nums;white-space:nowrap}#perf tr:nth-child(even){background:#172a24}
+ul{padding-left:20px}li{margin:6px 0}.meta{display:flex;gap:20px;flex-wrap:wrap;margin-top:15px}
+@media(max-width:640px){header{margin-top:26px}nav{gap:12px}nav strong{flex-basis:100%}section{margin-top:24px;padding-top:32px}.grid{gap:24px}}
+</style>
+<nav id="top"><strong>Genisis</strong><a href="#movement">Gait</a><a href="#voices">Conversation</a><a href="#wild">Wildlife</a><a href="#work">Work</a><a href="#field">Field</a><a href="#joints">Joints</a><a href="#results">Results</a><a href="#coverage">Coverage</a></nav>
+<main>
+<header><div><span class="tag">Milestone 03 &nbsp; / &nbsp; Offline field review</span><h1>Life in the clearing</h1></div>
+<p>Start with the silent preview or inspect a single motion below. Each player can loop, slow down and advance one frame at a time.</p></header>
+@@clips@@
+<section id="results"><small>07 / Measurements</small><h2>Frame time and memory</h2>
+<p>Source game at 1920 × 1080 on the RTX 4070 SUPER. Same uncapped camera, ten seconds to settle, twenty seconds measured. Each pair compares 7facdae and the motion build. Short opening meetings can hold the village clock.</p>
+<div class="wide" id="perf">@@perf@@</div>
+<p>Times in ms. Work counters are medians and overlap. RAM is the sampled process working set. VRAM is the sampled peak across the entire adapter. Both use MiB. No model requests, no concurrent AI load test.</p>
+<h3>Protected art</h3>
+<ul><li>All 35 original objects match the Milestone 1 pin. Only action additions are allowed in the two working scenes.</li>
+<li>1,174 settler and 117 hare poses sampled in Blender. Maximum head-relative drift on rigid head vertices was below 0.001 cm. Low abdomen sample drift relative to Spine peaked at 0.655 cm.</li>
+<li>Steady stance error stayed below 0.49 cm in the authored ankle paths. World contact during turns, compression and accelerated travel can still slide.</li>
+<li>Masked blends, imported joint scale and finite transforms checked in recorded UE studies. The narrow knee axis falls to 58% of its resting width in the deepest scoop, against 72% in the old reach. Small creases, grip gaps, overlaps and changes between frames still need visual judgment.</li></ul>
+<div class="meta"><a href="../Motion/ApproachCheck.log">Full check</a><a href="../Motion/Library2.log">Deformation audit</a><a href="../Motion/Sections.log">Joint widths</a><a href="../Motion/Wardrobe.log">Clothing</a><a href="../Motion/Package2.log">Cook log</a><a href="../../Evidence/Motion-3.md">Technical notes</a><a href="../../Art/Motion/README.md">Regeneration</a></div>
+</section>
+<section id="coverage"><small>08 / Inventory</small><h2>Animation coverage</h2>
+<p>Clip IDs refer to the recordings above. “Rule review” means the path was inspected in code. Portable tests exercise decisions or simulation behavior. Neither establishes the quality of an unseen pose.</p>
+<div class="row"><input type="search" id="search" placeholder="Search any activity" aria-label="Filter activity coverage"><output id="count"></output><a href="../../Evidence/Motion-coverage.csv">CSV</a></div>
+<div class="wide" id="inventory">@@matrix@@</div>
+</section>
+<footer><strong>Genisis &nbsp; / &nbsp; UE 5.7</strong><a href="M3Final/Windows/Genisis.exe">Windows build</a><a href="Genisis-M3.mp4">Preview MP4</a><a href="#top">Back to top ↑</a></footer>
+</main>
+<script>
+for(const v of document.querySelectorAll('video')){
+ const fps=Number(v.dataset.fps)
+ const box=v.closest('figure'), out=box.querySelector('output')
+ const tick=()=>out.textContent=(v.currentTime||0).toFixed(2)+' s'
+ v.ontimeupdate=tick
+ v.onplay=()=>document.querySelectorAll('video').forEach(w=>{if(w!==v)w.pause()})
+ box.querySelectorAll('[data-rate]').forEach(b=>b.onclick=()=>{
+  v.playbackRate=Number(b.dataset.rate)
+  box.querySelectorAll('[data-rate]').forEach(a=>a.setAttribute('aria-pressed',String(a===b)))
+ })
+ box.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{
+  v.pause()
+  v.currentTime=Math.max(0,Math.min(v.duration-.5/fps,(Math.round(v.currentTime*fps)+Number(b.dataset.step)+.05)/fps))
+ })
+ const repeat=box.querySelector('[data-loop]')
+ repeat.onclick=()=>{v.loop=!v.loop;repeat.setAttribute('aria-pressed',String(v.loop))}
+}
+const filter=document.querySelector('#search'), rows=Array.from(document.querySelectorAll('#inventory tbody tr'))
+filter.oninput=()=>{
+ let n=0
+ for(const tr of rows){
+  tr.hidden=!tr.textContent.toLowerCase().includes(filter.value.toLowerCase().trim())
+  if(!tr.hidden)n++
+ }
+ document.querySelector('#count').textContent=n+' of '+rows.length+' entries'
+}
+filter.oninput()
+</script></html>

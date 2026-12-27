@@ -18,6 +18,11 @@ void scatterTrunks(){
         int radius=k<3000?128:500;
         Point spot{coordinate(radius),coordinate(radius)};
         if((fabs(spot.x)<15 && fabs(spot.y)<14) || !dryTreeSite(spot) || region(spot)!=Forest) continue;
+        if(terrainVersion && spot.distance({})>32){
+            if(k<3000 && terrain().corner(k,0,38)+1.<2*Terrain::ramp(39,126,spot.distance({}))) continue;
+            auto land=terrain().sample(spot.x,spot.y);
+            if(terrain().corner(k,0,37)>.13+land.canopy) continue;
+        }
         bool clear=true;
         for(auto node:resources) if(node.distance(spot)<2) clear=false;
         if(clear) woodland[{cell(spot.x),cell(spot.y)}].push_back(spot);
@@ -118,6 +123,11 @@ bool travel(Person& p,Point goal,double speed){
             p.pos=endpoint;
             return progress();
         }
+    }
+    // Every heading and stride failed. Crowd recovery already handles temporary queues.
+    if(!hitResident && index>=0 && index<size() && time>=warned[index]){
+        signalDecision(index);
+        p.remember("No clear step toward my goal");
     }
     return progress();
 }

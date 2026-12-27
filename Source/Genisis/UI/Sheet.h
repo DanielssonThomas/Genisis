@@ -8,14 +8,20 @@ inline float ease(float t){return t*t*(3-2*t);}
 inline void slide(float& t,bool open,float dt){
     t=FMath::Clamp(t+(open?1:-1)*dt/.21f,0.f,1.f);
 }
-inline const FLinearColor Ink(.014f,.039f,.046f,.985f),Field(.034f,.077f,.083f),
-    Hovered(.058f,.128f,.134f),Mint(.37f,.85f,.65f),Paper(.92f,.96f,.9f),
-    Muted(.48f,.64f,.62f),Gold(1.f,.65f,.25f),Rule(.085f,.156f,.16f);
+inline const FLinearColor Ink(.018f,.018f,.018f,.985f),Field(.034f,.034f,.034f),
+    Hovered(.069f,.072f,.066f),Mint(.48f,.72f,.33f),Paper(.92f,.92f,.9f),
+    Muted(.52f,.52f,.49f),Gold(1.f,.65f,.25f),Rule(.085f,.085f,.085f);
+inline constexpr float Corner=4,Control=26,Body=10,Secondary=9,Section=12;
+struct Workspace {
+    float x,y,w,h,body,foot,rail;
+    Workspace(float width,float height):x(width*.025f),y(height*.04f),
+        w(width-2*x),h(height-2*y),body(y+54),foot(y+h-72),rail(w*.15f){}
+};
 inline FString str(const std::string& value){return UTF8_TO_TCHAR(value.c_str());}
 inline FString number(int n){return FString::FromInt(n);}
 inline int bond(double n){return FMath::Clamp(FMath::RoundToInt(n*99),0,99);}
 inline FString percent(double n){return FString::Printf(TEXT("%.0f%%"),100*n);}
-inline FString stamp(int t){return FString::Printf(TEXT("%02d:%02d"),(t/60)%12,t%60);}
+inline FString stamp(int t){return FString::Printf(TEXT("%02d:%02d"),(t/30)%24,(t%30)*2);}
 inline FString who(const Clearing::Person& p){return str(p.fullName())+FString::Printf(TEXT("  #%02d"),p.id);}
 inline const TCHAR* task(const Clearing::Person& p){
     if(p.collapse) return TEXT("Recovering");
@@ -56,15 +62,20 @@ struct Caption : FCanvasTextStringViewItem {
 };
 
 struct Sheet {
-    AHUD& hud;
+    AStormView& hud;
     UCanvas& canvas;
     float scale,w,h,mx=-1,my=-1;
     bool click;
     FString hint;
 
-    Sheet(AHUD& view,UCanvas* surface):hud(view),canvas(*surface){
+    Sheet(AStormView& view,UCanvas* surface):hud(view),canvas(*surface){
         scale=FMath::Min3(canvas.SizeX/1060.f,canvas.SizeY/700.f,FMath::Max(1.f,canvas.SizeY/880.f));
-        scale=FMath::Max(.01f,scale*.86f);
+        static const float preference=[](){
+            float factor=1;
+            FParse::Value(FCommandLine::Get(),TEXT("UIScale="),factor);
+            return FMath::Clamp(factor,.8f,1.35f);
+        }();
+        scale=FMath::Max(.01f,FMath::Min3(scale*.86f*preference,canvas.SizeX/1200.f,canvas.SizeY/800.f));
         w=canvas.SizeX/scale;
         h=canvas.SizeY/scale;
         auto* pc=hud.GetOwningPlayerController();
@@ -75,6 +86,11 @@ struct Sheet {
         return mx>=x && my>=y && mx<x+width && my<y+height;
     }
     bool hit(float x,float y,float width,float height) const {return click && over(x,y,width,height);}
+    bool focus(float x,float y,float width,float height){
+        if(!hud.Traverse || hud.ControlCount++!=hud.FocusIndex) return false;
+        box(x-2,y-2,width+4,height+4,Mint,Corner);
+        return hud.GetOwningPlayerController()->WasInputKeyJustPressed(EKeys::SpaceBar);
+    }
     void box(float x,float y,float width,float height,FLinearColor fill,float radius=0){
         if(width<=0 || height<=0) return;
         float l=FMath::RoundToFloat(x*scale),t=FMath::RoundToFloat(y*scale);
@@ -97,9 +113,11 @@ struct Sheet {
         }
         if(b>t+2*r) hud.DrawRect(fill,l,t+r,d,b-t-2*r);
     }
+    Workspace workspace() const {return Workspace(w,h);}
     void panel(float x,float y,float width,float height){
-        box(x,y+4,width,height,FLinearColor(0,0,0,.16f),10);
-        box(x,y,width,height,Ink,10);
+        box(x,y+3,width,height,FLinearColor(0,0,0,.2f),Corner);
+        box(x,y,width,height,Rule,Corner);
+        box(x+1,y+1,width-2,height-2,Ink,Corner);
     }
     void line(float x,float y,float x2,float y2,FLinearColor color,float thickness=2){
         hud.DrawLine(x*scale,y*scale,x2*scale,y2*scale,color,thickness*scale);
@@ -207,11 +225,59 @@ struct Sheet {
     }
     void heading(float x,float y,float width,const FString& value){text(x,y,width,value,Mint,10,true);}
     bool button(float x,float y,float width,float height,const FString& value,bool active=false,const FString& detail=FString()){
+        bool activated=focus(x,y,width,height);
         bool hovered=over(x,y,width,height);
-        box(x,y,width,height,active?Mint:hovered?Hovered:Field,8);
-        text(x+4,y+height/2,width-8,value,active?Ink:Paper,11,true,1);
+        bool pressed=hovered && hud.GetOwningPlayerController()->IsInputKeyDown(EKeys::LeftMouseButton);
+        box(x,y,width,height,active?Mint:hovered?Muted:Rule,Corner);
+        if(!active) box(x+1,y+1,width-2,height-2,pressed?Ink:hovered?Hovered:Field,Corner);
+        text(x+4,y+height/2,width-8,value,active?Ink:Paper,Body,false,1);
         if(hovered && !detail.IsEmpty()) hint=detail;
-        return click && hovered;
+        return activated || (click && hovered);
+    }
+    bool selectField(float x,float y,float width,float height,const FString& value,const FString& detail){
+        bool activated=focus(x,y,width,height);
+        bool hovered=over(x,y,width,height);
+        box(x,y,width,height,hovered?Muted:Rule,Corner);
+        box(x+1,y+1,width-2,height-2,hovered?Hovered:Field,Corner);
+        text(x+10,y+height/2,width-36,value,Paper,Body);
+        float cx=x+width-15,cy=y+height/2;
+        line(cx-5,cy-2,cx,cy+3,Paper,1.5f);
+        line(cx,cy+3,cx+5,cy-2,Paper,1.5f);
+        if(hovered) hint=detail+TEXT("   ·   ")+value;
+        return activated || (click && hovered);
+    }
+    void accordion(float x,float y,float width,const FString& label,bool& expanded){
+        if(button(x,y,width,32,TEXT(""),false,(expanded?TEXT("Collapse "):TEXT("Expand "))+label))
+            expanded=!expanded;
+        text(x+14,y+16,width-60,label,Paper,Body,true);
+        float cx=x+width-19,cy=y+16,direction=expanded?-1.f:1.f;
+        line(cx-5,cy-2*direction,cx,cy+3*direction,Paper,1.4f);
+        line(cx,cy+3*direction,cx+5,cy-2*direction,Paper,1.4f);
+    }
+    int popup(float x,float y,const TArray<FString>& labels,int selected,int& cursor,int& offset,const TArray<FLinearColor>* colors=nullptr){
+        int count=FMath::Min(6,labels.Num());
+        if(!count) return INDEX_NONE;
+        auto pressed=[&](FKey key){return hud.GetOwningPlayerController()->WasInputKeyJustPressed(key);};
+        float width=colors?FMath::Min(610.f,w-16):350.f,height=count*30+12;
+        x=FMath::Clamp(x,6.f,w-width-6);
+        y=FMath::Clamp(y,6.f,h-height-6);
+        if(cursor<0) cursor=FMath::Max(0,selected);
+        if(pressed(EKeys::Up)) --cursor;
+        if(pressed(EKeys::Down)) ++cursor;
+        cursor=FMath::Clamp(cursor,0,labels.Num()-1);
+        offset=FMath::Clamp(offset,FMath::Max(0,cursor-count+1),FMath::Min(cursor,labels.Num()-count));
+        if(pressed(EKeys::MouseScrollUp) && offset>0){--offset;cursor=FMath::Min(cursor,offset+count-1);}
+        if(pressed(EKeys::MouseScrollDown) && offset+count<labels.Num()){++offset;cursor=FMath::Max(cursor,offset);}
+        panel(x,y,width,height);
+        for(int i=offset;i<offset+count;i++){
+            float top=y+6+(i-offset)*30;
+            if(i==cursor) box(x+4,top-1,width-8,30,Mint,Corner);
+            if(button(x+5,top,width-10,28,labels[i],i==selected)) return i;
+            if(colors && colors->IsValidIndex(i)) box(x+10,top+10,8,8,(*colors)[i],4);
+        }
+        if(pressed(EKeys::Escape) || (click && !over(x,y,width,height))) return INDEX_NONE;
+        if(pressed(EKeys::Enter)) return cursor;
+        return INDEX_NONE-1;
     }
     template<int N>
     int tabs(float x,float y,float width,const TCHAR* const (&titles)[N],int selected,float& cursor,float dt){
@@ -219,11 +285,11 @@ struct Sheet {
         if(hit(x,y,width,38)) selected=FMath::Clamp(int((mx-x-3)/slot),0,N-1);
         if(cursor<0) cursor=selected;
         cursor=FMath::Lerp(cursor,float(selected),1-FMath::Exp(-24*dt));
-        box(x,y,width,38,Field,11);
-        box(x+3+slot*cursor,y+3,slot,32,Mint,8);
+        box(x,y+37,width,1,Rule);
+        box(x+3+slot*cursor,y+36,slot,2,Mint);
         for(int i=0;i<N;i++){
             float left=x+3+i*slot;
-            text(left,y+19,slot,titles[i],FMath::Abs(i-cursor)<.5f?Ink:over(left,y,slot,38)?Mint:Paper,11,true,1);
+            text(left,y+19,slot,titles[i],selected==i?Mint:over(left,y,slot,38)?Paper:Muted,Body,selected==i,1);
         }
         return selected;
     }
@@ -287,8 +353,8 @@ struct Sheet {
         }
         float tall=16+rows.Num()*21;
         float x=FMath::Clamp(mx-16,6.f,w-width-34),y=FMath::Max(6.f,my+tall+22>h?my-tall-12:my+18);
-        box(x,y,width+26,tall,Paper,9);
-        for(int i=0;i<rows.Num();i++) text(x+13,y+18+i*21,width,rows[i],Ink,11);
+        panel(x,y,width+26,tall);
+        for(int i=0;i<rows.Num();i++) text(x+13,y+18+i*21,width,rows[i],Paper,11);
     }
 };
 }

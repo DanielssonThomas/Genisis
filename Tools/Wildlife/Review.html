@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genisis · Wildlife fieldbook</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f7f4e9;color:#20392e;font:16px/1.53 "Segoe UI",sans-serif}main,header{width:min(1210px,93%);margin:auto}header{padding:42px 0 25px;display:flex;align-items:end;justify-content:space-between;gap:14px;flex-wrap:wrap}
+small,b{font-size:12px;letter-spacing:1.6px;text-transform:uppercase;font-weight:650}small{color:#8b4b2c}h1,h2{font:normal clamp(38px,5vw,68px)/1.07 Georgia;margin:7px 0}h2{font-size:38px}a{color:#305d49;text-underline-offset:4px}p{margin:10px 0;max-width:79ch}section{margin:0 0 37px}button{border:1px solid #bec7b7;border-radius:6px;color:inherit;background:transparent;font:inherit;cursor:pointer;padding:7px 13px}button:hover,button.active{background:#234e3c;color:white}button:focus-visible{outline:3px solid #cb8949}
+#screen{display:grid;grid-template-columns:1fr 280px;background:#172e26;border-radius:13px;overflow:hidden;color:#f5f2dd}video{display:block;width:100%;aspect-ratio:16/9;background:#15241d;align-self:center}nav{padding:12px;display:flex;flex-direction:column;justify-content:space-evenly}nav button{border:0;text-align:left;font-size:14px;padding:10px}nav button.active{background:#395a48}nav span{font-variant-numeric:tabular-nums;color:#f1c18b;margin-right:12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:15px 0}.row b{margin-right:8px}.pair,.views{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}.views{grid-template-columns:repeat(4,1fr)}figure{margin:0}img{width:100%;display:block;border-radius:8px}figcaption{font-size:14px;margin:6px 0 16px}
+article{border-top:1px solid #c6cbbb;padding:27px 0 18px}summary{cursor:pointer;padding:10px 0;font-weight:600}details{border-bottom:1px solid #c6cbbb}details p{margin-bottom:20px}footer{margin:25px 0 65px;color:#425b4c}#model{max-width:570px;margin:auto}#model img{aspect-ratio:720/612}input{width:100%;accent-color:#395a48}#model label{display:block;text-align:center;padding:10px 0 24px}.muted{color:#506455;font-size:14px}
+@media(max-width:900px){#screen{grid-template-columns:1fr}nav{display:grid;grid-template-columns:1fr 1fr}nav button{padding:5px;font-size:13px}.views{grid-template-columns:1fr 1fr}}@media(max-width:560px){.pair{grid-template-columns:1fr}nav{display:flex}header{padding:22px 0}.row button{font-size:14px}}
+</style>
+<header><div><small>Genisis &nbsp; / &nbsp; Milestone 3.2</small><h1>Wildlife fieldbook</h1></div><a href="Wildlife.mp4">Open the full film ↗</a></header>
+<main>
+<section>
+<div id="screen"><video controls playsinline preload="metadata" poster="Deer1.jpg" src="Wildlife.mp4"></video><nav aria-label="Film chapters"></nav></div>
+<div class="row"><button id="slow">Half speed</button><button id="prev">−1 frame</button><button id="next">+1 frame</button><button id="loop">Loop chapter</button><span class="muted" id="counter"></span></div>
+<p>The three solo studies use directed poses and a moving camera. The two scale studies place the animals beside the original cast. The last two chapters follow a generated settlement at normal speed with offline decisions.</p>
+<p class="muted">Silent · 1280 × 720 · 30 fps · Win64 Development. The two earlier clips come from the Milestone 3 archive.</p>
+</section>
+<article><small>Look closer</small><h2>Species plates</h2>
+<div class="row" id="choose"></div><div id="seek" class="row"></div>
+<div id="model"><img id="orbit" alt="Unobstructed Blender turntable"><label>Rotate the Blender model<input id="turn" type="range" min="0" max="47" value="6"></label></div>
+<div class="views" id="angles"></div>
+<div id="compare" class="pair"></div>
+<details open><summary>Hover and selection</summary><div id="outline" class="pair"></div></details>
+<details><summary>Blender deformation checks</summary><p>Rows show walking, running, feeding, resting, defense and jumping. Each row samples 10%, 35%, 50% and 75% of the clip. Open the sheet for a full-size view.</p><div id="poses"></div></details>
+</article>
+<footer><h2>Review notes</h2>
+<p>Look at muzzle height, the shoulder as the forefoot lifts and the line from hip to hock. Ribcages and upper legs overlap by design. You may see a crease at deep flexion. The deer orbit passes behind foliage briefly. Two bears can overlap on approach to the same settler. Foot correction is limited to 5 cm in close views. Rapid flight, sharp turns and sloping terrain can still show sliding.</p>
+<p>The doe rests standing. She can flee people and bears. Her kick is a preview only. Traversal and several changes of pace are also directed. The simulation hides defeated animals and has no separate wildlife death pose.</p>
+<p>The review is ready for an artistic decision. Click any still for the original frame.</p></footer>
+</main>
+<script>
+const chapters=CHAPTER_LIST, el=id=>document.getElementById(id), video=document.querySelector('video');
+let looping=false,active=0;
+function button(parent,label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;parent.append(b);return b}
+function playFilm(){video.play().catch(e=>{if(e.name!=='AbortError')throw e})}
+function seek(t){video.currentTime=t;playFilm();video.scrollIntoView({block:'center'})}
+function clock(t){return Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0')}
+const buttons=chapters.map(([name,t],i)=>{
+ const btn=button(document.querySelector('nav'),name,()=>{active=i;seek(t)});
+ const stamp=document.createElement('span');stamp.textContent=clock(t);btn.prepend(stamp);return btn
+});
+function tick(){
+ let t=video.currentTime;
+ if(looping && (t>=chapters[active][1]+chapters[active][2] || t<chapters[active][1])){video.currentTime=chapters[active][1];if(video.ended)playFilm();return}
+ active=chapters.findLastIndex(c=>t>=c[1]);
+ buttons.forEach((b,i)=>b.classList.toggle('active',i===active));
+ el('counter').textContent=clock(t)+'  ·  Frame '+Math.floor(30*t);
+}
+video.ontimeupdate=tick;tick();
+el('slow').onclick=e=>{video.playbackRate=video.playbackRate===1?.5:1;e.target.classList.toggle('active',video.playbackRate===.5)};
+el('loop').onclick=e=>{looping=!looping;e.target.classList.toggle('active',looping)};
+for(const [id,d] of [['prev',-1],['next',1]])el(id).onclick=()=>{video.pause();video.currentTime=Math.max(0,video.currentTime+d/30)};
+function fig(path,caption){return '<figure><a href="'+path+'"><img loading="lazy" src="'+path+'" alt="'+caption+'"></a><figcaption>'+caption+'</figcaption></figure>'}
+function show(name,index){
+ el('turn').oninput=()=>{el('orbit').src='Orbit/'+name+el('turn').value+'.jpg'};
+ el('turn').oninput();
+ [...el('choose').children].forEach(b=>b.classList.toggle('active',b.textContent===name));
+ el('angles').innerHTML=['Front','Three-quarter','Profile','Rear'].map((a,i)=>fig(name+i+'.jpg',a)).join('');
+ el('compare').innerHTML=name==='Deer'?'':fig(name+'Old.jpg','Milestone 3 · rigid parts')+fig(name+'2.jpg','Milestone 3.2 · skinned mesh');
+ el('outline').innerHTML=fig('Hover'+name+'.png','Hover · gold')+fig(name+'.png','Selected · mint');
+ el('poses').innerHTML=fig(name+'Audit.jpg',name+' · editable source, evaluated poses');
+ el('seek').replaceChildren();
+ for(const [label,offset] of [['Orbit',0],['Investigation',6],['Walk',8],['Run',12],['Jump',14],['Feed',16],['Drink',18],['Rise',20],['Defense',21]])
+    button(el('seek'),label,()=>{active=index;seek(chapters[index][1]+offset)});
+}
+for(const [name,i] of [['Bear',1],['Boar',3],['Deer',4]])button(el('choose'),name,()=>show(name,i));
+show('Deer',4);
+</script></html>

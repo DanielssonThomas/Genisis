@@ -3,7 +3,13 @@
 #include "GameFramework/HUD.h"
 #include "GameFramework/GameModeBase.h"
 #include "Council.h"
+#include "UI/SetupState.h"
+#include "UI/RosterState.h"
+#include "Environment/Quality.h"
+#include "Selection/Target.h"
 #include "StormView.generated.h"
+
+namespace CampUI {struct Sheet;}
 
 UCLASS()
 class AStormMode : public AGameModeBase
@@ -31,6 +37,7 @@ public:
     double Achieved=0,Elapsed=0;
     int Progress=0;
     FString Message,LoadId;
+    bool LoadEarlier=false;
     double Seconds=0,SimMs=0;
     int Rate=1,Restores=0;
     bool Setup=true,Finished=false;
@@ -46,6 +53,20 @@ UCLASS()
 class AStormView : public AHUD
 {
     GENERATED_BODY()
+    friend struct CampUI::Sheet;
+    int FocusIndex=-1,ControlCount=0,FocusPage=-1;
+    bool Traverse=false;
+    CampUI::SetupState Form;
+    FRosterState Roster;
+    void WorldSetup(FKey& command);
+    void Saves(FKey& command);
+    void SetupFooter(FKey& command);
+    bool SetupHeader(FKey& command);
+    bool RosterPage(FKey& command);
+    void ModelField(float x,float y,float width,int menu);
+    int SettingsOffset=0,SettingsScroll=0;
+    TSharedPtr<Storm> PreviewWorld;
+    virtual void EndPlay(const EEndPlayReason::Type Reason) override;
     struct Sample {
         double Seconds,Frame,Sim,Gpu,Backlog;
         int Time,Paths,Memory,Arrivals,Calls,Completed,Validated,Decisions,Failed,Queue,Roofs,Leg;
@@ -53,6 +74,11 @@ class AStormView : public AHUD
     TArray<Sample> Samples;
     FString SamplePath;
     double RouteStart=0,LastFrame=0,NextMemory=0;
+    void TargetReview(const FString& Path,bool Film);
+    void LakeReview();
+    int LakeFrame=0,LakeRecorded=-1;
+    double LakeStamp=0;
+    FString LakeSamples;
     int RouteRate=0,Resident=0;
     bool Quick=false,StormLeg=false,Finished=false;
     void StartRoute();
@@ -62,6 +88,24 @@ class AStormView : public AHUD
     void LoadCamp(bool Automatic);
     int SeenRestore=0,LastCapture=-1;
     bool Following=false,Chronicle=false,SettingsPage=false;
+    using Subject=Picking::Subject;
+    Picking::Target UnderCursor,Cycled;
+    FVector2D CyclePixel=FVector2D::ZeroVector;
+    int ObjectPart=0;
+    bool OverSpeech=false;
+    Picking::Target Current() const {
+        if(!Inspect) return {};
+        if(Inspected==Subject::Resident) return {Inspected,Selected};
+        return {Inspected,ObjectIndex,ObjectPart};
+    }
+    Subject Inspected=Subject::Resident;
+    int ObjectIndex=0;
+    Clearing::Point ObjectSpot{};
+    void PointAtWorld(CampUI::Sheet& Ui,bool Blocked);
+    void ObjectDetails(CampUI::Sheet& Ui,float X,float Y);
+    bool InspectorMore=false;
+    int ChatPage=0;
+    float LogHeight=0,InspectorHeight=0;
     bool PauseMenu=false,QuitAfterSave=false,InConversation=false;
     int ResumeRate=0,ChatTab=0,ChatOffset=0;
     double OldZoom=0,OldTilt=0;
@@ -78,7 +122,7 @@ class AStormView : public AHUD
     FString DeleteId;
     bool Listed=false;
     bool StartedDiscovery=false,RosterExpanded=false;
-    int ModelMenu=0,ModelOffset=0;
+    int ModelMenu=0,ModelOffset=0,ModelCursor=-1;
     void PickModel(float X,float Y);
     int WorldIndex=0;
     int Count=8,Region=0,PreviousRegion=-1;
@@ -102,7 +146,10 @@ class AStormView : public AHUD
         unsigned identity=0;
     };
     ReputationFlash TrustFlash[30]{};
+    Meadow::Scenery Graphics;
     int RenderPreset=2;
+    int Fidelity=2,EnvironmentEffects=0;
+    void ApplyFidelity();
     static constexpr int DrawMetres[]={180,320,500,0};
     bool DraggingMap=false,ManualCamera=false;
     float DragX=0,DragY=0;
@@ -114,10 +161,13 @@ class AStormView : public AHUD
     void NewCamp();
     void WeatherInput(FKey Key);
     bool WorldOpen=false;
-    int WorldTab=0;
+    int WorldTab=0,RankOffset=0,ChartDay=-1;
     void WorldOverview();
-    void Interface(int Hover);
+    void Interface();
     void InterfaceCheck();
+    void DesktopCheck();
+    void InspectionCheck();
+    bool DesktopPassed=true;
     UPROPERTY() TObjectPtr<class AGrove> Grove;
     UPROPERTY() TObjectPtr<class ACameraActor> Eye;
     virtual void BeginPlay() override;

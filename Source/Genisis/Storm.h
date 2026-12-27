@@ -49,6 +49,22 @@ struct Storm : Watershed {
     std::vector<Person> people;
     std::vector<Tree> trees=std::vector<Tree>(90);
     std::array<Point,4> resources{{{-16,4},{9,-14},{18,6},{-10,15}}};
+    // Resource 2. Existing worlds have renewable loose scree. A finite bank
+    // exposes its rock shelves only after the loose stones have been lifted.
+    static constexpr int StoneNode=2, ShelfUnits=3, Shelves=3, Loose=4;
+    int bankStone=-1;
+    bool needsPick() const {return bankStone>0 && bankStone<=Shelves*ShelfUnits;}
+    bool canTakeStone(const Person& p) const {
+        return bankStone!=0 && (!needsPick() || p.tool || p.skills[StoneAxe]);
+    }
+    int takeStone(const Person& p){
+        if(!canTakeStone(p)) return 0;
+        int n=std::min(int(p.spaceLeft()/.6),biome==Ridge?2:1);
+        if(bankStone<0) return n;
+        n=std::clamp(n,0,needsPick()?bankStone:bankStone-Shelves*ShelfUnits);
+        bankStone-=n;
+        return n;
+    }
     int pairs=0;
     std::string feed[6];
     double roll(){return rng()%10000/10000.;}
@@ -98,7 +114,8 @@ struct Storm : Watershed {
     void generateWoodland(){
         for(auto& tree:trees) tree.pos={roll()*240-120,roll()*240-120};
     }
-    Storm(unsigned key=731,bool demo=true,int count=8,Biome choice=Forest,bool same=false):rng(key){
+    Storm(unsigned key=731,bool demo=true,int count=8,Biome choice=Forest,bool same=false,int generator=1):rng(key){
+        terrainVersion=generator;
         seed=key;
         trialsRng.seed(seed+1000);
         equal=same;
@@ -240,6 +257,7 @@ struct Storm : Watershed {
     }
     static constexpr double sightRange=26;
     void observe(Person& p){
+        auto knownBefore=p.known;
         constexpr double sight=sightRange;
         for(int k=0;k<4;k++) if(sees(p,resources[k])) p.known.set(k);
         auto first=p.discovered.size();
@@ -256,6 +274,17 @@ struct Storm : Watershed {
                 }
             }
         std::sort(p.discovered.begin()+first,p.discovered.end());
+        if(p.seen && fireside && p.task!=Think){
+            int actor=int(&p-people.data());
+            if((!knownBefore[0] && p.known[0] && p.thirst>.5) ||
+               (!knownBefore[1] && p.known[1] && p.hunger>.5) ||
+               (!first && !p.discovered.empty() && p.task==Walk && !p.wood))
+                signalDecision(actor);
+            for(auto& beast:beasts){
+                if(beast.prey() || beast.awayUntil>time || p.pos.distance(beast.pos)>8) continue;
+                if(sees(p,beast.pos)) signalDecision(actor);
+            }
+        }
         p.seen=true;
     }
     int place(int i) const {
@@ -300,7 +329,7 @@ struct Storm : Watershed {
             if(value>best){best=value;p.task=task;}
         };
         if((!fireside || p.thirst>=.35) && (p.known[0] || p.water)) score(Drink,p.thirst*2-p.pos.distance(resources[0])*.005);
-        if((!fireside || p.hunger>=.35) && (p.known[1] || (p.skills[Barrel] && p.provisions))) score(Eat,p.taste+p.hunger*2-p.pos.distance(resources[1])*.005);
+        if((!fireside || p.hunger>=.35) && (p.known[1] || p.provisions)) score(Eat,p.taste+p.hunger*2-p.pos.distance(resources[1])*.005);
         score(Rest,p.tired*2);
         if(place(i)>=0) score(Sleep,.35+p.wet+p.tired*2+(!legacy?p.comfort*.22+p.joy-p.crowding:0));
         else if(p.work==180) score(Rest,.4);
@@ -353,6 +382,7 @@ struct Storm : Watershed {
         ++phaseIndex;
     }
     void step(){
+        if(tactical()){tacticalStep();return;}
         bool discussion=talking();
         if(discussion){
             // During a model wait only the participants yield their movement.
@@ -373,7 +403,10 @@ struct Storm : Watershed {
         std::array<bool,30> recovering{};
         for(int i=0;i<size();i++) recovering[i]=engaged(i)||emergency(i);
         if(fireside) advanceTrips(recovering);
-        if(fireside && !discussion) wildlifeStep();
+        if(fireside && !discussion){
+            wildlifeStep();
+            if(tactical()) return;
+        }
         for(int i=0;i<size();i++){
             auto& p=people[i];
             if(recovering[i] || p.collapse) continue;
@@ -430,7 +463,7 @@ struct Storm : Watershed {
                 }
                 break;
             case Eat:
-                if(p.skills[Barrel] && p.provisions){
+                if(p.provisions){
                     p.eatStored(time);
                     p.task=Think;
                     note(i,p.stale(time)?"ate stale food / half nourishment":"ate stored food");

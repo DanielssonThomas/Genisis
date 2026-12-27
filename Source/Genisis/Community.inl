@@ -26,7 +26,7 @@ bool interact(int i,int j,int kind){
     if(kind==Sorry && (!link.breach||link.breach==link.apology)) return false;
     if(kind==Gift){
         if(!p.consent) return false;
-        if(!q.provisions || !q.consent || p.spaceLeft()<.2) return false;
+        if(!q.provisions || !q.consent || !p.canStoreFood()) return false;
         --q.provisions;
         if(!p.provisions || (q.foodExpiry && q.foodExpiry<p.foodExpiry)) p.foodExpiry=q.foodExpiry;
         ++p.provisions;
@@ -85,13 +85,22 @@ bool interact(int i,int j,int kind){
     link.anger=std::min(.6,link.anger);
     if(link.evidence.size()>=4) link.evidence.erase(link.evidence.begin());
     link.evidence.push_back(event);
+    if(kind==Broken || kind==Kept || kind==Sorry) signalDecision(i);
+    if(fireside && (kind==Broken || kind==Kept)){
+        for(int observer=0;observer<size();observer++){
+            auto& witness=people[observer];
+            if(observer==i || observer==j || !sees(witness,p.pos) || !sees(witness,q.pos)) continue;
+            witness.remember("Saw "+q.name+(kind==Broken?" break a promise to ":" keep a promise to ")+p.name);
+            signalDecision(observer);
+        }
+    }
     if(kind!=Chat) p.remember(q.name+" / "+std::to_string(event)+(kind==Kept?" kept word":kind==Broken?" broke promise":kind==Sorry?" apologised":" spoke"));
     logEvent(j,record.outcome<0?Refused:Cooperation,"interaction #"+std::to_string(event),i);
     return true;
 }
 bool available(int i) const {
     auto& p=people[i];
-    return p.job.type<0 && p.partner<0 && p.source<0 && !p.load && !p.collapse;
+    return p.job.type<0 && p.task!=Study && p.partner<0 && p.source<0 && !p.load && !p.collapse;
 }
 bool canWorkTogether(int i,int j) const {
     auto& a=people[i];
@@ -343,6 +352,7 @@ bool advanceJob(int i){
     return true;
 }
 bool mayStudy(const Person& p,int resource) const {
+    if(resource==StoneNode && !canTakeStone(p)) return false;
     if(resource==4) return p.spaceLeft()+.00001>=.9;
     return (resource==2 || resource==3) && p.known[resource] && p.spaceLeft()+.00001>=.6 &&
         reachable(resources[resource]) && !flooded(resources[resource]);
@@ -443,7 +453,18 @@ bool pursue(int i){
             resource=p.fibre<def.fibre?3:p.stone<def.stone?2:4;
         }
     }
-    if(!study(i,resource,resource==4?nearestWood(i):-1)) return false;
+    int stand=resource==4?nearestWood(i):-1;
+    if(resource==4 && stand<0 && !fireside && mayStudy(p,4)){
+        // Return to a known stock area when the stands near home are exhausted.
+        for(int k:p.discovered){
+            auto& t=trees[k];
+            if(t.stock<=0 || t.owner>=0 || flooded(t.pos) || !reachable(t.pos)) continue;
+            destination[i]=t.pos;
+            p.task=Walk;
+            return true;
+        }
+    }
+    if(!study(i,resource,stand)) return false;
     p.reason=resource==3?"Test reeds":resource==2?"Examine stone":"Gather trial wood";
     return true;
 }
@@ -568,8 +589,9 @@ bool live(int i){
                 if(!p.clues[Rope]) note(i,recipes[Rope].clue);
                 p.clues.set(Rope);
             } else {
-                p.stone+=std::min(int(p.spaceLeft()/.6),(biome==Ridge?2:1));
-                p.clues.set(Masonry);
+                int collected=takeStone(p);
+                p.stone+=collected;
+                if(collected) p.clues.set(Masonry);
             }
             p.task=Think;
             p.nextStudy=time+3;

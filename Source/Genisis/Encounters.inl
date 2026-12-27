@@ -1,0 +1,145 @@
+// Participants choose in order. Only resolution changes physical state.
+std::string threatName() const {
+    return rival>=0?people[rival].name:beasts[adversary].species();
+}
+void beginEncounter(int i,int beastIndex,int aggressor){
+    combatant=i;
+    rival=aggressor;
+    adversary=beastIndex;
+    encounterAt=time;
+    turnRound=1;
+    stance.clear();
+    assistance.clear();
+    auto& p=people[i];
+    helper=-1;
+    if(adversary>=0){
+        auto& b=beasts[adversary];
+        b.opponent=i;
+        b.resolve=b.kind==Bear?6:4;
+        b.activity=b.kind==Bear?"Attacking":"Threatening";
+        double distance=5;
+        for(int j=0;j<size();++j){
+            auto& q=people[j];
+            double d=q.pos.distance(b.pos);
+            if(i==j || q.collapse || q.partner>=0 || q.load || q.job.other>=0 ||
+               trips[j].guide>=0 || d>=distance || (d>2 && !sees(q,b.pos))) continue;
+            helper=j;
+            distance=d;
+        }
+    }
+    instinct=threatName()+" threatens "+p.name;
+    if(helper>=0) instinct+=" / "+people[helper].name+" nearby";
+    instinct+=p.skills[StoneAxe]?" / stone axe":p.tool?" / stone tool":p.stone?" / rock":" / fists";
+    recordReflection(i,"Danger",instinct);
+    note(i,instinct);
+    logEvent(i,Needs,instinct);
+}
+std::vector<Choice> tacticalMenu(int i) const {
+    if(i<0 || i!=turnActor()) return {};
+    if(i==helper) return {{"cover",0},{"distract",0},{"stand-clear",0}};
+    if(rival>=0) return {{"calm",0},{"withdraw",0},{"guard",0},{"strike",0}};
+    return {{"guard",0},{"withdraw",0},{"strike",0}};
+}
+std::string tacticalPrompt(int i) const {
+    if(i<0 || i!=turnActor()) return {};
+    auto& p=people[i];
+    std::ostringstream data;
+    data<<"You are "<<p.name<<" (#"<<i+1<<"). Round "<<turnRound<<". "<<threatName()<<" threatens "
+        <<people[combatant].name<<". "<<instinct<<". You have "
+        <<(p.skills[StoneAxe]?"a stone axe":p.tool?"a tool":p.stone?"a rock":"only fists")
+        <<(p.skills[Defence]?" and defence training.":".");
+    if(adversary>=0) data<<" Resistance "<<beasts[adversary].resolve<<".";
+    if(!stance.empty()) data<<" "<<people[combatant].name<<" chose "<<stance<<".";
+    data<<" Available choices:";
+    for(auto& c:tacticalMenu(i)) data<<" "<<c.token();
+    return data.str();
+}
+void chooseTactic(int i,const std::string& action){
+    (i==combatant?stance:assistance)=action;
+    auto msg=people[i].name+" chose "+action;
+    instinct+=" / "+msg;
+    note(i,msg);
+    logEvent(i,Strategy,msg);
+}
+void injureParticipant(int i){
+    auto& p=people[i];
+    cancelJob(i);
+    release(p.partner>=0 && p.source<0?p.partner:i);
+    wound[i]=1+(seed+i+time/60)%4;
+    p.task=Rest;
+    p.collapse=18;
+    p.injury=30;
+    p.symptom=wounds[wound[i]];
+    note(i,"wounded / "+p.symptom);
+    logEvent(i,Needs,p.last);
+}
+void resolveTactics(){
+    auto& p=people[combatant];
+    bool withdraw=stance=="withdraw" || assistance=="withdraw";
+    std::string outcome;
+    if(rival>=0){
+        if(withdraw) outcome="Separated";
+        else if(stance=="calm" || assistance=="calm") outcome="De-escalated";
+        else if(stance=="strike" && assistance=="strike"){
+            injureParticipant(combatant);
+            injureParticipant(rival);
+            outcome="Both injured";
+        } else outcome="Blows blocked";
+        truceUntil=time+300;
+        for(int i:{combatant,rival}){
+            int other=i==rival?combatant:rival;
+            people[i].ties[other].anger*=.5;
+            if(stance=="strike" || assistance=="strike") people[i].ties[other].trust-=.1;
+            logEvent(i,Needs,outcome+" / "+people[other].name);
+        }
+    } else {
+        auto& b=beasts[adversary];
+        int force=stance=="strike"?2+int(p.tool || p.stone)+int(p.skills[StoneAxe]):1+int(p.skills[Defence]);
+        b.resolve=std::max(0,b.resolve-force-int(assistance=="distract")*2);
+        if(withdraw || b.resolve==0 || turnRound==4){
+            if(!withdraw && stance=="strike" && assistance!="cover" && !p.skills[Defence]){
+                injureParticipant(combatant);
+                outcome=p.name+" suffered "+p.symptom+" / ";
+            }
+            if(!withdraw && !b.resolve && stance=="strike" && p.spaceLeft()>=.2){
+                if(!p.provisions) p.foodExpiry=time+600;
+                ++p.provisions;
+                outcome+="Recovered provisions";
+                b.awayUntil=time+300;
+                b.activity="Gone";
+            } else {
+                scatter(b,p.pos);
+                outcome+=std::string(b.species())+" fled";
+            }
+            b.resolve=0;
+            b.opponent=-1;
+        } else {
+            outcome=std::string(b.species())+" presses forward / resistance "+std::to_string(b.resolve);
+            ++turnRound;
+        }
+    }
+    instinct=p.name+" "+stance;
+    if(!assistance.empty()) instinct+=" / "+people[rival>=0?rival:helper].name+" "+assistance;
+    instinct+=" / "+outcome;
+    note(combatant,instinct);
+    logEvent(combatant,Needs,instinct);
+    stance.clear();
+    assistance.clear();
+    if(rival>=0 || beasts[adversary].opponent<0){
+        rival=helper=adversary=-1;
+        turnRound=0;
+    }
+}
+void tacticalStep(){
+    int i=turnActor();
+    if(i<0){resolveTactics();return;}
+    if(controlled[i] && !fallback[i]) return;
+    auto& p=people[i];
+    std::string action;
+    if(rival>=0) action=p.ties[i==combatant?rival:combatant].anger>.45?"strike":"calm";
+    else if(i==helper) action=p.assist(combatant)>.45?"cover":"distract";
+    else if(urgent(p) || p.injury) action="withdraw";
+    else action=p.skills[Defence] && !p.tool?"guard":"strike";
+    chooseTactic(i,action);
+    decision(i,controlled[i]?"Fallback":"Rules",action);
+}

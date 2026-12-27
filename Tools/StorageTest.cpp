@@ -3,6 +3,21 @@
 using namespace Clearing;
 int main(){
     {
+        Storm sample(731,false,30),copy;
+        auto& ledger=sample.usage;
+        if(ledger.usedSubscription || ledger.lifetime.total() || ledger.on(1).total()) return 40;
+        for(int i=0;i<30;i++) ledger.add(i,i,i+1,false,-1);
+        if(ledger.usedSubscription || ledger.lifetime.local!=465 || ledger.on(15).total()) return 41;
+        ledger.add(29,29,75,true,.125);
+        if(!copy.restore(sample.snapshot())) return 42;
+        auto& restored=copy.usage;
+        if(!restored.usedSubscription || restored.missingPrice || restored.dollars!=.125 ||
+           restored.lifetime.total()!=540 || restored.bySettler[29]!=105) return 43;
+        long long period=0;
+        for(int day=16;day<=29;day++) period+=restored.on(day).total();
+        if(period!=404 || restored.on(29).subscription!=75 || restored.on(30).total()) return 44;
+    }
+    {
         Storm sample(731,false,2),copy;
         auto& person=sample.people[0];
         person.hunger=person.thirst=person.tired=0;

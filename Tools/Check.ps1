@@ -9,7 +9,13 @@ Enter-VsDevShell -VsInstallPath $tools -SkipAutomaticLocation -DevCmdArguments '
 Push-Location $root
 try {
     New-Item Intermediate -ItemType Directory -Force | Out-Null
-    foreach($test in 'WildlifeTest','FiresideTest','StormTest','VillageTest','DecisionTest','CampTrial','StorageTest','Contracts','Soak','Replay'){
+    & "$PSScriptRoot/Lakeside/Baseline.ps1"
+    $blender="$env:LOCALAPPDATA/Programs/Blender Foundation/blender-5.3.1-windows-x64/blender.exe"
+    if(Test-Path $blender){
+        & $blender -b --factory-startup --python-exit-code 1 --python "$PSScriptRoot/Motion/Verify.py"
+        if($LASTEXITCODE){throw 'Animation variant integrity failed'}
+    } else {Write-Warning 'Blender unavailable. Run Tools/Motion/Verify.py before visual sign-off.'}
+    foreach($test in 'SelectionTest','SilhouetteTest','WatershedTest','WildlifeTest','FiresideTest','StormTest','VillageTest','DecisionTest','CampTrial','StorageTest','Contracts','Soak','Replay','MotionTest'){
         cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise "Tools/$test.cpp" "/Fo:Intermediate/$test.obj" "/Fe:Intermediate/$test.exe"
         if ($LASTEXITCODE){throw "$test compile failed"}
         if ($test -eq 'Replay'){

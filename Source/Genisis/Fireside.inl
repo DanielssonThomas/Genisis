@@ -12,6 +12,7 @@ bool fireside=false;
 unsigned finishedSpeaking=0;
 bool finishedTurn(int i) const {return (finishedSpeaking & (1u<<i))!=0;}
 int session=0,turn=0,turns=0,initiator=-1,listener=-1,third=-1,hold=0;
+std::array<int,30> stimulusUntil{};
 std::array<int,30> warned{},cooldown{},intentUntil{};
 std::array<Point,30> destination{};
 bool talking() const {return turns>0 || hold>0;}
@@ -334,9 +335,13 @@ bool chanceEncounter(){
     }
     return false;
 }
+void signalDecision(int i){
+    if(fireside && time>=warned[i] && people[i].task!=Think)
+        stimulusUntil[i]=time+6;
+}
 bool reconsider(int i) const {
     auto& p=people[i];
     return fireside && time>=warned[i] && !urgent(p) && p.partner<0 && p.job.type<0 &&
         (p.task==Gather || p.task==Deliver || p.task==Walk || p.task==Build || p.task==Study) &&
-        std::max({p.thirst,p.hunger,p.tired})>=.73;
+        (stimulusUntil[i]>time || std::max({p.thirst,p.hunger,p.tired})>=.73);
 }

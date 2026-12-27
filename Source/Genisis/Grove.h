@@ -2,10 +2,16 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Storm.h"
+#include "Environment/Quality.h"
+#include "Selection/Scene.h"
+#include "Motion/Performance.h"
 #include "Grove.generated.h"
 
 class UInstancedStaticMeshComponent;
 class UDirectionalLightComponent;
+class UPointLightComponent;
+class UPoseableMeshComponent;
+class UMaterialInstanceDynamic;
 class UExponentialHeightFogComponent;
 
 UCLASS()
@@ -14,10 +20,53 @@ class AGrove : public AActor
     GENERATED_BODY()
     TMap<FName,UInstancedStaticMeshComponent*> Batches;
     UDirectionalLightComponent* Sun=nullptr;
+    UDirectionalLightComponent* Sky=nullptr;
+    UPointLightComponent* Glow=nullptr;
+    UMaterialInstanceDynamic* Water=nullptr;
+    int Effects=0;
+    void Daylight(const Clearing::Storm& S);
+    void Firelight(double Time);
     UExponentialHeightFogComponent* Mist=nullptr;
     FVector Last[30]{},From[30]{};
+    struct AnimalPose {
+        FVector Origin=FVector::ZeroVector,Position=FVector::ZeroVector;
+        double Yaw=0;
+        int Kind=0;
+        bool Visible=false;
+        Motion::Performance MotionState;
+        double Distance=0,Feed=0,Rest=0;
+    };
+    TArray<AnimalPose> Fauna;
     double Blend=1;
-    double Heading[30]{};
+    Clearing::Outfit Wardrobe[30]{};
+    void Dress(int Index,const Clearing::Person& Resident);
+    UPoseableMeshComponent* Actors[30]{};
+    UPoseableMeshComponent* Cords[30]{};
+    UPROPERTY(Transient) TMap<FName,TObjectPtr<class UAnimSequence>> Clips;
+    TArray<UPoseableMeshComponent*> WildSkins;
+    UMaterialInstanceDynamic* MeadowFloor=nullptr;
+    bool WinterMesh[30]{},Alternate[30]{},Natural=false;
+    void LakeOutfit(int Index,const Clearing::Person& Resident);
+    bool Shoreline=false,ReviewRelief=false;
+    int LastBank=-2;
+    UInstancedStaticMeshComponent* PlantBatch(const TCHAR* Id,const TCHAR* Asset);
+    void Shore(const Clearing::Storm& S);
+    void Supplies(const Clearing::Storm& S);
+    void LakeCast(const Clearing::Storm& S);
+    void Wildlife(const Clearing::Storm::Beast& Beast,int Index,AnimalPose& Pose);
+    FName StudyAction;
+    double StudyPhase=0,StudyYaw=90;
+    void Bound(const Clearing::Storm& S,int Index,AnimalPose& Pose,bool Moving);
+    bool LakePerson(int Index,const Clearing::Storm& S,bool Walking);
+    int Range=50000;
+    int Detail=2;
+    Meadow::Scenery Options;
+    const TCHAR* Surface(bool water=false) const {
+        if(Detail<2 && !(water && (Effects&Meadow::Reflections))) return TEXT("/Game/Art/Meadow.Meadow");
+        return water && (Effects&Meadow::Reflections)?TEXT("/Game/Art/Ripple.Ripple"):TEXT("/Game/Art/Satin.Satin");
+    }
+    double Heading[30]{},Stride[30]{},Gait[30]{},Reach[30][2]{};
+    double Flex[30][2]{},Knees[30]{},Seat[30]{};
     int Stage[30]{};
     decltype(Clearing::Storm::explored) Chart;
     int LastTime=-1;
@@ -27,19 +76,41 @@ class AGrove : public AActor
         UInstancedStaticMeshComponent* Mesh;
         int32 Index;
         FTransform Pose;
-        bool Hidden=false;
+        bool Shrub=false,Hidden=false;
     };
     TArray<Canopy> Trees;
     FVector PreviousEye=FVector::ZeroVector,PreviousAim=FVector::ZeroVector;
+    Motion::Performance Movement[30];
+    double MotionDelta=0,JumpPhase=-1;
+    int PlaybackRate=1;
+    Picking::Target Priority;
+    bool Evaluate(Motion::Performance& state,FVector point,Picking::Target key,bool important) const;
+    struct HandProps {
+        TArray<FTransform> timber,axes,stone,food,drink;
+    };
+    void Props(int Index,const Clearing::Person& Resident,HandProps& Held);
+    int IsolatedSubject=-1;
     bool Tracking=false;
     Clearing::Watershed Map;
+    Picking::Scene Targets;
+    UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Overlay;
     void Landscape(const Clearing::Storm& S);
     void Shelter(int Index,int Phase,FVector Origin,const Clearing::Person& Resident);
 public:
     AGrove();
+    void SurveyGround();
+    UMaterialInstanceDynamic* ObserverMaterial() const { return Overlay; }
+    TArray<Picking::Hit> Query(const Clearing::Storm& S,FVector Origin,FVector Ray,double Focal,double Slop) const;
+    void Highlight(Picking::Target Hover,Picking::Target Chosen);
+    bool Locate(const Clearing::Storm& S,Picking::Target Key,Clearing::Point& Spot) const;
+    void Prioritize(Picking::Target key){Priority=key;}
+    void WildlifeStudy(FName action,double phase,double yaw=90){StudyAction=action;StudyPhase=phase;StudyYaw=yaw;}
+    void JumpStudy(double phase){JumpPhase=phase;}
+    void Isolate(int Subject){IsolatedSubject=Subject;}
     void Refresh(int i){Stage[i]=-1;}
+    FVector Animal(int index) const {return Fauna.IsValidIndex(index)?Fauna[index].Position:FVector::ZeroVector;}
     FVector Character(int index) const {return Last[index]+FVector(0,0,85);}
-    void Create(const Clearing::Storm& S);
+    void Create(const Clearing::Storm& S,Meadow::Scenery Settings,int Features);
     void SetRange(int metres);
     void ClearSight(FVector Eye,FVector Aim,bool Follow=false);
     void Sync(const Clearing::Storm& S,double Delta,FVector Target,int Rate);

@@ -12,3 +12,4 @@ Credentials/
 Build/Windows/FileOpenOrder/
 *.utrace
 *.ucache
+__pycache__/
