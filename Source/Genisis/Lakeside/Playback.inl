@@ -3,7 +3,33 @@
 #include "Animation/AnimSingleNodeInstance.h"
 #include "Engine/SkeletalMesh.h"
 
+#include "Identity.h"
+
 namespace LakeArt {
+void Proportions(USkeletalMeshComponent* actor,USkeletalMeshComponent* cord,Silhouette shape){
+    for(auto* mesh:{actor,cord}) if(mesh){
+        mesh->SetMorphTarget(TEXT("Build"),shape.build);
+        mesh->SetMorphTarget(TEXT("Shoulders"),shape.shoulders);
+        mesh->SetMorphTarget(TEXT("Torso"),shape.torso);
+        mesh->SetMorphTarget(TEXT("Bearing"),shape.bearing);
+    }
+    actor->SetMorphTarget(TEXT("Face"),shape.face);
+    actor->SetMorphTarget(TEXT("Cut"),shape.cut);
+}
+void Expression(USkeletalMeshComponent* actor,double clock,int id,FName clip,double phase,bool closed){
+    // Offset eye movements and blinks separately. Shape keys travel with the
+    // head and hands, so a change of animation cannot reset facial timing.
+    double cycle=3.71+.29*(id%5);
+    double tick=fmod(clock+1.27+id*.769,cycle);
+    double blink=1.-FMath::SmoothStep(.019,.103,FMath::Abs(tick-.12));
+    double gaze=sin(clock*1.72+id*1.42)+.47*sin(clock*3.1+id);
+    double reach=clip==TEXT("Indicate") || clip==TEXT("Hesitate")?FMath::Square(sin(PI*phase)):0.;
+    actor->SetMorphTarget(TEXT("Blink"),closed?1.f:float(blink));
+    actor->SetMorphTarget(TEXT("Glance"),float(FMath::Clamp(gaze,-1.,1.)));
+    actor->SetMorphTarget(TEXT("CurlL"),float(.29+.16*sin(clock*2.7+id)-.12*reach));
+    actor->SetMorphTarget(TEXT("CurlR"),float(.28+.15*sin(clock*3.3-id)-.21*reach));
+}
+
 template<typename T> T* Asset(const TCHAR* id){
     return LoadObject<T>(nullptr,*FString::Printf(TEXT("/Game/Art/Lakeside/%s.%s"),id,id));
 }
@@ -101,25 +127,48 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     const auto* args=FCommandLine::Get();
     bool opening=Shoreline && s.talking() && s.session==1;
     double yaw=opening?(i?136:224):Heading[i];
-    actor->SetWorldTransform(At(Last[i],yaw,p.female?.968:1.035));
+    const bool study=Shoreline && FParse::Param(args,TEXT("LakeIdentity"));
+    auto form=Shoreline?LakeArt::Study(study?StudyIndex%4:0):LakeArt::Resident(s.seed,p.id);
+    if(study || !Shoreline) LakeArt::Proportions(actor,Cords[i],form);
+    actor->SetWorldTransform(At(Last[i],yaw,(p.female?.968:1.035)*form.height));
     FName clip=TEXT("Idle");
-    double phase=fmod(Clock/3.,1.);
+    double phase=fmod(Clock/(3.+.15*(i%4))+(Shoreline?0.:.327*i),1.);
     if(FParse::Param(args,TEXT("LakePilot"))){clip=TEXT("Walk");phase=fmod(Clock,1.);}
     else if(FParse::Param(args,TEXT("LakeFit"))){clip=TEXT("Reach");phase=fmod(Clock/4.,1.);}
-    else if(opening && s.turn==1){
+    else if(study){ phase=.17; }
+    else if(opening && s.turn==1 && Clock<(i?4.94:3.64)){
         clip=i?TEXT("Hesitate"):TEXT("Indicate");
         phase=Clock==0 && FCString::Strifind(args,TEXT("-LakeOutput=")) &&
-            !FParse::Param(args,TEXT("LakeFilm")) && !FParse::Param(args,TEXT("LakeLive"))?.42:FMath::Min(1.,Clock/4.);
-    } else if(opening && s.turn==2 && i){
-        clip=TEXT("Answer"); phase=FMath::Clamp((Clock-5)/3.,0.,1.);
-    } else if(!Shoreline && !walking && s.hold && s.transcript.back().actor==i){
-        bool offer=(i+s.turn)%2==0;
-        clip=offer?TEXT("Indicate"):TEXT("Answer");
-        phase=fmod(Clock/(offer?4.:3.),1.);
+            !FParse::Param(args,TEXT("LakeFilm")) && !FParse::Param(args,TEXT("LakeLive"))?.42:FMath::Min(1.,Clock/(i?4.94:3.64));
+    } else if(opening && !i){
+        phase=fmod(FMath::Max(0.,Clock-3.64)/2.72,1.);
+    } else if(opening && s.turn==2 && i && Clock<8.65){
+        clip=TEXT("Answer"); phase=FMath::Clamp((Clock-5)/3.65,0.,1.);
+    } else if(!Shoreline && !walking){
+        // Use the onset of a line, not an arbitrary frame on a global loop.
+        // The listener's breathing phase remains independent.
+        auto& motion=Speaking[i];
+        if(s.hold && !s.transcript.empty() && s.transcript.back().actor==i &&
+            (motion.Session!=s.session || motion.Turn!=s.turn)){
+            motion={s.session,s.turn,Clock,FMath::Min(4.2,s.hold*.91),(i+s.turn)%2==0};
+        }
+        double elapsed=Clock-motion.Start;
+        if(elapsed>=0 && elapsed<motion.Length){
+            clip=motion.Offer?TEXT("Indicate"):TEXT("Answer");
+            phase=elapsed/motion.Length;
+        }else if(motion.Length>0 && elapsed>=motion.Length){
+            phase=fmod((elapsed-motion.Length)/(3.+.15*(i%4)),1.);
+        }
     } else if(walking){
         clip=TEXT("Walk");phase=fmod(Stride[i]/(2*PI),1.);
     }
     LakeArt::Pose(actor,Clips.FindRef(clip),phase);
+    bool close=study || ((!Shoreline || Clock>0.) && Detail>0 && (PreviousEye-Last[i]).Size()<2600);
+    if(close) LakeArt::Expression(actor,Clock,i,clip,phase,study && StudyIndex==4);
+    else if(Expressive[i]){
+        for(FName name:{FName("Blink"),FName("Glance"),FName("CurlL"),FName("CurlR")}) actor->SetMorphTarget(name,0);
+    }
+    Expressive[i]=close;
     return true;
 }
 

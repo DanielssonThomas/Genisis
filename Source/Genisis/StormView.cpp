@@ -184,7 +184,6 @@ void AStormView::ApplyFidelity(){
     set(TEXT("r.SSGI.Quality"),indirect?2:1);
     set(TEXT("r.Shadow.MaxResolution"),level.ShadowSize);
     set(TEXT("r.Tonemapper.Sharpen"),level.AA==2?.26f:.08f);
-    bool ultra=Fidelity==3;
     set(TEXT("r.SSR.Quality"),reflective?4:0);
     if(Eye){
         auto& post=Eye->GetCameraComponent()->PostProcessSettings;
@@ -197,9 +196,9 @@ void AStormView::ApplyFidelity(){
         post.bOverride_ScreenSpaceReflectionMaxRoughness=true;
         post.ScreenSpaceReflectionMaxRoughness=.65f;
         post.bOverride_ColorGain=true;
-        post.ColorGain=ultra?FVector4(1.035,1.,.98,1):FVector4(1,1,1,1);
+        post.ColorGain=FVector4(1,1,1,1);
         post.bOverride_ColorContrast=true;
-        post.ColorContrast=Fidelity>=2?FVector4(1.06,1.055,1.04,1):FVector4(1,1,1,1);
+        post.ColorContrast=Fidelity>=2?FVector4(.99,.995,1.,1):FVector4(1,1,1,1);
         post.bOverride_BloomIntensity=true;
         post.BloomIntensity=.14f;
     }
@@ -269,7 +268,17 @@ void AStormView::DrawHUD(){
     const bool lake=FParse::Param(FCommandLine::Get(),TEXT("Lakeside"));
     if(lake && !LakeFrame){
         Setup=false;
-        if(FParse::Param(FCommandLine::Get(),TEXT("LakeField"))){
+        if(FParse::Param(FCommandLine::Get(),TEXT("LakeAtlas"))){
+            int worldSeed=731;
+            FParse::Value(FCommandLine::Get(),TEXT("LakeSeed="),worldSeed);
+            const bool original=FParse::Param(FCommandLine::Get(),TEXT("LakeLegacyAtlas"));
+            Sim=Clearing::Storm(worldSeed,false,8,Clearing::Forest,false,original?0:1);
+            Clearing::VillageFiles::definitions(Sim);
+            Sim.settle();
+            Sim.explored.set();
+            Sim.time=360;
+            Sim.start=605; Sim.end=699;
+        }else if(FParse::Param(FCommandLine::Get(),TEXT("LakeField"))){
             Sim=Clearing::Storm(473,false,8);
             Clearing::VillageFiles::definitions(Sim);
             Sim.settle();
@@ -776,7 +785,7 @@ void AStormView::DrawHUD(){
     if(lake && (Sim.bankStone>=0 || FParse::Param(FCommandLine::Get(),TEXT("LakeField")))) target.Z-=52*FMath::SmoothStep(24.,58.,Zoom);
     else if(InConversation) target.Z+=84;
     if(lake && (FParse::Param(FCommandLine::Get(),TEXT("LakeHare")) ||
-        (FParse::Param(FCommandLine::Get(),TEXT("LakeOrbit")) && Zoom==133))) target.Z-=51;
+        (Zoom==133 && (FParse::Param(FCommandLine::Get(),TEXT("LakeOrbit")) || FParse::Param(FCommandLine::Get(),TEXT("LakeProof")))))) target.Z-=51;
     if(lake && FParse::Param(FCommandLine::Get(),TEXT("LakeGarden"))){
         if(Zoom>100) target.Z+=41;
         else if(Zoom>60) target.Z-=52;

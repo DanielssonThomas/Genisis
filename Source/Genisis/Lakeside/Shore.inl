@@ -4,7 +4,7 @@ constexpr double FineEnd=5800, ClusterEnd=10200;
 struct Field {
     double grass,trail,patch;
     int color(double bank) const {
-        int base=Woodland::Blend(0x355328,0x8B993B,grass);
+        int base=Woodland::Blend(0x2d5233,0x708943,grass);
         int soil=Woodland::Blend(0x815b39,0xd89853,patch);
         base=Woodland::Blend(base,soil,trail);
         int sediment=Woodland::Blend(0x686044,0xb69961,patch);
@@ -15,7 +15,7 @@ Field Cover(Point p,const Storm& s){
     double x=p.x,y=p.y;
     double track=fabs(y-2.45-1.6*sin(.62*(x+14))+.18*(x+12));
     if(s.bankStone<0) track=fabs(y-1.6*sin(.32*x)-.08*x);
-    double patch=FMath::Clamp(.51+.23*cos(2.21*x+y)+.21*sin(1.8*y-.5*x)+.12*sin(6.7*x-2*y),0.,1.);
+    double patch=FMath::Clamp(.52+.18*cos(1.21*x+y)+.17*sin(1.1*y-.5*x)+.066*sin(4.7*x-2*y),0.,1.);
     double wear=(1-FMath::SmoothStep(.23,.89,track+.31*(patch-.5)))*FMath::SmoothStep(-16.,-14.,x);
     if(s.bankStone<0) wear=FMath::Max(wear,1.-FMath::SmoothStep(1.6,3.8,hypot(x,y)));
     for(const auto& resident:s.people){
@@ -101,7 +101,7 @@ void AGrove::Shore(const Storm& s){
         if(rand(0,1)>field.grass) continue;
         auto t=At(Ground(p),rand(0,360),rand(.39,1.)*field.grass+.22);
         if(j%3) nearGrass.Add(t); else farGrass.Add(t);
-        if(field.grass>.64 && p.distance(focus)>1.3){
+        if(field.grass>.61 && p.distance(focus)>1.3){
             double light=.5+.24*sin(.76*p.x+.51*p.y)+.24*cos(.93*p.y-.32*p.x);
             if(j%11==1 && light>.41) put(light>.67?buttercup:daisy,p,rand(.56,1.07));
             if(j%30==0 && light>.31) put(lupine,p,rand(.51,1.13));

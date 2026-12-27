@@ -13,6 +13,7 @@ def skeleton():
             bones.append((n+k,parent,a,b))
     return rigging(bones)
 
+from identity import shapes
 from portrait import face
 from tailor import hand,boots,tunic,arm_skin
 
@@ -63,13 +64,13 @@ def settler(name,f,rig,build=0,winter=False):
         m.body([(25,0,12*s,7.6,7.3),(38,1,11*s,8.4+d*.32,8.5+d*.3),(44,2,11*s,8.8+d*.31,8.9+d*.29),
             (59,1,10*s,10+d*.37,9.7+d*.4),(72,0,10*s,11,10),(80,0,9*s,9,8)],'403436',24)
         boots(m,s,k,leather)
-    return m.finish(name,rig)
+    return shapes(m.finish(name,rig),m)
 
 def necklace(name,rig,d=0):
     m=Mesh()
     m.bone=lambda p:blend('Chest','Neck',(p.z-124)/9)
-    path=[(20.1+d,0,107,.57),(19.4+d,5,109,.56),(17.9+d,10,114,.57),
-          (14.2+d*.81,13.6+d*.56,120,.57),(8+d*.6,14+d*.6,125,.57),
+    path=[(20.25+d,0,107,.57),(19.75+d,5,109,.56),(18.25+d,10,114,.57),
+          (14.45+d*.81,13.85+d*.56,120,.57),(8+d*.6,14+d*.6,125,.57),
           (1,12.4,127.6,.57),(-7,10,128.2,.57),(-11.1,5,128.7,.57),(-11.9,0,128.9,.57)]
     path+=[(x,-y,z,w) for x,y,z,w in reversed(path[1:-1])]
     m.tube(path+path[:1],'462823',10,5)
@@ -77,7 +78,7 @@ def necklace(name,rig,d=0):
     m.oval((19.97+d,0,102.7),(1.23,3.13,3.96),'DFA139',(0,9,0))
     m.oval((21.1+d,0,102.7),(.74,2.13,2.98),'297778',(0,9,0))
     m.oval((21.84+d,-.43,103.57),(.14,.41,.53),'C9DDAB',n=10)
-    return m.finish(name,rig)
+    return shapes(m.finish(name,rig),m)
 
 def walk(t):
     a=tau*t

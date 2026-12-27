@@ -22,7 +22,18 @@ def rigid(matrix):
 
 def rest(root):
     objects=next(e for e in root.elems if e.id==b'Objects')
-    pose=next(e for e in objects.elems if e.id==b'Pose')
+    # Blender emits a mesh-only bind for shape keys before the full skin bind.
+    # Both use the same pose ID. Keep the complete pose after checking its root.
+    poses=[e for e in objects.elems if e.id==b'Pose']
+    def entries(e): return [n for n in e.elems if n.id==b'PoseNode']
+    pose,=[e for e in poses if len(entries(e))>1]
+    for extra in poses:
+        if extra is pose: continue
+        node,=entries(extra)
+        root_node=entries(pose)[0]
+        assert node.elems[0].props==root_node.elems[0].props
+        assert np.array_equal(read(node.elems[1]),read(root_node.elems[1]))
+        objects.elems.remove(extra)
     nodes=[e.elems[1] for e in pose.elems if e.id==b'PoseNode']
     binds=[rigid(read(n)) for n in nodes]
     for node,m in zip(nodes,binds): set_matrix(node,m)

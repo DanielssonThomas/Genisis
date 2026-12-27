@@ -3,12 +3,15 @@ import bpy,sys
 from pathlib import Path
 from mathutils.bvhtree import BVHTree
 
-def test(name,action):
+def test(name,action,shape='base'):
     bpy.ops.wm.open_mainfile(filepath=str(Path(__file__).with_name(name+'.blend')))
     rig=bpy.data.objects['Armature']
     rig.animation_data.action=bpy.data.actions[action]
     ob=bpy.data.objects[name]
     data=ob.data
+    if shape!='base':
+        for name_key in shape.split('+'):
+            data.shape_keys.key_blocks[name_key].value=1.
     groups=[g.name for g in ob.vertex_groups]
     def side(v):
         x,y,z=v.co
@@ -39,7 +42,7 @@ def test(name,action):
         overlaps=(len(right.overlap(left)),len(right.overlap(shirt)),len(left.overlap(shirt)),
                   len(right.overlap(cap_l)),len(left.overlap(cap_r)))
         if any(overlaps):failures.append((frame,*overlaps))
-    print('CONTACT',name,action,len(failures),failures[::max(1,len(failures)//6)],flush=True)
+    print('CONTACT',name,action,shape,len(failures),failures[::max(1,len(failures)//6)],flush=True)
     return not failures
 
 if __name__=='__main__':

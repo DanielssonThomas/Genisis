@@ -10,7 +10,12 @@ def pulse(t,a,b,c,d):
 
 def idle(t):
     b=sin(2*pi*t)
-    return {'Chest':(0,b*1.6,0),'Neck':(0,-3-b*1.1,0),'ArmR':(-4,2,0),'ArmL':(4,2,0),
+    drift=.5-.5*cos(2*pi*t)
+    return {'Hips':(0,0,0,0,1.15*b,-.38*drift),'ThighL':(-1.07*b,0,0),'ThighR':(-1.07*b,0,0),
+            'BootL':(1.07*b,0,0),'BootR':(1.07*b,0,0),
+            'Chest':(-.9*b,b*1.55,1.1*drift),
+            'Neck':(.6*b,-3-b*1.1,0),'Head':(.94*drift,-4+.95*b,2.4*b),
+            'ArmR':(-4,1.42*b,0),'ArmL':(4,-1.2*b,0),
             'ElbowR':(0,-11,0),'ElbowL':(0,-9,0)}
 
 def water(t):
@@ -18,18 +23,19 @@ def water(t):
     offer=pulse(t,.11,.34,.64,.91)
     wrist=pulse(t,.19,.39,.61,.89)
     beat=pulse(t,.4,.48,.51,.63)
-    return {**idle(t),'Head':(3*turn,-7-4*turn+5*beat,-5*turn+3),
-            'Chest':(0,-2*offer,-8*offer),'ArmR':(-4-23*offer,-54*offer,-8*offer),
-            'ElbowR':(-1,-10-31*offer-9*beat,-6*offer),'HandR':(-12*wrist,5*wrist,-94*wrist)}
+    rise=sin(2*pi*t)
+    return {**idle(t),'Head':(3*turn,-4-6*turn+5*beat,-5*turn+3*rise),
+            'Chest':(rise,-2*offer+rise,-8*offer),'ArmR':(-4-23*offer,-54*offer,-8*offer),
+            'ElbowR':(-1,-10-31*offer-9*beat,-6*offer),'HandR':(-10*wrist-6*beat,5*wrist+6*beat,-81*wrist-12*beat)}
 
 def doubt(t):
     check=pulse(t,.12,.32,.49,.79)
-    arms=pulse(t,.21,.45,.73,.96)
-    over=pulse(t,.145,.41,.79,.999)
-    return {**idle(t),'Head':(-9*check,-4+8*check,2+9*check*cos(6*pi*t)),
-            'Chest':(-3*check,-6*check,2*check),'ArmR':(-4-5*over,-51*over,23*over,13*over,4*over,6*over),
-            'ElbowR':(0,-11-28*over,65*over),'HandR':(5*over,-44*over,11*over),
-            'ArmL':(4+5*arms,-44*arms,-17*arms,12*arms,-3*arms,-4.1*arms),'ElbowL':(-4*arms,-9-73*arms,-77*arms),'HandL':(3*arms,-10*arms,10*arms)}
+    arms=pulse(t,.205,.448,.69,.932)
+    over=pulse(t,.14,.407,.796,.995)
+    return {**idle(t),'Head':(-9*check,-4+8*check,6*check*cos(5*pi*t)),
+            'Chest':(-2*check,-5*check+.97*sin(2*pi*t),2*check),'ArmR':(-4-5*over,-51*over,23*over,14*over,4*over,8.35*over),
+            'ElbowR':(0,-11-28*over,65*over),'HandR':(5*over,-42*over,8*over),
+            'ArmL':(4+5*arms,-44*arms,-17*arms,15*arms,-3*arms,-3.95*arms),'ElbowL':(-4*arms,-9-73*arms,-77*arms),'HandL':(3*arms,-10*arms,10*arms)}
 
 def reach(t):
     bend=pulse(t,.02,.15,.26,.45)
@@ -42,7 +48,8 @@ def reach(t):
     return pose
 
 def nod(t):
-    return {**idle(t),'Head':(0,-4+13*pulse(t,.09,.24,.31,.52)+6*pulse(t,.5,.61,.66,.8),6),
+    return {**idle(t),'Head':(0,-4+13*pulse(t,.09,.24,.31,.52)+6*pulse(t,.5,.61,.66,.8),6*pulse(t,.01,.24,.63,.97)),
+            'HandL':(4*pulse(t,.2,.4,.46,.91),0,17*pulse(t,.22,.46,.55,.86)),
             'ArmL':(4,-16*pulse(t,.16,.34,.56,.94),0),'ElbowL':(0,-10-48*pulse(t,.18,.4,.52,.79),0)}
 
 clips=[('Answer',90,nod),('Idle',90,idle),('Indicate',120,water),('Hesitate',120,doubt),('Reach',120,reach)]

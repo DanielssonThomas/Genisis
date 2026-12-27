@@ -14,6 +14,7 @@ def master(name):
     m=get(name) or tools.create_asset(name,root,u.Material,u.MaterialFactoryNew())
     graph.delete_all_material_expressions(m)
     m.set_editor_property('used_with_skeletal_mesh',True)
+    if name=='M_Paint': m.set_editor_property('used_with_morph_targets',True)
     m.set_editor_property('used_with_instanced_static_meshes',True)
     m.set_editor_property('two_sided',True)
     def node(t,x,y,**attrs):
@@ -85,7 +86,7 @@ for(int j=0;j<3;j++){
     f=f*f*(3-2*f);
     float4 h=frac(sin(dot(cell,float2(43.11,18.19))+float4(0,43.11,18.19,61.30))*1775.3);
     float n=lerp(lerp(h.x,h.y,f.x),lerp(h.z,h.w,f.x),f.y);
-    grain+=(n-.5)*(j==0?.21:.35)*saturate(1-length(fwidth(q)));
+    grain+=(n-.5)*(j==0?.137:.21)*saturate(1-length(fwidth(q)));
 }
 // Short-range contact under the instep and folded paws, independent of sun azimuth.
 float d=min(distance(p,First.xy),distance(p,Second.xy));
@@ -111,7 +112,7 @@ float aa=1-saturate(length(fwidth(f))*.3);
 float grain=frac(sin(dot(floor(f),float2(73.5,31.2)))*3645.1);
 float3 dye=Region<.375?Cloth.rgb:Region<.625?Skin.rgb:Region<.875?Hair.rgb:float3(1,1,1);
 float thread=sin(f.x*2.7)*sin(f.y*3.1);
-return Color*dye*(1+(.145*(grain-.5)+.055*thread)*aa);
+return Color*dye*(1+(.099*(grain-.5)+.046*thread)*aa);
 """,{'UV':node('TextureCoordinate',-910,-590),'Color':paint,'Region':alpha,
      'Cloth':dye('ClothDye',-1090),'Skin':dye('SkinDye',-1310),'Hair':dye('HairDye',-1530)},-380)
         output(paint,'BASE_COLOR')
@@ -149,6 +150,12 @@ def load(name,kind='static',skel=None):
         opt.set_editor_property(k,v)
     if kind!='anim':
         data=opt.get_editor_property('static_mesh_import_data' if kind=='static' else 'skeletal_mesh_import_data')
+        if kind=='skin' and name!='Hare':
+            data.set_editor_property('import_morph_targets',True)
+            old=get(name)
+            if old:
+                saved=old.get_editor_property('asset_import_data')
+                saved.set_editor_property('import_morph_targets',True)
         data.set_editor_property('vertex_color_import_option',u.VertexColorImportOption.REPLACE)
         data.set_editor_property('normal_import_method',u.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
         if kind=='static':

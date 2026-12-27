@@ -1,5 +1,6 @@
 #pragma once
 #include "Life.h"
+#include "Terrain.h"
 
 namespace Clearing {
 struct Point {
@@ -15,19 +16,33 @@ struct Point {
 };
 struct Watershed {
     unsigned seed=731;
+    int terrainVersion=1;
+    Terrain terrain() const {return {seed};}
     Biome biome=Forest;
     std::string regeneration;
     double phase() const {return (seed%731)*.012;}
     double channel(double x) const {
+        if(terrainVersion) return terrain().channel(x);
         return 45+8*sin(x*.047+phase())+14*sin(x*.019)+5*std::cos(x*.08);
     }
-    bool ford(double x) const {return fabs(std::remainder(x,48.))<4;}
+    bool ford(double x) const {return terrainVersion?fabs(x-terrain().crossing(x))<4:fabs(std::remainder(x,48.))<4;}
     Biome region(Point a) const {
+        if(terrainVersion){
+            double radius=a.distance({});
+            if(radius<32) return biome;
+            if(radius<103 && fabs(a.y-channel(a.x))>10){
+                double edge=58+27*terrain().noise(a.x,a.y,37,44)+11*terrain().noise(a.x,a.y,16,45);
+                if(radius<edge) return biome;
+            }
+            auto land=terrain().sample(a.x,a.y);
+            return land.wet>.56?Marsh:land.stone>.58?Ridge:Forest;
+        }
         if(a.distance({0,0})<32) return biome;
         double h=sin(a.x*.018+phase())+.64*cos(a.y*.023+phase());
         return std::abs(a.y-channel(a.x))<10?Marsh:h>.66?Ridge:h<-.54?Marsh:Forest;
     }
     double relief(double x,double y) const {
+        if(terrainVersion) return terrain().sample(x,y).elevation;
         double base=sin(x*.14)*65+cos(y*.16)*72+sin((x+y)*.32)*23+sin(x*.044)*310;
         double blend=std::clamp((hypot(x,y)-27)/40,0.,1.);
         double high=std::max(0.,sin(x*.018+phase())+.64*cos(y*.023+phase())-.56);

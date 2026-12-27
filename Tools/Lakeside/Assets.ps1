@@ -16,8 +16,11 @@ try {
     if($families -contains 'people'){
         $poses='Finn/Hesitate','FinnWinter/Hesitate','Birch/Hesitate','Mara/Indicate','MaraWinter/Indicate','Linn/Indicate','Finn/Reach','Mara/Reach',
             'Finn/Indicate','Birch/Indicate','FinnWinter/Indicate','Mara/Answer','Finn/Answer','Mara/Walk','Finn/Walk'
+        $poses+=@('Finn/Hesitate/Build+Torso+Shoulders+Bearing+CurlL+CurlR','FinnWinter/Hesitate/Build+Torso+Shoulders+Bearing+CurlL+CurlR','FinnWinter/Hesitate/Build+CurlL+CurlR')
         & $Blender -b --factory-startup --python-exit-code 1 --python Art/Lakeside/clearance.py -- @poses
         if($LASTEXITCODE){throw 'Arm clearance failed'}
+        & $Blender -b --factory-startup --python-exit-code 1 --python Tools/Lakeside/Exchange.py
+        if($LASTEXITCODE){throw 'Two-person clearance failed'}
     }
     if($Family -eq 'all'){
         & $Blender -b --factory-startup --python-exit-code 1 --python Tools/Lakeside/Inspect.py

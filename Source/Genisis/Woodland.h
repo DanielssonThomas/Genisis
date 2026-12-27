@@ -19,7 +19,7 @@ inline void Cluster(Shape& shape,V origin,V radius,double twist,int color,int si
     });
 }
 inline void Tree(Shape& tree,int k,bool full,bool ultra){
-    constexpr int leaves[]={0x19604b,0x285e41,0x50852f,0x76952c,0x31743a,0x94a336};
+    constexpr int leaves[]={0x19604b,0x285e41,0x427b3c,0x5e853b,0x31743a,0x739442};
     double r=19+k%3*3,h=1+.09*sin(2*k);
     V joint=Radial(k,11,166*h),top=Radial(k+.67,23,350*h);
     tree.Beam({0,0,-38},joint,r,0x69402c,full?9:6,.76);
@@ -52,18 +52,18 @@ inline void Tree(Shape& tree,int k,bool full,bool ultra){
         double a=j*2.4+k;
         V tip=top+Radial(a,77+23*sin(5*a),-48+22*j);
         tree.Beam(joint+V(0,0,13.*j),tip,12,0x71442b,6,.45);
-        int tint=Blend(leaves[k],0xb8ca53,j*.071);
+        int tint=Blend(leaves[k],0x98b658,j*.071);
         if(!full){tree.Crown(tip,{111,98,105},tint,6);continue;}
         Cluster(tree,tip,{103,99,94},a,tint);
         int lobes=ultra?5:3;
         for(int l=0;l<lobes;l++){
             double direction=a+2*PI*l/lobes;
             V end=tip+Radial(direction,64,18+37*sin(l*2+a));
-            Cluster(tree,end,{61,57,58},direction,Blend(tint,0xc1d65b,.15+.12*sin(direction)),8);
+            Cluster(tree,end,{61,57,58},direction,Blend(tint,0xa4c568,.15+.12*sin(direction)),8);
         }
     }
     V peak=top+V(0,0,100);
-    if(full) Cluster(tree,peak,{114,108,93},k,Blend(leaves[k],0xa7c34d,.41),12);
+    if(full) Cluster(tree,peak,{114,108,93},k,Blend(leaves[k],0x8db85a,.41),12);
     else tree.Crown(peak,{110,105,90},leaves[k]);
 }
 inline void Blade(Shape& s,V p,V reach,double w,int tint,int segments=4){

@@ -24,6 +24,13 @@ for path in sorted(root.glob('*.blend')):
                 bpy.context.scene.frame_set(62)
                 assert rig.pose.bones['HandR'].head.z>95
         for m in meshes:
+            if name!='Hare':
+                keys=m.data.shape_keys.key_blocks
+                expected={'Basis','Build','Shoulders','Torso','Bearing'}
+                if not m.name.endswith('Cord'):
+                    expected.update({'Face','Cut','CurlL','CurlR','Blink','Glance'})
+                assert set(keys.keys())==expected,(name,keys.keys())
+                assert all(k.value==0 for k in keys if k.name!='Basis')
             assert m.parent==rig and len(m.modifiers)==1 and m.modifiers[0].object==rig
     print('REOPEN',name,version,len(meshes),'meshes',len(bpy.data.actions),'actions')
 

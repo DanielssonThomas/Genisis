@@ -27,6 +27,49 @@ void AStormView::LakeReview(){
         IFileManager::Get().MakeDirectory(*path,true);
         UE_LOG(LogTemp,Display,TEXT("Lake seed=%u tier=%d effects=%d %dx%d cap=%.1f"),s.seed,Fidelity,EnvironmentEffects,Canvas->SizeX,Canvas->SizeY,IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))->GetFloat());
     }
+    if(FParse::Param(args,TEXT("LakeAtlas"))){
+        valley();
+        if(f==206) shot(FString::Printf(TEXT("World%u"),s.seed));
+        if(f>=220){Zoom=.31; Tilt=89;}
+        if(f==247) shot(FString::Printf(TEXT("Survey%u"),s.seed));
+        if(f>=251 && !FParse::Param(args,TEXT("LakeLayers"))){quit();return;}
+        if(f>=251){
+            valley();
+            if(Grove) Grove->SurveyGround();
+            if(f==277) shot(TEXT("Bare"));
+            if(f==279) pc->ConsoleCommand(TEXT("viewmode unlit"),true);
+            if(f==308) shot(TEXT("Pigment"));
+            if(f>=313) quit();
+        }
+        return;
+    }
+    if(FParse::Param(args,TEXT("LakeIdentity"))){
+        if(f<126) return;
+        const int n=(f-126)/26, subject=n/5;
+        if(n>=10){quit();return;}
+        if(Grove) Grove->Isolate(subject,n%5);
+        Focus=s.people[subject].pos;
+        Angle=subject?-28:60; Zoom=81; Tilt=12;
+        if((f-126)%26==23) shot(FString::Printf(TEXT("%s%d"),subject?TEXT("Finn"):TEXT("Mara"),n%5));
+        return;
+    }
+    if(FParse::Param(args,TEXT("LakeProof"))){
+        if(f<126) return;
+        const int n=(f-126)/24, subject=n/4;
+        if(n>=14){quit();return;}
+        if(Grove) Grove->Isolate(n>=12?-1:subject);
+        const TCHAR* names[]={TEXT("Mara"),TEXT("Finn"),TEXT("Hare")};
+        const TCHAR* view[]={TEXT("Front"),TEXT("Quarter"),TEXT("Side"),TEXT("Rear")};
+        const double turn[]={0,38,90,180};
+        if(n<12){
+            Focus=subject==2?s.beasts.front().pos:s.people[subject].pos;
+            Angle=(subject==0?44.:subject==1?-44.:58.)+turn[n%4];
+            Zoom=subject==2?133:87; Tilt=subject==2?23:12;
+        }else if(n==13) wide();
+        if((f-126)%24==21) shot(n>=12?FString(n==12?TEXT("Exchange"):TEXT("Village")):
+            FString::Printf(TEXT("%s%s"),names[subject],view[n%4]));
+        return;
+    }
     if(FParse::Param(args,TEXT("LakeOrbit"))){
         const int tick=f-180;
         const int subject=FMath::Clamp(tick/158,0,2);
@@ -61,8 +104,8 @@ void AStormView::LakeReview(){
         struct Shot{const TCHAR* label;Clearing::Point location;double scale,pitch,yaw;};
         const Shot camp[]={
             {TEXT("Camp"),{},23,39,-24},{TEXT("Circle"),{},38,25,53},
-            {TEXT("Path"),{3.,0.},16,45,144},{TEXT("Bank"),{-19.,4.},26,28,-51},
-            {TEXT("Observer"),{},29,33,-29},{TEXT("Woods"),{9.,-7.},14,32,89}};
+            {TEXT("Path"),{3.,0.},16,45,144},{TEXT("Bank"),{-10.,3.},32,48,122},
+            {TEXT("Observer"),{},29,33,-29},{TEXT("Woods"),{8.,-6.},21,49,135}};
         const Shot garden[]={
             {TEXT("Brook"),{-17.,4.4},45,27,-59},{TEXT("Lagoon"),{-20.6,4.2},23,41,-21},
             {TEXT("Reeds"),{-16.9,3.8},77,19,-83},{TEXT("Stone"),{-9.3,4.85},67,33,12},

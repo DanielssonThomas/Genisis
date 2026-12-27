@@ -49,7 +49,7 @@ static std::string huntAndEat(int delay){
 }
 
 static void shore(){
-    Storm previous(731,false,2);
+    Storm previous(731,false,2,Forest,false,0); // Schema 15 predates seeded catchments.
     previous.settle();
     Record archive;
     archive.data<<"Genisis 2 15 0 0 ";

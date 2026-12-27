@@ -19,14 +19,17 @@ def face(m,f,skin):
     m.sculpt(clay,.77,blush,.19,5)
     m.zone=1.
     m.bone='Head'
+    m.eyes=set()
     for s in (-1,1):
         m.oval((3.72,22.9*s,145.5),(1.2,1.9,2.8),'884632' if f else 'C17848')
+        start=len(m.pts)
         m.oval((20.6,s*8.6,149.7),(1.38,1.97,2.5),'160F12',(0,-8,s*22))
         m.oval((21.86,s*8.6-.42,150.6),(.4,.51,.5),'FFE6C5',n=10)
+        m.eyes.update(range(start,len(m.pts)))
         m.tube([(21.8,4*s,156.3 if f else 154.6,.47),(20.3,9*s,157.5 if f else 155.7,1 if f else 1.64),
                 (17,14.2*s,156.2 if f else 157.7,.18)],'33201C',12)
     if f:
-        m.tube([(20.6,-4,141.55,.11),(21.78,0,140.6,.45),(20.6,4,141.55,.11)],'5D3024')
+        m.tube([(20.52,-4,141.56,.086),(21.22,0,140.6,.36),(20.52,4,141.56,.086)],'5D3024')
     else:
         beard(m)
     m.zone=.75
@@ -34,26 +37,53 @@ def face(m,f,skin):
     m.zone=1.
 
 def beard(m):
-    # One wrapped beard with a rising temple and low scooped lip line.
-    def profile(t,a):
-        front=max(0,cos(a))
-        side=abs(sin(a))
-        top=139.4+11.8*side**10-2.2*front**5-6*max(0,-cos(a))
-        z=128.1+(top-128.1)*t
-        r=(.31+.69*sqrt(max(0,1-(1-t)**3)))*(.98+.016*cos(8*a+t))
-        r*=1-.08*max(0,(t-.82)/.18)**2
-        return V((2.3+(22.6 if cos(a)>0 else 13.2)*r*cos(a),(23.1-3.8*max(0,-cos(a)))*r*sin(a),z-1.6*front*front*(1-t)))
-    m.loft([i/22 for i in range(23)],64,lambda p,a,j:linear('472D20',.6+.018*j+.055*sin(a*22+p.z*.26)),profile)
-    # Continuous moustache rising at the philtrum and feathering into the cheeks.
+    # A jaw wrap with a rolled edge under the lip. Each cross-section travels
+    # from the ear down to the chin and back up, with no hair across the nape.
+    def jaw(t,a):
+        q=t*1.63
+        c=cos(q)
+        side=abs(t)
+        bottom=126.6+7.7*side**2+9*side**6
+        top=138.4+2.3*side+5.4*side**3+7*side**9
+        v=.5+.5*sin(a)
+        z=bottom+(top-bottom)*v
+        radius=17.6+4.62*v+(.19+2.68*cos(a))*(1-side**10)
+        radius-=1.6*(1-v)*side+(1-v)**3*(5.2-3.1*side)+1.4*side**8
+        return V((2.05+radius*c,-(radius+.65)*sin(q),z))
+    m.loft([i/48 for i in range(-48,49)],32,
+           lambda p,a,j:linear('503423',.8+.12*sin(a)+.045*cos(j*1.6+p.z*.42)),jaw)
     def lip(t,a):
-        h=(1-t**2)**.64
-        return V((22.52-6.34*t*t+(3.95*h+.1)*cos(a),-t*15.3,
-                  142.9-6.2*t*t-.77*exp(-48*t*t)+(.18+3.4*h)*sin(a)))
-    m.loft([i/23 for i in range(-23,24)],22,
-           lambda p,a,j:linear('583620',.9+.09*cos(a*7+j*.13)),lip)
-    m.tube([(22,-5,138,.12),(23.1,0,138.9,.43),(22,5,138,.12)],'291C19')
+        h=(1-t*t)**.72
+        return V((22.52-6.84*t*t+(.28+3.41*h)*cos(a),-t*15.3,
+                  142.05-6.82*t*t-1.05*exp(-49*t*t)+(.19+3.13*h)*sin(a)))
+    m.loft([i/30 for i in range(-30,31)],28,
+           lambda p,a,j:linear('64442C',.98+.06*cos(a*6+j*.11)),lip)
+    m.tube([(22,-5,138,.12),(23.1,0,138.6,.41),(22,5,138,.12)],'291C19')
+
+def sweep(m):
+    # Rebuild the first design's swept planes as a single sculpt. The buried
+    # lower ring returns inside the skull to round the exposed hairline.
+    clay=Mesh()
+    def cap(t,a):
+        b=(.27-.88*(1-cos(a))+.07*sin(3*a))*(1-t)+1.568*t
+        r=(1+.018*sin(11*a+2*b))*cos(b)*(1-.18*exp(-52*t))
+        return V((-2+26.5*r*cos(a),27*r*sin(a),155+28*sin(b)))
+    clay.loft([0,.012]+[i/36 for i in range(1,37)],88,'AE672B',cap)
+    for s in (-1,1):
+        for j in range(3):
+            clay.tube([(13-j*4,6,166+j*4,4.35),(19.48-j*4,11*s,165+j*4,5.27),
+                    (11-j*4,(21-.32*j)*s,158+j*5,6.5),(-5,(22-.29*j)*s,153+j*5,6.08),
+                    (-19,14*s,151+j*4,5),(-24,0,152+j*4,2)],'AE672B',24,6)
+    # Turn the part into the crown where the two sweeps meet.
+    clay.tube([(9,7,175,3.8),(15,6,171,5.9),(19,3,167.3,5.88),
+               (20.2,-2.8,165.1,5.03),(17,-9,162.6,4.27)],'AE672B',24,6)
+    def paint(p,n):
+        flow=.93*(p.z-.42*p.x)+.54*p.y/10
+        return linear('C88032',.88+.187*n.z+.074*cos(flow)+.042*sin(flow*2.7))
+    m.sculpt(clay,.59,paint,.23,10)
 
 def hair(m,f):
+    if not f: return sweep(m)
     # A continuous swept scalp. The part skews into the crown as the locks turn.
     def cap(t,a):
         part=.39 if f else -.4

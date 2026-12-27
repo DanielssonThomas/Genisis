@@ -1,9 +1,13 @@
 param(
-    [ValidateSet('Stills','Bench','Study','Pilot','Fit','Winter','Swap','Film','Hare','Zoom','Click','Live','Quarry','Relief','Uniform','Sampling','Angles','Garden','Field','Turn','Orbit','FieldRun','FieldBench','All')]
+    [ValidateSet('Stills','Bench','Study','Pilot','Fit','Winter','Swap','Film','Hare','Zoom','Click','Live','Quarry','Relief','Uniform','Sampling','Angles','Garden','Field','Turn','Orbit','FieldRun','FieldBench','Proof','Atlas','Identity','All')]
     [string]$Mode='Stills',
     [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine',
     [string]$Game='',
     [ValidateRange(0,3)][int]$Tier=3,
+    [string]$Project='',
+    [int]$Seed=731,
+    [switch]$LegacyAtlas,
+    [switch]$Layers,
     [string]$Label='Review'
 )
 $ErrorActionPreference='Stop'
@@ -12,7 +16,8 @@ $base=@('-windowed','-ForceRes','-NoLiveCoding','-NoSound','-NoSplash','-unatten
     '-OfflineLock','-Lakeside',"-Fidelity=$Tier")
 if(!$Game){
     $Game="$Engine/Binaries/Win64/UnrealEditor.exe"
-    $base=@("`"$root/Genisis.uproject`"",'-game')+$base
+    if(!$Project){$Project="$root/Genisis.uproject"}
+    $base=@("`"$Project`"",'-game')+$base
 }
 $python="$Engine/Binaries/ThirdParty/Python3/Win64/python.exe"
 $cases=if($Mode -eq 'All'){'Stills','Study','Bench','Pilot','Fit','Winter','Swap','Film','Hare','Zoom','Click','Live','Quarry','Relief','Uniform','Sampling','Angles','Garden','Field','Turn','Orbit','FieldRun'}else{$Mode}
@@ -24,6 +29,11 @@ foreach($case in $cases){
     $video=$case -in 'Film','Hare','Zoom','Click','Live','Turn','Orbit','FieldRun'
     $options=$base+@("-LakeOutput=`"$out`"","-abslog=`"$log`"")
     if($case -ne 'Stills'){$options+="-Lake$case"}
+    if($case -eq 'Atlas'){
+        $options+="-LakeSeed=$Seed"
+        if($LegacyAtlas){$options+='-LakeLegacyAtlas'}
+        if($Layers){$options+='-LakeLayers'}
+    }
     if($case -eq 'FieldBench'){$options+=@('-LakeField','-LakeBench')}
     if($case -eq 'FieldRun'){$options+='-LakeField'}
     if($case -eq 'Winter'){$options+='-LakeFit'}
@@ -41,7 +51,7 @@ foreach($case in $cases){
     }
     $proc.WaitForExit()
     if($proc.ExitCode -or !(Test-Path $log) -or
-       (Select-String -Quiet 'Fatal error|LogTemp: Error|Lake (selection|disk reload) FAIL|Failed to compile Material' $log)){
+       (Select-String -Quiet 'Fatal error|LogTemp: Error|Lake (selection|disk reload) FAIL|Failed to compile Material|missing bUsedWithMorphTargets' $log)){
         throw "$case failed. See $log"
     }
     if($benchmark){
@@ -56,13 +66,23 @@ foreach($case in $cases){
     if($case -eq 'Pilot' -and !(Select-String -Quiet 'Pilot gauge=100.000 bones=17 head=4 grip=1 cord=1 walk=1.000' $log)){
         throw 'Missing gauge, skeleton, grip, cord or walk'
     }
+    if($case -eq 'Atlas'){
+        if($Layers){
+            foreach($layer in 'Bare','Pigment'){
+                if((Get-Item "$out/$layer.png").LastWriteTime -lt $started){throw 'Missing ground layer'}
+            }
+        }
+        foreach($view in 'World','Survey'){
+            if((Get-Item "$out/$view$Seed.png").LastWriteTime -lt $started){throw 'Missing atlas view'}
+        }
+    }
     if($case -eq 'Quarry'){
         foreach($count in 13,9,6,3,0){
             if((Get-Item ("$out/Stone{0:d2}.png" -f $count)).LastWriteTime -lt $started){throw 'Stale quarry frame'}
         }
     }
-    if($case -in 'Garden','Field','Angles'){
-        $expected=@{Garden=11;Field=6;Angles=16}[$case]
+    if($case -in 'Garden','Field','Angles','Proof','Identity'){
+        $expected=@{Garden=11;Field=6;Angles=16;Proof=14;Identity=10}[$case]
         $got=@(Get-ChildItem "$out/*.png"|Where-Object LastWriteTime -ge $started)
         if($got.Count -ne $expected){throw "Missing or stale $case shots"}
     }

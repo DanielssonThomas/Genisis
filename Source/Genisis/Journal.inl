@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=16;
+static constexpr int CurrentSchema=17;
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
     // Previous checkpoints stored floating-point attributes.
@@ -59,6 +59,8 @@ void archive(Record& r,int schema=CurrentSchema){
     for(auto& def:kit) r(def.id,def.wood,def.stone,def.fibre,def.capacity,def.footprint,def.protection,def.comfort,def.tag);
     for(auto& site:resources) r(site.x,site.y);
     if(schema>=16) r(bankStone);
+    if(schema>=17) r(terrainVersion);
+    else if(r.reading) terrainVersion=0;
     r.list(trees,[&](Tree& t){r(t.pos.x,t.pos.y,t.stock,t.owner);});
     r.list(agreements,[&](Agreement& a){r(a.id,a.kind,a.from,a.to,a.started,a.finished,a.outcome);});
     r.list(people,[&](Person& p){individual(r,p,schema);});
@@ -197,6 +199,7 @@ bool restore(const std::string& raw){
     if(!raw.ends_with(" EndOfCamp")) return false;
     Storm next;
     next.archive(in,schema);
+    if(next.terrainVersion<0 || next.terrainVersion>1) return false;
     if(next.bankStone < -1 || next.bankStone > Shelves*ShelfUnits+Loose) return false;
     if(schema<12 && next.fireside) next.stockWilds();
     if(!in.data || next.size()<1 || next.size()>30 || next.trees.size()<90 ||

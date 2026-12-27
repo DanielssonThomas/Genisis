@@ -6,6 +6,12 @@ The named gameplay checks below refer to the separate lakeside scene integration
 
 The editable .blend files here are generated from the neighbouring scripts. All geometry, paint, rigs, poses, clips and shader masks in this family are original to this project. The supplied two-panel concept informed colour, gesture, silhouette and composition. No pixels were projected or traced into the assets. No external meshes, texture libraries, stock rig, retargeter or motion library are needed.
 
+## Comparing silhouettes
+
+The reviewed baseline is preserved on `checkpoint/art-1.5`. Open a character mesh in Blender and expand **Object Data Properties → Shape Keys**. Start at the neutral basis. **Build**, **Shoulders**, **Torso**, **Face**, **Bearing** and **Cut** change the profile. The matching cord uses the first three controls and Bearing. Height comes from the component scale, which also scales the length of a planted step. **Blink**, **Glance**, **CurlL** and **CurlR** add expression over the common bone clips. The eye and hand poses are keyed by Grove during playback. Native Blender actions contain the skeletal motion.
+
+The FBX pass exports shape keys with modifiers disabled, preserves the mesh's armature binding and removes the redundant mesh-only pose after matching its root against the full bind pose. Both initial import and reimport must enable morph targets. M_Paint must also compile with morph support. The Identity captures exercise both the largest profile changes and closure of the eyes.
+
 ## Rebuild or revert
 
 The current editable files use Blender 5.3.1. On Windows the default executable is in `%LOCALAPPDATA%/Programs/Blender Foundation/blender-5.3.1-windows-x64`. Pass `-Blender 'C:/path/to/blender.exe'` for another install of the same version. The original 4.3.2 sources are preserved at `lakeside-assets` commit `a42bc4d`. Use a separate working directory when inspecting those files.
@@ -15,7 +21,7 @@ Close the editor. From the project root run `.\Tools\Lakeside\Assets.ps1 -Family
 | Family | Editable source and regenerated files | Checks |
 | --- | --- | --- |
 | pilot | export.py, forms.py, settlers.py → Gauge, Mara, MaraCord, Walk | Run twice for same-path reimport. Capture Pilot and check pole, boot contact, skin and pendant. Run people afterwards to restore all actions in Mara.blend. |
-| people | settlers.py, portrait.py, tailor.py and gestures.py → Mara, Linn, Finn, Birch, MaraWinter, FinnWinter, fitted cords and six actions | Fit, Winter and Swap show body variants. Film tests Indicate, Hesitate and Answer. |
+| people | settlers.py, portrait.py, tailor.py, identity.py and gestures.py → Mara, Linn, Finn, Birch, MaraWinter, FinnWinter, fitted cords and six actions | Fit, Winter and Swap show body variants. Film tests Indicate, Hesitate and Answer. |
 | hare | hare.py → Hare, Listen, Crouch and Bound | Hare follows the ears, push, flight, landing and recovery. Both eye regions must stay on Face. |
 | woodland | woodland.py and leaves.py → Woodland.blend, sixteen individual static meshes, M_Field, M_Blade and M_Water | Stills, Zoom, Study and Quarry test placement, coverage transitions and depletion. |
 

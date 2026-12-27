@@ -6,14 +6,14 @@ void AGrove::Daylight(const Storm& world){
     double day=FMath::SmoothStep(.0,.21,height);
     double weather=world.rain()?1-.74*world.intensity:world.windy()?.69:1.;
     if(world.time>=world.start-120 && world.time<world.start) weather*=.72;
-    FLinearColor amber(1,.57f,.31f),noon(1,.837f,.63f),night(.39f,.55f,1);
+    FLinearColor amber(1,.57f,.31f),noon(1,.899f,.758f),night(.39f,.55f,1);
     FLinearColor tint=FMath::Lerp(amber,noon,float(height));
     if(world.rain() || world.freeze()) tint=FLinearColor(.69f,.82f,1);
     FRotator sun(-16-35*height,-18+112*arc,0);
     Sun->SetRelativeRotation(sun);
     Sun->SetLightColor(FMath::Lerp(night,tint,float(day)));
-    Sun->SetIntensity(float(1.8+day*weather*(4.1+2.55*height)));
-    Sky->SetIntensity(float(.74+day*(1.42+.52*(1-weather))));
+    Sun->SetIntensity(float(1.8+day*weather*(3.85+2.16*height)));
+    Sky->SetIntensity(float(.74+day*(1.58+.52*(1-weather))));
     Mist->SetFogDensity(float(.012+.014*(1-day)+(world.rain()?.029:world.freeze()?.02:0)));
     Mist->SetFogInscatteringColor(FMath::Lerp(FLinearColor(.08f,.13f,.24f),
         world.rain()?FLinearColor(.31f,.44f,.53f):FLinearColor(.58f,.66f,.67f),float(day)));

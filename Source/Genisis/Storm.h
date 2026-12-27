@@ -114,7 +114,8 @@ struct Storm : Watershed {
     void generateWoodland(){
         for(auto& tree:trees) tree.pos={roll()*240-120,roll()*240-120};
     }
-    Storm(unsigned key=731,bool demo=true,int count=8,Biome choice=Forest,bool same=false):rng(key){
+    Storm(unsigned key=731,bool demo=true,int count=8,Biome choice=Forest,bool same=false,int generator=1):rng(key){
+        terrainVersion=generator;
         seed=key;
         trialsRng.seed(seed+1000);
         equal=same;

@@ -84,14 +84,22 @@ class AGrove : public AActor
     };
     TArray<Canopy> Trees;
     FVector PreviousEye=FVector::ZeroVector,PreviousAim=FVector::ZeroVector;
-    int IsolatedSubject=-1;
+    struct Gesture {
+        int Session=-1,Turn=-1;
+        double Start=0,Length=0;
+        bool Offer=false;
+    };
+    Gesture Speaking[30]{};
+    bool Expressive[30]{};
+    int IsolatedSubject=-1,StudyIndex=0;
     bool Tracking=false;
     Clearing::Watershed Map;
     void Landscape(const Clearing::Storm& S);
     void Shelter(int Index,int Phase,FVector Origin,const Clearing::Person& Resident);
 public:
     AGrove();
-    void Isolate(int Subject){IsolatedSubject=Subject;}
+    void SurveyGround();
+    void Isolate(int Subject,int Index=0){IsolatedSubject=Subject; StudyIndex=Index;}
     void Refresh(int i){Stage[i]=-1;}
     FVector Animal(int index) const {return Fauna.IsValidIndex(index)?Fauna[index].Position:FVector::ZeroVector;}
     FVector Character(int index) const {return Last[index]+FVector(0,0,85);}

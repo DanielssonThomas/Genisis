@@ -39,10 +39,14 @@ def export(name,*items,animated=False):
     bpy.context.view_layer.objects.active=items[0]
     with skin_export(not animated and items[0].type=='ARMATURE'):
         bpy.ops.export_scene.fbx(filepath=str(out/(name+'.fbx')),use_selection=True,
-        add_leaf_bones=False,use_armature_deform_only=True,apply_scale_options='FBX_SCALE_UNITS',
+        use_mesh_modifiers=False,add_leaf_bones=False,use_armature_deform_only=True,apply_scale_options='FBX_SCALE_UNITS',
         axis_forward='-Y',axis_up='Z',mesh_smooth_type='FACE',colors_type='SRGB',
         bake_anim=animated,bake_anim_simplify_factor=0,bake_anim_use_all_actions=False,
         bake_anim_use_nla_strips=False,path_mode='STRIP')
+    for part in items:
+        if part.type=='MESH' and part.data.shape_keys:
+            for shape in part.data.shape_keys.key_blocks:
+                if shape.name!='Basis': shape.value=0.
     print('FBX',name,[(o.name,len(o.data.vertices)) for o in items if o.type=='MESH'])
 
 def human(name,f,build=0,winter=False):

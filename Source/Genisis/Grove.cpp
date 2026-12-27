@@ -28,7 +28,7 @@ static double Bank(double x,double y){
 
 double AGrove::Height(double x,double y) const {
     double hills=Map.relief(x,y);
-    if(Natural && !ReviewRelief){
+    if(!Map.terrainVersion && Natural && !ReviewRelief){
         // Attenuate the short axial ripples before transitioning to four-metre cells.
         double farField=FMath::SmoothStep(26.,50.,hypot(x,y));
         hills-=farField*(sin(x*.14)*65+cos(y*.16)*72+sin((x+y)*.32)*23);
@@ -37,7 +37,10 @@ double AGrove::Height(double x,double y) const {
         (1-FMath::SmoothStep(26.,36.,hypot(x,y)));
     if(Shoreline) hills=FMath::Lerp(30.+2.8*sin(x*1.1+y)*cos(y*1.7),hills,FMath::SmoothStep(6.,14.,Point{x,y}.distance(Lakeside::Meeting)));
     double river=fabs(y-Map.channel(x));
-    if(!Map.ford(x)) hills-=FMath::SmoothStep(0.,3.8,4.-river)*180;
+    if(Map.terrainVersion){
+        double depth=Map.ford(x)?24.:114.;
+        hills-=depth*(1-FMath::SmoothStep(1.7,5.6,river));
+    } else if(!Map.ford(x)) hills-=FMath::SmoothStep(0.,3.8,4.-river)*180;
     if(Map.low({x,y})) hills-=32;
     double shore=Bank(x,y);
     return FMath::Lerp(FMath::Clamp(shore*52.,-105.,38.),hills,FMath::SmoothStep(1.,9.,shore));
@@ -48,6 +51,10 @@ V AGrove::Ground(Point p) const {return {-p.y*100,p.x*100,Height(p.x,p.y)};}
 #include "Lakeside/Playback.inl"
 #include "Lakeside/Shore.inl"
 
+void AGrove::SurveyGround(){
+    // The terrain and river have their own batches outside this registry.
+    for(const auto& item:Batches) item.Value->SetVisibility(false);
+}
 void AGrove::Landscape(const Storm& S){
     Shoreline=S.bankStone>=0 && S.size()==2;
     Natural=S.fireside || Shoreline;
@@ -81,6 +88,14 @@ void AGrove::Landscape(const Storm& S){
                 if(clearingDistance<12) return local;
                 // The outer mesh is sampled every four metres. Keep the low frequency
                 // regional gradient, attenuating high frequency colour before resampling.
+                if(S.terrainVersion){
+                    auto landform=S.terrain().sample(east,south);
+                    int green=Woodland::Blend(0x738a44,0x345d3c,landform.canopy);
+                    int scree=Woodland::Blend(0x776b59,0xb5ab94,FMath::Clamp(point.Z/1750.,0.,1.));
+                    int bank=Woodland::Blend(green,0x28594c,landform.wet*.86);
+                    int valley=Woodland::Blend(bank,scree,landform.stone*.89);
+                    return Woodland::Blend(local,valley,FMath::SmoothStep(12.,32.,clearingDistance));
+                }
                 double vegetation=.49+.14*sin(east*.043+south*.016+.8*sin(south*.13))+.16*cos(south*.056-east*.018+sin(east*.04));
                 int green=Woodland::Blend(0x415e29,0x849843,vegetation);
                 double geology=sin(east*.018+S.phase())+.64*cos(south*.023+S.phase());
@@ -140,6 +155,10 @@ void AGrove::Landscape(const Storm& S){
     Shape river;
     for(int x=-500;x<500;x++){
         auto bankPoint=[&](double east,double side){
+            if(S.terrainVersion){
+                double south=S.channel(east)+side*5.7;
+                return V(-100*south,100*east,S.terrain().surface(east));
+            }
             double south=S.channel(east)+side*(S.ford(east)?1.2:3.);
             return V(-100*south,100*east,S.relief(east,south)-(S.ford(east)?-5:31));
         };
@@ -324,11 +343,17 @@ void AGrove::Landscape(const Storm& S){
                 place(forest[j%6],a,random.FRandRange(.82,1.62));
                 if(Natural){
                     double patch=sin(a.x*.053+a.y*.036)+cos(a.y*.123-.045*a.x)+.62*sin(a.x*.161-a.y*.082);
+                    if(S.terrainVersion) patch=S.terrain().sample(a.x,a.y).canopy*2.7-1.;
                     int count=FMath::Clamp(int(3.+patch*4.),0,12);
                     for(int k=0;k<count;k++){
                         double angle=k*2.4, r=sqrt(k+1.)*4.1;
+                        if(S.terrainVersion){
+                            angle+=stands.FRandRange(-1.1,1.1);
+                            r*=stands.FRandRange(.62,1.49);
+                        }
                         Point sapling{a.x+cos(angle)*r,a.y+sin(angle)*r*.78};
                         if(S.region(sapling)!=Forest || !S.dryTreeSite(sapling)) continue;
+                        if(S.terrainVersion && stands.FRand()>S.terrain().sample(sapling.x,sapling.y).canopy+.16) continue;
                         auto t=At(Ground(sapling),stands.FRandRange(0,360),stands.FRandRange(.84,1.68));
                         auto* cluster=forest[(j+k%3)%6];
                         Trees.Add({cluster,cluster->AddInstance(t),t});
@@ -599,7 +624,7 @@ void AGrove::Create(const Storm& S,int QualityIndex,int Features){
         lamp->SetIntensity(power);
         lamp->SetLightColor(tint);
         lamp->SetCastShadows(shadow && (Effects&Shadows));
-        lamp->ContactShadowLength=shadow && Detail>=2?.032f:0.f;
+        lamp->ContactShadowLength=shadow && Detail>=2?.022f:0.f;
         lamp->ShadowSharpen=.025f;
         lamp->ShadowBias=.21f;
         lamp->ShadowSlopeBias=.31f;
@@ -612,8 +637,8 @@ void AGrove::Create(const Storm& S,int QualityIndex,int Features){
     };
     Sun=light({-51,131,0},7,{1,.87f,.7f},true);
     Sky=light({-61,-46,0},1.6f,{.55f,.76f,1},false);
-    light({-19,32,0},.89f,{.61f,.77f,1},false);
-    light({-28,-141,0},.72f,{1,.84f,.61f},false);
+    light({-14,32,0},1.06f,{.74f,.85f,1},false);
+    light({-18,-141,0},1.23f,{1,.86f,.69f},false);
     Mist=NewObject<UExponentialHeightFogComponent>(this);
     Mist->SetupAttachment(GetRootComponent());
     Mist->SetFogInscatteringColor({.48f,.69f,.78f});
@@ -1083,7 +1108,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
         double ease=rate && delta>0?1-exp(-14*delta):1;
         if(!previous.IsZero()) Heading[i]=previousYaw+ease*FMath::FindDeltaAngleDegrees(previousYaw,Heading[i]);
         bool running=walking && offset.Size2D()>220;
-        double length=Actors[i]?(p.female?96.8:103.5):(running?225.:155.);
+        double length=Actors[i]?(p.female?96.8:103.5)*(Shoreline?1.:LakeArt::Resident(S.seed,p.id).height):(running?225.:155.);
         Stride[i]+=FVector::Dist2D(previous,Last[i])*2*PI/length;
         if(LakePerson(i,S,walking)) continue;
         Gait[i]=FMath::Lerp(Gait[i],walking?(running?39.:27.):0.,ease);
