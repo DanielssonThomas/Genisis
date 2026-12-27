@@ -48,7 +48,11 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     const double scale=p.female?.968:1.035;
     bool moving=walking || (!PlaybackRate && m.speed>0);
     if(moving && action!=Action::Haul && action!=Action::Guard) action=Action::Idle;
-    if(action==Action::Guard || action==Action::Sleep || conversation || moving){
+    // At delivery the simulation is already at the pile while the visible
+    // carrier finishes the last interpolated step. Blend SetDown on the
+    // upper body over that stride. All other interrupts still cancel it.
+    if(action==Action::Guard || action==Action::Sleep || conversation ||
+       (moving && m.event!=Action::Release)){
         m.event=Action::Idle;
         m.pickedStone=false;
     }

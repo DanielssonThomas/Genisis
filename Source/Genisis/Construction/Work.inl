@@ -41,7 +41,7 @@ Construction::Anchor constructionAnchor(int i) const {
     if(k==Occupied) return {true,joint,a.out(),.85,a.mending/24.,24,k,"Brace",Tool::Hands};
     double done=(p.work-begin+a.fraction)/(c.end-begin);
     // Stakes and cord mark the low work before the upright is present.
-    if(k<Frame) joint=a.local(p.site,1.17,1.50);
+    if(k<Frame) joint=a.local(p.site,a.stakeForward,a.stakeSide);
     if(k==Frame) joint=a.local(p.site,1.10,.54);
     auto tool=c.tool;
     if(tool==Tool::Axe && !p.tool && !p.skills[StoneAxe]) tool=Tool::Hands;

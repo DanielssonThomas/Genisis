@@ -50,6 +50,8 @@ inline int used(int work){
     return work?sequence[stage(work-1)].timber:0;
 }
 struct Project {
+    // Metres from the Survey module origin, in its door frame.
+    static constexpr double stakeForward=1.17,stakeSide=1.50,cordHeight=.34;
     int design=-1, orientation=0, revisit=0, lastChange=0;
     int fitted=0, stone=0, cord=0; // delivered upgrade or foundation components
     TimberBatch fittings;

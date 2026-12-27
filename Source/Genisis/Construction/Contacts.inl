@@ -41,7 +41,7 @@ if(FParse::Param(args,TEXT("ConstructionContacts"))){
     Focus=p.project.local(p.site,1.58,p.project.design==Bough?.95:.33);
     if(beat>=92) Focus=p.pos;
     Angle=90.*p.project.orientation+(beat<32?-64.:-24.);
-    Tilt=19;Zoom=68;
+    Tilt=19;Zoom=60;
     if(f>=80 && (beat==16 || beat==34 || beat==51 || beat==68 || beat==88 || beat==101 || beat==110))
         shot(FString::Printf(TEXT("Contact%d-%03d"),section,beat));
     return;

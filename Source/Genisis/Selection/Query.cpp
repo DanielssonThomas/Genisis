@@ -106,10 +106,25 @@ TArray<Hit> AGrove::Query(const Storm& s,FVector eye,FVector ray,double focal,do
         }
         hits.Add(hit);
     };
+    auto* survey=Parts.FindRef(TEXT("Survey"));
     auto instance=[&](Target key,Piece piece,bool canopy=false){
         FTransform pose;
         if(!piece.batch || !piece.batch->IsVisible() || !piece.batch->GetInstanceTransform(piece.slot,pose,true)) return;
         auto at=pose.GetLocation();
+        if(piece.batch==survey){
+            // The marker is hollow. A single ellipsoid would hit empty soil
+            // and miss the four visible posts at the corners of its bounds.
+            using Lot=Construction::Project;
+            constexpr double x=100*Lot::stakeForward,y=100*Lot::stakeSide,z=100*Lot::cordHeight;
+            const auto frame=pose.Rotator();
+            for(double side:{-1.,1.}){
+                for(double end:{-1.,1.})
+                    test(key,pose.TransformPosition({end*x,side*y,15}),{6.6,6.6,31},frame);
+                test(key,pose.TransformPosition({0,side*y,z}),{x,1.6,1.6},frame);
+                test(key,pose.TransformPosition({side*x,0,z}),{1.6,y,1.6},frame);
+            }
+            return;
+        }
         const auto bounds=piece.batch->GetStaticMesh()->GetBounds();
         auto size=bounds.BoxExtent*pose.GetScale3D().GetAbs();
         auto center=pose.TransformPosition(bounds.Origin);
