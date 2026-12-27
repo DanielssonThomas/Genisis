@@ -76,6 +76,8 @@ In **F8 → Rendering**, click Scale, Textures, Geometry, Shadow or Horizon to c
 
 ### Milestone 4 · Settler construction
 
+If a settler cannot get past the corner of a house and a tree, watch their next steps after pausing and advancing with **period**. They can briefly move away from the destination to get clear. A new lot reserves the doorway, approach and stockpile while keeping recoverable timber accessible. Two helpers can collect an interrupted pole load while standing apart. Use the [30-person replay and rendering study](Evidence/Construction-4.md#construction-completion-on-reviewconstruction-4) for the recorded case.
+
 Start a **new camp** in offline rules mode. Use **3** to advance at 25×, **Space** to pause and **period** for one second. A settler first surveys a candidate. Stakes and cord appear when they commit to an accessible lot. Click the stakes, stockpile or building to see the owner, location tradeoff, phase, stock and condition. Select the settler and open **Home** for the plan. **K** opens Chronicle and **Z** cycles overlapping objects. Follow a builder with **F**. Observe a damaged building over several days to see whether its owner can afford repairs. The historical **D** demo and already-started pre-18 homes keep their original construction rules.
 
 [Construction rules, integration and checks](Evidence/Construction-4.md) · [Workshop sources](Art/Architecture/README.md) · [Local review](Saved/M4/Review.html)

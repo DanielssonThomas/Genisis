@@ -20,6 +20,17 @@ bool accessClear(Point pos,double radius) const {
         fabs(pos.y-channel(pos.x))<2.8+radius || pos.distance({})<1.3+radius) return false;
     for(auto node:resources) if(pos.distance(node)<radius+1.15) return false;
     for(int k=0;k<90;k++) if(pos.distance(trees[k].pos)<radius+trunk) return false;
+    // Recoverable drops share the stand index. A solid lot would block pickup.
+    for(int x=cell(pos.x-radius);x<=cell(pos.x+radius);++x){
+        for(int y=cell(pos.y-radius);y<=cell(pos.y+radius);++y){
+            auto bucket=cells.find({x,y});
+            if(bucket==cells.end()) continue;
+            for(int id:bucket->second){
+                const auto& stand=trees[id];
+                if(id>=90 && stand.stock>0 && stand.pos.distance(pos)<radius) return false;
+            }
+        }
+    }
     bool free=true;
     nearbyTrunks(pos,radius+trunk,[&](Point t){if(t.distance(pos)<radius+trunk) free=false;});
     return free;

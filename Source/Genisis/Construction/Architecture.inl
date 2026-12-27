@@ -37,6 +37,13 @@ void AGrove::Architecture(const Storm& s,V focus){
         shrub.Mesh->UpdateInstanceTransform(shrub.Index,pose,false,true);
     }
     for(auto& batch:Parts) batch.Value->ClearInstances();
+    // Isolate submission and shading in the frozen, offline camera study.
+    if(FParse::Param(FCommandLine::Get(),TEXT("ConstructionBench")) &&
+       FParse::Param(FCommandLine::Get(),TEXT("ConstructionFreeze")) &&
+       FParse::Param(FCommandLine::Get(),TEXT("ConstructionBare"))){
+        for(auto& pieces:Modules) pieces.Reset();
+        return;
+    }
     for(int i=0;i<s.size();++i){
         Modules[i].Reset();
         auto& p=s.people[i];

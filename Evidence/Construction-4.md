@@ -113,3 +113,61 @@ Development pace changed too. At the 30-person checkpoint there were 12 fewer fi
 * Live inference, integration with the two parallel branches, exhaustive crowd navigation, extended profiling beyond 30 residents and independent human review remain untested. The requested Astra 6.3 High model could not be selected in this session. Axiom hook execution was not independently established by the installation check.
 * Joint work uses the existing paired haul, with a single owner fitting the structure. Work strokes can miss their target until M3.1 adopts anchors. The terrain fallback uses existing relief, wetness, biome and bank distance. M5 owns richer ground and material information. Local clearance cannot guarantee a path through every later crowd. Visual stages change at work boundaries. Fibre is counted as kit and has no separate pile mesh. Component meshes load on first use. There is no physical debris simulation.
 * For recovery, preserve the whole review tree including Saved. Create a separate worktree from 1a239b7 for the previous game or from the review branch for construction. Restore a backup of the matching save version, or load a pre-18 copy in the new game and save to a separate slot. Never overwrite the original with a schema 18 record intended for the old version. Use the workshop procedure for the architecture alone. Do not regenerate the frozen cast or woodland.
+
+## Construction completion on review/construction-4
+
+The integration starting point is 8eadf62cf0e189bd911f372ae8d81755816c8fd3. Scope covers access to an active lot, recovery of interrupted loads and cost isolation. The earlier film, package and performance table describe the original review. Use a fresh editor build for this follow-up. Frozen art, simulation clock, decision provider, Journal schema 18 and existing reservation and retirement rules are preserved.
+
+### Reproducing navigation
+
+Use Storm(473,false,30), settle(), then 6,000 step() calls with offline rules. For each unfinished project sample resident id, xy, site, current task, source, partner, work and delivered timber every 500 steps. The [initial trace](../Saved/M4/trace.txt) showed IDs 15 and 28 repeatedly at the same positions across thirst emergencies. Resident 28 stopped to drink and eventually lost a site with three timber units delivered and 112 work units complete. At 1,291 and 5,089 simulation seconds the [detail trace](../Saved/M4/trace2.txt) showed the same terrain state at these positions and no water diversion. ID 15 was at (−1.20612, 10.8084) between lot 1 at (−3.47, 11.3566) and a trunk at (−1, 10). The target spring was (−16, 4).
+
+The [first full run](../Saved/M4/CompletionRed.txt) reached the new regression after the protected checks. A single worker moved zero metres in 20 attempts at the recorded coordinates. A second fixture demonstrated a claim covering loose timber. A one-step retreat travelled 0.223 m net and oscillated at the corner. The delivered fallback checks a local 21 × 21 grid only after the regular headings fail or recovery is active. It chooses the first swept step of a route to better ground using the existing collision checks. Each following tick checks the changing crowd again. The search uses temporary storage and the existing crowd progress fields. Its range is bounded to seven metres along either axis at normal speed. It can still fail against wider barriers, temporary flooding or sustained congestion.
+
+A local stand-index lookup now excludes stocked drops under a footprint and its work clearances. The [second full run](../Saved/M4/DropRed.txt) exposed two helpers waiting on a salvaged log. Recovered supplies have IDs after the first 90 standing trees. Two bodies spaced 0.8 m apart could never both enter the original 0.06 m pickup radius. Both partners now use the 0.91 m tree pickup tolerance during Lift at the reserved drop. The existing reservation owner still transfers stock exactly once. Delivery still requires reaching separate staging positions. The regression checks every tick of separation and the transfer of three units. Partner timeout, hunger, work rate, tool requirements and collapse still apply.
+
+### Matched camera study
+
+From the same editor build run the following in PowerShell. Use a fresh label per run. Capture the full scene and the same scene without the architecture batches. The bare option requires both the construction benchmark and the frozen clock. It retains shrub clearance and all non-module rendering. The normal view keeps every shadow and uses the existing mesh batches. Both use the same fixed orientation and camera cut as the original 30-resident test.
+
+```powershell
+./Tools/Construction/Exclusive.ps1 completion {
+    Build-Editor
+    ./Tools/Construction/Study.ps1 CompletionAfter Live
+    ./Tools/Construction/Study.ps1 FullSample Frozen
+    ./Tools/Construction/Study.ps1 BareSample Bare
+}
+./Tools/Construction/Exclusive.ps1 finish { ./Tools/Check.ps1 }
+./Tools/Construction/Exclusive.ps1 play {
+    ./Tools/Construction/Capture.ps1 CompletionTour ConstructionTour 8
+    ./Tools/Lakeside/Capture.ps1 -Mode Stills -Tier 2 -Label Completion -Offscreen
+}
+```
+
+### Final source validation
+
+[Final Check](../Saved/M4/CompletionFinal.txt) exited successfully with the original 35 plus 70 art pins, movement and storage checks, rejection probes, 29 seeded checks, migration and the expanded construction suite. The direct offline comparison recorded 188 versus 105 seconds and one versus zero defects. The original eight-person test requires more than one layout, partial deliveries, completion and a deterministic reload. It finished with seven roofs. The [fresh editor build](../Saved/M4/CompletionLive-build.txt) passed after moving the drop reach logic from an incorrect obstacle helper to the travel routine. The first attempt failed compilation and produced no gameplay evidence. A [live eight-person tour](../Saved/M4/CompletionTour/log.txt) observed a byte-stable round trip at t=272, completed work 180 with six timber by t=544 and made zero provider calls. The [new stills](../Saved/Lake/CompletionStills/log.txt) passed three selection cases and disk save and restore. Check and editor work ran one job at a time under the shared lock.
+
+At step 6,000 the [final trace](../Saved/M4/trace5.txt) had 27 finished roofs at 5,063 simulated seconds versus 20 at 5,089 before. Residents 15 and 28 both reached 180. Residents 5 and 27 had zero work and 20 was at work 66. A completed roof count is not a count of homeless residents since hosts can offer a second place. The ordinary 30-person soak recorded 30, 15 and 30 roofs for seed 731 and 30, 16 and 30 for seed 882 across the three biomes. Needs, bed sharing, geography and resource scarcity still matter.
+
+The independent [M4 contract](../../Genisis-Coordination/M4-Contracts.md) specifies sample invalidation, units, ownership and migration. Offline checks cover this branch alone. Combined M31/M5 behavior, external inference, sustained play above thirty and a combined package belong to integration. For rollback create a worktree from 8eadf62, restore the matching executable and repeat the original seed on a fresh world. Replay after this navigation change can produce different future decisions and sites from the same valid save.
+
+
+Times in ms. Median and nearest rank p95 use successive wall intervals within the original close (10 to 20 seconds) and overview (20.5 to 30) windows. Last three columns give median Unreal counters. Offline calls stayed at zero.
+
+| 30 residents | Camera | Frames | Median | p95 | Game | Render | GPU |
+|---|---|---:|---:|---:|---:|---:|---:|
+| [8eadf62](../Saved/Lake/CompletionBefore/timing.csv) | Close | 1138 | 8.73 | 10.98 | 2.08 | 8.72 | 8.36 |
+| Candidate | Close | 1256 | 7.83 | 10.13 | 1.90 | 7.82 | 7.57 |
+| 8eadf62 | Overview | 610 | 15.52 | 17.36 | 2.18 | 15.53 | 15.16 |
+| [Candidate](../Saved/Lake/CompletionAfter/timing.csv) | Overview | 623 | 15.18 | 17.06 | 1.92 | 15.14 | 14.81 |
+| [Frozen](../Saved/Lake/FullSample/timing.csv) | Close | 1257 | 7.88 | 9.95 | 2.01 | 7.87 | 7.58 |
+| [Bare](../Saved/Lake/BareSample/timing.csv) | Close | 1301 | 7.56 | 9.89 | 2.02 | 7.57 | 7.27 |
+| Frozen | Overview | 622 | 15.21 | 17.10 | 2.03 | 15.19 | 14.82 |
+| Bare | Overview | 642 | 14.70 | 16.31 | 2.01 | 14.65 | 14.26 |
+
+Live at 1,800 seconds went from 14 roofs and 14 worksites to 21 and nine. The pre-roll took 443.485 ms over 2,435 calls before and 446.653 ms over 2,291 calls after. Per-call cost rose from 0.1821 to 0.1950 ms. The close camera moved with the owner's chosen lot. The live comparison includes the changed environment and timing. It provides no isolated optimization claim.
+
+The [full](../Saved/Lake/FullSample/Inspection.png) and [bare](../Saved/Lake/BareSample/Inspection.png) captures share focus (−3.47, 11.36), zoom 40, yaw 24, tilt 36 and frozen simulation hash 20edfbe4 at 1,800 seconds. Visual inspection confirms the roof, walls, stock and supports disappear together while the cleared ground and vegetation stay in place. The estimated incremental cost of drawing the module set was 0.32 ms close and 0.51 ms wide. The original 1.63 ms close difference includes layout, other residents, trees, occupancy and replacement of the earlier home. One pair of samples cannot apportion that original difference. The constant time and state in the frozen runs exclude simulation-driven instance rebuilds. Grove already shares instances by mesh, reuses material slots and skips unchanged lots. A change to batching or shadows would need stronger evidence. No production rendering optimization was justified by this comparison.
+
+No art or package regeneration. The heavy jobs used the exclusive wrapper, including the 8eadf62 baseline and the three fresh follow-up samples. See the [tool](../Tools/Construction/Study.ps1) for the diagnostic switches. Keep the two simulation runs and the two frozen runs distinct in any future comparison.

@@ -180,6 +180,8 @@ void AStormView::LakeReview(){
         double now=FPlatformTime::Seconds();
         if(f==1) LakeStamp=now;
         if(FParse::Param(args,TEXT("ConstructionBench"))){
+            // Hold the pre-roll fixed for paired renderer measurements.
+            if(FParse::Param(args,TEXT("ConstructionFreeze"))) owner.Rate=0;
             if(f==1){
                 double begin=FPlatformTime::Seconds();
                 int ticks=0, target=s.size()==8?260:1800;

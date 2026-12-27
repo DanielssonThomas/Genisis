@@ -138,7 +138,63 @@ static void legacy(){
     assert(loaded.restore(out.data.str()+" EndOfCamp"));
     assert(loaded.snapshot()==old.snapshot() && loaded.people[0].work==74);
 }
+static void recoverTogether(){
+    auto s=cleared();
+    auto& p=s.people[0];
+    auto& q=s.people[1];
+    Point lot{8,8};
+    assert(s.claim(0,s.survey(0,false,&lot)));
+    p.strength=80;q.strength=70;
+    Point cache{10,0};
+    s.trees[0].pos={36,40};
+    int id=int(s.trees.size());
+    s.trees.push_back({cache,3,-1});
+    s.indexStand(id);
+    p.discovered.push_back(id);
+    p.discoveredMask.push_back(true);
+    q.discoveredMask.push_back(false);
+    assert(s.reserveDelivery(0,id));
+    s.startHaul(0,1,false);
+    p.pos={10,-.82};q.pos={10,.82};
+    for(int t=0;t<12 && p.task==Lift;t++){
+        s.step();
+        assert(p.pos.distance(q.pos)>=Storm::spacing);
+    }
+    if(p.task!=Carry || q.task!=Carry || p.load!=3 || s.trees[id].stock!=0){
+        std::cerr<<"Both carriers waiting for one drop, load="<<p.load<<" stock="<<s.trees[id].stock<<"\n";
+        std::exit(1);
+    }
+}
+
+static void blockedEntrance(){
+    auto s=cleared(1);
+    auto& p=s.people[0];
+    Point lot{8,8};
+    auto pick=s.survey(0,false,&lot);
+    assert(pick.project.claimed());
+    s.trees.push_back({lot,3,-1});
+    s.indexStand(int(s.trees.size())-1);
+    const bool buried=s.fits(0,lot,pick.project);
+    assert(!buried);
+    p.project.design=Construction::Byre;
+    p.site={-3.47,11.3566};
+    p.pos={-1.20612,10.8084};
+    s.trees[0].pos={-1,10};
+    const auto start=p.pos;
+    for(int tick=0;tick<20;tick++){
+        auto previous=p.pos;
+        bool arrived=s.navigate(p,{-16,4},1.);
+        assert(Storm::misses(previous,p.pos,p.site,Storm::houseRadius));
+        assert(Storm::misses(previous,p.pos,s.trees[0].pos,Storm::trunk));
+        if(arrived) return;
+    }
+    std::cerr<<"Blocked between trunk and claimed lot, moved "<<p.pos.distance(start)<<" m\n";
+    std::exit(1);
+}
+
 int main(){
+    blockedEntrance();
+    recoverTogether();
     teamwork();
     legacy();
     reservations();
