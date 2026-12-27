@@ -25,6 +25,38 @@ void AStormView::Preview(){
 }
 
 // One strip per corner. Secondary actions live in the village and journal.
+// Locate the known settlement without adding a picking surface. Use only
+// completed roofs on explored cells, and leave the centre of camp unobscured.
+void AStormView::SettlementMark(CampUI::Sheet& ui){
+    auto& world=Camp().Sim;
+    if(Zoom>=1.15 || !world.fireside || !Grove) return;
+    Clearing::Point middle{};
+    int count=0;
+    for(const auto& resident:world.people){
+        if(resident.work!=180 || !world.revealed(resident.site)) continue;
+        middle.x+=resident.site.x; middle.y+=resident.site.y;
+        ++count;
+    }
+    if(!count) return;
+    middle.x/=count; middle.y/=count;
+    FVector2D pixel;
+    if(!GetOwningPlayerController()->ProjectWorldLocationToScreen(Grove->Ground(middle),pixel)) return;
+    const float x=pixel.X/ui.scale,y=pixel.Y/ui.scale;
+    if(x<85 || y<108 || x>ui.w-85 || y>ui.h-82) return;
+    const float opacity=1.-FMath::SmoothStep(.55,1.15,Zoom);
+    auto tint=[&](FLinearColor c){c.A*=opacity;return c;};
+    const auto gold=tint(CampUI::Gold);
+    const float cx=x+30,cy=y+48;
+    ui.line(x,y+7,x,y+34,tint(CampUI::Ink),4);
+    ui.line(x,y+7,x,y+34,gold,1.35f);
+    ui.box(x-3,y+3,6,6,gold,3);
+    ui.box(cx-58,cy-15,116,30,tint(CampUI::Ink),5);
+    ui.line(cx-45,cy,cx-37,cy-7,gold);
+    ui.line(cx-37,cy-7,cx-29,cy,gold);
+    ui.box(cx-42,cy,10,6,gold);
+    ui.text(cx-20,cy,73,FString::Printf(TEXT("%d %s"),count,count==1?TEXT("roof"):TEXT("roofs")),tint(CampUI::Paper),12,true);
+}
+
 void AStormView::Interface(){
     using namespace CampUI;
     Sheet ui(*this,Canvas);
@@ -56,6 +88,7 @@ void AStormView::Interface(){
         ui.tooltip();
         return;
     }
+    SettlementMark(ui);
     const float x=ui.w-338;
     if(HelpOpen) ui.click=false;
     float iconY=ui.h-50;

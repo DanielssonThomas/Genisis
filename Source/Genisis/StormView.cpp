@@ -19,6 +19,15 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 
+// UE_LOG can be compiled out in Shipping. Mirror the actual test outcomes
+// into the isolated run directory only when explicitly requested.
+static void AcceptanceReceipt(const FString& name,bool passed){
+    if(!FParse::Param(FCommandLine::Get(),TEXT("Receipt"))) return;
+    const auto path=FPaths::ProjectSavedDir()/TEXT("Acceptance.txt");
+    FFileHelper::SaveStringToFile((passed?name:TEXT("FAIL ")+name)+TEXT("\n"),*path,
+        FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM,&IFileManager::Get(),FILEWRITE_Append);
+}
+
 #include "UI/Sheet.h"
 #include "UI/Icons.h"
 #include "UI/Portrait.h"
@@ -345,6 +354,7 @@ void AStormView::DrawHUD(){
     if(FParse::Param(FCommandLine::Get(),TEXT("WorldLibraryCheck"))){
         if(!CheckFrame++){
             bool passed=VillageFiles::libraryCheck();
+            AcceptanceReceipt(TEXT("WorldLibrary"),passed && !Minds.Calls);
             UE_LOG(LogTemp,Display,TEXT("Library gate: %s"),passed?TEXT("PASS"):TEXT("FAIL"));
             UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
         }
@@ -353,6 +363,7 @@ void AStormView::DrawHUD(){
     if(FParse::Param(FCommandLine::Get(),TEXT("StorageCheck"))){
         if(!CheckFrame++){
             bool passed=VillageFiles::storageCheck();
+            AcceptanceReceipt(TEXT("Storage"),passed && !Minds.Calls);
             UE_LOG(LogTemp,Display,TEXT("Storage gate: %s provider calls=%d"),passed?TEXT("PASS"):TEXT("FAIL"),Minds.Calls);
             UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
         }
@@ -467,6 +478,7 @@ void AStormView::DrawHUD(){
         if(CheckFrame==235){
             const bool pass=Sim.time==721 && Selected==2 && !Rate && Inspect && Following && Chronicle &&
                 Sim.decisions>0 && !Minds.Calls && Focus.distance(Sim.people[Selected].pos)<1;
+            AcceptanceReceipt(TEXT("Observer"),pass);
             UE_LOG(LogTemp,Display,TEXT("Observer gate: %s time=%d selected=%d follow=%d inspector=%d timeline=%d calls=%d"),
                 pass?TEXT("PASS"):TEXT("FAIL"),Sim.time,Selected+1,int(Following),int(Inspect),int(Chronicle),Minds.Calls);
             FScreenshotRequest::RequestScreenshot(TEXT("Chronicle.png"),false,false);
@@ -483,6 +495,7 @@ void AStormView::DrawHUD(){
                 if(CheckFrame==begin) RateStart=Sim.time;
                 if(CheckFrame==begin+118){
                     bool ok=Rate==rates[j] && Sim.time>RateStart && !Minds.Calls && Following;
+                    AcceptanceReceipt(FString::Printf(TEXT("Rate%d"),rates[j]),ok);
                     UE_LOG(LogTemp,Display,TEXT("Rate key %s requested=%d actual=%d advanced=%d calls=%d"),
                         ok?TEXT("PASS"):TEXT("FAIL"),rates[j],Rate,Sim.time-RateStart,Minds.Calls);
                 }
@@ -491,6 +504,7 @@ void AStormView::DrawHUD(){
             if(CheckFrame==610) RateStart=Sim.time;
             if(CheckFrame==646){
                 bool ok=!Rate && Sim.time==RateStart && !Minds.Calls;
+                AcceptanceReceipt(TEXT("Pause"),ok);
                 UE_LOG(LogTemp,Display,TEXT("Pause key %s t=%d calls=%d"),ok?TEXT("PASS"):TEXT("FAIL"),Sim.time,Minds.Calls);
                 UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
             }
@@ -846,15 +860,13 @@ void AStormView::DrawHUD(){
     if(!Grove){
         Grove=GetWorld()->SpawnActor<AGrove>();
         Grove->Create(Sim,Graphics,EnvironmentEffects);
-        auto& post=Eye->GetCameraComponent()->PostProcessSettings;
-        post.WeightedBlendables.Array.Reset();
-        if(auto* material=Grove->ObserverMaterial()) post.AddBlendable(material,1.f);
         Grove->SetRange(DrawMetres[RenderPreset]);
 #if WITH_EDITOR
         if(review || lake) FAssetCompilingManager::Get().FinishAllCompilation();
         if(lake && GShaderCompilingManager) GShaderCompilingManager->FinishAllCompilation();
 #endif
     }
+    Grove->Compose(Eye->GetCameraComponent()->PostProcessSettings,Zoom);
     FVector target=Grove->Ground(Focus);
     if(gallery) target.Z+=galleryHeight-140;
     if(review && (Zoom==78 || strideReview)) target.Z-=44;
@@ -973,6 +985,7 @@ void AStormView::DrawHUD(){
                 ui.paragraph(left+14,top+40,296,str(line.words),Paper);
                 continue;
             }
+            if(Zoom<1.15 && Sim.fireside) continue;
             bool thinking=Minds.busy(i) && Minds.Waiting[i];
             if(thinking || (!InConversation && symbol!=Think && UIStamp-icon.began<3.2)){
                 ui.activity(cx,cy-20,thinking?Think:symbol,thinking?float(fmod(UIStamp,2.)):float(UIStamp-icon.began));
@@ -1101,6 +1114,7 @@ void AStormMode::Tick(float dt){
                 UE_LOG(LogTemp,Display,TEXT("Overlap gate: delay=%d ms frames=%d restored=%d"),delay,StorageFrames,Restores);
             }
             TickPassed&=Sim.time==2 && !Rate && !Minds.Calls && !Minds.StepRequested;
+            AcceptanceReceipt(TEXT("Tick"),TickPassed);
             UE_LOG(LogTemp,Display,TEXT("Tick gate: %s time=%d models=%d calls=%d"),TickPassed?TEXT("PASS"):TEXT("FAIL"),Sim.time,Sim.modelDecisions,Minds.Calls);
             UKismetSystemLibrary::QuitGame(this,GetWorld()->GetFirstPlayerController(),EQuitPreference::Quit,false);
     }

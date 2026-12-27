@@ -120,6 +120,10 @@ class AGrove : public AActor
     Clearing::Watershed Map;
     Picking::Scene Targets;
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Overlay;
+    UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Vista;
+    FLinearColor Season=FLinearColor(0,1,0,1);
+    int WidePass=-1;
+    void PrepareVista(const Clearing::Storm& S);
     void Landscape(const Clearing::Storm& S);
     void SurfaceMesh(const Clearing::Storm& S,Clearing::Point Focus);
     void Shelter(int Index,int Phase,FVector Origin,const Clearing::Person& Resident);
@@ -127,7 +131,7 @@ public:
     AGrove();
     void SurveyGround();
     void SurveyLot(Clearing::Point Site,int Sample) const;
-    UMaterialInstanceDynamic* ObserverMaterial() const { return Overlay; }
+    void Compose(struct FPostProcessSettings& Post,double Zoom);
     TArray<Picking::Hit> Query(const Clearing::Storm& S,FVector Origin,FVector Ray,double Focal,double Slop,Clearing::Point* SurfacePoint=nullptr) const;
     void Highlight(Picking::Target Hover,Picking::Target Chosen);
     bool Locate(const Clearing::Storm& S,Picking::Target Key,Clearing::Point& Spot) const;

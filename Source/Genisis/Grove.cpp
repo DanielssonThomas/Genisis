@@ -61,6 +61,7 @@ V AGrove::Ground(Point p) const {return {-p.y*100,p.x*100,Height(p.x,p.y)};}
 #include "Environment/WildlifeLoad.inl"
 #include "Lakeside/Shore.inl"
 #include "Environment/Surface.inl"
+#include "Environment/Vista.inl"
 #include "Construction/Architecture.inl"
 
 void AGrove::SurveyGround(){
@@ -630,6 +631,7 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
     Mist->SetVolumetricFogExtinctionScale(.72f);
     Mist->RegisterComponent();
     Landscape(S);
+    if(S.fireside) PrepareVista(S);
     auto* screen=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Selection.Selection"));
     if(ensure(screen)) Overlay=UMaterialInstanceDynamic::Create(screen,this);
     if(S.fireside){

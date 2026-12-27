@@ -1,5 +1,6 @@
 param([string]$Replay,[string]$Python="C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/ThirdParty/Python3/Win64/python.exe",
-      [string]$ReleaseFrames,[string[]]$Overview)
+      [string]$ReleaseFrames,[string[]]$Overview,[switch]$DistanceMeshes,[string]$ReceiptGame,
+      [string]$Editor='C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor-Cmd.exe')
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $vswhere="${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
@@ -43,9 +44,16 @@ try {
     & $Python -B "$PSScriptRoot/Release/FrameReportTest.py"
     if($LASTEXITCODE){throw 'Frame report tests failed'}
     if($ReleaseFrames){& "$PSScriptRoot/Release/Playback.ps1" -Frames $ReleaseFrames}
+    if($DistanceMeshes){
+        & $Editor "$root/Genisis.uproject" "-ExecutePythonScript=$PSScriptRoot/Release/Distance.py" -NullRHI -NoLiveCoding -Unattended -NoP4 -NoSound -NoSplash -NoAnalytics -stdout
+        if($LASTEXITCODE){throw 'Static mesh readback failed'}
+    }
     if($Overview){
         & $Python -B "$PSScriptRoot/Release/Overview.py" @Overview
         if($LASTEXITCODE){throw 'Maximum overview regression failed'}
+    }
+    if($ReceiptGame){
+        & "$PSScriptRoot/Release/Receipts.ps1" -Game $ReceiptGame -Label ("Receipts_"+[DateTime]::UtcNow.ToString('yyyyMMdd_HHmmss'))
     }
 } finally {
     Pop-Location

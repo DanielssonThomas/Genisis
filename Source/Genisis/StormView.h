@@ -177,6 +177,7 @@ class AStormView : public AHUD
     int WorldTab=0,RankOffset=0,ChartDay=-1;
     void WorldOverview();
     void Interface();
+    void SettlementMark(CampUI::Sheet& UI);
     void InterfaceCheck();
     void DesktopCheck();
     void DisplayCheck();

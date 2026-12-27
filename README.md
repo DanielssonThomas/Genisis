@@ -94,6 +94,12 @@ The two floating controls keep the camp and clock in view. Open **Village** for 
 
 Pause with **Space** and advance one step with **period**. Use **1–3** for 1×, 5× and 25×. Hover over the clock to compare steps per second and advancing world time. The default **Dialogue · Read at 1×** gives you time to read. Open **Esc** and click **Dialogue** to follow the selected speed during conversations. This preference stays on this computer. Speech playback and pending decisions can still hold a turn. A conversation or fight can take several steps at the same world time.
 
+### Release review
+
+At maximum zoom, the distant shading follows the valley, woodland and river. The gold house label counts completed roofs on discovered ground. Press **H** for an unobstructed view. The distant mist is scenery. The playable area and exploration rules are unchanged.
+
+[Desktop verification, captures and benchmark recipes](Evidence/Release.md) · [Distant scenery and material handover](Evidence/Craft/Release.md)
+
 ### World selection and visibility
 
 For the offline controller regression run `./Tools/Lakeside/Capture.ps1 -Mode Targets -Tier 0 -LargeUI -DisturbPointer` from the worktree root under the shared heavy-work lock. Repeat with tiers 1–3 and standard UI. Use `-Mode Track -DisturbPointer` for the moving camera and add `-Walker` for settler follow. These tours supply a fixed viewport pixel between scripted moves. The disturbance tests recovery from a competing move before hover and click. [Selection evidence](Evidence/Expression-3.1.md#selection-follow-up)

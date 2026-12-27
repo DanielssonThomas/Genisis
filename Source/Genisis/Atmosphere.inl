@@ -10,6 +10,8 @@ void AGrove::Daylight(const Storm& world){
     double front=FMath::SmoothStep(-55.,26.,double(world.time-world.start))*
         (1.-FMath::SmoothStep(-24.,52.,double(world.time-world.end)));
     double shower=world.weather==Clearing::Shower?front*world.intensity:0.;
+    Season.G=day;
+    Season.B=shower;
     double frost=world.weather==Clearing::Frost?front:0.;
     double weather=1-.74*shower-(world.weather==Clearing::Gale?.31*front:0.);
     const bool m1=FParse::Param(FCommandLine::Get(),TEXT("LakeM1Light"));
