@@ -94,9 +94,9 @@ void AStormView::Interface(){
 
     ui.panel(x,18,320,34);
     ui.text(x+10,35,101,FString::Printf(TEXT("Day %d   %s"),s.time/720+1,*stamp(s.time)),Paper,Body,true);
-    FString actual=state.Rate?FString::Printf(TEXT("%.1fx"),state.Achieved):FString(TEXT("Paused"));
+    FString actual=state.Rate?FString::Printf(TEXT("%.1f steps/s   ·   %.1f world seconds/s"),state.Achieved,state.WorldSpeed):FString(TEXT("Paused"));
     ui.text(x+114,35,55,climate(s),Muted,Body);
-    if(ui.over(x,18,173,34)) ui.hint=TEXT("Simulation speed   ·   ")+actual;
+    if(ui.over(x,18,173,34)) ui.hint=actual;
     const int speeds[]={0,1,5,25};
     int slot=state.Rate==0?0:state.Rate==1?1:state.Rate==5?2:3;
     if(SpeedSlot<0) SpeedSlot=slot;

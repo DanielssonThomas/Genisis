@@ -59,9 +59,11 @@ void Plant(AGrove& grove,UPoseableMeshComponent* actor,PoseBuffer& pose,int ankl
 }
 }
 
-bool AGrove::Evaluate(Motion::Performance& m,V point,Picking::Target key,bool important) const {
+bool AGrove::Evaluate(Motion::Performance& m,V point,Picking::Target key,bool important){
     // The global graphics cap already limits Sync. Only skip the skin evaluation here.
     V ray=point-PreviousEye;
+    if(important && ray.SizeSquared()<FMath::Square(5000.) &&
+       (ray.GetSafeNormal() | (PreviousAim-PreviousEye).GetSafeNormal())>=.68) NearbyAction=true;
     const bool priority=key==Priority || important || (Tracking && (point-PreviousAim).Size()<200);
     if(m.sampled>=0 && !priority && !PreviousEye.IsZero()){
         if((ray.GetSafeNormal() | (PreviousAim-PreviousEye).GetSafeNormal())<.68) return false;

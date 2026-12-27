@@ -31,9 +31,11 @@
 #include "UI/Roster.inl"
 #include "UI/DesktopCheck.inl"
 #include "CampPanel.inl"
+#include "UI/Rendering.inl"
 #include "Experiment.inl"
 #include "Chronicle.inl"
 #include "Route.inl"
+#include "UI/DisplayCheck.inl"
 #include "Selection/Review.inl"
 #include "Lakeside/Review.inl"
 
@@ -170,7 +172,14 @@ void AStormMode::EndPlay(const EEndPlayReason::Type reason){
     if(!Minds.Tape.finish(Sim)){UE_LOG(LogTemp,Error,TEXT("Replay write failed"));}
     Super::EndPlay(reason);
 }
-void AStormView::ApplyFidelity(){
+void AStormView::ApplyFidelity(bool routeDefaults){
+    const bool m1=FParse::Param(FCommandLine::Get(),TEXT("LakeM1Light"));
+    if(Eye){
+        auto& post=Eye->GetCameraComponent()->PostProcessSettings;
+        post.bOverride_AmbientOcclusionIntensity=true;
+        post.AmbientOcclusionIntensity=m1?.8f:(Fidelity>=2?1.14f:.85f);
+    }
+    if(routeDefaults) return; // The historical route supplies engine scalability directly.
     const auto& level=Meadow::Levels[Graphics.Resolution];
     const auto& shadow=Meadow::Levels[Graphics.Shadow];
     auto set=[](const TCHAR* name,float value){
@@ -190,7 +199,7 @@ void AStormView::ApplyFidelity(){
     set(TEXT("r.Shadow.MaxCSMResolution"),shadow.ShadowSize);
     set(TEXT("r.Shadow.RadiusThreshold"),.003f);
     set(TEXT("r.Streaming.MipBias"),Meadow::Levels[Graphics.Textures].TextureBias);
-    const bool m1=FParse::Param(FCommandLine::Get(),TEXT("LakeM1Light"));
+    set(TEXT("r.MaxAnisotropy"),Meadow::Levels[Graphics.Textures].Anisotropy);
     set(TEXT("r.Tonemapper.Sharpen"),m1?(level.AA==2?.45f:.12f):(level.AA==2?.26f:.08f));
     set(TEXT("r.SSR.Quality"),reflective?4:0);
     if(Eye){
@@ -210,7 +219,7 @@ void AStormView::ApplyFidelity(){
         post.bOverride_BloomIntensity=true;
         post.BloomIntensity=.14f;
     }
-    if(Grove){Grove->Destroy(); Grove=nullptr;}
+    if(Grove && !Grove->Reconfigure(Graphics,EnvironmentEffects)){Grove->Destroy(); Grove=nullptr;}
 }
 
 void AStormView::BeginPlay(){
@@ -221,22 +230,20 @@ void AStormView::BeginPlay(){
         auto& closing=viewport->OnWindowCloseRequested();
         if(!closing.IsBound()) closing.BindWeakLambda(this,[this](){return !Roster.guard();});
     }
-    GConfig->GetInt(TEXT("Genisis.Display"),TEXT("RenderPreset"),RenderPreset,GGameUserSettingsIni);
-    RenderPreset=FMath::Clamp(RenderPreset,0,3);
-    GConfig->GetInt(TEXT("Genisis.Display"),TEXT("Fidelity"),Fidelity,GGameUserSettingsIni);
-    bool forcedTier=FParse::Value(FCommandLine::Get(),TEXT("Fidelity="),Fidelity);
-    Fidelity=FMath::Clamp(Fidelity,0,3);
-    Graphics.Preset(Fidelity);
-    if(!forcedTier) Graphics.Each([](const TCHAR* option,int& value){
-        GConfig->GetInt(TEXT("Genisis.Display"),option,value,GGameUserSettingsIni);
-        value=FMath::Clamp(value,0,3);
-    });
-    EnvironmentEffects=Meadow::Effects[Fidelity];
-    if(!forcedTier) GConfig->GetInt(TEXT("Genisis.Display"),TEXT("EnvironmentEffects"),EnvironmentEffects,GGameUserSettingsIni);
-    FParse::Value(FCommandLine::Get(),TEXT("EnvironmentEffects="),EnvironmentEffects);
+    ReadDisplay(DisplaySection);
+    if(FParse::Value(FCommandLine::Get(),TEXT("Fidelity="),Fidelity)){
+        Fidelity=FMath::Clamp(Fidelity,0,3);
+        Graphics.Preset(Fidelity);
+        EnvironmentEffects=Meadow::Effects[Fidelity];
+        CustomGraphics=false;
+    }
+    if(FParse::Value(FCommandLine::Get(),TEXT("EnvironmentEffects="),EnvironmentEffects)){
+        EnvironmentEffects&=Meadow::AllEffects;
+        CustomGraphics|=EnvironmentEffects!=Meadow::Effects[Fidelity];
+    }
     Eye=GetWorld()->SpawnActor<ACameraActor>();
     int routeSpeed=0;
-    if(!FParse::Value(FCommandLine::Get(),TEXT("Route="),routeSpeed)) ApplyFidelity();
+    ApplyFidelity(FParse::Value(FCommandLine::Get(),TEXT("Route="),routeSpeed));
     auto* lens=Eye->GetCameraComponent();
     lens->SetFieldOfView(32);
     auto& settings=lens->PostProcessSettings;
@@ -249,8 +256,6 @@ void AStormView::BeginPlay(){
     lens->bConstrainAspectRatio=false;
     settings.bOverride_MotionBlurAmount=true;
     settings.MotionBlurAmount=0;
-    settings.bOverride_AmbientOcclusionIntensity=true;
-    settings.AmbientOcclusionIntensity=FParse::Param(FCommandLine::Get(),TEXT("LakeM1Light"))?.8f:(Fidelity>=2?1.14f:.85f);
     settings.bOverride_VignetteIntensity=true;
     settings.VignetteIntensity=.16f;
     GetOwningPlayerController()->SetViewTarget(Eye);
@@ -280,6 +285,7 @@ void AStormView::DrawHUD(){
     UIStamp=stamp;
     if(FParse::Param(FCommandLine::Get(),TEXT("UIReview"))) InterfaceCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("DesktopCheck"))) DesktopCheck();
+    if(FParse::Param(FCommandLine::Get(),TEXT("DisplayCheck"))) DisplayCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))) InspectionCheck();
     const bool lake=FParse::Param(FCommandLine::Get(),TEXT("Lakeside"));
     if(lake && !LakeFrame){
@@ -540,8 +546,8 @@ void AStormView::DrawHUD(){
         if(Grove) Grove->Highlight({},Current());
         using namespace CampUI;
         Sheet ui(*this,Canvas);
-        float px=(ui.w-320)/2,py=(ui.h-398)/2;
-        ui.panel(px,py,320,398);
+        float px=(ui.w-320)/2,py=(ui.h-447)/2;
+        ui.panel(px,py,320,447);
         ui.heading(px+22,py+27,270,TEXT("PAUSED"));
         if(QuitAfterSave && !owner.Saving.IsValid() && !owner.QueuedSave.IsSet()){
             QuitAfterSave=false;
@@ -553,10 +559,15 @@ void AStormView::DrawHUD(){
         if(ui.button(px+20,py+145,280,40,TEXT("Save and close"))){SaveCamp(false);QuitAfterSave=true;}
         if(ui.button(px+20,py+194,280,40,TEXT("Main menu without saving"))){PauseMenu=false;NewCamp();}
         if(ui.button(px+20,py+243,280,40,owner.Voices?TEXT("Local voices   On"):TEXT("Local voices   Off"))) owner.Voices=!owner.Voices;
-        if(ui.button(px+20,py+292,280,40,TEXT("Exit game without saving"))){
+        if(ui.button(px+20,py+292,280,40,owner.PaceDialogue?TEXT("Dialogue   Follow speed"):TEXT("Dialogue   Read at 1x"))){
+            owner.PaceDialogue=!owner.PaceDialogue;
+            GConfig->SetBool(TEXT("Genisis.Playback"),TEXT("PaceDialogue"),owner.PaceDialogue,GGameUserSettingsIni);
+            GConfig->Flush(false,GGameUserSettingsIni);
+        }
+        if(ui.button(px+20,py+341,280,40,TEXT("Exit game without saving"))){
             UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);return;
         }
-        ui.text(px+20,py+361,280,Message,Gold,11);
+        ui.text(px+20,py+410,280,Message,Gold,11);
         return;
     }
     if(!Panel && key(EKeys::M)){
@@ -1019,6 +1030,8 @@ void AStormView::DrawHUD(){
 
 void AStormMode::BeginPlay(){
     Super::BeginPlay();
+    GConfig->GetBool(TEXT("Genisis.Playback"),TEXT("PaceDialogue"),PaceDialogue,GGameUserSettingsIni);
+    if(FParse::Param(FCommandLine::Get(),TEXT("FieldTrial"))) PaceDialogue=FParse::Param(FCommandLine::Get(),TEXT("PaceDialogue"));
     Minds.ForcedOffline=FParse::Param(FCommandLine::Get(),TEXT("OfflineLock"));
     if(FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))){
         Setup=false;
@@ -1112,15 +1125,21 @@ void AStormMode::Tick(float dt){
     double simStart=FPlatformTime::Seconds();
     {
     TRACE_CPUPROFILER_EVENT_SCOPE(CampStep);
-    Seconds=FMath::Min(Seconds+dt*(Sim.talking()?FMath::Min(1,Rate):Rate),1.4);
-    while(!Sim.tactical() && Sim.phaseIndex<5 && Seconds>=(Sim.phaseIndex+1)*.2) Sim.sense();
+    // Keep a small catch-up window at 25x. Run every proposal, perception
+    // cohort and turn in order. Never jump the clock past a blocked decision.
+    const int speed=Sim.talking() && !PaceDialogue?FMath::Min(1,Rate):Rate;
+    Seconds=FMath::Min(Seconds+dt*speed,4.);
+    auto perceive=[&](){
+        while(!Sim.tactical() && Sim.phaseIndex<5 && Seconds>=(Sim.phaseIndex+1)*.2) Sim.sense();
+    };
+    perceive();
     Elapsed+=dt;
-    if(Elapsed>=1){Achieved=Progress/Elapsed;Elapsed=0;Progress=0;}
     if((!Rate && !Minds.StepRequested) || Seconds<1 || (localGate && Minds.Models.IsEmpty())){
         Minds.advance(Sim,false);
     }
     while(Seconds>=1 && (Rate || Minds.StepRequested) && (!localGate || !Minds.Models.IsEmpty())){
         if(voicing && Sim.hold==1){Seconds=1;break;}
+        const int before=Sim.time;
         if(!Minds.advance(Sim,true)){
             Seconds=1;
             if(Minds.ProviderPaused){
@@ -1131,15 +1150,25 @@ void AStormMode::Tick(float dt){
             break;
         }
         ++Progress;
+        WorldProgress+=Sim.time-before;
         ++CompletedSteps;
         if(!Sim.tactical() && !Sim.talking() && Sim.time>0 && Sim.time%720==0 && !tickGate && !gate && !observerGate && !Check && !localGate &&
            !FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))) SaveCamp(true);
         Seconds--;
+        if(!PaceDialogue && Sim.talking()) Seconds=FMath::Min(Seconds,.4);
+        if(Seconds>=1 && !voicing && Sim.hold && Voices && Spoken!=int(Sim.transcript.size()))
+            voicing=SpeechBusy();
+        if(Seconds>=1) perceive();
         if(!Sim.talking() && Sim.time%60==0){
             UE_LOG(LogTemp,Display,TEXT("Storm t=%d roofs=%d pairs=%d wetA=%.2f"),Sim.time,Sim.roofs(),Sim.pairs,Sim.people[0].wet);
         }
         if(Sim.time==720 && (Check||FParse::Param(FCommandLine::Get(),TEXT("StormTrace")))) UKismetSystemLibrary::QuitGame(this,GetWorld()->GetFirstPlayerController(),EQuitPreference::Quit,false);
     }
+    }
+    if(Elapsed>=1){
+        Achieved=Progress/Elapsed;
+        WorldSpeed=WorldProgress/Elapsed;
+        Elapsed=0;Progress=WorldProgress=0;
     }
     SimMs=(FPlatformTime::Seconds()-simStart)*1000;
 }

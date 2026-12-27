@@ -79,7 +79,8 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     actor->SetWorldTransform(transform);
     if(!swapped && !PlaybackRate && !MotionDelta && !m.clip.IsNone() && m.sampled==Clock && !m.stepOver) return true;
     const double sinceSample=FMath::Max(0.,Clock-m.sampled);
-    if(!Evaluate(m,Last[i],{Picking::Subject::Resident,i},changed || speaker || (action!=Action::Idle && range<2600))) return true;
+    if(!Evaluate(m,Last[i],{Picking::Subject::Resident,i},changed || speaker ||
+        (conversation && range<2600) || (!sleeping && action!=Action::Idle && range<5000))) return true;
     if(changed && FParse::Param(FCommandLine::Get(),TEXT("MotionAudit")))
         UE_LOG(LogTemp,Display,TEXT("Resident %d task=%d action=%d load=%d time=%d"),i,int(p.task),int(action),p.load,s.time);
 

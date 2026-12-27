@@ -109,7 +109,8 @@ class AGrove : public AActor
     double MotionDelta=0,JumpPhase=-1;
     int PlaybackRate=1;
     Picking::Target Priority;
-    bool Evaluate(Motion::Performance& state,FVector point,Picking::Target key,bool important) const;
+    bool Evaluate(Motion::Performance& state,FVector point,Picking::Target key,bool important);
+    bool NearbyAction=false;
     struct HandProps {
         TArray<FTransform> timber,axes,stone,food,drink;
     };
@@ -137,6 +138,7 @@ public:
     FVector Animal(int index) const {return Fauna.IsValidIndex(index)?Fauna[index].Position:FVector::ZeroVector;}
     FVector Character(int index) const {return Last[index]+FVector(0,0,85);}
     void Create(const Clearing::Storm& S,Meadow::Scenery Settings,int Features);
+    bool Reconfigure(Meadow::Scenery Settings,int Features);
     void SetRange(int metres);
     void ClearSight(FVector Eye,FVector Aim,bool Follow=false);
     void Sync(const Clearing::Storm& S,double Delta,FVector Target,int Rate,struct FPresentationCosts* Costs=nullptr);

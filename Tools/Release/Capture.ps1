@@ -5,7 +5,7 @@ param(
     [ValidateSet('Close','Village','Overview','Travel')][string]$Camera='Village',
     [ValidateSet(1,5,25)][int]$Rate=1, [ValidateRange(0,3)][int]$Tier=2,
     [ValidateRange(2,7200)][int]$Seconds=30, [ValidateRange(1,120)][int]$Warmup=6,
-    [string]$Game='', [switch]$Board, [switch]$Local,
+    [string]$Game='', [switch]$Board, [switch]$Local, [switch]$PaceDialogue,
     [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine'
 )
 $ErrorActionPreference='Stop'
@@ -26,6 +26,7 @@ $options=@('-NoVSync','-NoSound','-NoSplash','-NoAnalytics','-unattended','-wind
     "-UserDir=`"$profilePath`"","-abslog=`"$log`"")
 if($source){$options=@("`"$root/Genisis.uproject`"",'-game','-NoLiveCoding')+$options}
 if($Local){$options+='-TrialLocal'}else{$options+='-OfflineLock'}
+if($PaceDialogue){$options+='-PaceDialogue'}
 $started=[DateTime]::UtcNow
 $meta=@{utc=$started.ToString('o');offset=[DateTimeOffset]::Now.Offset.TotalMinutes;game=$Game;arguments=$options;git=(git rev-parse HEAD);dirty=[bool](git status --porcelain)}
 if(!$source){

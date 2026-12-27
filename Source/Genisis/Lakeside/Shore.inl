@@ -108,7 +108,7 @@ void AGrove::Shore(const Storm& s){
     // Both density tiers sample the same field as the meadow. Their fades overlap.
     TArray<FTransform> nearGrass,farGrass;
     const Point focus=Shoreline?Lakeside::Meeting:Point{};
-    int count=(Effects&Undergrowth)?11500:3200;
+    int count=Levels[Options.Foliage].GrassSamples;
     for(int j=0;j<count;j++){
         // Taper the footprint instead of leaving a sharp square at the camp boundary.
         double radius=j<count*.55?9:22;

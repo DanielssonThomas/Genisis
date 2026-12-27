@@ -39,10 +39,12 @@ void AStormView::Experiment(float w,float h){
     button(rail,frame.foot-82,frame.rail-24,TEXT("Save settings   F6"),EKeys::F6);
     button(rail,frame.foot-48,frame.rail-24,TEXT("Load settings   F7"),EKeys::F7);
     ui.text(x,y+24,width,DecisionTab==0?TEXT("Decision model"):pages[DecisionTab],Paper,16,true);
-    ui.text(x,y+46,width,m.ForcedOffline?TEXT("Offline session · discovery disabled"):m.Status,Muted,Body);
+    ui.text(x,y+46,width,DecisionTab==4?TEXT("Display preferences stay separate from your world."):
+        m.ForcedOffline?TEXT("Offline session · discovery disabled"):m.Status,Muted,Body);
     ui.box(x,y+62,width,1,Rule);
     ui.box(frame.x,frame.foot,frame.w,1,Rule);
-    ui.text(frame.x+18,footer,frame.w-240,m.Locked||m.ForcedOffline?TEXT("Offline rules for everyone"):
+    if(DecisionTab==4) ui.text(frame.x+18,footer,frame.w-240,TEXT("Changes apply immediately. Building new scenery can take a moment."),Mint,Body);
+    else ui.text(frame.x+18,footer,frame.w-240,m.Locked||m.ForcedOffline?TEXT("Offline rules for everyone"):
         TEXT("Changes apply immediately. Online models send settler data and use plan quota."),m.Locked?Mint:Gold,Body);
     if(ui.button(x+width-134,footer-13,134,Control,TEXT("Close    F8"),true)){SettingsPage=false;return;}
     float anchorX=x,anchorY=y+107;
@@ -167,51 +169,7 @@ void AStormView::Experiment(float w,float h){
         if(ui.button(x+420,y+478,150,36,TEXT("Logs folder")))
             FPlatformProcess::ExploreFolder(*FPaths::ConvertRelativePathToFull(FPaths::ProjectLogDir()));
     } else if(DecisionTab==4){
-        ui.heading(x+28,y+183,540,TEXT("SCENERY DRAW DISTANCE"));
-        const TCHAR* labels[]={TEXT("180 m"),TEXT("320 m"),TEXT("500 m"),TEXT("Unlimited")};
-        for(int j=0;j<4;j++) if(ui.button(x+28+j*137,y+210,132,34,labels[j],RenderPreset==j)){
-            RenderPreset=j;
-            if(Grove) Grove->SetRange(DrawMetres[j]);
-            GConfig->SetInt(TEXT("Genisis.Display"),TEXT("RenderPreset"),j,GGameUserSettingsIni);
-            GConfig->Flush(false,GGameUserSettingsIni);
-        }
-        ui.heading(x+28,y+274,540,TEXT("GRAPHICS QUALITY"));
-        bool changed=false;
-        for(int j=0;j<4;j++) if(ui.button(x+28+j*137,y+301,132,34,Meadow::Levels[j].Name,Fidelity==j)){
-            Fidelity=j; Graphics.Preset(j);
-            EnvironmentEffects=Meadow::Effects[j];
-            changed=true;
-        }
-        const auto& level=Meadow::Levels[Graphics.Resolution];
-        ui.text(x+28,y+353,540,FString::Printf(TEXT("Scale %d%%    /    %s    /    Animation up to %d Hz"),level.Scale,
-            level.AA==2?TEXT("Temporal AA"):TEXT("FXAA"),Meadow::Levels[Graphics.Geometry].FPS),Paper,12);
-        const TCHAR* options[]={TEXT("Bounce light"),TEXT("Reflections"),TEXT("Dense plants"),TEXT("Shadows"),TEXT("Volumetric fog")};
-        for(int j=0;j<5;j++){
-            int flag=1<<j;
-            bool enabled=(EnvironmentEffects&flag)!=0;
-            FString label=FString(options[j])+(enabled?TEXT("  On"):TEXT("  Off"));
-            if(ui.button(x+28+j%3*182,y+378+j/3*40,177,34,label,enabled)){
-                EnvironmentEffects^=flag;
-                changed=true;
-            }
-        }
-        int column=0;
-        Graphics.Each([&](const TCHAR* name,int& value){
-            FString caption=FString(name)+TEXT(" ")+Meadow::Levels[value].Name;
-            if(ui.button(x+28+column++*109,y+465,106,34,caption,false,TEXT("Cycle quality independently"))){
-                value=(value+1)%4;
-                changed=true;
-            }
-        });
-        if(changed){
-            Graphics.Each([](const TCHAR* name,int value){
-                GConfig->SetInt(TEXT("Genisis.Display"),name,value,GGameUserSettingsIni);
-            });
-            ApplyFidelity();
-            GConfig->SetInt(TEXT("Genisis.Display"),TEXT("Fidelity"),Fidelity,GGameUserSettingsIni);
-            GConfig->SetInt(TEXT("Genisis.Display"),TEXT("EnvironmentEffects"),EnvironmentEffects,GGameUserSettingsIni);
-            GConfig->Flush(false,GGameUserSettingsIni);
-        }
+        Rendering(ui,x,y,width,frame.foot);
     } else {
         ui.heading(x+34,y+188,530,TEXT("MODEL ACCESS"));
         const TCHAR* privacy[]={TEXT("Requests include the settler's name, profile excerpt,"),

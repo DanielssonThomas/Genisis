@@ -396,7 +396,7 @@ void AGrove::Landscape(const Storm& S){
                         if(S.terrainVersion && stands.FRand()>S.terrain().sample(sapling.x,sapling.y).canopy+.16) continue;
                         auto t=At(Ground(sapling),stands.FRandRange(0,360),stands.FRandRange(.84,1.68));
                         // Consume the same stream on every tier. Thin only decorative satellites.
-                        if(k>=Levels[Options.Horizon].StandSamples) continue;
+                        if(k>=Levels[Options.Foliage].StandSamples) continue;
                         auto* cluster=forest[(j+k%3)%6];
                         Trees.Add({cluster,cluster->AddInstance(t),t});
                     }
@@ -1033,6 +1033,25 @@ void AGrove::Shelter(int i,int phase,V origin,const Person& p){
     Batches[key]->AddInstance(At(origin,(i%3-1)*11.+(i<4?18:158)));
 }
 
+bool AGrove::Reconfigure(Scenery settings,int features){
+    // Mesh detail, planted instances and the classic water material are baked.
+    // Keep the current components, interaction anchors and motion otherwise.
+    const int changed=Effects^features;
+    if(settings.Geometry!=Options.Geometry || settings.Foliage!=Options.Foliage ||
+       (changed&Undergrowth) || (!Natural && (changed&Reflections))) return false;
+    if((changed&Shadows) || settings.Shadow!=Options.Shadow){
+        const bool shadows=(features&Shadows)!=0;
+        Sun->SetCastShadows(shadows);
+        Sun->DynamicShadowCascades=2+settings.Shadow;
+        Sun->ContactShadowLength=shadows && settings.Shadow>=2?.022f:0.f;
+        Sun->MarkRenderStateDirty();
+    }
+    if(changed&Atmosphere) Mist->SetVolumetricFog((features&Atmosphere)!=0);
+    Options=settings;
+    Effects=features;
+    return true;
+}
+
 void AGrove::SetRange(int metres){
     Range=metres*100;
     TInlineComponentArray<UInstancedStaticMeshComponent*> batches(this);
@@ -1072,7 +1091,7 @@ void AGrove::ClearSight(V eye,V aim,bool follow){
 
     double distance=(eye-aim).Size();
     // Expand the cascades with the view, preserving near contact resolution.
-    const float limit=Levels[Options.Shadow].ShadowReach;
+    const float limit=Levels[Options.ShadowDistance].ShadowReach;
     float shadowRange=FMath::Clamp(float(distance*2.15),11000.f,limit);
     if(FMath::Abs(Sun->DynamicShadowDistanceMovableLight-shadowRange)>300.f)
         Sun->SetDynamicShadowDistanceMovableLight(shadowRange);
@@ -1115,9 +1134,13 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
     if(costs) *costs={};
     const bool tickChanged=S.time!=LastTime;
     Deferred+=delta;
-    if(!S.tactical() && LastTime==S.time && StockRevision==S.stockRevision && delta>0 && Deferred<1./Levels[Detail].FPS) return;
+    const bool priority=NearbyAction || Tracking || Priority.kind!=Picking::Subject::None || S.talking() ||
+        (!PreviousEye.IsZero() && (PreviousEye-PreviousAim).SizeSquared()<FMath::Square(2600.));
+    const int hz=FMath::Max(Levels[Options.Animation].FPS,priority?60:0);
+    if(!S.tactical() && LastTime==S.time && StockRevision==S.stockRevision && delta>0 && Deferred<1./hz) return;
     delta=Deferred;
     Deferred=0;
+    NearbyAction=false;
 
     if(S.time!=LastTime || StockRevision!=S.stockRevision || (S.fireside && Fauna.Num()!=int(S.beasts.size()))){
         Blend=LastTime<0 || !rate?1:0;
