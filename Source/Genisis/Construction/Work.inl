@@ -37,7 +37,7 @@ void advanceBuild(int i){
         auto& course=sequence[k];
         double skillScore=aptitude(i,k);
         double speed=(.64+.9*skillScore)/a.plan().effort;
-        if(k==Drain) speed*=a.prepare?.68:2.4;
+        if(k==Drain) speed*=a.prepare?.68/(1+assessGround(p.site).preparation):2.4;
         a.fraction+=speed;
         int progress=int(a.fraction);
         a.fraction-=progress;

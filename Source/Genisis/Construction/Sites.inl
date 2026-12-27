@@ -57,6 +57,8 @@ int preferred(int i,double risk) const {
 Lot survey(int i,bool preview=false,const Point* exact=nullptr) const {
     auto& p=people[i];
     Lot best;
+    // An opening marker is a visible clearing to investigate, never a reservation.
+    double outlook=-1;
     int stand=nearestWood(i);
     if(!preview && (stand<0 || !p.skills[Branches] || p.bed>=0 || urgent(p))) return best;
     // Sample the observer's local disk only. Test the expensive approaches on contenders.
@@ -67,8 +69,12 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr) const {
         if(!sees(p,at) || (preview?!openSite(i,at):at.distance({})<4) ||
             fabs(at.y-1.6*sin(.32*at.x))<2.7) continue;
         auto ground=assessGround(at);
-        if(ground.slope>.46 || ground.flood>.78 || ground.suitability<.34) continue;
+        if(preview && !best.project.claimed() && ground.suitability>outlook){
+            outlook=ground.suitability;
+            best.location=at;
+        }
         double risk=ground.hazard(), caution=.25+p.skill*.016+p.forgive*.18;
+        if(!ground.supports(true)) continue;
         double walk=p.pos.distance(at);
         double haul=stand>=0?trees[stand].pos.distance(at):walk;
         double water=p.known[0]?at.distance(resources[0]):0;
@@ -92,6 +98,7 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr) const {
         lot.design=preferred(i,risk);
         lot.risk=risk;
         lot.prepare=lot.design==Construction::Stilt || (risk>.26 && (p.skills[Masonry] || p.cold<.5));
+        if(!ground.supports(lot.prepare)) continue;
         for(int d=0;d<4;++d){
             lot.orientation=d;
             double value=score+2-.08*lot.entry(at).distance({});
@@ -106,10 +113,13 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr) const {
 }
 bool claim(int i,const Lot& lot){
     auto& p=people[i];
+    auto ground=assessGround(lot.location);
     if(p.project.claimed() || p.work || p.wood || !fits(i,lot.location,lot.project) ||
         !sees(p,lot.location) || p.bed>=0 || urgent(p) || nearestWood(i)<0 ||
-        !p.skills[Branches] || lot.project.design!=preferred(i,assessGround(lot.location).hazard())) return false;
+        !p.skills[Branches] || !ground.supports(lot.project.prepare) ||
+        lot.project.design!=preferred(i,ground.hazard())) return false;
     auto next=lot.project;
+    next.risk=ground.hazard();
     next.practice=p.project.practice;
     next.trips=p.project.trips;
     next.lastChange=time;

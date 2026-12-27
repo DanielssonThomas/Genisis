@@ -10,6 +10,21 @@ struct GroundAssessment {
     double hazard() const {
         return std::clamp(.5*(1-stability)+.35*moisture*(1-drainage)+.4*flood+.25*slope,0.,1.);
     }
+    static double rating(double strength,double grade,double water){
+        return strength*(1-.67*grade)*(1-.69*water);
+    }
+    // Potential footing after cutting drainage and tamping a shallow bed.
+    // This local estimate never alters the terrain or suppresses flood risk.
+    double footing(bool prepared) const {
+        if(!prepared || slope>.12 || flood>=.62 || stability<=.1 || drainage<=.2 || moisture>=.95)
+            return suitability;
+        const double compact=stability+(1-stability)*std::min(.44,1.35*drainage);
+        const double drained=flood*(1-std::min(.4,1.6*drainage));
+        return std::max(suitability,rating(compact,std::min(1.,4*slope),drained));
+    }
+    bool supports(bool prepared) const {
+        return slope<=.46 && flood<=.78 && footing(prepared)>=.34;
+    }
     const char* zone() const {
         switch(habitat){
             case Habitat::Shore:return "Wet shore";
@@ -36,7 +51,7 @@ inline GroundAssessment ground(Terrain t,double x,double y,double bank){
     double fertility=unit((1-1.42*fabs(moisture-.49))*(1-.83*rock)*(1-.48*grade)+.12*land.canopy);
     double stability=unit(.53+.33*drainage+.23*rock-.42*flood-.25*moisture-.24*grade);
     double planting=unit(fertility*(1-.62*grade)*(1-.57*flood)*(1-.46*land.canopy));
-    double suitability=stability*(1-.67*grade)*(1-.69*flood);
+    double suitability=GroundAssessment::rating(stability,grade,flood);
     double canopy=land.canopy*(1-.8*margin)*(1-.42*grade);
     Habitat zone=moisture>.67?Habitat::Shore:rock>.53?Habitat::Upland:canopy>.43?Habitat::Woodland:Habitat::Meadow;
     return {z*.01,slope,moisture,drainage,fertility,stability,flood,planting,suitability,

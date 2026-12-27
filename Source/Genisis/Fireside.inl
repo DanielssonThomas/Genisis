@@ -122,13 +122,15 @@ void settle(){
         facing[i]=atan2(-p.pos.y,-p.pos.x);
         p.goal.clear();
         // Survey a visible candidate. Only a later, feasible decision can bind it.
-        p.site=survey(i,true).location;
-        if(!p.site.distance({})){
+        auto preview=survey(i,true);
+        if(!preview.project.claimed()){
             double heading=facing[i];
             facing[i]+=3.14159265359;
-            p.site=survey(i,true).location;
+            auto other=survey(i,true);
+            if(other.project.claimed() || !preview.location.distance({})) preview=other;
             facing[i]=heading;
         }
+        p.site=preview.location;
         observe(p);
     }
     for(int i=0;i<size();i++) tickStart[i]=people[i].pos;
