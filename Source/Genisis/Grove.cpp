@@ -1195,15 +1195,28 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
             int home=S.place(i);
             pos=Ground(S.people[home].site)+FRotator(0,(home%3-1)*11.+(home<4?18:158),0).RotateVector(V(-68,home==i?-70:70,15));
         }
-        if((p.task==Build || p.job.type>=100) && p.pos.distance(p.site)<.3){
-            double facing=(i%3-1)*11.+(i<4?18:158);
-            pos=site+FRotator(0,facing,0).RotateVector(V(-190,126,0));
+        double workYaw=(i%3-1)*11.+(i<4?18:158);
+        if(!Actors[i] && (p.task==Build || p.job.type>=100) && p.pos.distance(p.site)<.3){
+            pos=site+FRotator(0,workYaw,0).RotateVector(V(-190,126,0));
+            pos.Z=Height(pos.Y*.01,-pos.X*.01);
+        }else if(Actors[i] && (p.task==Build || p.job.type>=100) && p.pos.distance(p.site)<=(S.fireside?Storm::houseRadius+.16:.3)){
+            // The navigation goal is the lot. Face an actual BuildShelter upright.
+            const FRotator frame(0,workYaw,0);
+            const V local=frame.UnrotateVector(pos-site);
+            const bool rear=local.X>0 && p.work>30;
+            const V post=site+frame.RotateVector(V(rear?106:-109,local.Y<0?-156:156,0));
+            const bool tool=p.tool || p.skills[StoneAxe];
+            const V reach=V(tool?75:52,35,0)*(p.female?1.:1.065);
+            if(local.Size2D()>=30) workYaw=(post-pos).Rotation().Yaw-reach.Rotation().Yaw;
+            const V at=post-FRotator(0,workYaw,0).RotateVector(reach+reach.GetSafeNormal()*11.);
+            if(local.Size2D()<30) pos=at;
+            else pos+=(at-pos).GetClampedToMaxSize2D(125.);
             pos.Z=Height(pos.Y*.01,-pos.X*.01);
         }
         if(!S.fireside && p.partner>=0 && p.task==Carry) pos.Y+=p.source<0?55:-55;
         double previousYaw=Heading[i];
         if(Last[i].IsZero()) Heading[i]=atan2(p.pos.y,-p.pos.x)*180/PI;
-        if(p.task==Build || p.job.type>=100) Heading[i]=(i%3-1)*11.+(i<4?18:158);
+        if(p.task==Build || p.job.type>=100) Heading[i]=workYaw;
         if(Last[i].IsZero() || (Last[i]-pos).Size()>450) From[i]=Last[i]=pos;
         V offset=pos-From[i];
         bool walking=rate && offset.Size2D()>3 && !Last[i].Equals(pos,.01);
@@ -1211,9 +1224,13 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
         if(!walking && Actors[i]) {
             auto task=Motion::work(S,i);
             if(task==Motion::Action::Chop || task==Motion::Action::Mine || task==Motion::Action::Lift){
-                const V anchor=p.source>=0 && p.source<int(S.trees.size())?Ground(S.trees[p.source].pos):Ground(S.resources[2]);
-                if((anchor-pos).Size2D()>10) Heading[i]=(anchor-pos).Rotation().Yaw;
+                const bool stone=p.task==Study && p.trip==2;
+                const V anchor=Ground(stone?S.resources[Storm::StoneNode]:S.trees[p.source].pos);
+                // Offset the body's line of approach by the right-hand strike bearing.
+                double grip=task==Motion::Action::Chop?25.:task==Motion::Action::Mine?34.:0.;
+                if((anchor-pos).Size2D()>10) Heading[i]=(anchor-pos).Rotation().Yaw-grip;
             }
+            if(p.load && (!Movement[i].load || Movement[i].event==Motion::Action::Lift)) Heading[i]=previousYaw;
         }
         if(walking) Heading[i]=offset.Rotation().Yaw;
 
@@ -1227,7 +1244,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
                 // Only clear real low obstacles already crossed by a successful navigation step.
                 move.stepOver=false;
                 if(!p.load && p.task==Walk && offset.Size2D()>75){
-                    for(int log=90;log<int(S.trees.size());++log){
+                    for(int log=Motion::standingTrees;log<int(S.trees.size());++log){
                         if(!S.trees[log].stock) continue;
                         V spot=Ground(S.trees[log].pos);
                         double t=((spot-From[i])|offset)/offset.SizeSquared();
@@ -1251,7 +1268,17 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
                 int partner=line.actor==i?line.other:line.actor;
                 if(partner>=0 && partner!=i) look=Last[partner].IsZero()?Ground(S.people[partner].pos):Last[partner];
             }
-            if(S.participant(i) && !walking && (look-Last[i]).Size2D()>1) Heading[i]=(look-Last[i]).Rotation().Yaw;
+            const bool heard=!S.hold || speaking || (S.transcript.back().audience&(1u<<i));
+            const auto action=Motion::work(S,i);
+            if(heard && S.participant(i) && !walking && (look-Last[i]).Size2D()>1 &&
+               (action==Motion::Action::Idle || action==Motion::Action::Teach ||
+                (action==Motion::Action::Haul && p.task!=Carry))){
+                const double bearing=(look-Last[i]).Rotation().Yaw;
+                // Let the head lead small changes of attention. Feet need not turn for every reply.
+                double angle=FMath::FindDeltaAngleDegrees(previousYaw,bearing);
+                double slack=Actors[i] && !previous.IsZero() && !speaking?14.:0.;
+                Heading[i]=bearing-FMath::Clamp(angle,-slack,slack);
+            }
         }
         bool alert=S.tactical() && (S.combatant==i || S.rival==i || S.helper==i);
         if(alert){
@@ -1261,6 +1288,8 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
         }
         bool rest=!alert && (p.task==Rest || (p.task==Sleep && S.covered(i)));
         double ease=rate && delta>0?1-exp(-9*delta):1;
+        if(Actors[i] && rate && S.hold && !speaking && !walking && !alert && S.participant(i))
+            ease=1-exp(-(3.4+3.1*p.social)*delta);
         if(!rate && !tickChanged && !previous.IsZero()) ease=0;
         if(!previous.IsZero()) Heading[i]=previousYaw+ease*FMath::FindDeltaAngleDegrees(previousYaw,Heading[i]);
         bool running=walking && offset.Size2D()>220;
@@ -1363,6 +1392,25 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
         }
         if(p.load) Targets.poles.Add({Picking::Subject::Resident,i});
         if(p.load) loads.Add(At(grip+V(0,p.load==3?55:0,0),0,p.load==3?1.:.55)*chest);
+    }
+    // Both skeletons are now current. Keep the existing owner and instance index.
+    // A rigid pole can bridge nearby, aligned grips only. Never stretch it or a limb.
+    for(int k=0;k<loads.Num();++k){
+        const auto key=Targets.poles[k];
+        if(key.kind!=Picking::Subject::Resident) continue;
+        const int i=key.index;
+        const auto& p=S.people[i];
+        const int j=p.partner;
+        if(p.load!=3 || j<0 || j>=S.size() || !Actors[i] || !Actors[j] ||
+           !Movement[i].gripped || !Movement[j].gripped || !Actors[j]->IsVisible()) continue;
+        V grip=(LakeArt::Palm(Actors[j],TEXT("HandR"),TEXT("ElbowR"))+
+                LakeArt::Palm(Actors[j],TEXT("HandL"),TEXT("ElbowL")))*.5+V(0,0,4);
+        auto& pole=loads[k];
+        const V axis=pole.GetUnitAxis(EAxis::Y);
+        const V span=grip-pole.GetLocation();
+        if(span.Size()>155 || FMath::Abs(span|axis)<50 || (span-axis*(axis|span)).Size()>18) continue;
+        pole.AddToTranslation(span*.5);
+        pole.SetRotation(FRotationMatrix::MakeFromY(span).ToQuat());
     }
     auto update=[&](FName key,TArray<FTransform>& transforms){
         auto* batch=Batches[key];

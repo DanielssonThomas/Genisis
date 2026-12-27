@@ -1,5 +1,22 @@
 # Editing the movement library
 
+## Milestone 3.1
+
+The [Dialogue](Dialogue/Mara.blend) and [Handling](Handling/Mara.blend) scenes are independent action sets on copies of the original rig. In Blender 5.3.1 select Armature and pick an action in the Action Editor. [dialogue.py](dialogue.py) owns Refuse, Question and Reassure. [handling.py](handling.py) owns LiftStock, Drive, Fell and Quarry. They reuse the M3 arm and stance helpers. Preview both endpoints at 30 fps. LiftStock ends in Cradle and must never loop.
+
+Edit the relevant generator or save named action overrides in `Overrides/<Batch>/Mara.blend`, preserving names, slots, fake users and duration as described below. Keep the approved scenes and Generated directory untouched. Close Unreal and commit or copy the working variant before baking. Run **only the changed batch** from the project root.
+
+```powershell
+$batch='Dialogue'  # or Handling
+$blender="$env:LOCALAPPDATA/Programs/Blender Foundation/blender-5.3.1-windows-x64/blender.exe"
+./Tools/Motion/Assets.ps1 -Batch $batch
+& $blender -b --factory-startup --python-exit-code 1 --python Tools/Motion/Wardrobe.py -- --batch $batch
+& $blender -b --factory-startup --python-exit-code 1 --python Tools/Motion/InspectPose.py -- --batch $batch
+./Tools/Check.ps1
+```
+
+Batch export writes the editable scene in its own folder and the FBX, manifest and import log under Saved/Motion. Run one batch at a time. Only animation is imported into `/Game/Art/Expression` on Mara_Skeleton. Inspect the dry pose sheets, clearance and deformation logs, asset diff and [runtime checks](../../Evidence/Expression-3.1.md). Unreal can add a local Android file-server token to DefaultEngine.ini. Exclude that generated change. The original unqualified Assets command below rebuilds M3 and is unnecessary for M3.1.
+
 This folder owns the extra actions. The original scenes and shaders are pinned in [Lakeside](../Lakeside/README.md). Never save over those originals. The generated scenes are complete, editable working copies. Only actions cross back into Unreal.
 
 ## Make an edit that survives regeneration

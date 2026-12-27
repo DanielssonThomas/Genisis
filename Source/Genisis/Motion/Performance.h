@@ -1,5 +1,5 @@
 #pragma once
-#include "Intent.h"
+#include "Phrasing.h"
 #include "CoreMinimal.h"
 
 namespace Motion {
@@ -7,11 +7,17 @@ namespace Motion {
 struct Performance {
     Stride gait;
     Beat line;
+    Phrasing phrase{};
+    double nod=0,shake=0,tilt=0,lean=0;
     FName clip;
     double sampled=-1,changed=0,speed=0,turn=0,recline=0,handChange=0;
     FName hands;
     TArray<FTransform> from,lastHands;
     Action event=Action::Idle;
+    Action performing=Action::Idle;
+    double began=0,phase=0;
+    bool gripped=false;
+    static constexpr double feedback=.94;
     double packingUntil=0;
     bool pickedStone=false;
     double until=0;
@@ -22,17 +28,18 @@ struct Performance {
         if(initialized && rate==1){
             if(p.stone>stone){packingUntil=now+1.6;pickedStone=true;}
             if(load && !p.load) next=Action::Release;
-            else if(p.load && !load) next=p.load==2?Action::Chop:Action::Lift;
+            else if(p.load && !load && p.load!=3) next=Action::Lift;
             else if(p.harvestAt>harvest) next=Action::Tend;
             else if(p.stone>stone) next=p.tool?Action::Mine:Action::Lift;
             else if(p.fibre>fibre || p.sticks>sticks) next=Action::Tend;
             else if(water!=p.water || (p.task==Clearing::Think && p.last=="drank" && previous==Clearing::Drink)) next=Action::Sip;
             else if((food!=p.provisions || previous==Clearing::Eat) && p.last.starts_with("ate")) next=Action::Bite;
         }
-        if(next!=Action::Idle){event=next;until=now+.94;}
+        if(next!=Action::Idle){event=next;until=now+feedback;}
+        if(load && p.load && load!=p.load) event=Action::Idle;
         if(rate>1 || now>=until || p.collapse || p.job.type>=0 ||
            (p.task!=Clearing::Think && p.task!=Clearing::Carry && p.task!=Clearing::Deliver)) event=Action::Idle;
-        if(rate>1 || p.job.type>=0 || p.load || p.collapse || p.task==Clearing::Sleep || now>=packingUntil)
+        if(rate>1 || p.job.type>=0 || p.load || p.collapse || p.stone<stone || p.task!=Clearing::Think || now>=packingUntil)
             pickedStone=false;
         previous=p.task;initialized=true;
         stone=p.stone;sticks=p.sticks;fibre=p.fibre;load=p.load;water=p.water;food=p.provisions;harvest=p.harvestAt;
@@ -47,13 +54,13 @@ struct Expression {
 inline const Expression& expression(Feeling feeling){
     static constexpr Expression signals[]={
         {{TEXT("Offer"),TEXT("Beat"),TEXT("Idle")},4,0,0,0},
-        {{TEXT("Beat"),TEXT("Offer"),TEXT("Welcome")},14,0,0,3},
-        {{TEXT("Check"),TEXT("Beat"),TEXT("Shield")},-4,14,0,-6},
+        {{TEXT("Reassure"),TEXT("Offer"),TEXT("Welcome")},16,0,0,3},
+        {{TEXT("Refuse"),TEXT("Check"),TEXT("Refuse")},-3,16,0,-5},
         {{TEXT("Fold"),TEXT("Check"),TEXT("Fold")},-3,9,-4,-5},
         {{TEXT("Point"),TEXT("ChopBeat"),TEXT("Check")},7,5,0,10},
-        {{TEXT("Arc"),TEXT("Shrug"),TEXT("Welcome")},-10,7,5,-7},
+        {{TEXT("Question"),TEXT("Question"),TEXT("Arc")},-12,0,10,-6},
         {{TEXT("Shrug"),TEXT("Offer"),TEXT("Beat")},2,3,14,-3},
-        {{TEXT("Beat"),TEXT("Cuff"),TEXT("Offer")},6,0,-6,9},
+        {{TEXT("Reassure"),TEXT("Cuff"),TEXT("Reassure")},7,0,-10,8},
         {{TEXT("Welcome"),TEXT("Arc"),TEXT("Offer")},12,0,3,-3},
         {{TEXT("Cuff"),TEXT("Idle"),TEXT("Fold")},17,0,-4,7},
         {{TEXT("Shield"),TEXT("Check"),TEXT("Shield")},-8,10,0,-9},

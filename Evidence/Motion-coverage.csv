@@ -4,22 +4,22 @@ Settler,Attending · look around · turn,Head leads a damped change of heading. 
 Settler,Walk · visit · travel · escort,Pace at medium displacement. Start ease and stop crossfade.,Height correction near camera. Old pose retained outside cone.,Game1 / WalkerTrack
 Settler,Cautious travel · run,Creep below 78 cm per tick and Dash above 142,Speed equivalents. No stealth or sprint command.,Game1
 Settler,Low obstacle · jump · landing,Vault on qualifying 1× walking segment crossing dropped timber,Normal navigation decides movement. Loaded actors keep walking.,Game1 forced phase only
-Settler,Think · direct and group conversation,Speaker hand layer and listener nod with delayed response,Held loads keep their grip. Fast playback limits response to body cues.,PairFilm / GroupFieldRun
-Settler,Neutral · agreement · disagreement,Offer or Beat with nod or Check with head shake,Silent or ineligible audience gets no hand accent.,Game2 / MotionTest
-Settler,Disapproval · anger · disbelief,Fold or Check · Point or ChopBeat · Arc or Shrug,Recent variant affects selection. Some variants share the same arm.,Game2 / Game11
-Settler,Confusion · concern · happiness,Tilt and Shrug · lean with Cuff · Welcome or Arc,Personality and fatigue scale the response.,Game2 / MotionTest
-Settler,Sadness · fear · instruction,Lowered gaze · Shield or Check · Offer or Point with known bearing,Speech matching is heuristic. Unknown sources get no directional gaze.,Game2 / MotionTest
-Settler,Gather · Study trip 4 · branches,Scoop for loose wood or Hew with tool or axe skill,Empty or missing source returns idle. Walking overrides stationary work.,Game6 / Game7 / MotionTest
+Settler,Think · direct and group conversation,One speaker hand phrase per line and staggered audience attention,Inaudible lines have no cue. Fast playback and occupied hands retain head cues.,After17 / After11 / AfterFieldRun
+Settler,Neutral · agreement · disagreement,Quiet turns or explanation · single affirmative nod · Refuse or Check,Structured choice and tone outrank speech hints.,After17 / After2 / MotionTest
+Settler,Disapproval · anger · disbelief,Fold or Check · Point or ChopBeat · delayed asymmetric Question or Arc,Relationship anger and fatigue affect intensity. No facial channels.,After2 / After11
+Settler,Confusion · concern · happiness,Head tilt and Shrug · Reassure or Cuff · Welcome or Arc,Social traits affect amplitude and frequency.,After2 / After17
+Settler,Sadness · fear · instruction,Lowered gaze · Shield · indication toward known job or proposal,No gaze inferred for unknown landmarks. Unstructured words are heuristic.,After2 / After17
+Settler,Gather · Study trip 4 · branches,LiftStock for dropped timber and Fell for standing timber with a tool,Depletion cancels work. Travel keeps the gait.,After7 / After18 / After19 / MotionTest
 Settler,Lift · paired timber,Source holder reaches or chops. Partner approaches.,Helper without source waits. No two-person grip constraint.,Rule review only
-Settler,Carry · pair,Burden on both. Long log owned by loaded leader.,Partner grip approximate. Loss of load drops prop.,Rule review only
-Settler,Deliver · light and heavy loads,Cradle or Burden over stride with log between palms,SetDown on eligible release. Skip expired feedback at speed.,Game6 / Game8
-Settler,Drop · cancel · retask,Hand slots rebuilt each sync. Load release briefly marks SetDown.,New work or collapse can supersede release.,Game8 staged / MotionTest
-Settler,Study trip 2 · loose stone · quarry,Scoop or Break depending on remaining shelf. Brief stone hold.,No stock returns idle. Inventoried stones live in Pack.,Game7 / Game8 / MotionTest
+Settler,Carry · pair,Burden on linked partners and one pole across nearby aligned grips,Wide separation falls back to owner. On lost link helper releases.,After19 staged / MotionTest
+Settler,Deliver · light and heavy loads,LiftStock to Cradle or Burden over stride with log between palms,Fast travel can skip the pickup. Scale follows inventory.,After6 / After18
+Settler,Drop · cancel · retask,Release emptied grip and clear prop slots on next sync,Guard or motion supersedes inventory feedback.,After8 / After19 / MotionTest
+Settler,Study trip 2 · loose stone · quarry,LiftStock or Quarry depending on remaining shelf. Brief stone hold.,No stock returns idle. Stone feedback expires or clears on reassignment.,After7 / After8 / MotionTest
 Settler,Study trip 3 · fibre,Tend with offset forearms at rest,Displacement keeps gait until stationary.,Game6
 Settler,Water · Drink · refill,Sip and palm cup with short inventory feedback,Stored water lives in Pack. No permanent vessel in hand.,Game6 / MotionTest
 Settler,Food · Eat · foraging,Bite with serving at wrist on task or consumption,Stored food lives in Pack. Gathering can resolve in a tick.,Game6 / MotionTest
-Settler,Build · shelter,Strike at site post with tool if available,Displacement during approach suppresses work. No exact socket per construction stage.,Game7 / MotionTest
-Settler,Hut · cabin · hearth · roll · rack · mat · post · pot · hanging · screen,Job 100 + item uses construction cycle,Uses common work area. No distinct fixture anchors.,Shared Strike only
+Settler,Build · shelter,Short Drive toward a reachable site post using the available axe,Approach and guard take priority. Offset bounded at the site edge.,After7 / After18 / AfterCamp
+Settler,Hut · cabin · hearth · roll · rack · mat · post · pot · hanging · screen,Job 100 + item uses construction cycle,Uses a common post. No separate furniture anchors.,Shared Drive only
 Settler,Craft · job 77,Make for rope · pack · masonry · timber · fire · meal · stone axe · bucket · barrel · farming · snaring · defence trials,Cancelled job releases hands. Same basic trial for each recipe.,Game7 rope / MotionTest
 Settler,Cook · job 80,Make at work location,Idle on completion. No separate pot alignment.,Rule review only
 Settler,Lesson · joint design · footings,Offer while stationary with conversation priority,Return to idle or travel at expiry.,MotionTest lesson only
@@ -43,5 +43,5 @@ Bear,Walk · roam · forage · seek,Longer rolling gait with delayed forepaws an
 Bear,Chase · charge · flee,Long fast cycle and short visual stand-off near opponent,No obstacle jump mechanic. Walking uses navigated path.,Game5 / Camp4-10
 Bear,Drink · eat berries,Lower neck with slower sweep in feeding state,Uses common feeding geometry.,Game5 water / berry rule only
 Wildlife,Away · Gone · return,Hide parts and reset origin on re-entry,Unrevealed animals keep simulating.,Targets reordering / WildlifeTest
-All,Pause · step · 1× · 5× · 25×,Hold clock and resample on tick. Cap stride frequency and shorten transitions.,Fast travel can slide. No event backlog.,Camp4-9 / MotionTest
+All,Pause · step · 1× · 5× · 25×,Hold clock and resample on tick. Cap stride frequency and shorten transitions.,Fast travel can slide. No event backlog.,After9 / MotionTest
 All,Close · village · overview · off screen,Prioritized selection and speaker. Reduced skeletal samples by distance and cone.,Rigid wildlife keeps simple instanced movement. World continues.,Camp4-9 / FieldBench

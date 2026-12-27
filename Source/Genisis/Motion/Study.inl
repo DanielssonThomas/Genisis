@@ -4,7 +4,7 @@ int study=0;
 if(FParse::Value(args,TEXT("MotionStudy="),study)){
     using namespace Clearing;
     const int frame=f-150;
-    constexpr int lengths[]={0,450,1080,360,360,360,420,360,360,360,450,360,720,720,720,360,450};
+    constexpr int lengths[]={0,450,1080,360,360,360,420,360,360,360,450,360,720,720,720,360,450,540,420,480};
     if(study<1 || study>=UE_ARRAY_COUNT(lengths)){quit();return;}
     if(frame==0){
         UGameViewportClient::OnScreenshotCaptured().AddWeakLambda(this,[this,path](int32 w,int32 h,const TArray<FColor>& pixels){
@@ -60,7 +60,58 @@ if(FParse::Value(args,TEXT("MotionStudy="),study)){
         auto& b=s.beasts[0];
         b.awayUntil=1000;
         if(Grove) Grove->Isolate(0);
-        if(study>=12){
+        if(study==19){
+            // Control fixture for ownership changes difficult to time in real play.
+            if(Grove) Grove->Isolate(-1);
+            auto& partner=s.people[1];
+            p.pos.x-=.55;partner.pos=centre;partner.pos.x+=.55;
+            p.partner=partner.partner=-1;partner.task=Think;
+            s.combatant=s.rival=-1;
+            s.facing[0]=s.facing[1]=-PI/2;
+            Zoom=67;Tilt=24;Angle=7;
+            if(second<5){
+                p.partner=1;partner.partner=0;p.task=partner.task=Carry;p.load=3;
+            }else if(second<7){
+                p.task=Deliver;p.load=1;
+            }else if(second<13){
+                p.task=Gather;p.source=0;p.tool=true;
+                if(second==11){s.combatant=0;s.rival=1;}
+                if(second==12)s.trees[0].stock=0;
+            }else{p.task=Rest;p.tired=.95;}
+            if((second>=2 && second<5) || (second>=8 && second<11)){
+                s.hold=3;s.turn=second<5?2:3;
+                auto& line=s.transcript.back();
+                line.actor=0;line.other=1;line.audience=3;line.tone=-1;
+                line.choice="disagree";line.words="No.";line.proposal=0;
+            }
+        }else if(study==17){
+            // Same proposal from a reserved and a sociable speaker, then a short exchange.
+            if(Grove) Grove->Isolate(-1);
+            p.pos.x+=.77; s.people[1].pos.x=centre.x-.77;
+            p.social=.15; s.people[1].social=.95;
+            int k=FMath::Min(5,n/90);
+            s.hold=frame<0?0:3;s.turn=k+1;
+            auto& line=s.transcript.back();
+            line.actor=k%2;line.other=1-line.actor;line.audience=3;
+            line.proposal=k<2?2:0;
+            line.choice=k<2?"tell":k==2?"join":k==3?"disagree":"say";
+            line.tone=k==2?1:k==3?-1:0;
+            line.words=k<2?"I'll fetch water.":k==2?"Yes.":k==3?"No.":k==4?"Really?":"Be careful.";
+            Zoom=79;Tilt=14;Angle=second<6?0:16;
+        }else if(study==18){
+            // Loose stock, pickup, delivery, tool work, interruption, recovery.
+            constexpr int source=2;
+            auto& tree=s.trees[source];
+            tree.pos=centre;tree.pos.y-=.53;
+            if(frame==-149 || frame==60){tree.stock=frame==60?0:1;++s.stockRevision;}
+            s.facing[0]=-PI/2;
+            if(second<2){p.task=Gather;p.source=source;}
+            else if(second<6){p.task=Deliver;p.load=1;p.pos.x+=FMath::Max(0,second-3)*.65;}
+            else if(second>=7 && second<12){p.tool=true;p.task=Build;p.pos=p.site;p.wood=5;p.work=20;}
+            else if(second>=12){p.pos=p.site;p.task=Rest;p.tired=.92;}
+            if(Grove){auto at=Grove->Character(0);Focus={at.Y*.01,-at.X*.01};}
+            Zoom=second<7?68:74;Tilt=22;Angle=second<7?-67:-78;
+        }else if(study>=12){
             const int kinds[]={Storm::Bear,Storm::Boar,Storm::Deer};
             const int which=study==15?FMath::Min(second/4,2):study-12;
             b.kind=kinds[which];

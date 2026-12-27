@@ -1,7 +1,7 @@
 #include "../Source/Genisis/Lakeside/Scenario.h"
 #include <cassert>
 #include <iostream>
-#include "../Source/Genisis/Motion/Intent.h"
+#include "../Source/Genisis/Motion/Phrasing.h"
 using namespace Clearing;
 using namespace Motion;
 int main(){
@@ -41,6 +41,28 @@ int main(){
     // The structured agreement wins even when quoting a disapproving word.
     l.tone=1;
     assert(feeling(s,0)==Feeling::Agree && feeling(s,1)==Feeling::Agree);
+    // Quoted words must not turn a delegation into a refusal or a question.
+    l.tone=0; l.proposal=2; l.choice="order"; l.words="You said 'Really?'";
+    if(feeling(s,0)!=Feeling::Explain){
+        std::cerr<<"Structured work proposal lost to quoted speech\n";
+        return 1;
+    }
+    l.proposal=0; l.choice="ask-group"; l.words="They said 'Danger.'";
+    assert(feeling(s,0)==Feeling::Confused);
+    l.choice="join"; l.tone=1; p.ties[1].anger=.6;
+    assert(feeling(s,0)==Feeling::Agree);
+    p.ties[1].anger=0;
+    p.social=.15;
+    auto quiet=phrasing(s,0,Feeling::Agree);
+    p.social=.95;
+    auto open=phrasing(s,0,Feeling::Agree);
+    auto listen=phrasing(s,1,Feeling::Agree);
+    assert(quiet.strength<open.strength && quiet.delay>open.delay);
+    assert(!listen.gesture && listen.delay>quiet.delay);
+    p.tired=1;
+    assert(phrasing(s,0,Feeling::Agree).strength<open.strength);
+    p.tired=0;
+    assert(accent(0,.1,.3,.5,.9)==0 && accent(.4,.1,.3,.5,.9)==1 && accent(1,.1,.3,.5,.9)==0);
     Beat b;
     b.start(1,1,1,0,4,0);
     int last=b.variant;
@@ -51,6 +73,25 @@ int main(){
     s.hold=s.turns=0;
     p.task=Gather; p.source=0; p.tool=true;
     assert(work(s,0)==Action::Chop);
+    for(auto a:{Action::Chop,Action::Hammer,Action::Mine}){
+        assert(stroke(a) && toolPitch(a,0)==toolPitch(a,1));
+        assert(toolPitch(a,.27)>toolPitch(a,.50));
+    }
+    assert(toolPitch(Action::Mine,.5)<toolPitch(Action::Chop,.5));
+    assert(!stroke(Action::Rest) && !stroke(Action::Haul));
+    // Dropped inventory occupies a stock slot beyond the standing forest.
+    p.source=int(s.trees.size());
+    s.trees.push_back({p.pos,1,-1});
+    if(work(s,0)!=Action::Lift){
+        std::cerr<<"Recollecting a dropped log incorrectly swings an axe\n";
+        return 1;
+    }
+    p.source=0;
+    p.task=Carry;p.partner=-1;
+    assert(work(s,0)==Action::Idle);
+    p.partner=1;s.people[1].load=3;s.people[1].task=Carry;s.people[1].partner=0;
+    assert(work(s,0)==Action::Haul);
+    s.people[1].load=0;p.partner=-1;
     p.load=2; p.task=Deliver;
     assert(work(s,0)==Action::Haul);
     p.load=0;p.task=Build;assert(work(s,0)==Action::Hammer);

@@ -17,12 +17,20 @@ inline Clearing::Point approach(const Clearing::Storm::Beast& beast,Clearing::Po
 }
 
 enum class Action { Idle, Lift, Haul, Chop, Mine, Hammer, Craft, Tend, Sip, Bite, Rest, Sleep, Guard, Teach, Release };
+// The original stand array precedes inventory appended by Storm::drop.
+inline constexpr int standingTrees=90;
+inline bool stroke(Action a){return a==Action::Chop || a==Action::Mine || a==Action::Hammer;}
 inline Action work(const Clearing::Storm& s,int i){
     using namespace Clearing;
     const auto& p=s.people[i];
     if(p.collapse) return Action::Sleep;
     if(s.tactical() && (i==s.combatant || i==s.helper || i==s.rival)) return Action::Guard;
-    if(p.load || p.task==Carry) return Action::Haul;
+    if(p.load) return Action::Haul;
+    if(p.task==Carry){
+        if(p.partner<0 || p.partner>=s.size()) return Action::Idle;
+        const auto& owner=s.people[p.partner];
+        return owner.task==Carry && owner.partner==i && owner.load==3?Action::Haul:Action::Idle;
+    }
     if(p.job.type>=100) return Action::Hammer;
     if(p.job.type==Lesson || p.job.type==Design) return Action::Teach;
     if(p.job.type==77 || p.job.type==80) return Action::Craft;
@@ -39,7 +47,7 @@ inline Action work(const Clearing::Storm& s,int i){
         [[fallthrough]];
     case Gather:case Lift:
         if(p.source<0 || p.source>=int(s.trees.size()) || !s.trees[p.source].stock) return Action::Idle;
-        return p.tool || p.skills[StoneAxe]?Action::Chop:Action::Lift;
+        return p.source<standingTrees && (p.tool || p.skills[StoneAxe])?Action::Chop:Action::Lift;
     default:return Action::Idle;
     }
 }
@@ -53,6 +61,9 @@ inline Feeling feeling(const Clearing::Storm& s,int i){
     const Clearing::Bond neutral;
     const auto& bond=other>=0?p.ties[other]:neutral;
     if(s.tactical() || p.collapse) return Feeling::Fear;
+    const auto& c=l.choice;
+    const bool speaker=i==l.actor;
+    if(speaker && (l.tone>0 || c.starts_with("Accept"))) return Feeling::Agree;
     if(bond.anger>.4) return Feeling::Anger;
     if(p.injury || p.cold>.7 || s.wound[i]) return Feeling::Concern;
     if(i!=l.actor){
@@ -60,10 +71,14 @@ inline Feeling feeling(const Clearing::Storm& s,int i){
         if(l.proposal && s.workPlan[i] && s.workPlan[i]!=l.proposal) return Feeling::Confused;
         return bond.trust>.18 || l.tone>0?Feeling::Agree:Feeling::Neutral;
     }
-    const auto& c=l.choice;
-    if(l.tone>0 || c.starts_with("Accept")) return Feeling::Agree;
     if(c=="dislike") return Feeling::Disapprove;
     if(c=="disagree" || c.starts_with("Counter")) return Feeling::Disagree;
+    if(l.tone<0) return Feeling::Disagree;
+    if(c.starts_with("ask")) return Feeling::Confused;
+    if(l.proposal || l.ballot || (s.workPlan[i] && c==s.duty(s.workPlan[i])) ||
+       c.starts_with("order") || c.starts_with("lead") || c.starts_with("tell")) return Feeling::Explain;
+    // Legacy unstructured speech hints only. Resolve once per line, outside the pose sampler.
+    if(c!="say" && c!="reply" && !c.empty()) return Feeling::Neutral;
     const auto words=Clearing::Storm::foldedSpeech(l.words);
     auto says=[&](const char* w){return words.find(w)!=std::string::npos;};
     if(says("afraid") || says("danger") || says("scared")) return Feeling::Fear;
@@ -71,17 +86,16 @@ inline Feeling feeling(const Clearing::Storm& s,int i){
     if(says("really?") || says("can'tbelieve") || says("impossible")) return Feeling::Disbelief;
     if(says("worried") || says("careful") || says("areyouokay")) return Feeling::Concern;
     if(says("unacceptable")) return Feeling::Disapprove;
-    if(l.tone<0) return Feeling::Disagree;
     if(p.joy>.65 || says("thanks") || says("great!")) return Feeling::Happy;
     if(p.mood<.2 || says("sorry")) return Feeling::Sad;
-    if(l.proposal || c.starts_with("order") || c.starts_with("lead") || c.starts_with("tell")) return Feeling::Explain;
-    if(c.starts_with("ask") || says("?")) return Feeling::Confused;
+    if(says("?")) return Feeling::Confused;
     return Feeling::Neutral;
 }
 
 struct Beat {
     int session=-1,turn=-1,variant=-1;
     double at=0,length=0;
+    Feeling mood=Feeling::Neutral;
     void start(int scene,int line,int id,double clock,double duration,double delay){
         if(session==scene && turn==line) return;
         session=scene; turn=line;

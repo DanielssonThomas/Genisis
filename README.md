@@ -68,6 +68,8 @@ The two floating controls keep the camp and clock in view. Open **Village** for 
 
 ### World selection and visibility
 
+For the offline controller regression run `./Tools/Lakeside/Capture.ps1 -Mode Targets -Tier 0 -LargeUI -DisturbPointer` from the worktree root under the shared heavy-work lock. Repeat with tiers 1–3 and standard UI. Use `-Mode Track -DisturbPointer` for the moving camera and add `-Walker` for settler follow. These tours supply a fixed viewport pixel between scripted moves. The disturbance tests recovery from a competing move before hover and click. [Selection evidence](Evidence/Expression-3.1.md#selection-follow-up)
+
 Hover for a gold edge. Left-click to inspect and keep a mint outline. Press **Z** to cycle overlapping targets at the pointer. **F** follows the inspected settler or animal and middle drag releases the camera. Click empty ground or press **Esc** to dismiss. Trees, dropped wood, bushes, reeds, the water intake, loose stones, outcrops, fires, surveyed sites, buildings and installed racks use the same picker. Carried containers remain in **Pack**. A depleted loose item loses its selection. A standing tree can still be inspected after its timber is gone.
 
 In **F8 → Rendering**, click Scale, Textures, Geometry, Shadow or Horizon to cycle that setting independently. Scale controls render resolution and AA, Textures changes streaming mip bias, Geometry controls mesh detail and update rate, Shadow sets cascade range and resolution, and Horizon changes distant canopy density. Draw distance limits secondary scenery. Landmarks and queryable objects remain visible across the map. Cool muted ground marks unexplored cells. Exploration still controls what can be inspected.
@@ -77,6 +79,8 @@ In **F8 → Rendering**, click Scale, Textures, Geometry, Shadow or Horizon to c
 ### Movement and expression
 
 In an offline generated world, select a settler or animal and press **F** to follow. Use the wheel for close or village distance, **Space** to pause, **period** for one simulation step and **1**, **2**, **3** for 1×, 5× and 25×. **H** hides the interface. Movement, carrying, work and conversation cues come from the simulation. The low step over timber, cautious gait and running are automatic. No new commands are required. Pack remains the inventory record.
+
+[M3.1 gesture and work review](Evidence/Expression-3.1.md) · [Blender actions](Art/Motion/README.md#milestone-31). Watch ordinary offline camp meetings, follow a worker with **F** and use **Space** to pause. No new gameplay controls. Open `Saved/Lake/Expression.html` for the local comparison. Space controls both players and the arrow keys step at 30 fps.
 
 [Motion review and measurements](Evidence/Motion-3.md) · [Coverage by activity](Evidence/Motion-coverage.csv) · [Editing and regeneration](Art/Motion/README.md). After recording and assembling the local review, open `Saved/Lake/Motion.html`.
 
