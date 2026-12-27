@@ -92,10 +92,48 @@ static bool intent(){
     if(s.constructionAnchor(0).active || Motion::work(s,0)!=Motion::Action::Idle){
         std::cerr<<"Inactive construction anchor still produces work\n";return false;
     }
+    for(int design=0;design<C::Designs;++design) for(int turn=0;turn<4;++turn){
+        p.project.design=design;p.project.orientation=turn;
+        p.pos=p.project.entry(p.site);
+        p.wood=6;
+        for(int work:{1,13,31,55,79,115,144,170}){
+            p.work=work;
+            auto k=C::stage(work);
+            auto anchor=s.constructionAnchor(0);
+            auto action=Motion::work(s,0);
+            assert(anchor.active && anchor.phase==k && anchor.height>0 && anchor.effort>0);
+            assert(anchor.outward.distance(p.project.out())<.001);
+            if(k==C::Walls){
+                auto contact=design==C::Bough?p.project.local(p.site,1.09,1.26):p.project.local(p.site,1.07,.54);
+                assert(action==Motion::Action::Hammer && anchor.contact.distance(contact)<.005);
+                p.tool=false;
+                assert(Motion::work(s,0)!=Motion::Action::Hammer);
+                p.tool=true;
+            }else assert(action==Motion::Action::Craft || action==Motion::Action::Tend);
+        }
+        p.work=180;p.task=Think;p.job={100+Rack,-1,0,9};
+        assert(s.constructionAnchor(0).active && Motion::work(s,0)!=Motion::Action::Idle);
+        p.job={};p.task=Build;
+        assert(!s.constructionAnchor(0).active);
+    }
+    return true;
+}
+static bool originalStand(){
+    Storm s(731,false,8,Forest,false,1),copy;
+    // A valid historical list can predate today's bank clearance. Restore
+    // keeps the exact position and stock, even if a fresh generator would move it.
+    s.trees[3].pos={-21,4};
+    Record old;
+    old.data<<"Genisis 2 17 0 0 ";
+    s.archive(old,17);
+    if(!copy.restore(old.data.str()+" EndOfCamp") || copy.snapshot()!=s.snapshot()){
+        std::cerr<<"Stand moved during historical reload\n";
+        return false;
+    }
     return true;
 }
 int main(){
-    const bool wood=provenance(),room=protection(),action=intent();
-    if(!(wood && room && action)) return 1;
+    const bool wood=provenance(),room=protection(),original=originalStand(),action=intent();
+    if(!(wood && room && original && action)) return 1;
     std::cout<<"Seams PASS species on interrupted haul, evacuation, anchor invalidation\n";
 }
