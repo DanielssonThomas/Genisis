@@ -88,7 +88,8 @@ struct Storm : Watershed {
         cells[{cell(pos.x),cell(pos.y)}].push_back(k);
     }
     void rebuild(){
-        // Preserve stand IDs, stock and reservations, including in older worlds.
+        // Only a new camp can relocate obstructed stands. Historical locations
+        // are authoritative even if today's generator would reject them.
         for(int k=0;k<std::min(90,int(trees.size()));++k){
             auto& spot=trees[k].pos;
             if(dryTreeSite(spot)) continue;
@@ -106,6 +107,9 @@ struct Storm : Watershed {
                 if(clear){spot=candidate;found=true;break;}
             }
         }
+        rebuildIndices();
+    }
+    void rebuildIndices(){
         scatterTrunks();
         cells.clear();
         for(int k=0;k<int(trees.size());k++) indexStand(k);

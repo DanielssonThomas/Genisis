@@ -237,7 +237,7 @@ bool restore(const std::string& raw){
         if(first==second) return false;
         if(second) next=std::move(other);
     }else if(!first) return false;
-    next.rebuild();
+    next.rebuildIndices();
     *this=std::move(next);
     return true;
 }

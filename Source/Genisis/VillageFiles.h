@@ -122,7 +122,7 @@ private:
             auto path=directory/resident;
             roster<<TCHAR_TO_UTF8(*resident)<<" "<<p.fullName()<<"\n";
             Record state,skills,links,memory;
-            state.data<<"identity 1 ";
+            state.data<<"identity "<<Storm::CurrentSchema<<' ';
             Storm::individual(state,p);
             skills.data<<"techniques 1 ";
             skills(p.skills,p.clues,p.trials,p.failures,p.teacher);
@@ -361,8 +361,11 @@ public:
         s=std::move(candidate);
         return TEXT("Camp restored");
     }
+#include "Storage/Migration.inl"
     static bool storageCheck(){
         if(!FParse::Param(FCommandLine::Get(),TEXT("StorageCheck"))) return false;
+        FString historical;
+        if(FParse::Value(FCommandLine::Get(),TEXT("LegacyProof="),historical) && !migrationCheck(historical)) return false;
         auto checkpoint=[](Storm& world,bool automatic=false){
             auto result=save(world,automatic);
             if(result==TEXT("Camp saved")) return true;
