@@ -1,3 +1,13 @@
+// Supply the same viewport input to Slate widgets and world deprojection.
+// The tour owns a screen pixel until its next move, even as the camera turns.
+void AStormView::ReviewPointer(FIntPoint pixel){
+    auto* viewport=GetWorld()->GetGameViewport()->GetGameViewport();
+    const auto& geometry=viewport->GetCachedGeometry();
+    const FVector2D screen=geometry.LocalToAbsolute(FVector2D(pixel)/geometry.Scale);
+    const TSet<FKey> buttons;
+    viewport->OnMouseMove(geometry,FPointerEvent(0,screen,screen,buttons,EKeys::Invalid,0,FModifierKeysState()));
+}
+
 // Opt-in controller tour. All changes to the disposable scene happen here,
 // outside query, drawing and the mutation-guarded sync.
 void AStormView::TargetReview(const FString& path,bool film){
@@ -11,12 +21,22 @@ void AStormView::TargetReview(const FString& path,bool film){
     };
     auto move=[&](FVector at){
         FVector2D pixel;
-        if(pc->ProjectWorldLocationToScreen(at,pixel)) pc->SetMouseLocation(int(pixel.X),int(pixel.Y));
+        if(pc->ProjectWorldLocationToScreen(at,pixel)) ReviewPixel=FIntPoint(int(pixel.X),int(pixel.Y));
+        else UE_LOG(LogTemp,Error,TEXT("Target projection failed frame=%d"),LakeFrame);
     };
     auto picture=[&](FString name){ FScreenshotRequest::RequestScreenshot(path/(name+TEXT(".png")),false,false); };
     const int frame=LakeFrame-180;
     if(frame<0 || !Grove) return;
     UIDelta=1.f/30; HiddenUI=false; Chronicle=false;
+    // Reproduce a second pointer move between the scripted aim and its checks.
+    if(FParse::Param(FCommandLine::Get(),TEXT("LakeDisturbPointer")) &&
+       (film ? (frame==10 || frame==236) : (frame%45==10 || frame==13*45+31))){
+        ReviewPointer({4,4});
+        float x=-1,y=-1;
+        const bool valid=pc->GetMousePosition(x,y);
+        UE_LOG(LogTemp,Display,TEXT("Pointer interference frame=%d valid=%d pixel=%.0f,%.0f prior=%d/%d"),
+            frame,valid,x,y,int(UnderCursor.kind),UnderCursor.index);
+    }
     auto result=[&](bool ok,const TCHAR* label){
         UE_LOG(LogTemp,Display,TEXT("Target %s %s kind=%d index=%d part=%d hover=%d/%d calls=%d"),
             ok && !owner.Minds.Calls?TEXT("PASS"):TEXT("FAIL"),label,int(Inspected),Current().index,ObjectPart,
@@ -34,7 +54,7 @@ void AStormView::TargetReview(const FString& path,bool film){
         }
         if(frame==1 || (animal && frame==233)) move(at+FVector(0,0,animal?26:0));
         if(frame==22 || frame==23 || (animal && (frame==239 || frame==240))) press(EKeys::LeftMouseButton,frame==22 || frame==239);
-        if(frame==33 || frame==250) pc->SetMouseLocation(4,4);
+        if(frame==33 || frame==250) ReviewPixel={4,4};
         if(frame==35 || frame==36 || (animal && (frame==252 || frame==253))) press(EKeys::F,frame==35 || frame==252);
         if(frame==15) result(UnderCursor==Picking::Target{Subject::Resident,0},TEXT("hover"));
         if(frame==50 || frame==220 || frame==260 || frame==362)
@@ -126,7 +146,7 @@ void AStormView::TargetReview(const FString& path,bool film){
     if(n==6 && t==39) result(Current()==Picking::Target{Subject::Wildlife,2},TEXT("reordered boar"));
     if(n==12 && (t==29 || t==30)) press(EKeys::Z,t==29);
     if(n==12 && t==39){result(Current()==Picking::Target{Subject::Resident,1} && Current()==UnderCursor,TEXT("cycle"));picture(TEXT("Cycle"));}
-    if(n==13 && t==29) pc->SetMouseLocation(int(Canvas->SizeX-100),140);
+    if(n==13 && t==29) ReviewPixel={Canvas->SizeX-100,140};
     if(n==13 && (t==32 || t==33)) press(EKeys::LeftMouseButton,t==32);
     if(n==13 && t==39) result(!UnderCursor && Current()==Picking::Target{Subject::Resident,0},TEXT("UI consumption"));
 }

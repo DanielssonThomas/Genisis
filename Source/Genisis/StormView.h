@@ -75,6 +75,8 @@ class AStormView : public AHUD
     FString SamplePath;
     double RouteStart=0,LastFrame=0,NextMemory=0;
     void TargetReview(const FString& Path,bool Film);
+    FIntPoint ReviewPixel=FIntPoint(-1,-1);
+    void ReviewPointer(FIntPoint Pixel);
     void LakeReview();
     int LakeFrame=0,LakeRecorded=-1;
     double LakeStamp=0;

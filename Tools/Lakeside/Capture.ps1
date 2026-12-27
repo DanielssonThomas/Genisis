@@ -15,6 +15,7 @@ param(
     [switch]$Offscreen,
     [switch]$LargeUI,
     [switch]$Walker,
+    [switch]$DisturbPointer,
     [switch]$M1Light,
     [switch]$LegacyAtlas,
     [switch]$Layers,
@@ -42,6 +43,10 @@ foreach($case in $cases){
     if($MotionView){$options+="-MotionView=$MotionView"}
     if($Offscreen){$options+='-RenderOffscreen'}
     if($Walker){$options+='-LakeWalker'}
+    if($DisturbPointer){
+        if($case -notin 'Targets','Track'){throw 'Pointer interference requires Targets or Track'}
+        $options+='-LakeDisturbPointer'
+    }
     if($LargeUI){$options+='-UIScale=1.35'}
     if($Mature){$options+='-LakeMature'}
     if($M1Light){$options+='-LakeM1Light'}
@@ -86,6 +91,12 @@ foreach($case in $cases){
     if($case -in 'Track','Targets'){
         $required=if($case -eq 'Track'){6}else{22}
         if((Select-String 'Target PASS' $log).Count -ne $required){throw "Incomplete target checks in $log"}
+        if($DisturbPointer){
+            $moves=if($case -eq 'Targets'){16}else{2}
+            if((Select-String 'Pointer interference .*valid=1 pixel=4,4 ' $log).Count -ne $moves){
+                throw "Pointer interference missing in $log"
+            }
+        }
     }
     if($case -eq 'Pilot' -and !(Select-String -Quiet 'Pilot gauge=100.000 bones=17 head=4 grip=1 cord=1 walk=1.000' $log)){
         throw 'Missing gauge, skeleton, grip, cord or walk'

@@ -325,7 +325,8 @@ void AStormView::LakeReview(){
             FVector2D pixel;
             auto at=scene==13?Grove->Ground(s.resources[Storm::StoneNode])+FVector(0,0,35):
                     scene==14?Grove->Ground(s.people[0].site)+FVector(0,0,18):Grove->Character(1);
-            if(pc->ProjectWorldLocationToScreen(at,pixel)) pc->SetMouseLocation(int(pixel.X),int(pixel.Y));
+            if(pc->ProjectWorldLocationToScreen(at,pixel)) ReviewPixel=FIntPoint(int(pixel.X),int(pixel.Y));
+            else UE_LOG(LogTemp,Error,TEXT("Lake projection failed scene=%d"),scene);
         }
         if(n==5 || n==6) pc->InputKey(FInputKeyEventArgs(GetWorld()->GetGameViewport()->Viewport,
             FInputDeviceId::CreateFromInternalId(0),EKeys::LeftMouseButton,n==5?IE_Pressed:IE_Released,n==5?1.f:0.f,false,FPlatformTime::Cycles64()));

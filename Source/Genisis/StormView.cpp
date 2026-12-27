@@ -13,6 +13,7 @@
 #include "Engine/GameViewportClient.h"
 #include "InputKeyEventArgs.h"
 #include "UnrealClient.h"
+#include "Slate/SceneViewport.h"
 #include "Kismet/KismetSystemLibrary.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
@@ -576,6 +577,7 @@ void AStormView::DrawHUD(){
 
     if(key(EKeys::F3)) Debug=!Debug;
     if(key(EKeys::H)) HiddenUI=!HiddenUI;
+    if(lake && ReviewPixel.X>=0) ReviewPointer(ReviewPixel);
     CampUI::Sheet pointer(*this,Canvas);
     bool overOverlay=!HiddenUI && ((Chronicle && pointer.over(18,80,308,LogHeight)) ||
         (Inspect && pointer.over(pointer.w-326,80,308,InspectorHeight)) ||
