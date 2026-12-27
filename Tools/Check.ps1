@@ -31,6 +31,7 @@ try {
     if($LASTEXITCODE){throw 'ConstructionTest compile failed'}
     & ./Intermediate/ConstructionTest.exe
     if($LASTEXITCODE){throw 'ConstructionTest failed'}
+    & "$PSScriptRoot/Integration/Verify.ps1"
 } finally {
     Pop-Location
 }

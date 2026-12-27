@@ -1,0 +1,56 @@
+// Read actual pinned writers before advancing the migrated camp.
+#include "Storm.h"
+#include <cassert>
+#include <fstream>
+#include <iostream>
+using namespace Clearing;
+
+static std::string read(const std::string& path){
+    std::ifstream in(path,std::ios::binary);
+    if(!in){std::cerr<<"Missing generated fixture "<<path<<'\n';std::exit(2);}
+    return {std::istreambuf_iterator<char>(in),{}};
+}
+
+static void rejected(Storm& s,const std::string& raw){
+    auto before=s.snapshot();
+    if(s.restore(raw) || s.snapshot()!=before){
+        std::cerr<<"Unexpected restore of malformed save or mutation of live state\n";
+        std::exit(3);
+    }
+}
+
+static void test(const std::string& name){
+    const auto raw=read("Intermediate/Legacy/"+name+".txt");
+    std::cout<<"Testing "<<name<<" for unique layout and exact trailer"<<std::endl;
+    Storm s(991,false,2);
+    if(!s.restore(raw)){
+        std::cerr<<"Cannot read "<<name<<'\n';
+        std::exit(1);
+    }
+    rejected(s,raw+" EndOfCamp");
+    auto migrated=s.snapshot();
+    assert(migrated.starts_with("Genisis 2 19 0 0 "));
+    Storm reload;
+    assert(reload.restore(migrated) && reload.snapshot()==migrated);
+    rejected(reload,raw.substr(0,raw.size()-36)+" EndOfCamp");
+    rejected(reload,raw.substr(0,raw.size()-10)+" 726 18 2 EndOfCamp");
+    rejected(reload,migrated+" EndOfCamp");
+    rejected(reload,"Genisis 2 999 0 0 "+raw.substr(17));
+    const int t=s.time;
+    for(int tick=0;tick<320;tick++){
+        s.step();reload.step();
+        if(tick%80==79){
+            auto next=s.snapshot();
+            assert(next==reload.snapshot() && reload.restore(next) && next==reload.snapshot());
+        }
+    }
+    assert(s.time>t);
+    std::cout<<"Migrated "<<name<<" t="<<t<<" through "<<s.time<<" without field loss or drift\n";
+}
+
+int main(){
+    for(std::string key:{"m32","m31","m4","m5"})
+        for(std::string phase:{"opening","developed","crowded"}) test(key+"-"+phase);
+    for(std::string key:{"m4-transit","m4-partial","m4-active","m4-damaged","m5-terrain1","m5-rain"}) test(key);
+    std::cout<<"Migration PASS 18 historical saves, invalid input and subsequent advancement\n";
+}
