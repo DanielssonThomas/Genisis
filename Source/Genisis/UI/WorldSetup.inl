@@ -98,7 +98,13 @@ void AStormView::WorldSetup(FKey& command){
     ModelFit fit(minds,active);
     ui.text(x,row+124,right-x,active.IsEmpty()?FString(TEXT("Offline rules   ·   No GPU required")):
         fit.Size+TEXT("   ·   ")+fit.Status,active.IsEmpty()?Mint:fit.Color,Body);
-    if(!active.IsEmpty()) ui.text(x,row+147,right-x,TEXT("Estimate assumes one model with 8K context."),Muted,Secondary);
+    if(!active.IsEmpty() && !active.StartsWith(TEXT("ChatGPT / "))) ui.text(x,row+147,right-x,TEXT("Estimate assumes one model with 8K context."),Muted,Secondary);
+    if(!minds.ForcedOffline && !minds.Locked && (active.IsEmpty() || active.StartsWith(TEXT("ChatGPT / ")))){
+        auto mode=minds.Parallelism==1?FString(TEXT("ChatGPT: sequential")):
+            FString::Printf(TEXT("ChatGPT: %d parallel"),minds.Parallelism);
+        if(ui.button(x,row+141,right-x,26,mode,false,TEXT("Cycle ChatGPT request limit from 1 to 4. Local models stay sequential.")))
+            minds.Parallelism=minds.Parallelism%4+1;
+    }
     float left=frame.x+width,top=frame.foot-108,room=frame.w-width-180;
     ui.panel(left,top,frame.w-width,108);
     ui.box(left+12,top,frame.w-width-24,1,Rule);

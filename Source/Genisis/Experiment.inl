@@ -175,8 +175,33 @@ void AStormView::Experiment(float w,float h){
             GConfig->SetInt(TEXT("Genisis.Display"),TEXT("RenderPreset"),j,GGameUserSettingsIni);
             GConfig->Flush(false,GGameUserSettingsIni);
         }
-        ui.text(x+28,y+276,540,TEXT("500 m keeps the clearing visible at wide zoom. Lower values improve performance."),Muted,11);
-        ui.text(x+28,y+305,540,TEXT("Changes apply immediately and are saved on this computer."),Mint,11);
+        ui.heading(x+28,y+274,540,TEXT("GRAPHICS QUALITY"));
+        bool changed=false;
+        for(int j=0;j<4;j++) if(ui.button(x+28+j*137,y+301,132,34,Meadow::Levels[j].Name,Fidelity==j)){
+            Fidelity=j;
+            EnvironmentEffects=Meadow::Effects[j];
+            changed=true;
+        }
+        const auto& level=Meadow::Levels[Fidelity];
+        ui.text(x+28,y+353,540,FString::Printf(TEXT("Scale %d%%    /    %s    /    Animation up to %d Hz"),level.Scale,
+            level.AA==2?TEXT("Temporal AA"):TEXT("FXAA"),level.FPS),Paper,12);
+        const TCHAR* options[]={TEXT("Bounce light"),TEXT("Reflections"),TEXT("Dense plants"),TEXT("Shadows"),TEXT("Volumetric fog")};
+        for(int j=0;j<5;j++){
+            int flag=1<<j;
+            bool enabled=(EnvironmentEffects&flag)!=0;
+            FString label=FString(options[j])+(enabled?TEXT("  On"):TEXT("  Off"));
+            if(ui.button(x+28+j%3*182,y+378+j/3*40,177,34,label,enabled)){
+                EnvironmentEffects^=flag;
+                changed=true;
+            }
+        }
+        ui.text(x+28,y+478,540,TEXT("Select a preset to restore its defaults. Changes are saved locally."),Mint,11);
+        if(changed){
+            ApplyFidelity();
+            GConfig->SetInt(TEXT("Genisis.Display"),TEXT("Fidelity"),Fidelity,GGameUserSettingsIni);
+            GConfig->SetInt(TEXT("Genisis.Display"),TEXT("EnvironmentEffects"),EnvironmentEffects,GGameUserSettingsIni);
+            GConfig->Flush(false,GGameUserSettingsIni);
+        }
     } else {
         ui.heading(x+34,y+188,530,TEXT("MODEL ACCESS"));
         const TCHAR* privacy[]={TEXT("Requests include the settler's name, profile excerpt,"),
@@ -234,7 +259,7 @@ void AStormView::Experiment(float w,float h){
             if(key(EKeys::S)) m.Strict=!m.Strict;
             if(key(EKeys::E)) m.Effort=1-m.Effort;
             if(key(EKeys::F7)){
-                m.settings(false);
+                m.settings(false,Setup);
                 if(Setup && m.PresetSize) Count=m.PresetSize;
             }
             if(Setup) m.Pinned.Empty();

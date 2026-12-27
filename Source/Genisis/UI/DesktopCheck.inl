@@ -1,3 +1,91 @@
+// A paused disposable clearing keeps screen targets stable between input frames.
+void AStormView::InspectionCheck(){
+    using namespace Clearing;
+    // Advance the HUD on the same fixed clock as DesktopCheck at uncapped frame rates.
+    UIDelta=1.f/60;
+    auto& owner=Camp();
+    auto& s=owner.Sim;
+    auto* pc=GetOwningPlayerController();
+    ++CheckFrame;
+    if(CheckFrame==1){
+        owner.Setup=false;
+        owner.Rate=0;
+        s=Storm(731,false,1);
+        s.fireside=true;
+        s.explored.set();
+        s.beasts={{Point{3,0},Storm::Boar}};
+        auto& p=s.people[0];
+        p.pos={-3,0};
+        p.site={0,-4};
+        p.work=180;
+        p.wood=6;
+        p.load=2;
+        s.drop(p);
+        p.pos={-3,3};
+        p.gatherFood(s.time);
+        s.resources[1]={0,4};
+        Recreate();
+        Zoom=Desired=26;
+    }
+    auto expect=[&](bool ok,const TCHAR* label){
+        if(!ok){
+            DesktopPassed=false;
+            UE_LOG(LogTemp,Error,TEXT("Inspection frame %d failed %s"),CheckFrame,label);
+        }
+    };
+    if(CheckFrame==30) s.beasts[0].pos={4,0};
+    auto clickAt=[&](int frame){
+        if(CheckFrame!=frame+2 && CheckFrame!=frame+3) return;
+        auto* viewport=pc->GetWorld()->GetGameViewport()->Viewport;
+        bool down=CheckFrame==frame+2;
+        pc->InputKey(FInputKeyEventArgs(viewport,FInputDeviceId::CreateFromInternalId(0),
+            EKeys::LeftMouseButton,down?IE_Pressed:IE_Released,down?1.f:0.f,false,FPlatformTime::Cycles64()));
+    };
+    auto pick=[&](int frame,FVector target,Subject expected){
+        if(CheckFrame==frame){
+            FVector2D pixel;
+            bool projected=pc->ProjectWorldLocationToScreen(target,pixel);
+            expect(projected,TEXT("projection"));
+            if(projected) pc->SetMouseLocation(int(pixel.X),int(pixel.Y));
+        }
+        clickAt(frame);
+        if(CheckFrame==frame+6) expect(Inspect && Inspected==expected && InspectorHeight>90,TEXT("selection and panel"));
+    };
+    if(!Grove || CheckFrame<15) return;
+    pick(20,Grove->Animal(0)+FVector(0,0,30),Subject::Wildlife);
+    if(CheckFrame==36) expect(ObjectSpot.x==4,TEXT("moving wildlife"));
+    pick(40,Grove->Ground(s.resources[1])+FVector(0,0,35),Subject::Supply);
+    pick(58,Grove->Ground(s.people[0].site)+FVector(0,0,80),Subject::Site);
+    pick(76,Grove->Ground(s.trees.back().pos)+FVector(0,0,20),Subject::Timber);
+    if(CheckFrame==84) expect(ObjectIndex==int(s.trees.size())-1,TEXT("dropped stock"));
+    pick(94,Grove->Character(0),Subject::Resident);
+    if(CheckFrame==101) Page=2;
+    if(CheckFrame==112){
+        expect(Inspect && Page==2 && s.people[Selected].provisions==1 && !owner.Minds.Calls,TEXT("offline pack"));
+    }
+    auto control=[&](int frame,float left,float top){
+        if(CheckFrame==frame){
+            CampUI::Sheet ui(*this,Canvas);
+            float panelX=ui.w-326+316*(1-CampUI::ease(InspectorSlide));
+            expect(InspectorSlide==1,TEXT("inspector settled"));
+            pc->SetMouseLocation(int((panelX+left)*ui.scale),int(top*ui.scale));
+        }
+        clickAt(frame);
+    };
+    control(114,118,137);
+    if(CheckFrame==121) expect(Page==1,TEXT("body tab"));
+    control(124,154,196);
+    if(CheckFrame==130) expect(s.people[0].outfit==Outfit::Winter,TEXT("winter clothing"));
+    control(137,251,196);
+    if(CheckFrame==143) expect(s.people[0].outfit==Outfit::Unclothed,TEXT("no clothing"));
+    control(150,57,196);
+    if(CheckFrame==158){
+        expect(s.people[0].outfit==Outfit::Summer && !owner.Minds.Calls,TEXT("summer clothing"));
+        UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
+        UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
+    }
+}
+
 // Exercise the real controller and HUD. VillageFiles isolates this run from player worlds.
 void AStormView::DesktopCheck(){
     auto& state=Camp();

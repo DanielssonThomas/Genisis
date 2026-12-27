@@ -39,6 +39,11 @@ std::string viewData(int i) const {
     if(sees(p,{})){data<<" fire";at({});}
     const char* labels[]={"water","berries","stone","reeds"};
     for(int k=0;k<4;k++) if(sees(p,resources[k])){data<<" "<<labels[k];at(resources[k]);}
+    for(auto& animal:beasts){
+        if(time<animal.awayUntil || !sees(p,animal.pos)) continue;
+        data<<" "<<animal.species()<<" ("<<animal.activity<<", "<<animal.threat()<<")";
+        at(animal.pos);
+    }
     auto seen=visiblePeople(i);
     data<<" | Visible people, nearest first (only those marked beside you are adjacent):";
     if(seen.empty()) data<<" none";

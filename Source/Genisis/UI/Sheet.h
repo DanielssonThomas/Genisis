@@ -21,7 +21,7 @@ inline FString str(const std::string& value){return UTF8_TO_TCHAR(value.c_str())
 inline FString number(int n){return FString::FromInt(n);}
 inline int bond(double n){return FMath::Clamp(FMath::RoundToInt(n*99),0,99);}
 inline FString percent(double n){return FString::Printf(TEXT("%.0f%%"),100*n);}
-inline FString stamp(int t){return FString::Printf(TEXT("%02d:%02d"),(t/60)%12,t%60);}
+inline FString stamp(int t){return FString::Printf(TEXT("%02d:%02d"),(t/30)%24,(t%30)*2);}
 inline FString who(const Clearing::Person& p){return str(p.fullName())+FString::Printf(TEXT("  #%02d"),p.id);}
 inline const TCHAR* task(const Clearing::Person& p){
     if(p.collapse) return TEXT("Recovering");

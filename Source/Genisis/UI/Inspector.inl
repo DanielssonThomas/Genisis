@@ -6,6 +6,10 @@ void AStormView::Details(float w,float h){
     Sheet ui(*this,Canvas);
     ui.click&=Inspect && !HelpOpen;
     float x=w-326+316*(1-ease(InspectorSlide)),y=80;
+    if(Inspected!=Subject::Resident){
+        ObjectDetails(ui,x,y);
+        return;
+    }
     auto& p=s.people[Selected];
     const TCHAR* titles[]={TEXT("Plan"),TEXT("Body"),TEXT("Pack"),TEXT("Bonds"),TEXT("Memory"),TEXT("Tech tree"),TEXT("Home"),TEXT("Model"),TEXT("Inner thought")};
     Page=FMath::Clamp(Page,0,8);
@@ -77,8 +81,12 @@ void AStormView::Details(float w,float h){
         field(TEXT("Hands used"),number(p.hands())+TEXT(" / 2"));
         field(TEXT("Sticks"),number(p.sticks));field(TEXT("Stone"),number(p.stone));field(TEXT("Fibre"),number(p.fibre));
         field(TEXT("Provisions"),number(p.provisions));field(TEXT("Timber"),number(p.load));
-        if(p.tool) field(TEXT("Tool"),TEXT("Stone axe"));
-        if(p.skills[Bucket]) field(TEXT("Water"),number(p.water));
+        if(p.tool) field(TEXT("Tool"),TEXT("Stone axe / cutting"));
+        field(TEXT("Defence"),p.skills[StoneAxe]?TEXT("Stone axe"):p.tool?TEXT("Stone tool"):p.stone?TEXT("Loose stone"):TEXT("Fists"));
+        if(p.skills[Bucket] || p.water) field(TEXT("Bucket / drinks"),number(p.water)+TEXT(" / 2"));
+        if(p.skills[Barrel]) field(TEXT("Barrel / servings"),number(FMath::Min(p.provisions,5))+TEXT(" / 5"));
+        field(TEXT("At building site"),number(FMath::Max(0,p.wood-p.work/30))+TEXT(" timber"));
+        if(p.partner>=0) field(TEXT("Haul partner"),resident(p.partner));
         if(p.provisions && p.foodExpiry) field(p.stale(s.time)?TEXT("Stale / spoils in"):TEXT("Spoils in"),number(p.foodExpiry-s.time)+TEXT(" s"));
         gauge(TEXT("Solo pole risk"),p.risk(3,0,false));
     } else if(Page==3){
@@ -136,11 +144,13 @@ void AStormView::Details(float w,float h){
     }
 
     bool pending=m.Waiting[Selected];
-    bool active=pending && m.Active==Selected;
+    bool active=pending && m.busy(Selected);
     FString status;
-    if(active) status=m.Pending.IsValid() && m.Pending.IsReady()?TEXT("Ready on arrival"):FString::Printf(TEXT("Thinking  %.1fs"),FMath::Max(0.,UIStamp-m.Sent));
+    if(active && m.Active!=Selected) status=TEXT("Concurrent request");
+    else if(active) status=m.Pending.IsValid() && m.Pending.IsReady()?TEXT("Reply ready"):FString::Printf(TEXT("Thinking  %.1fs"),FMath::Max(0.,UIStamp-m.Sent));
     else if(pending) status=TEXT("Queued ...");
-    const float listTop=contentTop+(pending?24:0);
+    float listTop=contentTop+(pending?24:0);
+    if(Page==1) listTop+=54;
     constexpr int rowHeight=22;
     int perPage=FMath::Clamp(int((h-listTop-71)/rowHeight),3,Page==5?16:14);
     int detailPages=FMath::Max(1,FMath::DivideAndRoundUp(rows.Num(),perPage));
@@ -188,6 +198,15 @@ void AStormView::Details(float w,float h){
     if(pending){
         ui.text(x+12,contentTop+10,146,status,Gold,Body,true);
         ui.box(x+161,contentTop+10,130*float(.5+.5*sin(UIStamp*4)),2,Mint);
+    }
+    if(Page==1){
+        ui.text(x+12,listTop-43,284,TEXT("Clothing"),Muted,Body);
+        const TCHAR* labels[]={TEXT("Summer"),TEXT("Winter"),TEXT("No clothing")};
+        for(int k=0;k<3;++k){
+            auto choice=Outfit(k);
+            if(ui.button(x+10+97*k,listTop-31,94,Control,labels[k],p.outfit==choice))
+                p.outfit=choice;
+        }
     }
     if(Page==8){
         #include "ThoughtLog.inl"

@@ -32,6 +32,7 @@ void AStormView::Recreate(){
     Focus={};
     Zoom=Desired=12;
     Seconds=0;
+    Inspected=Subject::Resident;
     Inspect=false;
 }
 

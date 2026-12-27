@@ -11,6 +11,7 @@
 namespace Clearing {
 enum Biome { Forest, Ridge, Marsh, Surprise };
 enum Climate { Fair, Shower, Gale, Frost };
+enum class Outfit { Summer, Winter, Unclothed };
 enum Technique { Branches, Rope, Pack, Masonry, Timber, Fire, Meal, StoneAxe, Bucket, Barrel, Farming, Snaring, Defence, Footings, TechniqueCount };
 enum Item { Lean, Hut, Cabin, Hearth, Roll, Rack, Mat, Post, Pot, Hanging, Screen, ItemCount };
 enum Meeting { Kept, Broken, Gift, Sorry, Invite, Camp, Chat, Ask, Depart, Design, Lesson };
@@ -128,6 +129,7 @@ struct Identity {
     }
 };
 struct Life : Identity {
+    Outfit outfit=Outfit::Summer;
     // Implemented by Person once needs and carried stock are available.
     std::array<Bond,30> ties{};
     std::bitset<TechniqueCount> skills{1},clues;
@@ -153,9 +155,15 @@ struct Life : Identity {
     int load=0;
     int water=0,foodExpiry=0,harvestAt=0;
     void gatherFood(int now){
-        provisions=skills[Barrel]?5:1;
-        foodExpiry=now+(skills[Barrel]?1800:600);
+        if(skills[Barrel]){
+            provisions=std::max(provisions,5);
+            foodExpiry=now+1800;
+        } else if(!provisions && spaceLeft()>=.2){
+            provisions=1;
+            foodExpiry=now+600;
+        }
     }
+    bool canStoreFood() const {return (skills[Barrel] && provisions<5) || spaceLeft()>=.2;}
     bool stale(int now) const {return foodExpiry>0 && foodExpiry-now<=120;}
     void eatStored(int now){
         --provisions;
@@ -176,7 +184,7 @@ struct Life : Identity {
     int nextStudy=0,slowUntil=0,provisions=0;
     bool divert=false;
     int bankSide=0;
-    double spaceLeft() const {return (pack?15.:4.)-volume();}
+    double spaceLeft() const {return std::max(0.,(pack?15.:4.)-volume()+1e-9);}
     // This text is assembled exclusively from the speaker's own observations.
     std::string brief(const Identity& addressed,const std::string& request) const {
         std::ostringstream s;
@@ -195,8 +203,14 @@ struct Life : Identity {
         return std::max(5.,strength-injury-tired*16-hunger*6-thirst*9);
     }
     int hands() const {return load==3?2:load;}
-    double mass() const {return 6.*load+pack*1.2+tool*1.4+stone*1.5+fibre*.15+sticks*.55;}
-    double volume() const {return stone*.6+fibre*.6+sticks*.9;}
+    double mass() const {
+        return 6.*load+pack*1.2+tool*1.4+stone*1.5+fibre*.15+sticks*.55+
+               .25*provisions+.5*water+.4*skills[Bucket]+.8*skills[Barrel];
+    }
+    double volume() const {
+        // Bucket and barrel are carried separately from loose supplies.
+        return stone*.6+fibre*.6+sticks*.9+.2*std::max(0,provisions-(skills[Barrel]?5:0));
+    }
     double risk(int units,double slope,bool shared) const {
         double demand=(mass()-6*load+units*6)*(shared?.55:1.)+std::max(0.,slope)*5;
         double capacity=3+effective()*.26+skill*.045+stamina*.025+tool*2;

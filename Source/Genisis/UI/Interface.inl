@@ -12,7 +12,8 @@ void AStormView::Preview(){
         PreviewWorld->start=PreviewWorld->time;
         PreviewWorld->end=PreviewWorld->time+240;
         Grove=GetWorld()->SpawnActor<AGrove>();
-        Grove->Create(*PreviewWorld);
+        Grove->Create(*PreviewWorld,Fidelity,EnvironmentEffects);
+        Grove->SetRange(DrawMetres[RenderPreset]);
         FVector target=Grove->Ground({});
         FRotator view(-54,-25,0);
         FRotationMatrix axes(view);
@@ -56,7 +57,7 @@ void AStormView::Interface(int hover){
     }
     const float x=ui.w-338;
     if(HelpOpen) ui.click=false;
-    if(Inspect && Grove){
+    if(Inspect && Grove && Inspected==Subject::Resident){
         FVector2D pixel;
         if(GetOwningPlayerController()->ProjectWorldLocationToScreen(Grove->Character(Selected)+FVector(0,0,124),pixel)){
             float cx=pixel.X/ui.scale,cy=pixel.Y/ui.scale-7;
@@ -84,8 +85,14 @@ void AStormView::Interface(int hover){
     }
     if(!onUI && !HelpOpen && ui.click){
         Inspect=hover>=0;
+        Inspected=Subject::Resident;
+        DetailOffset=0;
         if(Inspect){Selected=hover;Page=0;InspectorMore=false;}
-        else Following=false;
+        else {
+            Following=false;
+            PickObject(ui);
+        }
+        ui.click=false;
     }
     ui.panel(18,18,434,34);
     for(int j=0;j<3;j++){

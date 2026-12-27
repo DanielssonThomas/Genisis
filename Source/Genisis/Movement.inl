@@ -119,5 +119,10 @@ bool travel(Person& p,Point goal,double speed){
             return progress();
         }
     }
+    // Every heading and stride failed. Crowd recovery already handles temporary queues.
+    if(!hitResident && index>=0 && index<size() && time>=warned[index]){
+        signalDecision(index);
+        p.remember("No clear step toward my goal");
+    }
     return progress();
 }

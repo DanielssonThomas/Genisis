@@ -22,7 +22,8 @@ void AStormView::StartRoute(){
     auto set=[](const TCHAR* name,int value){
         if(auto* var=IConsoleManager::Get().FindConsoleVariable(name)) var->Set(value,ECVF_SetByCommandline);
     };
-    set(TEXT("r.ScreenPercentage"),100);
+    if(FParse::Param(args,TEXT("ProfileGraphics"))) ApplyFidelity();
+    else set(TEXT("r.ScreenPercentage"),100);
     set(TEXT("r.DynamicRes.OperationMode"),0);
     set(TEXT("r.VSync"),0);
     set(TEXT("t.MaxFPS"),0);
@@ -54,7 +55,7 @@ void AStormView::Route(){
     if(elapsed>=0 && !LastFrame){
         auto get=[](const TCHAR* name){return IConsoleManager::Get().FindConsoleVariable(name)->GetInt();};
         UE_LOG(LogTemp,Display,TEXT("Route %dx%d scale=%d vsync=%d shadows=%d rate=%d %s %s"),
-            Canvas->SizeX,Canvas->SizeY,get(TEXT("r.ScreenPercentage")),get(TEXT("r.VSync")),get(TEXT("sg.ShadowQuality")),
+            Canvas->SizeX,Canvas->SizeY,get(TEXT("r.ScreenPercentage")),get(TEXT("r.VSync")),get(TEXT("r.ShadowQuality")),
             RouteRate,*Minds.Global,*Message);
     }
     if(elapsed>=0){

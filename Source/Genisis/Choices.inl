@@ -54,7 +54,7 @@ bool canOffer(int i,int j,const std::string& verb) const {
     }
     if(verb=="invite") return p.work==180 && p.guest<0 && q.bed<0 && !flooded(p.site);
     if(verb=="propose-site") return !q.wood && !q.work && q.proposal<0;
-    return verb=="offer-food" && p.provisions>0 && q.spaceLeft()>=.2;
+    return verb=="offer-food" && p.provisions>0 && q.canStoreFood();
 }
 bool executeOffer(int i,int j,const std::string& verb){
     if(!canOffer(i,j,verb)) return false;
@@ -104,6 +104,7 @@ bool urgent(const Person& p) const {
     return std::max(p.hunger,p.thirst)>=.96 || p.tired>=.86;
 }
 bool boundary(int i) const {
+    if(tactical()) return i>=0 && turnActor()==i;
     if(talking()) return speaker()==i || canNotice(i);
     if(trips[i].guide>=0) return false;
     if(reconsider(i)) return true;
@@ -146,6 +147,7 @@ bool previewWalk(int i) const {
 }
 std::vector<Choice> menu(int i,bool preview=false) const {
     auto& p=people[i];
+    if(tactical()) return tacticalMenu(i);
     std::vector<Choice> result;
     if(!boundary(i) && !(preview && previewWalk(i))) return result;
     auto add=[&](std::string verb,int target=0){result.push_back({verb,target});};
@@ -225,7 +227,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     add("decline");
     add("rest");
     if((!fireside || p.thirst>=.2) && (p.water || (p.known[0] && clearPath(resources[0])))) add("drink");
-    if((!fireside || p.hunger>=.2) && ((p.skills[Barrel] && p.provisions) || (p.known[1] && clearPath(resources[1])))) add("eat",1);
+    if((!fireside || p.hunger>=.2) && (p.provisions || (p.known[1] && clearPath(resources[1])))) add("eat",1);
     if(place(i)>=0 && clearPath(people[place(i)].site)) add("sleep",place(i)+1);
     if(p.wood==6 && p.work<180 && clearPath(p.site)) add("build");
     int id=nearestWood(i);
@@ -260,6 +262,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     return result;
 }
 std::string options(int i,bool preview=false) const {
+    if(tactical()) return tacticalPrompt(i);
     auto& p=people[i];
     std::ostringstream s;
     if(fireside){
@@ -352,7 +355,7 @@ std::string options(int i,bool preview=false) const {
                 for(int member=0;member<size();++member) if(participant(member) && member!=i) s<<" "<<people[member].name;
             }
         }
-        } else if(reconsider(i)) s<<" Low reserves. Continue "<<p.reason<<" or stop for relief?";
+        } else if(reconsider(i)) s<<(stimulusUntil[i]>time?" New observation. Continue ":" Low reserves. Continue ")<<p.reason<<" or stop?";
         else s<<" Wood "<<p.wood<<", supplies "<<p.provisions<<". Walk or look in 45 degree steps: 0 east, 2 south, 4 west, 6 north. Visit 0 water, 1 berries, 2 stone, 3 reeds. Visit-wood walks to the closest known available wood. Meet targets a visible person by number. Query asks a person for a location or guide. Together invites them to follow you to a known place. Together-group invites a second nearby person. Order asks them to change their task. Choose the subject and person number only for a specific need. They can refuse.";
         if(!talking()) for(int j=0;j<size();j++) if(canAid(i,j))
             s<<" Nearby #"<<j+1<<" needs first-aid for "<<wounds[wound[j]]<<".";
@@ -389,6 +392,11 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     if(i<0||i>=size() || !boundary(i) || options(i)!=snapshotText) return false;
     auto choices=menu(i);
     if(std::find(choices.begin(),choices.end(),c)==choices.end()) return false;
+    if(tactical()){
+        chooseTactic(i,c.action);
+        if(!thought.empty()) recordReflection(i,"Encounter",thought);
+        return true;
+    }
     auto& p=people[i];
     int k=c.target;
     auto& verb=c.action;
@@ -430,6 +438,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         return true;
     }
     if(reconsider(i)){
+        stimulusUntil[i]=0;
         warned[i]=time+30;
         if(verb=="stop"){
             release(i);
@@ -496,6 +505,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     return true;
 }
 void decision(int i,std::string origin,std::string explanation){
+    stimulusUntil[i]=0;
     intentUntil[i]=time+4;
     ++decisions;
     modelDecisions+=origin=="Local" || origin=="ChatGPT";

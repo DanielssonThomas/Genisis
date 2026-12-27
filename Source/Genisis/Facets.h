@@ -2,6 +2,7 @@
 #include "MeshDescriptionBuilder.h"
 #include "StaticMeshAttributes.h"
 #include "Engine/StaticMesh.h"
+#include "StaticMeshResources.h"
 #include "Components/InstancedStaticMeshComponent.h"
 
 // Coordinates are centimetres. Each triangle has independent corners for flat normals.
@@ -9,6 +10,37 @@ namespace Meadow {
 using V=FVector;
 struct Shape {
     FMeshDescription Mesh;
+    // Curved sections share an analytic shading frame across adjacent triangles.
+    template<class Surface>
+    void Sweep(int sides,int rows,int color,Surface point){
+        TArray<FVertexInstanceID> rings;
+        rings.Reserve((rows+1)*sides);
+        FLinearColor tint=FLinearColor::FromSRGBColor(FColor(color>>16,color>>8,color,255));
+        constexpr double h=.001;
+        for(int j=0;j<=rows;j++) for(int i=0;i<sides;i++){
+            double a=2*PI*i/sides,t=double(j)/rows;
+            V p=point(a,t);
+            V tangent=(point(a+h,t)-point(a-h,t)).GetSafeNormal();
+            V along=point(a,FMath::Min(1.,t+h))-point(a,FMath::Max(0.,t-h));
+            V n=(tangent^along).GetSafeNormal();
+            auto id=Builder.AppendInstance(Builder.AppendVertex(p));
+            Builder.SetInstanceTangentSpace(id,n,tangent,1);
+            Builder.SetInstanceColor(id,FVector4f(tint.R,tint.G,tint.B,1));
+            Builder.SetInstanceUV(id,FVector2D(p.X,p.Y)*.01);
+            rings.Add(id);
+        }
+        for(int j=0;j<rows;j++) for(int i=0;i<sides;i++){
+            int a=j*sides+i,b=j*sides+(i+1)%sides;
+            Builder.AppendTriangle(rings[a],rings[b+sides],rings[b],Group);
+            Builder.AppendTriangle(rings[a],rings[a+sides],rings[b+sides],Group);
+        }
+    }
+    void Oval(V center,V radius,int color,int sides=20){
+        Sweep(sides,sides/2,color,[&](double a,double t){
+            double lat=(t-.5)*(PI-.002);
+            return center+radius*V(cos(a)*cos(lat),sin(a)*cos(lat),sin(lat));
+        });
+    }
     FMeshDescriptionBuilder Builder;
     FPolygonGroupID Group;
     Shape(){
@@ -34,7 +66,22 @@ struct Shape {
         Face(a,b,c,color);
         Face(a,c,d,color);
     }
+    // Chamfered cross section, with the wide face aligned to the roof or floor.
+    void Board(V a,V b,double w,double h,int color){
+        V axis=(b-a).GetSafeNormal(),across=(V::UpVector^axis).GetSafeNormal(),up=axis^across;
+        double e=FMath::Min(1.6,h*.4);
+        FVector2D outline[]={{-w+e,-h},{w-e,-h},{w,-h+e},{w,h-e},{w-e,h},{-w+e,h},{-w,h-e},{-w,-h+e}};
+        auto offset=[&](int i){return across*outline[i].X+up*outline[i].Y;};
+        for(int i=0;i<8;i++){
+            V s=offset(i),t=offset((i+1)%8);
+            Face(a,a+t,a+s,color,.78);
+            Face(b,b+s,b+t,color,.78);
+            Quad(a+s,a+t,b+t,b+s,color);
+        }
+    }
+    int BeamSides=0;
     void Beam(V a,V b,double r,int color,int sides=6,double taper=1){
+        if(sides>=5) sides=FMath::Max(sides,BeamSides);
         V u,v;
         (b-a).GetSafeNormal().FindBestAxisVectors(u,v);
         if(((u^v)|(b-a))<0) v=-v;
@@ -62,10 +109,10 @@ struct Shape {
             Face(d,c,center+V(0,0,radius.Z),color,1.12);
         }
     }
-    UInstancedStaticMeshComponent* Bake(AActor* actor,int cull=0){
+    UInstancedStaticMeshComponent* Bake(AActor* actor,int cull=0,const TCHAR* surface=TEXT("/Game/Art/Meadow.Meadow"),const Shape* distant=nullptr){
         auto* batch=NewObject<UInstancedStaticMeshComponent>(actor);
         auto* mesh=NewObject<UStaticMesh>(batch);
-        auto* mat=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Meadow.Meadow"));
+        auto* mat=LoadObject<UMaterialInterface>(nullptr,surface);
         mesh->GetStaticMaterials().Add(FStaticMaterial(mat,TEXT("Meadow")));
         // Facets use planar UVs at one unit per metre, even without editor build data.
         mesh->GetStaticMaterials()[0].UVChannelData=FMeshUVChannelInfo(100.f);
@@ -73,7 +120,10 @@ struct Shape {
         params.bBuildSimpleCollision=false;
         params.bFastBuild=true;
         params.bAllowCpuAccess=false;
-        mesh->BuildFromMeshDescriptions({&Mesh},params);
+        TArray<const FMeshDescription*> levels{&Mesh};
+        if(distant) levels.Add(&distant->Mesh);
+        mesh->BuildFromMeshDescriptions(levels,params);
+        if(distant) mesh->GetRenderData()->ScreenSize[1].Default=.065f;
         batch->SetStaticMesh(mesh);
         batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
         batch->SetupAttachment(actor->GetRootComponent());

@@ -72,6 +72,10 @@ class AStormView : public AHUD
     TArray<Sample> Samples;
     FString SamplePath;
     double RouteStart=0,LastFrame=0,NextMemory=0;
+    void LakeReview();
+    int LakeFrame=0,LakeRecorded=-1;
+    double LakeStamp=0;
+    FString LakeSamples;
     int RouteRate=0,Resident=0;
     bool Quick=false,StormLeg=false,Finished=false;
     void StartRoute();
@@ -81,6 +85,12 @@ class AStormView : public AHUD
     void LoadCamp(bool Automatic);
     int SeenRestore=0,LastCapture=-1;
     bool Following=false,Chronicle=false,SettingsPage=false;
+    enum class Subject { Resident, Wildlife, Supply, Timber, Site, Fire, Woodland };
+    Subject Inspected=Subject::Resident;
+    int ObjectIndex=0;
+    Clearing::Point ObjectSpot{};
+    void PickObject(CampUI::Sheet& Ui);
+    void ObjectDetails(CampUI::Sheet& Ui,float X,float Y);
     bool InspectorMore=false;
     int ChatPage=0;
     float LogHeight=0,InspectorHeight=0;
@@ -125,6 +135,8 @@ class AStormView : public AHUD
     };
     ReputationFlash TrustFlash[30]{};
     int RenderPreset=2;
+    int Fidelity=2,EnvironmentEffects=0;
+    void ApplyFidelity();
     static constexpr int DrawMetres[]={180,320,500,0};
     bool DraggingMap=false,ManualCamera=false;
     float DragX=0,DragY=0;
@@ -141,6 +153,7 @@ class AStormView : public AHUD
     void Interface(int Hover);
     void InterfaceCheck();
     void DesktopCheck();
+    void InspectionCheck();
     bool DesktopPassed=true;
     UPROPERTY() TObjectPtr<class AGrove> Grove;
     UPROPERTY() TObjectPtr<class ACameraActor> Eye;

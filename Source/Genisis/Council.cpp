@@ -4,7 +4,15 @@
 #include "Misc/Paths.h"
 
 namespace Clearing {
+void Council::promote(){
+    if(Pending.IsValid() || Queue.IsEmpty()) return;
+    static_cast<Flight&>(*this)=MoveTemp(Queue[0]);
+    Queue.RemoveAt(0);
+}
 void Council::invalidate(Storm& world){
+    for(auto& job:Queue) Retired.Add(MoveTemp(job.Pending));
+    Queue.Reset();
+    Issued=FMath::Max(Issued,Serial);
     ++Serial;
     TrackUsage=false;
     Snapshot.clear();
@@ -18,22 +26,24 @@ void Council::invalidate(Storm& world){
         Queued[i]=0;Correction[i].clear();
     }
 }
-void Council::settings(bool save){
+void Council::settings(bool save,bool setup){
     FString path=FPaths::ProjectSavedDir()/TEXT("Experiment.txt");
     TArray<FString> rows;
     if(save){
         rows={Global,Strict?TEXT("strict"):TEXT("continuous"),FString::FromInt(Effort),FString::FromInt(PresetSize)};
         for(auto& id:Override) rows.Add(id);
         for(int budget:Budget) rows.Add(FString::FromInt(budget));
+        rows.Add(FString::FromInt(Parallelism));
         Status=FFileHelper::SaveStringArrayToFile(rows,*path)?TEXT("Experiment saved"):TEXT("Save failed");
         return;
     }
     PresetSize=0;
-    if(!FFileHelper::LoadFileToStringArray(rows,*path) || rows.Num()!=64) return;
+    if(!FFileHelper::LoadFileToStringArray(rows,*path) || (rows.Num()!=64 && rows.Num()!=65)) return;
     for(int j=0;j<34;j++){
         if(j==1 || j==2 || j==3 || rows[j].IsEmpty() || (j>=4 && rows[j]==TEXT("*"))) continue;
         if(!Models.Contains(rows[j])){Status=TEXT("Preset requires installed ID: ")+rows[j];return;}
     }
+    if(setup) Parallelism=rows.Num()==65?FMath::Clamp(FCString::Atoi(*rows[64]),1,4):1;
     Global=rows[0];Strict=rows[1]==TEXT("strict");Effort=rows[2]==TEXT("1");
     PresetSize=FMath::Clamp(FCString::Atoi(*rows[3]),1,30);
     for(int i=0;i<30;i++){
@@ -48,7 +58,8 @@ void Council::scan(bool includeSubscription,bool manualSelection){
     Models.Empty();
     Capacity.Empty();
     Status=TEXT("Checking cloud lock and installed GGUF files...");
-    int token=++Serial;
+    Serial=++Issued;
+    int token=Serial;
     Pending=Async(EAsyncExecution::ThreadPool,[token,includeSubscription]{return includeSubscription?discover(token):invoke({},0,token,0,{});});
 }
 // Completed futures exercise the real validation / scheduling path without transport.
@@ -118,35 +129,19 @@ bool Council::fixtures(){
             return false;
         }
     }
-    // A completed walking preview waits for arrival, and a new conversation supersedes it.
-    for(int test=0;test<2;test++){
-        Storm walking(731,false,2);
-        walking.settle();walking.turns=0;
-        walking.people[0].pos={0,0};walking.people[1].pos={0,2};
-        walking.people[0].task=Walk;walking.destination[0]={3,0};
-        Council live;
-        live.Locked=false;live.Global=live.Pinned=TEXT("fixture");
-        live.Serial=9;live.Active=0;live.Waiting[0]=live.Preview=true;
-        live.ContextSession=walking.session;
-        live.Queued[0]=live.Sent=FPlatformTime::Seconds();
-        live.Next=live.Sent+100;
-        live.Snapshot=walking.options(0,true);
-        Reply preview;
-        preview.Actor=1;preview.Serial=9;preview.Action={"look",1};
-        live.Pending=MakeFulfilledPromise<Reply>(MoveTemp(preview)).GetFuture();
-        if(!live.advance(walking,true) || walking.time!=1 || walking.people[0].pos.x<=0 || walking.modelDecisions) return false;
-        if(test){
-            walking.speak(1,{"ask",1},"Where can I find wood?");
-            live.advance(walking,true);
-            if(walking.modelDecisions || live.Active>=0) return false;
-            while(walking.hold) walking.step();
-            int before=walking.time;
-            if(!live.advance(walking,true) || walking.time!=before+1 || walking.speaker()!=0) return false;
-        } else {
-            for(int t=0;t<10 && !walking.modelDecisions;t++) live.advance(walking,true);
-            if(walking.modelDecisions!=1 || walking.people[0].pos.distance({3,0})>.15) return false;
-        }
-    }
+    Storm walking(731,false,1);
+    walking.settle();walking.turns=0;
+    walking.people[0].pos={0,0};
+    walking.beasts.clear();walking.observe(walking.people[0]);
+    walking.people[0].task=Walk;walking.destination[0]={3,0};
+    Council live;
+    live.Locked=false;live.Global=TEXT("fixture");
+    live.Next=FPlatformTime::Seconds()+100;
+    if(!walking.previewWalk(0) || !live.advance(walking,true) || live.Arrivals) return false;
+    walking.people[0].task=Think;
+    live.advance(walking,true);
+    if(live.Arrivals!=1) return false;
+    if(!schedulingFixtures() || !walkingFixtures()) return false;
     // A slow decision must not turn into endless emergency trips while the model is queued.
     Storm delayed(731,false,1);
     delayed.settle();delayed.turns=0;
@@ -163,8 +158,134 @@ bool Council::fixtures(){
     for(int t=0;t<720;t++) if(!offline.advance(locked,true) || offline.Calls || offline.Blocked) return false;
     return locked.time==720 && locked.modelDecisions==0 && locked.decisions>0;
 }
+bool Council::walkingFixtures(){
+    // Same simulated routes, replies and interruptions. Only the admission predicate varies.
+    for(int interrupt=0;interrupt<2;interrupt++){
+        int calls[2]{},validated[2]{};
+        for(int baseline=0;baseline<2;baseline++){
+            for(int path=0;path<8;path++){
+                Storm route(731,false,1);
+                route.settle();route.turns=0;
+                route.beasts.clear();
+                auto& scout=route.people[0];
+                scout.pos={-20,0};
+                scout.task=Walk;
+                scout.hunger=scout.tired=scout.thirst=.1;
+                scout.known.set();scout.wood=1;
+                route.destination[0]={-16.,path*.25};
+                Council policy;
+                policy.Locked=false;policy.Global=TEXT("fixture");
+                policy.Models.Add(policy.Global);
+                policy.FixturePreview=baseline!=0;
+                policy.FixtureTransport=[&](int actor,int token){
+                    Reply mock;
+                    mock.Actor=actor+1;mock.Serial=token;
+                    mock.Action={route.tactical()?"guard":"look",0};
+                    return MakeFulfilledPromise<Reply>(MoveTemp(mock)).GetFuture();
+                };
+                for(int frame=0;frame<16 && !route.modelDecisions;frame++){
+                    if(frame==1 && interrupt){
+                        route.beasts={{scout.pos,Storm::Bear}};
+                        route.beginEncounter(0,0,-1);
+                    }
+                    policy.Next=0;
+                    policy.advance(route,true);
+                }
+                calls[baseline]+=policy.Calls;
+                validated[baseline]+=route.modelDecisions;
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("Walk dispatches interrupted=%d previous=%d current=%d decisions=%d/%d"),
+            interrupt,calls[1],calls[0],validated[1],validated[0]);
+        if(calls[1]!=8*(1+interrupt) || calls[0]!=8 || validated[1]!=8 || validated[0]!=8) return false;
+    }
+    return true;
+}
+bool Council::schedulingFixtures(){
+    for(int limit:{1,2}){
+        Storm camp(731,false,2);
+        camp.settle();camp.turns=0;
+        Council test;
+        test.Locked=false;test.Strict=true;
+        for(auto& worker:camp.people){
+            worker.task=Think;
+            worker.thirst=.55;
+            worker.water=1;
+        }
+        test.Global=TEXT("ChatGPT / fixture");
+        test.Models.Add(test.Global);
+        test.Parallelism=limit;
+        TPromise<Reply> delayed;
+        test.FixtureTransport=[&](int actor,int token){
+            if(actor==0) return delayed.GetFuture();
+            Reply second;
+            second.Actor=actor+1;second.Serial=token;second.Action={"drink",0};
+            return MakeFulfilledPromise<Reply>(MoveTemp(second)).GetFuture();
+        };
+        for(int frame=0;frame<4;frame++){
+            test.Next=0;
+            test.advance(camp,true);
+        }
+        bool ordered=test.Calls==limit && !camp.modelDecisions && test.Active==0;
+        Reply first;
+        first.Actor=1;first.Serial=test.Serial;first.Action={"drink",0};
+        delayed.SetValue(MoveTemp(first));
+        if(!ordered){
+            UE_LOG(LogTemp,Error,TEXT("Admission limit=%d sent=%d active=%d"),limit,test.Calls,test.Active);
+            return false;
+        }
+        test.Next=0;
+        test.advance(camp,true);
+        if(camp.modelDecisions!=1 || test.Active!=1){
+            UE_LOG(LogTemp,Error,TEXT("First application limit=%d decisions=%d active=%d"),limit,camp.modelDecisions,test.Active);
+            return false;
+        }
+        test.advance(camp,true);
+        if(camp.modelDecisions!=2 || test.Calls!=2){
+            UE_LOG(LogTemp,Error,TEXT("Second application limit=%d decisions=%d calls=%d"),limit,camp.modelDecisions,test.Calls);
+            return false;
+        }
+    }
+    Storm encounter(731,false,1);
+    encounter.settle();encounter.turns=0;
+    encounter.beasts={{encounter.people[0].pos,Storm::Bear}};
+    encounter.beginEncounter(0,0,-1);
+    Council turns;
+    turns.Locked=false;turns.Global=TEXT("fixture");
+    turns.Models.Add(turns.Global);
+    TPromise<Reply> slow;
+    turns.FixtureTransport=[&](int,int){return slow.GetFuture();};
+    int before=encounter.time;
+    bool held=!turns.advance(encounter,true) && turns.Calls==1 && encounter.stance.empty();
+    turns.Sent-=20;
+    turns.advance(encounter,true);
+    slow.SetValue(Reply{});
+    if(!held || turns.Failed!=1 || encounter.stance.empty() || encounter.time!=before){
+        UE_LOG(LogTemp,Error,TEXT("Tactical timeout fixture / held=%d failures=%d"),int(held),turns.Failed);
+        return false;
+    }
+    Storm interrupted(731,false,1);
+    interrupted.settle();interrupted.turns=0;
+    Council stale;
+    stale.Locked=false;stale.Global=TEXT("fixture");
+    stale.Models.Add(stale.Global);
+    TPromise<Reply> orphan;
+    stale.FixtureTransport=[&](int,int){return orphan.GetFuture();};
+    stale.advance(interrupted,true);
+    interrupted.beasts={{interrupted.people[0].pos,Storm::Bear}};
+    interrupted.beginEncounter(0,0,-1);
+    stale.advance(interrupted,true);
+    stale.Queued[0]-=9;
+    stale.advance(interrupted,true);
+    orphan.SetValue(Reply{});
+    bool recovered=stale.Calls==1 && stale.Failed==1 && !interrupted.stance.empty();
+    if(!recovered) UE_LOG(LogTemp,Error,TEXT("Tactical cancellation fixture calls=%d failures=%d"),stale.Calls,stale.Failed);
+    return recovered;
+}
 bool Council::advance(Storm& world,bool running){
     double now=FPlatformTime::Seconds();
+    Retired.RemoveAll([](const TFuture<Reply>& future){return future.IsReady();});
+    promote();
     Timeout=Pinned.StartsWith(TEXT("Hermes / "))?150:Pinned.StartsWith(TEXT("ChatGPT / "))?100:12;
     Pacing=false;
     auto report=[&](int i,const FString& issue){
@@ -176,6 +297,7 @@ bool Council::advance(Storm& world,bool running){
     };
     auto relevant=[&](int i){
         if(ContextSession<0) return true;
+        if(Round!=(world.tactical()?world.turnRound:-1)) return false;
         return world.session==ContextSession && world.talking()==Social &&
             (!Social || world.turn==ContextTurn) && world.inbox[i].sender==ContextSender &&
             world.reconsider(i)==Reconsidering && (world.boundary(i) || (Preview && world.previewWalk(i)));
@@ -213,7 +335,7 @@ bool Council::advance(Storm& world,bool running){
                 if(!Waiting[i] || effective(i)!=Pinned) answer.Error=TEXT("Superseded");
                 // Movement, weather and normal need drift change the observation string.
                 // Recheck the actual target and feasibility against the live menu.
-                bool live=!Strict && world.fireside && ContextSession>=0;
+                bool live=(!Strict || Parallelism>1) && world.fireside && ContextSession>=0;
                 if(answer.Error.IsEmpty() && answer.Actor==i+1){
                     if(!Storm::spokenAction(answer.Action) && !world.talking()) answer.Speech.Empty();
                     auto issue=world.speechIssue(i,answer.Action,TCHAR_TO_UTF8(*answer.Speech));
@@ -260,10 +382,14 @@ bool Council::advance(Storm& world,bool running){
                 }
                 Waiting[i]=false;
                 Active=-1;
-                Next=now+(Strict && !answer.Error.IsEmpty()?1.:.15);
+                if(OnlineRequest && !answer.Error.IsEmpty()){
+                    // Stop new work until the player resumes after checking quota or connection.
+                    Next=now+5.;
+                } else if(!OnlineRequest) Next=now+(Strict && !answer.Error.IsEmpty()?1.:.15);
             }
         }
     }
+    promote();
     if(!running || ProviderPaused) return false;
     Blocked=0;
     Age=0;
@@ -273,7 +399,7 @@ bool Council::advance(Storm& world,bool running){
         int i=(Cursor+offset)%world.size();
         auto& p=world.people[i];
 
-        bool preview=!Strict && world.previewWalk(i);
+        bool preview=FixturePreview && !world.tactical() && world.previewWalk(i);
         if(!world.controlled[i] || (!world.boundary(i) && !preview)){
             Fallback[i]=false;Correction[i].clear();
             if(i==Active && Waiting[i]){
@@ -290,6 +416,15 @@ bool Council::advance(Storm& world,bool running){
             WaitStart[i]=world.time;
             world.observe(p);
         }
+        // A cancelled worker still occupies a provider slot. Bound a tactical queue wait
+        // independently so that a stalled transport cannot trap a turn.
+        if(Waiting[i] && world.tactical() && i!=Active && !Strict && now-Queued[i]>=8){
+            Waiting[i]=false;
+            Fallback[i]=true;
+            Status=TEXT("Turn queue timeout / rules fallback");
+            ++Failed;
+            ++PerFailures[i];
+        }
         if(Waiting[i] && i==Active && !Strict && now-Sent>=Timeout){
             if(Active==i) Expired=true;
             Waiting[i]=false;
@@ -304,35 +439,53 @@ bool Council::advance(Storm& world,bool running){
         if(!preview && world.time-WaitStart[i]>=8) Pacing=true;
         Age=FMath::Max(Age,now-Queued[i]);
         ++Blocked;
-        if(next<0 || (!preview && world.previewWalk(next))) next=i;
+        if(busy(i)) continue;
+        auto priority=[&](int actor){
+            if(world.tactical() && world.turnActor()==actor) return 4;
+            if(world.talking() || world.inbox[actor].sender>=0) return 3;
+            if(world.reconsider(actor)) return 2;
+            return 1;
+        };
+        if(next<0 || priority(i)>priority(next)) next=i;
     }
-    if(next>=0 && !Pending.IsValid() && now>=Next){
-        Active=next;
-        Cursor=(next+1)%world.size();
+    if(next>=0 && Retired.IsEmpty() && now>=Next){
         auto model=effective(next);
-        Pinned=model;
-        Sent=now;
-        Expired=false;
-        ContextSession=world.session;ContextTurn=world.turn;ContextSender=world.inbox[next].sender;
-        Reconsidering=world.reconsider(next);Social=world.talking();Preview=!Strict && world.previewWalk(next);
-        Snapshot=world.options(next,Preview);
-        int token=++Serial;
-        if(!Models.Contains(model)){
-            Reply denied;
-            denied.Serial=token;
-            denied.Error=TEXT("Model unavailable / refresh installed models");
-            Pending=MakeFulfilledPromise<Reply>(MoveTemp(denied)).GetFuture();
-        } else {
-            ++Calls;
-            ++PerCalls[next];
-            TrackUsage=true;RequestActor=next;
-            OnlineRequest=model.StartsWith(TEXT("ChatGPT / "));
-            Pending=Async(EAsyncExecution::ThreadPool,[model,next,token,budget=budgetFor(next),data=Snapshot+Correction[next],choices=world.menu(next,Preview),population=world.size()]{
-                return invoke(model,next+1,token,budget,data,choices,population);
-            });
+        bool online=model.StartsWith(TEXT("ChatGPT / "));
+        bool full=Pending.IsValid() && (Active<0 || !OnlineRequest || !online || Queue.Num()+1>=Parallelism ||
+            world.tactical() || world.talking());
+        if(!full){
+            Flight job;
+            job.Round=world.tactical()?world.turnRound:-1;
+            job.Active=next;
+            Cursor=(next+1)%world.size();
+            job.Pinned=model;
+            job.Sent=now;
+            job.Expired=false;
+            job.ContextSession=world.session;job.ContextTurn=world.turn;job.ContextSender=world.inbox[next].sender;
+            job.Reconsidering=world.reconsider(next);job.Social=world.talking();job.Preview=FixturePreview && !world.tactical() && world.previewWalk(next);
+            job.Snapshot=world.options(next,job.Preview);
+            int token=job.Serial=++Issued;
+            if(!Models.Contains(model)){
+                Reply denied;
+                denied.Serial=token;
+                denied.Error=TEXT("Model unavailable / refresh installed models");
+                job.Pending=MakeFulfilledPromise<Reply>(MoveTemp(denied)).GetFuture();
+            } else {
+                ++Calls;
+                ++PerCalls[next];
+                job.TrackUsage=true;job.RequestActor=next;
+                job.OnlineRequest=model.StartsWith(TEXT("ChatGPT / "));
+                if(online && Parallelism>1) Next=now+.25;
+                if(FixtureTransport) job.Pending=FixtureTransport(next,token);
+                else job.Pending=Async(EAsyncExecution::ThreadPool,[model,next,token,budget=budgetFor(next),data=job.Snapshot+Correction[next],choices=world.menu(next,job.Preview),population=world.size()]{
+                    return invoke(model,next+1,token,budget,data,choices,population);
+                });
+            }
+            Queue.Add(MoveTemp(job));
+            promote();
         }
     }
-    if(Pacing && !(Active>=0 && Preview && world.previewWalk(Active))) return false;
+    if(Pacing || (world.tactical() && Blocked)) return false;
     if((Strict || (world.talking() && world.listener<0)) && Blocked) return false;
     for(int i=0;i<world.size();i++){
         world.waiting[i]=Waiting[i];
