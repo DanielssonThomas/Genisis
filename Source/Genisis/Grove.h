@@ -139,7 +139,7 @@ public:
     void Create(const Clearing::Storm& S,Meadow::Scenery Settings,int Features);
     void SetRange(int metres);
     void ClearSight(FVector Eye,FVector Aim,bool Follow=false);
-    void Sync(const Clearing::Storm& S,double Delta,FVector Target,int Rate);
+    void Sync(const Clearing::Storm& S,double Delta,FVector Target,int Rate,struct FPresentationCosts* Costs=nullptr);
     FVector Ground(Clearing::Point P) const;
     double Height(double X,double Y) const;
 };

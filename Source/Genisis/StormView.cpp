@@ -258,6 +258,7 @@ void AStormView::BeginPlay(){
 }
 
 void AStormView::EndPlay(const EEndPlayReason::Type reason){
+    if(Trial) FCoreDelegates::OnSyncLoadPackage.Remove(Trial->LoadHandle);
     if(auto* viewport=GetWorld()->GetGameViewport()){
         auto& closing=viewport->OnWindowCloseRequested();
         if(closing.IsBoundToObject(this)) closing.Unbind();
@@ -333,7 +334,7 @@ void AStormView::DrawHUD(){
     FocusPage=page;
     ControlCount=0;
     if(!Setup) PreviewWorld.Reset();
-    if(RouteRate) Route();
+    if(RouteRate && !Trial) Route();
     PC->bShowMouseCursor=true;
     if(FParse::Param(FCommandLine::Get(),TEXT("WorldLibraryCheck"))){
         if(!CheckFrame++){
@@ -827,6 +828,8 @@ void AStormView::DrawHUD(){
         if(CheckFrame==(poseReview?365:310)) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
     }
     if(lake) LakeReview();
+    if(Trial && !Finished) MeasureTrial();
+    const double visualStart=Trial?FPlatformTime::Seconds():0;
     const bool audit=(review && CheckFrame%30==1) || (lake && LakeFrame%30==1);
     auto state=audit?Sim.snapshot():std::string{};
     if(!Grove){
@@ -892,8 +895,9 @@ void AStormView::DrawHUD(){
         Grove->Sync(Sim,1./30,target,StoryRate);
     else {
         const double frameDelta=foxStudy?1./24:(environment || strideReview || poses)?1./30:Rate || mixed?dt:0;
-        Grove->Sync(Sim,frameDelta,target,strideReview || poses || mixed?1:Rate);
+        Grove->Sync(Sim,frameDelta,target,strideReview || poses || mixed?1:Rate,Trial?&Trial->Costs:nullptr);
     }
+    if(Trial) Trial->Visual=1000*(FPlatformTime::Seconds()-visualStart);
     if(audit){
         if(state!=Sim.snapshot()){UE_LOG(LogTemp,Error,TEXT("Rendering changed simulation state"));}
         else UE_LOG(LogTemp,Display,TEXT("Graphics invariant PASS frame %d state %08x"),lake?LakeFrame:CheckFrame,FCrc::MemCrc32(state.data(),int32(state.size())));
@@ -1127,6 +1131,7 @@ void AStormMode::Tick(float dt){
             break;
         }
         ++Progress;
+        ++CompletedSteps;
         if(!Sim.tactical() && !Sim.talking() && Sim.time>0 && Sim.time%720==0 && !tickGate && !gate && !observerGate && !Check && !localGate &&
            !FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))) SaveCamp(true);
         Seconds--;

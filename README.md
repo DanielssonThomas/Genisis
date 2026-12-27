@@ -2,6 +2,14 @@
 
 Genisis is an offline-first wilderness settlement simulation in Unreal Engine 5.7. Watch the settlers face their first storm, inspect their plans and follow the history of the village.
 
+## Measuring a settlement
+
+The current simulation supports 1–30 adults. Run `./Tools/Release/Population.ps1` for the portable cap probes, step timings and deterministic reload checks. Add `-Calls 86400` for longer histories. Larger requests are reported as unsupported.
+
+Build GenisisEditor and run `./Tools/Release/Capture.ps1 -Label Town1 -Scene Town -Rate 1 -Tier 2 -Board` from the project root. Add `-Game "$pwd/Saved/Package/Windows/Genisis/Binaries/Win64/Genisis.exe"` to measure a fresh Development package. Use a new label for each run. **Early**, **Building** and **Town** start from 260, 929 and 6,400 natural rule steps. The first uses eight adults on seed 473. The others use thirty on seed 44. Choose **Close**, **Village**, **Overview** or **Travel** with `-Camera` and 1, 5 or 25 with `-Rate`. Tiers 0–3 run from Low to Ultra. Omit `-Board` without NVIDIA tools.
+
+Use Python 3 to run `Tools/Release/FrameReport.py Saved/Release/Town1/frames.csv`. The real-time 1080p run uses a private profile and defaults to offline decisions. The warmup includes scene creation and a paused settling period. Frame percentiles exclude both. The report separates rendered intervals, simulation steps and world seconds. A discussion or an encounter can hold world time. The optional `-Local` switch requires a running, cloud-disabled Ollama with the documented local Qwen model. It activates the ordinary decision provider for that run only.
+
 ## Building a home
 
 Start a new clearing with **Offline rules**. Use **F** to follow a settler and **Z** to cycle overlapping objects. Stakes mark a reserved lot. Click the stakes, stockpile or building and use **Next** for additional details. The site panel distinguishes timber on the pile, boards in use and extra fittings. The **Pack** tab shows carried species and what an upgrade has set aside.

@@ -18,7 +18,7 @@ struct ModelCapacity {
     }
 };
 struct GpuCapacity {
-    double Available=0,Total=0;
+    double Available=0,Total=0,Used=0;
     static GpuCapacity sample();
 };
 struct Reply {

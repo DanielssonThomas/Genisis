@@ -6,6 +6,7 @@
 #include "UI/SetupState.h"
 #include "UI/RosterState.h"
 #include "Environment/Quality.h"
+#include "Release/FieldTrial.h"
 #include "Selection/Target.h"
 #include "StormView.generated.h"
 
@@ -35,7 +36,7 @@ public:
     Storm Sim;
     Clearing::Council Minds;
     double Achieved=0,Elapsed=0;
-    int Progress=0;
+    int Progress=0,CompletedSteps=0;
     FString Message,LoadId;
     bool LoadEarlier=false;
     double Seconds=0,SimMs=0;
@@ -87,6 +88,9 @@ class AStormView : public AHUD
     bool Quick=false,StormLeg=false,Finished=false;
     void StartRoute();
     void Route();
+    TOptional<FFieldTrial> Trial;
+    void StartTrial(const TCHAR* Args);
+    void MeasureTrial();
     AStormMode& Camp() const;
     void SaveCamp(bool Automatic);
     void LoadCamp(bool Automatic);

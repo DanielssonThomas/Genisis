@@ -1,6 +1,7 @@
 #include "Scalability.h"
 #include "DynamicRHI.h"
 #include "Misc/FileHelper.h"
+#include "Release/FieldTrial.inl"
 
 // The route uses wall time, so strict inference stalls cannot stretch a sample.
 void AStormView::StartRoute(){
@@ -15,6 +16,10 @@ void AStormView::StartRoute(){
     RouteRate=FMath::Clamp(RouteRate,1,25);
     Quick=FParse::Param(args,TEXT("QuickRoute"));
     FParse::Value(args,TEXT("Samples="),SamplePath);
+    if(FParse::Param(args,TEXT("FieldTrial"))){
+        StartTrial(args);
+        return;
+    }
     Scalability::FQualityLevels medium;
     medium.SetFromSingleQualityLevel(1);
     medium.ResolutionQuality=100;

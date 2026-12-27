@@ -36,7 +36,8 @@ GpuCapacity GpuCapacity::sample(){
             DXGI_QUERY_VIDEO_MEMORY_INFO info{};
             if(SUCCEEDED(gpu->QueryVideoMemoryInfo(0,DXGI_MEMORY_SEGMENT_GROUP_LOCAL,&info)) && info.Budget){
                 cached.Total=info.Budget/ModelCapacity::GiB;
-                cached.Available=FMath::Max(0.,cached.Total-info.CurrentUsage/ModelCapacity::GiB);
+                cached.Used=info.CurrentUsage/ModelCapacity::GiB;
+                cached.Available=FMath::Max(0.,cached.Total-cached.Used);
             }
             gpu->Release();
         }

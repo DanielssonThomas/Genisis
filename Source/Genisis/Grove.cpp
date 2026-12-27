@@ -1,4 +1,5 @@
 #include "Grove.h"
+#include "Release/FieldTrial.h"
 #include "Lakeside/Scenario.h"
 #include "Woodland.h"
 #include "Components/PointLightComponent.h"
@@ -1110,7 +1111,8 @@ void AGrove::ClearSight(V eye,V aim,bool follow){
     }
 }
 
-void AGrove::Sync(const Storm& S,double delta,V target,int rate){
+void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCosts* costs){
+    if(costs) *costs={};
     const bool tickChanged=S.time!=LastTime;
     Deferred+=delta;
     if(!S.tactical() && LastTime==S.time && StockRevision==S.stockRevision && delta>0 && Deferred<1./Levels[Detail].FPS) return;
@@ -1178,6 +1180,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
     MotionDelta=delta;
     Clock+=delta;
     Blend=FMath::Min(1.,Blend+delta*rate);
+    const double animals=costs?FPlatformTime::Seconds():0;
     if(S.fireside){
         if(S.ecology() && !FoxLoad) PrepareFox();
         LakeArt::Tracks visible[3];
@@ -1251,6 +1254,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
             updateParts(TEXT("Paws"),visible[kind].feet);
         }
     }
+    if(costs) costs->Wildlife=(FPlatformTime::Seconds()-animals)*1000;
     Firelight(Clock);
     Targets.boots.Reset(); Targets.tools.Reset(); Targets.poles.Reset();
     Batches[TEXT("Wind")]->SetRelativeLocation(V(0,150*sin(Clock*2),0));
@@ -1269,7 +1273,10 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
     HandProps held;
     auto& axes=held.axes;
     auto& loads=held.timber;
+    const double buildings=costs?FPlatformTime::Seconds():0;
     Architecture(S,target);
+    const double characters=costs?FPlatformTime::Seconds():0;
+    if(costs) costs->Buildings=(characters-buildings)*1000;
     Targets.handheld.Reset();
     for(int i=0;i<S.size();i++){
         auto& p=S.people[i];
@@ -1549,4 +1556,5 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
         update(TEXT("Serving"),held.food);
         update(TEXT("Cup"),held.drink);
     }
+    if(costs) costs->Actors=(FPlatformTime::Seconds()-characters)*1000;
 }
