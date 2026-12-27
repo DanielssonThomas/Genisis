@@ -4,14 +4,20 @@ import bpy,sys,numpy as np
 root=Path(__file__).resolve().parents[2]
 art=root/'Art'
 sys.path[:0]=[str(art/'Lakeside'),str(art/'Motion'),str(root/'Tools'/'Lakeside')]
-import Inspect,Deformation,strides,hands
+import Inspect,Deformation,strides,hands,dialogue
 library={'Mara':strides.people+hands.library,'Hare':strides.hares}
 all_names={label for clips in library.values() for label,_,_ in clips}
 packages={p.stem for p in (root/'Content'/'Art'/'Motion').glob('*.uasset')}
 assert all_names==packages,(all_names-packages,packages-all_names)
-for name,clips in library.items():
+extras={'Dialogue':dialogue.library}
+expected={label for clips in extras.values() for label,_,_ in clips}
+delivered={p.stem for p in (root/'Content'/'Art'/'Expression').glob('*.uasset')}
+assert expected==delivered,(expected-delivered,delivered-expected)
+scenes=[('Generated',name,clips) for name,clips in library.items()]
+scenes.extend((batch,'Mara',clips) for batch,clips in extras.items())
+for batch,name,clips in scenes:
     approved=Inspect.scene(art/'Lakeside'/(name+'.blend'),True)
-    current=Inspect.scene(art/'Motion'/'Generated'/(name+'.blend'),True,{key for key,_,_ in clips})
+    current=Inspect.scene(art/'Motion'/batch/(name+'.blend'),True,{key for key,_,_ in clips})
     drift=[key for key in approved if current.get(key)!=approved[key]]
     assert not drift,drift
     mesh=bpy.data.objects[name]

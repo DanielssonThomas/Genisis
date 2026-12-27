@@ -1,5 +1,5 @@
 #pragma once
-#include "Intent.h"
+#include "Phrasing.h"
 #include "CoreMinimal.h"
 
 namespace Motion {
@@ -7,6 +7,8 @@ namespace Motion {
 struct Performance {
     Stride gait;
     Beat line;
+    Phrasing phrase{};
+    double nod=0,shake=0,tilt=0,lean=0;
     FName clip;
     double sampled=-1,changed=0,speed=0,turn=0,recline=0,handChange=0;
     FName hands;
@@ -47,13 +49,13 @@ struct Expression {
 inline const Expression& expression(Feeling feeling){
     static constexpr Expression signals[]={
         {{TEXT("Offer"),TEXT("Beat"),TEXT("Idle")},4,0,0,0},
-        {{TEXT("Beat"),TEXT("Offer"),TEXT("Welcome")},14,0,0,3},
-        {{TEXT("Check"),TEXT("Beat"),TEXT("Shield")},-4,14,0,-6},
+        {{TEXT("Reassure"),TEXT("Offer"),TEXT("Welcome")},16,0,0,3},
+        {{TEXT("Refuse"),TEXT("Check"),TEXT("Refuse")},-3,16,0,-5},
         {{TEXT("Fold"),TEXT("Check"),TEXT("Fold")},-3,9,-4,-5},
         {{TEXT("Point"),TEXT("ChopBeat"),TEXT("Check")},7,5,0,10},
-        {{TEXT("Arc"),TEXT("Shrug"),TEXT("Welcome")},-10,7,5,-7},
+        {{TEXT("Question"),TEXT("Question"),TEXT("Arc")},-12,0,10,-6},
         {{TEXT("Shrug"),TEXT("Offer"),TEXT("Beat")},2,3,14,-3},
-        {{TEXT("Beat"),TEXT("Cuff"),TEXT("Offer")},6,0,-6,9},
+        {{TEXT("Reassure"),TEXT("Cuff"),TEXT("Reassure")},7,0,-10,8},
         {{TEXT("Welcome"),TEXT("Arc"),TEXT("Offer")},12,0,3,-3},
         {{TEXT("Cuff"),TEXT("Idle"),TEXT("Fold")},17,0,-4,7},
         {{TEXT("Shield"),TEXT("Check"),TEXT("Shield")},-8,10,0,-9},

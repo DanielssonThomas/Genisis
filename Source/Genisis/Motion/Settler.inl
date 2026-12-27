@@ -39,7 +39,9 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     auto& m=Movement[i];
     m.observe(p,Clock,PlaybackRate);
     auto action=Motion::work(s,i);
-    bool conversation=s.hold && s.participant(i) && !s.transcript.empty();
+    bool conversation=s.hold && s.participant(i) && !s.transcript.empty() &&
+        (s.transcript.back().actor==i || (s.transcript.back().audience&(1u<<i))) &&
+        action!=Action::Guard && action!=Action::Sleep;
     bool speaker=conversation && s.transcript.back().actor==i;
     bool opening=Shoreline && s.talking() && s.session==1;
     double yaw=opening?(i?136:224):Heading[i];
@@ -47,7 +49,7 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     bool moving=walking || (!PlaybackRate && m.speed>0);
     if(moving && action!=Action::Haul && action!=Action::Guard) action=Action::Idle;
     if(m.event!=Action::Idle && action!=Action::Guard && !conversation) action=m.event;
-    if(conversation && action!=Action::Haul) action=Action::Idle;
+    if(conversation && action==Action::Teach) action=Action::Idle;
     if(m.pickedStone && !conversation && action==Action::Idle) action=Action::Haul;
     const bool sleeping=action==Action::Sleep;
     auto transform=At(Last[i],yaw,scale);
@@ -59,13 +61,20 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     }
     actor->SetWorldTransform(transform);
     if(!swapped && !PlaybackRate && !MotionDelta && !m.clip.IsNone() && m.sampled==Clock && !m.stepOver) return true;
+    const double sinceSample=FMath::Max(0.,Clock-m.sampled);
     if(!Evaluate(m,Last[i],{Picking::Subject::Resident,i},speaker || action!=Action::Idle)) return true;
 
     const auto* args=FCommandLine::Get();
     const double time=Clock*(.95+.016*(p.id%7))+p.id*1.713;
     double phase=fmod(time/3.,1.);
     FName base=TEXT("Idle");
-    auto accent=conversation?Respond(s,i,m,Clock,PlaybackRate,yaw):Accent{};
+    const bool detailed=range<2600 || Priority==Picking::Target{Picking::Subject::Resident,i};
+    auto accent=conversation?Respond(s,i,m,Clock,PlaybackRate,yaw,detailed):Accent{};
+    if(action!=Action::Idle){
+        accent.hands=NAME_None;
+        accent.lean=0;
+        if(action!=Action::Haul){accent.shake*=.35;accent.nod*=.4;accent.tilt*=.4;}
+    }
     if(moving){
         base=m.speed>142?TEXT("Dash"):m.speed<78?TEXT("Creep"):TEXT("Pace");
         phase=fmod(m.gait.cycles,1.);
@@ -112,11 +121,18 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
         double alert=conversation?0.:1.;
         double glance=sin(time*1.6)*FMath::SmoothStep(.3,.9,sin(time*.59));
         double turn=FMath::Clamp(m.turn*.038,-18.,18.);
-        double head=turn+accent.shake+alert*glance*17;
-        double lean=accent.lean+6*p.tired+4*(p.injury>0)-2*p.social;
-        Rotate(actor,pose,actor->GetBoneIndex(TEXT("Head")),FRotator(-accent.nod-9*p.tired-5*glance,head,accent.tilt).Quaternion());
-        Rotate(actor,pose,actor->GetBoneIndex(TEXT("Chest")),FRotator(-lean,accent.shake*.38+turn*.35,alert*sin(time*1.15)*1.6).Quaternion());
-        if(!moving && action==Action::Idle) pose[actor->GetBoneIndex(TEXT("Hips"))].AddToTranslation(V(0,1.22*sin(time*1.21),0));
+        // Ease interrupted lines back to neutral even when the base clip stays Idle.
+        const double ease=1-exp(-16*sinceSample);
+        auto follow=[&](double& value,double goal){value+=(goal-value)*ease;};
+        follow(m.shake,accent.shake);
+        follow(m.nod,accent.nod);
+        follow(m.tilt,accent.tilt);
+        follow(m.lean,accent.lean);
+        double head=turn+m.shake+alert*glance*17;
+        double lean=m.lean+6*p.tired+4*(p.injury>0)-2*p.social;
+        Rotate(actor,pose,actor->GetBoneIndex(TEXT("Head")),FRotator(-m.nod-9*p.tired-5*alert*glance,head,m.tilt).Quaternion());
+        Rotate(actor,pose,actor->GetBoneIndex(TEXT("Chest")),FRotator(-lean,m.shake*.22+turn*.35,alert*sin(time*1.15)*1.6).Quaternion());
+        if(!moving && !conversation && action==Action::Idle) pose[actor->GetBoneIndex(TEXT("Hips"))].AddToTranslation(V(0,1.22*sin(time*1.21),0));
         if((moving || action==Action::Idle) && (range<2000 || Priority==Picking::Target{Picking::Subject::Resident,i})){
             Plant(*this,actor,pose,actor->GetBoneIndex(TEXT("BootR")));
             Plant(*this,actor,pose,actor->GetBoneIndex(TEXT("BootL")));

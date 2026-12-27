@@ -6,17 +6,24 @@ art=root/'Art'
 sys.path[:0]=[str(art/'Motion'),str(art/'Lakeside'),str(root/'Tools'/'Lakeside')]
 from forms import clip
 import strides,hands,Inspect,Deformation,clearance
-Deformation.art=art/'Motion'/'Generated'
+batch=sys.argv[-1] if '--' in sys.argv else 'Generated'
+libraries=[('Mara',strides.people+hands.library),('Hare',strides.hares)]
+if batch=='Dialogue':
+    import dialogue
+    libraries=[('Mara',dialogue.library)]
+else:
+    assert batch=='Generated'
 assert bpy.app.version[:3]==(5,3,1)
 out=root/'Saved'/'Motion'
 out.mkdir(parents=True,exist_ok=True)
-generated=art/'Motion'/'Generated'
+generated=Deformation.art=art/'Motion'/batch
 generated.mkdir(exist_ok=True)
 bpy.context.preferences.filepaths.save_version=0
 manifest={}
-for name,library in [('Mara',strides.people+hands.library),('Hare',strides.hares)]:
+for name,library in libraries:
     original=art/'Lakeside'/(name+'.blend')
-    edited=art/'Motion'/'Overrides'/original.name
+    overrides=art/'Motion'/'Overrides'
+    edited=(overrides if batch=='Generated' else overrides/batch)/original.name
     dest=generated/original.name
     before=Inspect.scene(original,True)
     rig=bpy.data.objects['Armature']
@@ -61,4 +68,4 @@ for name,library in [('Mara',strides.people+hands.library),('Hare',strides.hares
     if name=='Mara':
         assert all([clearance.test(name,key,loaded=True) for key,_,_ in library])
     print('IDENTICAL',name,'rest, weights, topology, paint, UV, rig, original actions')
-(out/'manifest.json').write_text(json.dumps(manifest))
+(out/'manifest.json').write_text(json.dumps(dict(batch=batch,actions=manifest)))

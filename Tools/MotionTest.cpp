@@ -1,7 +1,7 @@
 #include "../Source/Genisis/Lakeside/Scenario.h"
 #include <cassert>
 #include <iostream>
-#include "../Source/Genisis/Motion/Intent.h"
+#include "../Source/Genisis/Motion/Phrasing.h"
 using namespace Clearing;
 using namespace Motion;
 int main(){
@@ -52,6 +52,17 @@ int main(){
     l.choice="join"; l.tone=1; p.ties[1].anger=.6;
     assert(feeling(s,0)==Feeling::Agree);
     p.ties[1].anger=0;
+    p.social=.15;
+    auto quiet=phrasing(s,0,Feeling::Agree);
+    p.social=.95;
+    auto open=phrasing(s,0,Feeling::Agree);
+    auto listen=phrasing(s,1,Feeling::Agree);
+    assert(quiet.strength<open.strength && quiet.delay>open.delay);
+    assert(!listen.gesture && listen.delay>quiet.delay);
+    p.tired=1;
+    assert(phrasing(s,0,Feeling::Agree).strength<open.strength);
+    p.tired=0;
+    assert(accent(0,.1,.3,.5,.9)==0 && accent(.4,.1,.3,.5,.9)==1 && accent(1,.1,.3,.5,.9)==0);
     Beat b;
     b.start(1,1,1,0,4,0);
     int last=b.variant;

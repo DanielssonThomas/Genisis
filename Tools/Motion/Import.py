@@ -2,8 +2,9 @@
 import unreal as u,json
 from pathlib import Path
 src=Path(u.Paths.convert_relative_path_to_full(u.Paths.project_saved_dir()))/'Motion'
-dest='/Game/Art/Motion'
-for label,(body,count) in json.loads((src/'manifest.json').read_text()).items():
+manifest=json.loads((src/'manifest.json').read_text())
+dest='/Game/Art/Motion' if manifest['batch']=='Generated' else '/Game/Art/Expression'
+for label,(body,count) in manifest['actions'].items():
     rig=u.load_asset('/Game/Art/Lakeside/'+body+'_Skeleton')
     assert rig
     options=u.FbxImportUI()
