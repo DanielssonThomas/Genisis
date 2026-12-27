@@ -36,6 +36,7 @@ try {
     & "Intermediate/EcologyTest.exe"
     if($LASTEXITCODE){throw 'EcologyTest failed'}
     & "$PSScriptRoot/Integration/Verify.ps1"
+    & "$PSScriptRoot/Package.ps1" -CheckOnly
 } finally {
     Pop-Location
 }
