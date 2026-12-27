@@ -1,15 +1,16 @@
-param([string]$Label='After')
+param([string]$Label='After',[ValidateRange(0,3)][int]$Range=3,
+      [ValidateRange(0,3)][int[]]$Tiers=@(2,0,1,3),[switch]$TimingOnly)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $editor="C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe"
-foreach($tier in 2,0,1,3){
+foreach($tier in $Tiers){
     foreach($mode in 'Views','Bench'){
-        if($mode -eq 'Views' -and $tier -ne 2){continue}
+        if($mode -eq 'Views' -and ($TimingOnly -or $tier -ne 2)){continue}
         $n=if($tier -eq 1 -or $tier -eq 3){30}else{8}
         $out="$root/Saved/Ecology/$Label$tier$mode"
         New-Item -ItemType Directory -Force $out|Out-Null
         $options=@("$root/Genisis.uproject",'-game','-windowed','-ForceRes','-NoLiveCoding','-NoSound','-NoSplash','-unattended',
-            '-RenderOffscreen','-OfflineLock','-Lakeside',"-Fidelity=$tier",'-LakeRange=3',"-LakePopulation=$n",'-LakeField',"-Eco$mode",
+            '-RenderOffscreen','-OfflineLock','-Lakeside',"-Fidelity=$tier","-LakeRange=$Range","-LakePopulation=$n",'-LakeField',"-Eco$mode",
             "-LakeOutput=$out","-abslog=$out/log.txt",'-ResX=1920','-ResY=1080')
         if($n -eq 30){$options+='-LakeMature'}
         while($busy=Get-Process UnrealEditor*,Genisis*,blender -ErrorAction Ignore){

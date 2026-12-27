@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidateSet('Package','Replay','Gates','Film','After')][string]$Job)
+param([Parameter(Mandatory)][ValidateSet('Package','Replay','Gates','SourceGates','Film','After')][string]$Job)
 $ErrorActionPreference='Stop'
 $engine='C:/Program Files/Epic Games/UE_5.7/Engine'
 $python="$engine/Binaries/ThirdParty/Python3/Win64/python.exe"
@@ -20,16 +20,20 @@ try{
         }
         & ./Tools/Lakeside/Capture.ps1 -Mode Zoom -Tier 2 -CampZoom -Offscreen -Label Final -Game $game
     }
-    if($Job -eq 'Gates'){
-        $game="$pwd/Saved/Ecology/Windows/Genisis/Binaries/Win64/Genisis.exe"
+    if($Job -in 'Gates','SourceGates'){
+        $source=$Job -eq 'SourceGates'
+        $label=if($source){'Source'}else{''}
+        $game=if($source){"$engine/Binaries/Win64/UnrealEditor.exe"}else{"$pwd/Saved/Ecology/Windows/Genisis/Binaries/Win64/Genisis.exe"}
         foreach($gate in 'Tick','Storage','Inspection'){
-            $log="$pwd/Saved/Ecology/$gate.log"
+            $log="$pwd/Saved/Ecology/$label$gate.log"
             $options=@('-OfflineLock','-windowed','-ResX=1920','-ResY=1080','-ForceRes','-unattended','-NoSound',"-${gate}Check","-abslog=$log")
+            if($source){$options=@("$pwd/Genisis.uproject",'-game','-NoLiveCoding','-NoSplash')+$options}
             if($gate -eq 'Tick'){$options+='-CheckpointDelay=250'}
             $proc=Start-Process $game -ArgumentList $options -WindowStyle Hidden -PassThru -Wait
             Select-String 'gate: |PASS|FAIL' $log | Select-Object -Last 4 -ExpandProperty Line
             if($proc.ExitCode -or !(Select-String -Quiet "$gate gate: PASS" $log) -or (Select-String -Quiet 'Fatal error|LogTemp: Error|gate: FAIL' $log)){throw $gate}
         }
+        if($source){return}
         foreach($t in 0..3){& ./Tools/Lakeside/Capture.ps1 -Mode Targets -Label "Source$t" -Tier $t -LargeUI:($t -eq 0)}
         foreach($t in 0,3){& ./Tools/Lakeside/Capture.ps1 -Game $game -Mode Targets -Label "Pack$t" -Tier $t -LargeUI:($t -eq 0)}
         & ./Tools/Lakeside/Capture.ps1 -Mode Stills -Tier 2 -Label Source

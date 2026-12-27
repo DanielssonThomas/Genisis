@@ -19,12 +19,17 @@ def rows(folder):
         yield [view,len(frame),*quantiles(frame),*quantiles(game),*quantiles(render),*quantiles(gpu),
                round(max(ram)/1048576),max(map(int,(folder/'gpu.txt').read_text(encoding='utf-8-sig').split()))]
 
-with (root/'Performance.csv').open('w',newline='') as out:
-    table=csv.writer(out)
-    table.writerow('tier,population,build,view,intervals,median,p95,game50,game95,render50,render95,gpu50,gpu95,peakMiB,devicePeakMiB'.split(','))
-    for i,level in enumerate(['Low','Medium','High','Ultra']):
-        for build in ['Before','After']:
-            folder=root/f'{build}{i}Bench'
-            if not (folder/'samples.csv').exists(): continue
-            for row in rows(folder):
-                table.writerow([level,30 if i%2 else 8,build,*row])
+def measure(filename,prefix=''):
+    with (root/filename).open('w',newline='') as out:
+        table=csv.writer(out)
+        table.writerow('tier,population,build,view,intervals,median,p95,game50,game95,render50,render95,gpu50,gpu95,peakMiB,devicePeakMiB'.split(','))
+        for i,level in enumerate(['Low','Medium','High','Ultra']):
+            for build in ['Before','After']:
+                folder=root/f'{prefix}{build}{i}Bench'
+                if not (folder/'samples.csv').exists(): continue
+                for row in rows(folder):
+                    table.writerow([level,30 if i%2 else 8,build,*row])
+
+measure('Performance.csv')
+if (root/'NearAfter2Bench/samples.csv').exists():
+    measure('Range500.csv','Near')
