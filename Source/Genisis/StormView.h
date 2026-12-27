@@ -78,6 +78,7 @@ class AStormView : public AHUD
     FIntPoint ReviewPixel=FIntPoint(-1,-1);
     void ReviewPointer(FIntPoint Pixel);
     void LakeReview();
+    double WoodlandDensity=1;
     int LakeFrame=0,LakeRecorded=-1;
     double LakeStamp=0;
     FString LakeSamples;

@@ -10,6 +10,13 @@ bool AGrove::Locate(const Storm& s,Target key,Point& spot) const {
     int i=key.index;
     if(i<0) return false;
     switch(key.kind){
+    case Subject::Ground:
+        spot={i*.01-500,key.part*.01-500};
+        break;
+    case Subject::Patch:
+        if(!s.ecology() || i<Herbs || i>Fungi || !s.harvest[i].units) return false;
+        spot=s.productSite(i);
+        break;
     case Subject::Resident:
         if(i>=s.size()) return false;
         spot=s.people[i].pos;
@@ -21,7 +28,7 @@ bool AGrove::Locate(const Storm& s,Target key,Point& spot) const {
     case Subject::Supply:
         if(i>=4) return false;
         spot=s.resources[i];
-        if(Shoreline && i==Storm::StoneNode){
+        if((Shoreline || (Natural && s.ecology())) && i==Storm::StoneNode){
             if(!s.bankStone) return false;
             if(key.part>0){
                 auto* batch=Batches.FindRef(key.part>Storm::Shelves?TEXT("Loose"):TEXT("Shelf"));
@@ -49,7 +56,7 @@ bool AGrove::Locate(const Storm& s,Target key,Point& spot) const {
     return !s.fireside || s.revealed(spot);
 }
 
-TArray<Hit> AGrove::Query(const Storm& s,FVector eye,FVector ray,double focal,double slop) const {
+TArray<Hit> AGrove::Query(const Storm& s,FVector eye,FVector ray,double focal,double slop,Point* surfacePoint) const {
     TArray<Hit> hits;
     // March only the vertical band occupied by this terrain. Near the surface
     // refine the first crossing so a cursor cannot reach through a ridge.
@@ -61,6 +68,10 @@ TArray<Hit> AGrove::Query(const Storm& s,FVector eye,FVector ray,double focal,do
         double gap=a.Z-Height(a.Y*.01,-a.X*.01);
         if(gap<0){stop=d;break;}
         d+=FMath::Clamp(gap*.42,12.,210.);
+    }
+    if(surfacePoint && stop<800000){
+        FVector a=eye+ray*stop;
+        *surfacePoint={a.Y*.01,-a.X*.01};
     }
     auto test=[&](Target key,FVector center,FVector extent,FRotator rotation=FRotator::ZeroRotator){
         FVector delta=center-eye;
@@ -141,6 +152,12 @@ TArray<Hit> AGrove::Query(const Storm& s,FVector eye,FVector ray,double focal,do
                 auto* skin=WildSkins[i];
                 const bool bear=Fauna[i].Kind==Storm::Bear,doe=Fauna[i].Kind==Storm::Deer;
                 auto joint=[&](FName id){return skin->GetSocketLocation(id);};
+                if(Fauna[i].Kind==Storm::Fox){
+                    test(key,joint(TEXT("Spine")),FVector(34,12,16),skin->GetComponentRotation());
+                    test(key,joint(TEXT("Head")),FVector(16));
+                    test(key,joint(TEXT("Tail"))-skin->GetForwardVector()*24,FVector(26,12,14),skin->GetComponentRotation());
+                    continue;
+                }
                 test(key,joint(TEXT("Spine")),bear?FVector(86,40,44):doe?FVector(58,21,24):FVector(54,27,30),skin->GetComponentRotation());
                 test(key,joint(TEXT("Head")),FVector(bear?30:doe?16:21));
                 test(key,(joint(TEXT("Neck"))+joint(TEXT("Head")))*.5,FVector(bear?29:doe?14:20));
@@ -169,7 +186,7 @@ TArray<Hit> AGrove::Query(const Storm& s,FVector eye,FVector ray,double focal,do
     test({Subject::Supply,0},Ground(s.resources[0]),{99,99,36});
     for(int i=1;i<4;i++){
         Target key{Subject::Supply,i};
-        if(Shoreline && i==Storm::StoneNode){
+        if((Shoreline || (Natural && s.ecology())) && i==Storm::StoneNode){
             int offset=1;
             for(auto name:{TEXT("Shelf"),TEXT("Loose")}){
                 auto* batch=Batches[name];
@@ -178,6 +195,8 @@ TArray<Hit> AGrove::Query(const Storm& s,FVector eye,FVector ray,double focal,do
             }
         }else for(auto piece:Targets.sources[i]) instance(key,piece);
     }
+    if(s.ecology() && Natural) for(int kind:{int(Herbs),int(Fungi)})
+        instance({Subject::Patch,kind},{Batches.FindRef(kind==Herbs?TEXT("Herbs"):TEXT("Fungi")),0});
     for(const auto& item:Targets.trunks) instance(item.Key,item.Value,true);
     for(int i=0;i<Targets.stocks.Num();i++){
         auto slots=Targets.stocks[i];

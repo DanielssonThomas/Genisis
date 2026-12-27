@@ -17,6 +17,20 @@ void scatterTrunks(){
     for(int k=0;k<11000;k++){
         int radius=k<3000?128:500;
         Point spot{coordinate(radius),coordinate(radius)};
+        if(ecology()){
+            if(!dryTreeSite(spot) || corridor(spot) || (fabs(spot.x)<15 && fabs(spot.y)<14)) continue;
+            auto land=assessGround(spot);
+            double shade=land.canopy;
+            double chance=land.habitat==Habitat::Shore?.18:land.habitat==Habitat::Upland?.04:.035+.92*shade;
+            if(k<3000) chance*=1-Terrain::ramp(40,132,spot.distance({}));
+            if((terrain().corner(k,0,37)+1)*.5>=chance*density) continue;
+            bool clear=true;
+            nearbyTrunks(spot,3.,[&](Point other){if(spot.distance(other)<2.6) clear=false;});
+            for(int j=0;j<90 && clear;++j) if(spot.distance(trees[j].pos)<2.8) clear=false;
+            for(auto q:patches) if(spot.distance(q)<2) clear=false;
+            if(clear) woodland[{cell(spot.x),cell(spot.y)}].push_back(spot);
+            continue;
+        }
         if((fabs(spot.x)<15 && fabs(spot.y)<14) || !dryTreeSite(spot) || region(spot)!=Forest) continue;
         if(terrainVersion && spot.distance({})>32){
             if(k<3000 && terrain().corner(k,0,38)+1.<2*Terrain::ramp(39,126,spot.distance({}))) continue;

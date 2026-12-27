@@ -1,5 +1,6 @@
 #pragma once
 #include "Watershed.h"
+#include "Environment/Climate.h"
 #include "Record.h"
 #include "Construction/Blueprints.h"
 #include <array>
@@ -18,6 +19,7 @@ enum Task { Think, Drink, Eat, Rest, Gather, Deliver, Lift, Carry, Build, Sleep,
 struct Person : Life {
     Point pos,site;
     Construction::Project project;
+    Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
     double wet=0,cold=0;
     Task task=Think;
     int helped=-1,helpedAt=0;
@@ -38,6 +40,10 @@ struct Person : Life {
 struct Tree {
     Point pos;
     int stock=6,owner=-1;
+    Wood species=Unsorted;
+    int ready=0;
+    double maturity() const {return unit(double(stock)/timber(species).yield);}
+    double scale() const {return .53+.44*maturity();}
 };
 struct Storm : Watershed {
     Kit kit=defaults();
@@ -55,7 +61,9 @@ struct Storm : Watershed {
     // exposes its rock shelves only after the loose stones have been lifted.
     static constexpr int StoneNode=2, ShelfUnits=3, Shelves=3, Loose=4;
     int bankStone=-1;
-    bool needsPick() const {return bankStone>0 && bankStone<=Shelves*ShelfUnits;}
+    int scree=0;
+    int looseCount() const {return ecology()?scree:std::max(0,bankStone-Shelves*ShelfUnits);}
+    bool needsPick() const {return bankStone>0 && !looseCount();}
     bool canTakeStone(const Person& p) const {
         return bankStone!=0 && (!needsPick() || p.tool || p.skills[StoneAxe]);
     }
@@ -63,7 +71,8 @@ struct Storm : Watershed {
         if(!canTakeStone(p)) return 0;
         int n=std::min(int(p.spaceLeft()/.6),biome==Ridge?2:1);
         if(bankStone<0) return n;
-        n=std::clamp(n,0,needsPick()?bankStone:bankStone-Shelves*ShelfUnits);
+        n=std::clamp(n,0,needsPick()?bankStone:looseCount());
+        if(ecology() && scree) scree-=n;
         bankStone-=n;
         return n;
     }
@@ -113,11 +122,13 @@ struct Storm : Watershed {
         ++stockRevision;
         p.load=0;
     }
+    #include "Environment/Plants.inl"
     void generateWoodland(){
         for(auto& tree:trees) tree.pos={roll()*240-120,roll()*240-120};
     }
-    Storm(unsigned key=731,bool demo=true,int count=8,Biome choice=Forest,bool same=false,int generator=1):rng(key){
-        terrainVersion=generator;
+    Storm(unsigned key=731,bool demo=true,int count=8,Biome choice=Forest,bool same=false,int generator=-1,double woodlandDensity=1):rng(key){
+        terrainVersion=generator<0?(demo?1:2):generator;
+        if(ecology()) density=std::clamp(woodlandDensity,.35,1.65);
         seed=key;
         trialsRng.seed(seed+1000);
         equal=same;
@@ -172,6 +183,7 @@ struct Storm : Watershed {
                 break;
             }
         }
+        if(ecology()) seedPlants();
         uniqueNames();
         rebuild();
     }
@@ -200,6 +212,7 @@ struct Storm : Watershed {
     }
     int size() const {return int(people.size());}
     #include "Reflections.inl"
+    #include "Environment/Exposure.inl"
     #include "Community.inl"
     #include "Choices.inl"
     #include "Exchange.inl"
@@ -329,6 +342,7 @@ struct Storm : Watershed {
             observe(p);
         }
         if(p.load){p.task=Deliver;return;}
+        if(seekCover(i)) return;
         if(fireside && p.work<180 && place(i)<0 && !urgent(p)) chooseSite(i);
         if(p.project.claimed() && p.work==180 && p.project.condition<.72 && !urgent(p)){
             if(ready(p)){p.task=Build;return;}
@@ -407,9 +421,13 @@ struct Storm : Watershed {
         for(int k=0;k<size();k++) tickStart[k]=people[k].pos;
         advanceWeather();
         if(fireside) for(int i=0;i<size();++i) inspectStructure(i);
+        growPlants();
         for(int i=0;i<size();i++) {
             people[i].tendStores(time,people[i].work==180 && people[i].pos.distance(people[i].site)<3);
-            if(!engaged(i)) metabolism(i);
+            if(!engaged(i)){
+                metabolism(i);
+                if(ecology() && !people[i].collapse && time%2==0) gatherNearby(i);
+            }
         }
         // Both partners must clear emergencies before either advances shared work.
         std::array<bool,30> recovering{};
@@ -444,10 +462,10 @@ struct Storm : Watershed {
                 if(p.job.type<0) switch(p.task){
                     case Drink: p.reason="Thirst / nearest spring"; break;
                     case Eat: p.reason="Hunger / berries"; break;
-                    case Sleep: p.reason="Recover under roof"; break;
+                    case Sleep: if(!warming(p)) p.reason="Recover under roof"; break;
                     case Study: break;
                     case Build: p.reason=p.guest>=0?"Finish promised bed":"Finish dry place"; break;
-                    case Rest: p.reason="Fatigue"; break;
+                    case Rest: if(!warming(p)) p.reason="Fatigue"; break;
                     case Walk: p.reason="Searching for timber"; break;
                     default: p.reason="Need cover / collect wood"; break;
                 }
@@ -480,20 +498,31 @@ struct Storm : Watershed {
                     p.task=Think;
                     note(i,p.stale(time)?"ate stale food / half nourishment":"ate stored food");
                 } else if(arrive(resources[1])){
+                    if(ecology()){
+                        auto& crop=harvest[Berries];
+                        if(!crop.take(time,crops[Berries].interval)){
+                            if(p.thirst>.7 && p.known[0]){p.task=Drink;p.reason="Thirst / waiting for fruit";}
+                            break;
+                        }
+                        ++stockRevision;
+                        int stored=p.provisions;
+                        p.gatherFood(time);
+                        p.provisions=stored+std::min(crop.units,p.provisions-stored);
+                        crop.units-=p.provisions-stored;
+                    }else p.gatherFood(time);
                     p.hunger=0;
-                    p.gatherFood(time);
                     p.task=Think;
                     note(i,"ate berries");
                 }
                 break;
-            case Rest: if((p.tired-=.011)<=0){p.tired=0;p.task=Think;} break;
+            case Rest: recover(i,speed); break;
             case Sleep:
                 if(place(i)<0){p.task=Think;break;}
                 if(auto& room=people[place(i)]; arrive(room.project.claimed()?room.project.entry(room.site):room.site)){
-                    p.tired=std::max(0.,p.tired-.025);
+                    p.tired=std::max(0.,p.tired-.025*(ecology()?exposureAt(i).recovery:1.));
                     if(p.tired<.16) p.sleptWell=true;
                 }
-                if(!legacy && p.tired<.16 && (!p.localRain || p.cold<.3) && time%20==0) p.task=Think;
+                if(!legacy && p.tired<.16 && !warming(p) && (!p.localRain || p.cold<.3) && time%20==0) p.task=Think;
                 if(p.thirst>.72||p.hunger>.75){
                     p.task=p.thirst>.72?Drink:Eat;
                     p.reason=p.task==Drink?"Thirst interrupted sleep":"Hunger interrupted sleep";
@@ -516,8 +545,7 @@ struct Storm : Watershed {
                     tree.owner=-1;
                     p.source=-1;
                 }
-                tree.stock-=p.load;
-                ++stockRevision;
+                extract(tree,p.load,p);
                 if(!legacy && haulFailed(i)) break;
                 note(i,p.load==3?"lifted pole":p.load==2?"cut two logs":"picked branch");
                 break;

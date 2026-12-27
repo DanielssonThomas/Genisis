@@ -45,15 +45,10 @@ inline Stage stage(int work){
 inline int used(int work){
     return work?sequence[stage(work-1)].timber:0;
 }
-struct GroundAssessment {
-    double stability=.85,moisture=.2,drainage=.8,flood=0,slope=0,suitability=.9;
-    double hazard() const {
-        return std::clamp(.5*(1-stability)+.35*moisture*(1-drainage)+.4*flood+.25*slope,0.,1.);
-    }
-};
 struct Project {
     int design=-1, orientation=0, revisit=0, lastChange=0;
     int fitted=0, stone=0, cord=0; // delivered upgrade or foundation components
+    TimberBatch fittings;
     int practice=0, trips=0, defects=0, mending=0;
     double fraction=0, condition=1, risk=0;
     bool prepare=false, reinforced=false, repaired=false;
@@ -74,8 +69,8 @@ struct Project {
     Point pile(Point site) const {return local(site,plan().staging,plan().side);}
 };
 struct Shelter {
-    double enclosure,roof,protection,insulation,condition;
-    int occupants,capacity;
+    double enclosure=0,roof=0,protection=0,insulation=0,condition=0;
+    int occupants=0,capacity=0;
 };
 struct Anchor {
     bool active=false;

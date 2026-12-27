@@ -1,4 +1,5 @@
 #pragma once
+#include "Environment/Timber.h"
 #include <bitset>
 #include <array>
 #include <vector>
@@ -135,6 +136,8 @@ struct Life : Identity {
     std::bitset<TechniqueCount> skills{1},clues;
     int trials[TechniqueCount]{},failures[TechniqueCount]{},teacher[TechniqueCount]{};
     int stone=0,fibre=0,sticks=0,injury=0,collapse=0,detours=0,visits=0;
+    TimberBatch packWood,jobWood;
+    Wood cargo=Unsorted;
     int house=Lean,host=-1,proposal=-1,trip=0,nextTalk=0,finishedMeal=0;
     int obligation=0,roomTime=0,riverTrips=0,styleRoof=0,styleWall=0,styleFloor=0,styleTrim=0;
     bool pack=false,tool=false,consent=true,localRain=false;

@@ -137,8 +137,25 @@ int main(){
     int opener=repeat.speaker();
     assert(!repeat.commit(opener,{"propose-wood",3},repeat.options(opener),"I'll scout. No promises, just observation. No promises, just observation."));
     assert(repeat.transcript.empty());
+    {
+        // This generation starts with visible trees. The first look at camp
+        // makes a denial invalid even before either resident takes a step.
+        Storm visible(44,false,2);
+        visible.settle();visible.turns=0;visible.people[0].pos={0,0};
+        assert(visible.knownNode(1,1)>=0);
+        assert(visible.commit(0,{"query-wood",2},visible.options(0),"Where could we find wood?"));
+        while(visible.hold) visible.step();
+        assert(!visible.commit(1,{"unknown",0},visible.options(1),"Wood? Haven't spotted any wood yet."));
+        auto point=visible.nodePosition(1,visible.knownNode(1,1));
+        auto direction=visible.compassPoint(visible.bearing(visible.people[0].pos,point));
+        assert(visible.commit(1,{"give-directions",0},visible.options(1),
+                              std::string("I can see wood to the ")+direction+"."));
+    }
     Storm timber(44,false,2);
+    // Keep every stand outside the opening view for the unknown answer.
+    for(auto& tree:timber.trees) tree.pos={40,40};
     timber.settle();timber.turns=0;timber.people[0].pos={0,0};
+    assert(timber.knownNode(1,1)<0);
     assert(timber.commit(0,{"query-wood",2},timber.options(0),"Where could we find wood?"));
     while(timber.hold) timber.step();
     assert(timber.speaker()==1 && timber.exchange==Storm::Query && timber.menu(1).size()>=2);

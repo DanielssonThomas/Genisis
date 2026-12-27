@@ -4,7 +4,7 @@
 namespace Clearing::Lakeside {
 inline constexpr Point Meeting{-12.45,3.2};
 inline Storm opening(int time=360){
-    Storm s(731,false,2);
+    Storm s(731,false,2,Forest,false,1);
     s.settle();
     s.explored.set();
     s.time=time;

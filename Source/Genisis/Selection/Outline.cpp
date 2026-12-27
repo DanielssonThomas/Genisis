@@ -79,8 +79,11 @@ void AGrove::Highlight(Target hover,Target chosen){
         case Subject::Woodland:
             if(Targets.woods.IsValidIndex(i)) piece(Targets.woods[i].piece);
             break;
+        case Subject::Patch:
+            piece({Batches.FindRef(i==Clearing::Herbs?TEXT("Herbs"):TEXT("Fungi")),0});
+            break;
         case Subject::Supply:
-            if(Shoreline && i==Clearing::Storm::StoneNode){
+            if(Batches.Contains(TEXT("Shelf")) && i==Clearing::Storm::StoneNode){
                 bool loose=key.part>Clearing::Storm::Shelves;
                 if(key.part>0) piece({Batches[loose?TEXT("Loose"):TEXT("Shelf")],
                     key.part-1-(loose?Clearing::Storm::Shelves:0)});

@@ -285,7 +285,7 @@ void scoreRoom(int i,int owner){
     p.protection=std::min(1.,p.protection);
     double warmth=room.furniture[Hearth]?.6:.12;
     if(room.furniture[Roll]) warmth+=.12;
-    p.cold=std::max(0.,p.cold-warmth*.005);
+    if(!ecology()) p.cold=std::max(0.,p.cold-warmth*.005);
     p.crowding=std::max(0.,(1.+(room.guest>=0))/def.capacity-.5)*.24;
     p.joy=p.beauty(room);
     p.mood=std::clamp(.42+p.comfort*.35+p.joy-p.crowding-p.cold*.35-p.hunger*.15,0.,1.);
@@ -487,6 +487,12 @@ void metabolism(int i){
     bool dry=covered(i);
     if(dry) scoreRoom(i,place(i));
     else p.protection=p.comfort=p.joy=p.crowding=0;
+    if(ecology()) exposureStep(i);
+    else legacyExposure(p,dry);
+    if(p.tired>=.45) p.sleptWell=false;
+    finishMetabolism(i,p,dry);
+}
+void legacyExposure(Person& p,bool dry){
     double exposure=legacy?1.:intensity*(biome==Ridge?1.15:1.);
     p.wet=std::clamp(p.wet+(rain()&&!dry?.012*exposure:-.004),0.,1.);
     p.cold=std::clamp(p.cold+(dry?-.012:p.wet*.008-.002),0.,1.);
@@ -502,7 +508,8 @@ void metabolism(int i){
         p.wet=std::max(0.,p.wet-.028*heat);
         p.cold=std::max(0.,p.cold-.024*heat);
     }
-    if(p.tired>=.45) p.sleptWell=false;
+}
+void finishMetabolism(int i,Person& p,bool dry){
     p.thirst+=.004;
     p.hunger+=!legacy && time-p.mealAt<120 && p.mealAt>0?.002:.003;
     if(!dry){
@@ -592,13 +599,19 @@ bool live(int i){
             if(p.trip==4){
                 auto& tree=trees[p.source];
                 int cut=p.skills[StoneAxe]?std::min({3,tree.stock,int(p.spaceLeft()/.9)}):1;
-                tree.stock-=cut;
-                ++stockRevision;
+                extract(tree,cut,p);
                 tree.owner=-1;
                 p.source=-1;
                 p.sticks+=cut;
             } else if(p.trip==3){
-                p.fibre+=std::min(int(p.spaceLeft()/.6),(biome==Marsh?3:2)+int(p.skills[StoneAxe]));
+                int picked=std::min(int(p.spaceLeft()/.6),(biome==Marsh?3:2)+int(p.skills[StoneAxe]));
+                if(ecology()){
+                    picked=std::min(picked,harvest[Reeds].units);
+                    if(!picked){p.task=Think;p.nextStudy=time+crops[Reeds].interval;return true;}
+                    harvest[Reeds].take(time,crops[Reeds].interval,picked);
+                    ++stockRevision;
+                }
+                p.fibre+=picked;
                 if(!p.clues[Rope]) note(i,recipes[Rope].clue);
                 p.clues.set(Rope);
             } else {

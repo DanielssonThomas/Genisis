@@ -7,7 +7,8 @@ void AStormView::PointAtWorld(CampUI::Sheet& ui,bool blocked){
         return;
     }
     const double focal=Canvas->SizeX/(2*tan(FMath::DegreesToRadians(Eye->GetCameraComponent()->FieldOfView*.5)));
-    auto hits=Grove->Query(Camp().Sim,origin,ray,focal,Picking::tolerance(Canvas->SizeY));
+    Clearing::Point ground{999,999};
+    auto hits=Grove->Query(Camp().Sim,origin,ray,focal,Picking::tolerance(Canvas->SizeY),&ground);
     FVector2D pixel(x,y);
     if(FVector2D::Distance(pixel,CyclePixel)>Picking::tolerance(Canvas->SizeY)) Cycled={};
     auto previous=UnderCursor;
@@ -26,6 +27,12 @@ void AStormView::PointAtWorld(CampUI::Sheet& ui,bool blocked){
         else Cycled={};
     }
     if(!cycle && !ui.click) return;
+    auto& world=Camp().Sim;
+    if(ui.click && world.ecology() && (!UnderCursor || pc->IsInputKeyDown(EKeys::LeftShift)) &&
+        fabs(ground.x)<500 && fabs(ground.y)<500 && (!world.fireside || world.revealed(ground))){
+        UnderCursor={Subject::Ground,int(FMath::RoundToInt((ground.x+500)*100)),int(FMath::RoundToInt((ground.y+500)*100))};
+        Cycled={};
+    }
     ui.click=false;
     Inspect=bool(UnderCursor);
     if(!Inspect){Following=false;return;}
@@ -49,6 +56,30 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
     auto field=[&](FString label,FString value){facts.Add(Fact{label,value});};
     auto name=[&](int i){return i>=0 && i<s.size()?str(s.people[i].fullName()):FString(TEXT("None"));};
     switch(Inspected){
+    case Subject::Ground:{
+        auto g=s.assessGround(ObjectSpot);
+        title=str(g.zone());
+        field(TEXT("Soil"),str(g.soil()));
+        field(TEXT("Elevation"),FString::Printf(TEXT("%.1f m"),g.elevation));
+        field(TEXT("Grade"),percent(g.slope));
+        field(TEXT("Moisture"),percent(g.moisture));
+        field(TEXT("Drainage"),percent(g.drainage));
+        field(TEXT("Fertility"),percent(g.fertility));
+        field(TEXT("Planting"),percent(g.planting));
+        field(TEXT("Stability"),percent(g.stability));
+        field(TEXT("Flood risk"),percent(g.flood));
+        field(TEXT("Foundation"),percent(g.suitability));
+        field(TEXT("Preparation"),str(g.prepare()));
+        field(TEXT("Surface clues"),str(g.geology()));
+        field(TEXT("Deposits"),TEXT("Unconfirmed"));
+        break;
+    }
+    case Subject::Patch:
+        title=str(crops[id].name);
+        field(TEXT("Use"),str(crops[id].use));
+        field(TEXT("Pick by hand"),number(s.harvest[id].units));
+        field(TEXT("Regrowth"),number(crops[id].interval)+TEXT(" s / unit"));
+        break;
     case Subject::Wildlife:{
         if(id>=int(s.beasts.size())){Inspect=false;return;}
         auto& b=s.beasts[id];
@@ -56,6 +87,7 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         if(b.awayUntil>s.time || !s.revealed(b.pos)){Inspect=false;return;}
         title=str(b.species())+TEXT(" #")+number(id+1);
         field(TEXT("Activity"),str(b.activity));
+        if(s.ecology()) field(TEXT("Diet"),str(Storm::niches[b.kind].diet));
         field(TEXT("Threat"),b.keeper>=0?FString(TEXT("Tame")):str(b.threat()));
         field(TEXT("Potential yield"),str(b.yieldName()));
         field(TEXT("Keeper"),b.keeper<0?FString(TEXT("Wild")):name(b.keeper));
@@ -77,8 +109,14 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         field(TEXT("Provides"),yields[id]);
         if(id==Clearing::Storm::StoneNode && s.bankStone>=0){
             if(ObjectPart>Storm::Shelves) title=TEXT("Loose stone");
-            field(TEXT("Remaining"),number(s.bankStone));
+            field(TEXT("Loose"),number(s.looseCount()));
+            field(TEXT("In rock"),number(s.bankStone-s.looseCount()));
             field(TEXT("Gather with"),!s.bankStone?TEXT("Depleted"):s.needsPick()?TEXT("Stone tool or axe"):TEXT("By hand"));
+        } else if(s.ecology() && (id==1 || id==3)){
+            int kind=id==1?Berries:Reeds;
+            field(TEXT("Available"),number(s.harvest[kind].units));
+            field(TEXT("Gather with"),id==3?TEXT("Hand / axe"):TEXT("By hand"));
+            field(TEXT("Regrowth"),number(crops[kind].flush)+TEXT(" per ")+number(crops[kind].interval)+TEXT(" s"));
         } else field(TEXT("Supply"),TEXT("Unlimited"));
         int known=0;
         for(auto& p:s.people) known+=int(p.known[id]);
@@ -89,6 +127,17 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         if(id>=int(s.trees.size())){Inspect=false;return;}
         auto& tree=s.trees[id];
         title=id<90?TEXT("Timber stand"):TEXT("Dropped timber");
+        if(id<90 && s.ecology()){
+            auto& wood=timber(tree.species);
+            title=str(wood.name)+TEXT(" stand");
+            field(TEXT("Use"),str(wood.use));
+            field(TEXT("Growth"),tree.stock==wood.yield?TEXT("Mature"):tree.stock>2?TEXT("Growing"):TEXT("Young"));
+            field(TEXT("Maturity"),percent(tree.maturity()));
+            field(TEXT("Durability"),percent(wood.durability));
+            field(TEXT("Hardness"),percent(wood.hardness));
+            field(TEXT("Effort"),percent(wood.effort));
+            field(TEXT("Quality"),percent(wood.quality));
+        }
         field(TEXT("Units left"),number(tree.stock));
         field(TEXT("Availability"),!tree.stock?TEXT("Depleted"):tree.owner>=0?TEXT("Reserved"):TEXT("Available"));
         if(tree.owner>=0) field(TEXT("Reserved by"),name(tree.owner));
@@ -139,12 +188,13 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         field(TEXT("Meeting"),s.talking()?TEXT("In progress"):TEXT("Idle"));
         break;
     case Subject::Woodland:
-        title=TEXT("Forest tree");
+        title=s.ecology()?str(timber(s.speciesAt(ObjectSpot)).name):FString(TEXT("Forest tree"));
         field(TEXT("Use"),TEXT("Cover / obstacle"));
         field(TEXT("Timber stock"),TEXT("None"));
         break;
     default:return;
     }
+    if(s.ecology()) field(TEXT("Air"),FString::Printf(TEXT("%.1f °C"),s.ambient(ObjectSpot)));
     field(TEXT("Ground"),s.flooded(ObjectSpot)?TEXT("Flooded"):TEXT("Above flood"));
     field(TEXT("Location"),FString::Printf(TEXT("%.1f, %.1f m"),ObjectSpot.x,ObjectSpot.y));
     InspectorHeight=60+22*facts.Num();

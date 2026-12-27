@@ -2,12 +2,13 @@
 #include <iostream>
 #include <cassert>
 using namespace Clearing;
-static Storm cleared(int count=2){
-    Storm s(731,false,count);
+// The same physical layout is soft marsh on 731 and firm ground on 97.
+static Storm cleared(int count=2,int seed=97){
+    Storm s(seed,false,count);
     s.settle();
     s.turns=0;s.beasts.clear();s.woodland.clear();
     for(auto& tree:s.trees) tree.pos={36,40};
-    s.trees[0].pos={10,0};
+    s.trees[0]={{10,0},6,-1,Oak,0}; // original controlled six-log stand
     for(auto& p:s.people){
         p.site={};p.pos={1.,double(p.id)};p.seen=true;
         p.thirst=p.hunger=p.tired=0;
@@ -20,6 +21,9 @@ static void reservations(){
     auto s=cleared();
     auto& p=s.people[0];
     Point lot{8,8};
+    auto marsh=cleared(2,731);
+    assert(marsh.assessGround(lot).suitability<.34 && !marsh.survey(0,false,&lot).project.claimed());
+    assert(s.assessGround(lot).suitability>=.34);
     auto pick=s.survey(0,false,&lot);
     assert(pick.project.claimed());
     auto second=s.survey(1,false,&lot);
@@ -64,7 +68,9 @@ static void reservations(){
 }
 static void integrity(){
     using namespace Construction;
-    GroundAssessment rock{.97,.1,.9,.02,.1,.94},mud{.2,.92,.16,.68,.1,.5};
+    GroundAssessment rock{},mud{};
+    rock.stability=.97;rock.moisture=.1;rock.drainage=.9;rock.flood=.02;rock.slope=.1;rock.suitability=.94;
+    mud.stability=.2;mud.moisture=.92;mud.drainage=.16;mud.flood=.68;mud.slope=.1;mud.suitability=.5;
     auto s=cleared(1);
     auto& p=s.people[0];
     auto& a=p.project;
@@ -127,7 +133,7 @@ static void teamwork(){
     assert(s.materials(0).loose+s.materials(0).used+s.trees[0].stock==6);
 }
 static void legacy(){
-    Storm old(731,false,1);
+    Storm old(731,false,1,Forest,false,1); // schema 17 only had generators 0 and 1
     old.settle();
     auto& p=old.people[0];
     p.work=74;p.wood=6;p.task=Build;
@@ -168,7 +174,6 @@ static void recoverTogether(){
 
 static void blockedEntrance(){
     auto s=cleared(1);
-    auto& p=s.people[0];
     Point lot{8,8};
     auto pick=s.survey(0,false,&lot);
     assert(pick.project.claimed());
@@ -176,6 +181,8 @@ static void blockedEntrance(){
     s.indexStand(int(s.trees.size())-1);
     const bool buried=s.fits(0,lot,pick.project);
     assert(!buried);
+    s=cleared(1,731); // Retain the recorded navigation seed for the pinch.
+    auto& p=s.people[0];
     p.project.design=Construction::Byre;
     p.site={-3.47,11.3566};
     p.pos={-1.20612,10.8084};

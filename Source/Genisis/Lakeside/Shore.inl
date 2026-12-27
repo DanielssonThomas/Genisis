@@ -14,10 +14,10 @@ struct Field {
 Field Cover(Point p,const Storm& s){
     double x=p.x,y=p.y;
     double track=fabs(y-2.45-1.6*sin(.62*(x+14))+.18*(x+12));
-    if(s.bankStone<0) track=fabs(y-1.6*sin(.32*x)-.08*x);
+    if(s.bankStone<0 || s.ecology()) track=fabs(y-1.6*sin(.32*x)-.08*x);
     double patch=FMath::Clamp(.52+.18*cos(1.21*x+y)+.17*sin(1.1*y-.5*x)+.066*sin(4.7*x-2*y),0.,1.);
     double wear=(1-FMath::SmoothStep(.23,.89,track+.31*(patch-.5)))*FMath::SmoothStep(-16.,-14.,x);
-    if(s.bankStone<0) wear=FMath::Max(wear,1.-FMath::SmoothStep(1.6,3.8,hypot(x,y)));
+    if(s.bankStone<0 || s.ecology()) wear=FMath::Max(wear,1.-FMath::SmoothStep(1.6,3.8,hypot(x,y)));
     for(const auto& resident:s.people){
         // A route worn into the approach, with an irregular margin around delivered timber.
         double dx=x-resident.site.x, dy=y-resident.site.y;
@@ -33,7 +33,10 @@ Field Cover(Point p,const Storm& s){
 UInstancedStaticMeshComponent* AGrove::PlantBatch(const TCHAR* id,const TCHAR* asset){
     auto* batch=NewObject<UInstancedStaticMeshComponent>(this);
     batch->SetupAttachment(GetRootComponent());
-    batch->SetStaticMesh(LakeArt::Asset<UStaticMesh>(asset));
+    bool river=FCString::Strcmp(id,asset)==0 && (FString(id).Contains(TEXT("Birch")) ||
+        FString(id).Contains(TEXT("Willow")) || FString(id)==TEXT("Fungi") || FString(id)==TEXT("Herbs"));
+    batch->SetStaticMesh(river?LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Art/Ecology/%s.%s"),asset,asset)):
+        LakeArt::Asset<UStaticMesh>(asset));
     // The historical character material must retain its published package path.
     // The pre-recovery scenery still references that path in its mesh slots.
     if(batch->GetMaterial(0)==LakeArt::Asset<UMaterialInterface>(TEXT("M_Paint")))
@@ -139,14 +142,42 @@ void AGrove::Shore(const Storm& s){
             else put(fern,p,rand(.37,1.13));
         }
     }
+    // Continue in colonies outside camp. This stream never moves a landmark.
+    if(s.ecology()){
+        // Only decorative colonies share this visibility rule. Record the largest
+        // possible footprint once, including the upper scale of the placement stream.
+        for(auto* mesh:{fern,daisy,lupine,buttercup}){
+            const auto extent=mesh->GetStaticMesh()->GetBounds().BoxExtent;
+            Colonies.Add({mesh,2.*extent.Size()*1.35});
+        }
+        FRandomStream colonies(s.seed+724);
+        for(int j=0;j<6200;++j){
+            Point p{colonies.FRandRange(-495.f,495.f),colonies.FRandRange(-495.f,495.f)};
+            if(p.distance({})<33 || !s.dryTreeSite(p)) continue;
+            auto g=s.assessGround(p);
+            if(g.habitat==Habitat::Upland && g.stone>.76) continue;
+            auto* form=g.habitat==Habitat::Woodland?fern:g.habitat==Habitat::Shore?sedge:
+                g.planting>.52?(j%2?daisy:lupine):j%7?buttercup:Batches[TEXT("Bush")];
+            int colonySize=2+int(5*g.fertility);
+            for(int k=0;k<colonySize;++k){
+                double a=k*2.4+j;
+                Point q{p.x+.66*k*cos(a),p.y+.66*k*sin(a)};
+                if(!s.reachable(q)) continue;
+                if(k<2) put(form,q,rand(.65,1.35));
+                else if(Effects&Undergrowth) farGrass.Add(At(Ground(q),a*57,rand(.75,1.44)));
+            }
+        }
+    }
     grass->AddInstances(nearGrass,false);
     spray->AddInstances(farGrass,false);
-    if(!Shoreline) return;
+    if(!Shoreline && !s.ecology()) return;
     PlantBatch(TEXT("Shelf"),TEXT("Ledge"));
     PlantBatch(TEXT("Loose"),TEXT("Scree"));
+    for(auto key:{"Shelf","Loose"}) Batches[FName(key)]->ComponentTags.Add(TEXT("Landmark"));
+    if(!Shoreline) return;
     PlantBatch(TEXT("Markers"),TEXT("Stake"));
     PlantBatch(TEXT("Delivered"),TEXT("Log"));
-    for(auto key:{"Shelf","Loose","Markers","Delivered"}) Batches[FName(key)]->ComponentTags.Add(TEXT("Landmark"));
+    for(auto key:{"Markers","Delivered"}) Batches[FName(key)]->ComponentTags.Add(TEXT("Landmark"));
     Shape cord;
     auto site=s.people[0].site;
     auto corner=[&](int i){return Ground({site.x+(i%4==0||i%4==3?-1.65:1.65),site.y+(i%4<2?-1.25:1.25)});};
@@ -163,29 +194,32 @@ void AGrove::Shore(const Storm& s){
 }
 
 void AGrove::Supplies(const Storm& s){
-    auto& owner=s.people.front();
-    for(FName key:{FName("Rope"),FName("Markers")}) Batches[key]->SetVisibility(!owner.work && owner.wood>0);
-    int available=FMath::Max(0,owner.wood-owner.work/30);
-    auto* logs=Batches[TEXT("Delivered")];
-    if(available!=logs->GetInstanceCount()){
-        logs->ClearInstances();
-        for(int j=0;j<available;j++){
-            Point p{owner.site.x-2.25+.065*sin(j*12.3),owner.site.y+1.81+(j%3)*.267+(j>=3?.135:0)};
-            logs->AddInstance(At(Ground(p)+V(0,0,j/3*23),j*.32-.65));
+    if(Shoreline){
+        auto& owner=s.people.front();
+        for(FName key:{FName("Rope"),FName("Markers")}) Batches[key]->SetVisibility(!owner.work && owner.wood>0);
+        int available=FMath::Max(0,owner.wood-owner.work/30);
+        auto* logs=Batches[TEXT("Delivered")];
+        if(available!=logs->GetInstanceCount()){
+            logs->ClearInstances();
+            for(int j=0;j<available;j++){
+                Point p{owner.site.x-2.25+.065*sin(j*12.3),owner.site.y+1.81+(j%3)*.267+(j>=3?.135:0)};
+                logs->AddInstance(At(Ground(p)+V(0,0,j/3*23),j*.32-.65));
+            }
         }
     }
-    if(LastBank==s.bankStone) return;
+    if(LastBank==s.bankStone && LastLoose==s.looseCount()) return;
+    LastLoose=s.looseCount();
     LastBank=s.bankStone;
     auto* ledge=Batches[TEXT("Shelf")];
     auto* loose=Batches[TEXT("Loose")];
     ledge->ClearInstances(); loose->ClearInstances();
     auto p=s.resources[Storm::StoneNode];
-    int stock=s.bankStone;
+    int stock=s.bankStone-s.looseCount();
     for(int k=0;k<Storm::Shelves && stock>k*Storm::ShelfUnits;k++){
         Point spot{p.x+.41*k,p.y+.69-k*.72};
         ledge->AddInstance(At(Ground(spot),74+17*k,.82+k*.22));
     }
-    for(int j=0;j<stock-Storm::ShelfUnits*Storm::Shelves;j++){
+    for(int j=0;j<s.looseCount();j++){
         Point rock{p.x-1.08+.21*sin(j*4.),p.y+.65-j*.38};
         loose->AddInstance(At(Ground(rock),j*74.,.79+j*.07));
     }

@@ -1,0 +1,61 @@
+8 92 t=360 roofs=0 cold=0 wet=0 foxes=2
+8 216 t=480 roofs=0 cold=0 wet=6 foxes=3
+8 356 t=600 roofs=0 cold=0 wet=8 foxes=3
+8 476 t=720 roofs=0 cold=1 wet=6 foxes=4
+8 596 t=840 roofs=0 cold=1 wet=0 foxes=5
+8 716 t=960 roofs=1 cold=1 wet=0 foxes=5
+8 849 t=1080 roofs=6 cold=1 wet=4 foxes=5
+8 969 t=1200 roofs=6 cold=1 wet=8 foxes=6
+8 1093 t=1320 roofs=6 cold=1 wet=2 foxes=9
+8 1213 t=1440 roofs=6 cold=0 wet=0 foxes=10
+8 1337 t=1560 roofs=6 cold=1 wet=3 foxes=9
+8 1457 t=1680 roofs=6 cold=8 wet=4 foxes=8
+8 1581 t=1800 roofs=6 cold=5 wet=1 foxes=10
+8 1701 t=1920 roofs=6 cold=0 wet=0 foxes=10
+8 1834 t=2040 roofs=6 cold=0 wet=0 foxes=9
+8 1964 t=2160 roofs=7 cold=0 wet=6 foxes=9
+8 2084 t=2280 roofs=7 cold=7 wet=6 foxes=10
+8 2204 t=2400 roofs=7 cold=6 wet=1 foxes=10
+8 2324 t=2520 roofs=7 cold=1 wet=0 foxes=10
+8 2452 t=2640 roofs=7 cold=0 wet=1 foxes=10
+8 2572 t=2760 roofs=7 cold=0 wet=6 foxes=10
+8 2696 t=2880 roofs=7 cold=2 wet=3 foxes=10
+8 2816 t=3000 roofs=7 cold=2 wet=0 foxes=10
+8 2940 t=3120 roofs=7 cold=1 wet=0 foxes=10
+8 3073 t=3240 roofs=7 cold=1 wet=5 foxes=10
+8 3193 t=3360 roofs=7 cold=1 wet=8 foxes=10
+8 t=1786 #6 Rules / Cold / seeking shelter
+8 t=2218 #6 Rules / Cold / seeking shelter
+8 t=2247 #7 Rules / Cold / seeking shelter
+8 t=2294 #0 Rules / Cold / seeking shelter
+8 t=2307 #2 Rules / Cold / seeking shelter
+8 t=2321 #3 Rules / Cold / seeking shelter
+8 t=2345 #7 Rules / Cold / seeking shelter
+8 t=2349 #6 Rules / Cold / seeking shelter
+8 t=2355 #4 Rules / Cold / seeking shelter
+8 t=2362 #0 Rules / Cold / seeking shelter
+8 t=2368 #6 Rules / Cold / seeking shelter
+8 t=2407 #7 Rules / Cold / seeking shelter
+30 120 t=360 roofs=0 cold=0 wet=0 foxes=2
+30 300 t=480 roofs=0 cold=0 wet=22 foxes=2
+30 450 t=600 roofs=0 cold=0 wet=30 foxes=1
+30 573 t=720 roofs=0 cold=2 wet=23 foxes=3
+30 702 t=840 roofs=0 cold=3 wet=0 foxes=4
+30 822 t=960 roofs=1 cold=1 wet=0 foxes=4
+30 968 t=1080 roofs=2 cold=1 wet=24 foxes=4
+30 1097 t=1200 roofs=4 cold=1 wet=28 foxes=7
+30 1229 t=1320 roofs=10 cold=0 wet=8 foxes=7
+30 1362 t=1440 roofs=11 cold=0 wet=0 foxes=7
+30 1514 t=1560 roofs=16 cold=0 wet=7 foxes=9
+30 1643 t=1680 roofs=21 cold=16 wet=12 foxes=10
+30 1763 t=1800 roofs=24 cold=3 wet=2 foxes=10
+30 1898 t=1920 roofs=26 cold=0 wet=0 foxes=8
+30 2043 t=2040 roofs=27 cold=0 wet=0 foxes=9
+30 2202 t=2160 roofs=27 cold=0 wet=19 foxes=6
+30 2328 t=2280 roofs=29 cold=22 wet=22 foxes=7
+30 2461 t=2400 roofs=29 cold=18 wet=1 foxes=9
+30 2594 t=2520 roofs=29 cold=1 wet=0 foxes=10
+30 2744 t=2640 roofs=29 cold=0 wet=3 foxes=9
+30 2870 t=2760 roofs=29 cold=0 wet=26 foxes=9
+30 2990 t=2880 roofs=29 cold=1 wet=13 foxes=7
+30 3123 t=3000 roofs=29 cold=2 wet=0 foxes=6

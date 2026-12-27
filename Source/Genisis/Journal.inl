@@ -1,4 +1,5 @@
-static constexpr int CurrentSchema=18;
+static constexpr int CurrentSchema=19;
+enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
     // Previous checkpoints stored floating-point attributes.
@@ -9,14 +10,15 @@ static void profile(Record& r,Identity& p){
     }
     r(p.colour,p.giving,p.forgive);
 }
-static void individual(Record& r,Person& p,int schema=CurrentSchema){
+static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology){
     profile(r,p);
-    if(schema>=18){
+    if(schema>=19 || (schema==18 && layout==Layout18::Construction)){
         auto& a=p.project;
         r(a.design,a.orientation,a.revisit,a.lastChange,a.fitted,a.stone,a.cord,
           a.practice,a.trips,a.defects,a.mending,a.fraction,a.condition,a.risk,
           a.prepare,a.reinforced,a.repaired,a.choice);
     }
+    if(schema>=19) r(p.cargo,p.deliveries,p.packWood.count,p.jobWood.count,p.project.fittings.count);
     r(p.pos.x,p.pos.y,p.site.x,p.site.y,p.wet,p.cold,p.task,p.helped,p.helpedAt,p.wood,
       p.source,p.partner,p.bed,p.until,p.retry,p.memory,p.work,p.seen,p.known,p.discovered,
       p.guest,p.priorityUntil,p.firstUse,p.mealAt,p.taste,p.reason,p.last);
@@ -60,16 +62,31 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema){
     }
     for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
 }
-void archive(Record& r,int schema=CurrentSchema){
+void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology){
     r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
     for(auto& def:kit) r(def.id,def.wood,def.stone,def.fibre,def.capacity,def.footprint,def.protection,def.comfort,def.tag);
     for(auto& site:resources) r(site.x,site.y);
     if(schema>=16) r(bankStone);
     if(schema>=17) r(terrainVersion);
     else if(r.reading) terrainVersion=0;
-    r.list(trees,[&](Tree& t){r(t.pos.x,t.pos.y,t.stock,t.owner);});
+    if(!r.data || (schema>=17 && (terrainVersion<0 || terrainVersion>(schema>=18?2:1))) ||
+       (schema==18 && layout==Layout18::Construction && ecology())){
+        r.data.setstate(std::ios::failbit);
+        return;
+    }
+    if(schema>=18 && ecology()){
+        r(density,scree);
+        for(auto& c:harvest) r(c.units,c.ready);
+        for(auto& location:patches) r(location.x,location.y);
+    }
+    r.list(trees,[&](Tree& t){
+        r(t.pos.x,t.pos.y,t.stock,t.owner);
+        if(schema>=19 || (schema==18 && ecology())) r(t.species,t.ready);
+    });
     r.list(agreements,[&](Agreement& a){r(a.id,a.kind,a.from,a.to,a.started,a.finished,a.outcome);});
-    r.list(people,[&](Person& p){individual(r,p,schema);});
+    // Check the roster length before indexing any per-resident storage.
+    r.list(people,[&](Person& p){individual(r,p,schema,layout);},30);
+    if(!r.data) return;
     if(schema<12 && r.reading) for(auto& p:people) if(p.provisions) p.foodExpiry=time+600;
     if(schema>=2){
         r(decisions,modelDecisions);
@@ -206,10 +223,38 @@ bool restore(const std::string& raw){
         in(schema,optimized,graph);
         if((schema<1 || schema>CurrentSchema) || optimized || graph) return false;
     }
-    if(!raw.ends_with(" EndOfCamp")) return false;
+    if(!in.data || !raw.ends_with(" EndOfCamp")) return false;
+    const auto body=in.data.tellg();
     Storm next;
-    next.archive(in,schema);
-    if(next.terrainVersion<0 || next.terrainVersion>1) return false;
+    const bool first=readCamp(in,next,schema,Layout18::Ecology);
+    if(schema==18){
+        // Both writers can encode generation one. Only a unique, complete,
+        // validated interpretation is allowed to replace a running world.
+        in.data.clear();
+        in.data.seekg(body);
+        Storm other;
+        const bool second=readCamp(in,other,schema,Layout18::Construction);
+        if(first==second) return false;
+        if(second) next=std::move(other);
+    }else if(!first) return false;
+    next.rebuild();
+    *this=std::move(next);
+    return true;
+}
+static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout){
+    next.archive(in,schema,layout);
+    std::string trailer;
+    if(!(in.data>>trailer) || trailer!="EndOfCamp" || !in.data.eof()) return false;
+    if(next.ecology()){
+        if(next.scree<0 || next.scree>Loose || next.scree>next.bankStone ||
+            next.bankStone-next.scree>Shelves*ShelfUnits) return false;
+        if(!(next.density>=.35 && next.density<=1.65)) return false;
+        for(int k=0;k<ProductCount;++k){
+            auto& crop=next.harvest[k];
+            if(crop.units<0 || crop.units>crops[k].capacity || crop.ready<0) return false;
+        }
+        for(auto q:next.patches) if(!next.dryTreeSite(q)) return false;
+    }
     if(next.bankStone < -1 || next.bankStone > Shelves*ShelfUnits+Loose) return false;
     if(schema<12 && next.fireside) next.stockWilds();
     if(!in.data || next.size()<1 || next.size()>30 || next.trees.size()<90 ||
@@ -299,6 +344,13 @@ bool restore(const std::string& raw){
         if(p.trip<0||p.trip>4 || (p.trip==4 && p.task==Study && p.source<0)) return false;
         if(p.job.other>=0 && (p.obligation<=0 || next.people[p.job.other].job.other!=i)) return false;
         if(p.job.type>=100+ItemCount || p.job.skill< -1 || p.job.skill>=TechniqueCount) return false;
+        int committed=p.job.type>=100?next.kit[p.job.type-100].wood:0;
+        if(p.cargo<Oak || p.cargo>Unsorted || (!p.load && p.cargo!=Unsorted) ||
+           !p.packWood.valid(p.sticks) || !p.jobWood.valid(committed) || !a.fittings.valid(a.fitted)) return false;
+        for(int j=0;j<6;++j){
+            Wood type=p.deliveries[j];
+            if(type<Oak || type>Unsorted || (j>=p.wood && type!=Unsorted)) return false;
+        }
         if(p.partner>=0 && next.people[p.partner].partner!=i) return false;
         if(p.source>=0 && next.trees[p.source].owner!=i) return false;
         for(int k:p.discovered) if(k<0 || k>=int(next.trees.size())) return false;
@@ -306,11 +358,13 @@ bool restore(const std::string& raw){
     for(auto& t:next.trees) if(!valid(t.owner) || t.stock<0 || t.stock>9 || !std::isfinite(t.pos.x) ||
         !std::isfinite(t.pos.y) || std::abs(t.pos.x)>600 || std::abs(t.pos.y)>600) return false;
     for(int k=0;k<int(next.trees.size());k++){
+        auto& t=next.trees[k];
+        if(t.species<Oak || t.species>Unsorted || t.ready<0 ||
+           (next.ecology() && (k<90 || schema==18) && t.species==Unsorted) ||
+           (k>=90 && t.ready)) return false;
         int owner=next.trees[k].owner;
         if(owner>=0 && next.people[owner].source!=k) return false;
     }
     for(int i=0;i<next.size();i++) if(!next.validWork(i)) return false;
-    next.rebuild();
-    *this=std::move(next);
     return true;
 }

@@ -1,0 +1,168 @@
+#include "../Source/Genisis/Storm.h"
+#include <cassert>
+#include <fstream>
+#include <iostream>
+using namespace Clearing;
+
+static void exposure(){
+    ShelterSample full{1,1,1,1,1,2,2},partial{.4,.5,.5,.3,1,1,2},damaged=full;
+    damaged.condition=.2;
+    auto sample=[](ShelterSample room,double wet,double heat,double effort,bool sleep){
+        return climateBalance.sample(6,1,1,wet,.48,effort,sleep,heat,room);
+    };
+    auto open=sample({},.8,0,0,false),roof=sample(full,.8,0,0,false);
+    auto half=sample(partial,.8,0,0,false),leak=sample(damaged,.8,0,0,false);
+    auto fire=sample({},.8,1,0,false),work=sample({},.8,0,1,false);
+    auto dry=sample({},0,0,0,false);
+    std::cout<<"Dry / work C "<<dry.felt<<" "<<work.felt<<" fatigue rest / work "<<open.fatigue<<" "<<work.fatigue
+             <<" recovery exposed / roof "<<sample({},.8,0,0,true).recovery<<" "<<sample(full,.8,0,0,true).recovery<<"\n";
+    assert(open.felt<dry.felt);
+    assert(open.felt<leak.felt && half.felt<roof.felt);
+    assert(roof.soaking==0 && half.soaking<open.soaking && leak.soaking>half.soaking);
+    assert(fire.felt>open.felt && fire.drying>open.drying);
+    assert(work.felt>open.felt && work.fatigue>open.fatigue);
+    assert(sample(full,.8,0,0,true).recovery>sample({},.8,0,0,true).recovery);
+    std::cout<<"Wet / damaged / partial / roof / fire C "<<open.felt<<" "<<leak.felt<<" "<<half.felt<<" "<<roof.felt<<" "<<fire.felt<<"\n";
+    Storm camp(473,false,1);
+    camp.settle();
+    auto& p=camp.people.front();
+    camp.time=81;
+    p.pos={6,0};p.hunger=p.thirst=0;p.cold=.76;p.wet=.7;
+    double night=camp.ambient({});
+    camp.start=600;camp.end=710;camp.time=360;
+    assert(camp.ambient({})>night);
+    double noon=camp.ambient({});
+    camp.time=450;
+    assert(camp.ambient({})>noon);
+    camp.stormNow();
+    assert(camp.ambient({})<noon);
+    camp.plan(0);
+    assert(p.task==Rest);
+    for(int j=0;j<90 && p.task==Rest;j++) camp.step();
+    assert(p.cold<.38 && p.pos.distance({})<4);
+    p.work=180;p.cold=.75;p.wet=.7;p.tired=.6;
+    p.pos=p.site;
+    camp.plan(0);
+    assert(p.task==Sleep);
+    for(int j=0;j<25;j++) camp.step();
+    assert(p.tired<.4 && p.wet<.7);
+}
+
+static void migration(){
+    Storm old(473,false,8,Forest,false,1),loaded;
+    old.settle();
+    Record out;
+    out.data<<"Genisis 2 17 0 0 ";
+    old.archive(out,17);
+    auto save=out.data.str()+" EndOfCamp";
+    std::ifstream input("Intermediate/Before17.txt");
+    if(input){
+        std::string before((std::istreambuf_iterator<char>(input)),{});
+        assert(before==save);
+        std::cout<<"Matched pre-change schema 17 bytes "<<before.size()<<"\n";
+    }
+    assert(loaded.restore(save) && loaded.snapshot()==old.snapshot());
+    for(int k=0;k<60;k++){old.step();loaded.step();}
+    assert(loaded.snapshot()==old.snapshot());
+}
+
+static size_t trunks(const Storm& world){
+    size_t count=0;
+    for(auto& [key,group]:world.woodland) for(auto p:group){
+        assert(!world.corridor(p));
+        ++count;
+    }
+    return count;
+}
+
+int main(){
+    migration();
+    exposure();
+    Storm world(473,false,8);
+    world.settle();
+    Storm loaded;
+    auto meadow=world.assessGround({220,-280}),rock=world.assessGround({-215,-240});
+    auto shore=world.assessGround({-260,180}),wood=world.assessGround({20,-185});
+    assert(meadow.habitat==Habitat::Meadow && wood.habitat==Habitat::Woodland);
+    assert(shore.habitat==Habitat::Shore && rock.habitat==Habitat::Upland);
+    assert(meadow.planting>rock.planting && rock.suitability>meadow.suitability && shore.flood>.8);
+    assert(Storm::affinity(Storm::Bear,wood)>Storm::affinity(Storm::Bear,meadow));
+    assert(Storm::affinity(Storm::Hare,meadow)>Storm::affinity(Storm::Hare,rock));
+    assert(timber(Oak).effort>timber(Willow).effort && timber(Oak).renew>timber(Birch).renew);
+    if(world.terrainVersion==1){
+        std::ofstream("Intermediate/Before17.txt")<<world.snapshot();
+        std::cerr<<"Missing ecology generation and fox habitat in a new camp\n";
+        return 1;
+    }
+    assert(world.terrainVersion==2);
+    auto& first=world.people[0];
+    first.task=Eat;first.hunger=.9;first.thirst=.8;
+    first.known.set(0);first.pos=world.resources[1];
+    world.turns=0;
+    world.harvest[Berries]={0,10};
+    world.step();
+    assert(first.task==Drink);
+    first.task=Think;
+    auto& collector=world.people[0];
+    for(int k=0;k<Storm::Loose;++k) assert(world.takeStone(collector)==1);
+    assert(world.needsPick() && !world.takeStone(collector));
+    collector.tool=true;
+    assert(world.takeStone(collector)==1);
+    collector.tool=false;
+    world.time=90;world.growPlants();
+    assert(world.takeStone(collector)==1 && world.needsPick() && world.bankStone==8);
+    assert(std::any_of(world.beasts.begin(),world.beasts.end(),[](auto& b){
+        return std::string(b.species())=="Fox";
+    }));
+    assert(loaded.restore(world.snapshot()) && loaded.snapshot()==world.snapshot());
+    Storm moving(473,false,8);
+    moving.settle();
+    int changes=0;
+    for(int tick=0;tick<1600;++tick){
+        if(tick%160==0) assert(loaded.restore(moving.snapshot()));
+        moving.step();loaded.step();
+        if(tick%160==1) assert(moving.snapshot()==loaded.snapshot());
+        for(auto& b:moving.beasts) if(b.kind==Storm::Fox && b.activity!="Roaming") ++changes;
+    }
+    assert(changes && moving.roofs()>0);
+    for(unsigned key:{731,473,882,97,1907}){
+        Storm a(key,false,8),b(key,false,8);
+        a.settle();b.settle();
+        assert(a.snapshot()==b.snapshot());
+        for(auto node:a.resources) assert(a.reachable(node));
+        int zones[4]{},woods[4]{};
+        for(int x=-490;x<=490;x+=10) for(int y=-490;y<=490;y+=10){
+            auto g=a.assessGround({double(x),double(y)});
+            ++zones[int(g.habitat)];
+            for(double value:{g.moisture,g.flood,g.fertility,g.stability,g.slope,g.drainage,g.suitability,g.planting})
+                assert(value>=0 && value<=1);
+        }
+        for(int count:zones) assert(count>0);
+        auto shore=a.assessGround({15,a.channel(15)});
+        assert(shore.flood>.6 && shore.suitability<.4);
+        for(auto& tree:a.trees){
+            assert(a.dryTreeSite(tree.pos) && !a.corridor(tree.pos));
+            ++woods[tree.species];
+        }
+        b.density=.45;b.rebuild();
+        auto sparse=trunks(b),normal=trunks(a);
+        b.density=1.5;b.rebuild();
+        auto dense=trunks(b);
+        assert(sparse<normal && normal<dense);
+        assert(loaded.restore(b.snapshot()) && loaded.snapshot()==b.snapshot() && trunks(loaded)==dense);
+        std::cout<<key<<" zones";
+        for(auto n:zones) std::cout<<" "<<n;
+        std::cout<<" timber";
+        for(auto n:woods) std::cout<<" "<<n;
+        std::cout<<" trunks "<<sparse<<" "<<normal<<" "<<dense<<"\n";
+        auto& tree=a.trees[0];
+        a.extract(tree,tree.stock,a.people[0]);
+        assert(!tree.stock && tree.ready>0);
+        for(auto& c:a.harvest) assert(c.take(0,20));
+        a.time=5*((tree.ready+4)/5);
+        a.growPlants();
+        assert(tree.stock==1);
+        for(int k=0;k<ProductCount;++k) assert(a.harvest[k].units==crops[k].capacity);
+        assert(loaded.restore(a.snapshot()) && loaded.snapshot()==a.snapshot());
+    }
+}

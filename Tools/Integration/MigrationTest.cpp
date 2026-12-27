@@ -1,4 +1,5 @@
-// Read actual pinned writers before advancing the migrated camp.
+// Read actual pinned writers. Compare every field by projecting back onto that
+// exact legacy layout before advancing the migrated camp.
 #include "Storm.h"
 #include <cassert>
 #include <fstream>
@@ -28,6 +29,13 @@ static void test(const std::string& name){
         std::exit(1);
     }
     rejected(s,raw+" EndOfCamp");
+    const int schema=name.starts_with("m3")?17:18;
+    Record out;
+    out.data<<"Genisis 2 "<<schema<<" 0 0 ";
+    s.archive(out,schema,name.starts_with("m4")?Storm::Layout18::Construction:Storm::Layout18::Ecology);
+    if(out.data.str()+" EndOfCamp"!=raw){
+        std::cerr<<"Historical field drift in "<<name<<'\n';std::exit(1);
+    }
     auto migrated=s.snapshot();
     assert(migrated.starts_with("Genisis 2 19 0 0 "));
     Storm reload;
@@ -35,6 +43,8 @@ static void test(const std::string& name){
     rejected(reload,raw.substr(0,raw.size()-36)+" EndOfCamp");
     rejected(reload,raw.substr(0,raw.size()-10)+" 726 18 2 EndOfCamp");
     rejected(reload,migrated+" EndOfCamp");
+    rejected(reload,"Genisis 2 18 0 0 "+migrated.substr(17));
+    rejected(reload,"Genisis 2 19 0 0 "+raw.substr(17));
     rejected(reload,"Genisis 2 999 0 0 "+raw.substr(17));
     const int t=s.time;
     for(int tick=0;tick<320;tick++){
@@ -52,5 +62,5 @@ int main(){
     for(std::string key:{"m32","m31","m4","m5"})
         for(std::string phase:{"opening","developed","crowded"}) test(key+"-"+phase);
     for(std::string key:{"m4-transit","m4-partial","m4-active","m4-damaged","m5-terrain1","m5-rain"}) test(key);
-    std::cout<<"Migration PASS 18 historical saves, invalid input and subsequent advancement\n";
+    std::cout<<"Migration PASS 18 historical saves, exact legacy projection, invalid input and subsequent advancement\n";
 }

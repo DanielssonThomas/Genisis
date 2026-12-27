@@ -28,6 +28,11 @@ void AStormView::WorldSetup(FKey& command){
     ui.panel(frame.x,frame.body,width,frame.foot-frame.body);
     ui.box(frame.x+width-1,frame.body,1,frame.foot-frame.body,Rule);
     ui.text(x,frame.body+29,right-x,TEXT("New clearing"),Paper,16,true);
+    if(ui.button(right-125,frame.body+15,125,26,TEXT("Trees  ")+percent(WoodlandDensity),false,
+        TEXT("Woodland density   ·   Sparse / Normal / Dense"))){
+        WoodlandDensity=WoodlandDensity<.9?1.:WoodlandDensity<1.2?1.5:.55;
+        Previewing=false;
+    }
     ui.box(x,frame.body+48,right-x,1,Rule);
     auto label=[&](int row,const TCHAR* title){
         ui.text(x,y+step*row+13,field-x-6,title,Paper,Body);

@@ -27,12 +27,15 @@ struct Record {
     template<typename T,size_t N> void field(T (&v)[N]){
         for(auto& x:v) field(x);
     }
-    template<typename T,typename F> void list(std::vector<T>& v,F visit){
+    template<typename T,typename F> void list(std::vector<T>& v,F visit,unsigned limit=200000){
         unsigned n=unsigned(v.size());
         field(n);
-        if(n>200000){data.setstate(std::ios::failbit);return;}
+        if(!data || n>limit){data.setstate(std::ios::failbit);return;}
         if(reading) v.resize(n);
-        for(auto& x:v) visit(x);
+        for(auto& x:v){
+            visit(x);
+            if(!data) return;
+        }
     }
     template<typename T> void field(std::vector<T>& v){
         list(v,[this](T& element){field(element);});

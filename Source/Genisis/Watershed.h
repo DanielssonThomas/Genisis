@@ -1,6 +1,6 @@
 #pragma once
 #include "Life.h"
-#include "Terrain.h"
+#include "Environment/Products.h"
 
 namespace Clearing {
 struct Point {
@@ -18,6 +18,21 @@ struct Watershed {
     unsigned seed=731;
     int terrainVersion=1;
     Terrain terrain() const {return {seed};}
+    bool ecology() const {return terrainVersion==2;}
+    GroundAssessment assessGround(Point q) const {
+        if(terrainVersion) return ground(terrain(),q.x,q.y,lakeBank(q));
+        // Generation zero predates the terrain sampler. Use its saved landscape
+        // and analytic river instead of substituting a generation-two world.
+        const double x=q.x,y=q.y;
+        const double grade=unit(std::hypot(relief(x+2,y)-relief(x-2,y),relief(x,y+2)-relief(x,y-2))/400);
+        const double margin=std::min(lakeBank(q),fabs(y-channel(x))-2.8);
+        const bool marsh=region(q)==Marsh,rock=region(q)==Ridge;
+        const double flood=std::max(unit(1-margin/6.),marsh?unit(1-fabs(x)/9.):0.);
+        const double wet=unit((marsh?.68:rock?.1:.22)+mud*.18+flood*.3);
+        const double fit=unit(1-.55*grade-.35*flood-.25*wet);
+        return {relief(x,y)*.01,grade,wet,rock?.92:marsh?.26:.74,0,rock?.95:marsh?.38:.81-.25*grade,
+            flood,0,fit,1-fit,rock?1.:0.,0,marsh?Habitat::Shore:rock?Habitat::Upland:Habitat::Meadow};
+    }
     Biome biome=Forest;
     std::string regeneration;
     double phase() const {return (seed%731)*.012;}

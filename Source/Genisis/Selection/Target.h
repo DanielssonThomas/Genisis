@@ -4,7 +4,7 @@
 #include <tuple>
 
 namespace Picking {
-enum class Subject { Resident, Wildlife, Supply, Timber, Site, Fire, Woodland, Storage, None };
+enum class Subject { Resident, Wildlife, Supply, Timber, Site, Fire, Woodland, Storage, None, Ground, Patch };
 struct Target {
     Subject kind=Subject::None;
     int index=-1, part=0;

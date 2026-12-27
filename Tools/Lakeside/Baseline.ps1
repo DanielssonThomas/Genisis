@@ -1,6 +1,6 @@
 # Pin the published objects. Never regenerate, reimport or modify the Git index here.
 [CmdletBinding()]
-param([ValidateSet('people','hare','shared','wildlife','all')][string]$Family='all',[switch]$Restore)
+param([ValidateSet('people','hare','shared','wildlife','expression','architecture','ecology','all')][string]$Family='all',[switch]$Restore,[switch]$List)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $pin='8669a23ce7a2c272c78f61834ed3c60c74c55c59' # art/m1-cast-blender53
@@ -27,6 +27,32 @@ try {
             Where-Object {$_ -ne 'Art/Wildlife/README.md'})
         if($LASTEXITCODE -or $paths.Count -ne 70){throw "Incomplete wildlife inventory at $pin"}
     }
+    # Resolve all additions from the immutable, reviewed commits, independent of HEAD.
+    $added=[ordered]@{
+        expression=@{
+            commit='39beb136984b3d1c71dd9fc908335f489e1c5f22'
+            count=48
+            scope=@('Art/Motion','Content/Art/Motion','Content/Art/Expression','Tools/Motion/Bake.py','Tools/Motion/Import.py')
+        }
+        architecture=@{
+            commit='8eadf62cf0e189bd911f372ae8d81755816c8fd3'
+            count=26
+            scope=@('Art/Architecture','Content/Art/Architecture','Tools/Construction/Import.py','Content/Art/Lakeside/M_WoodPaint.uasset')
+        }
+        ecology=@{
+            commit='68c59d45341af45f0f8ff26673171fb5dcf788d0'
+            count=32
+            scope=@('Art/Ecology','Content/Art/Ecology','Content/Art/Wildlife/Fox','Tools/Ecology/Bake.py','Tools/Ecology/Import.py')
+        }
+    }
+    if($added.Contains($Family)){
+        if($Restore){throw 'Reviewed assets are read-only. Recover a clean worktree at the corresponding commit.'}
+        $spec=$added[$Family]
+        $pin=$spec.commit
+        $paths=@(git ls-tree --full-tree -r --name-only $pin -- $spec.scope | Where-Object {$_ -notlike '*/README.md'})
+        if($LASTEXITCODE -or $paths.Count -ne $spec.count){throw "Incomplete $Family inventory at $pin"}
+    }
+    if($List){return $paths}
     $expected=@{}
     foreach($line in git ls-tree --full-tree -r $pin -- $paths){
         if($line -match '^100644 blob ([0-9a-f]{40})\t(.*)$'){$expected[$Matches[2]]=$Matches[1]}
@@ -59,6 +85,9 @@ try {
     }
     Test-BaselineFiles $root
     "PASS $Family · $($paths.Count) approved objects from $pin"
-    # Preserve the original M1-only restore operation. Default verification covers both pins.
-    if($Family -eq 'all' -and !$Restore){& $PSCommandPath -Family wildlife}
+    # Preserve the original M1-only restore operation. Default verification covers every pin.
+    if($Family -eq 'all' -and !$Restore){
+        & $PSCommandPath -Family wildlife
+        foreach($review in $added.Keys){& $PSCommandPath -Family $review}
+    }
 } finally {Pop-Location}

@@ -1,15 +1,3 @@
-// M5 seam. Heights from Watershed are centimetres, positions are metres.
-Construction::GroundAssessment assessGround(Point at) const {
-    double x=at.x,y=at.y;
-    double slope=std::min(1.,std::hypot(relief(x+2,y)-relief(x-2,y),relief(x,y+2)-relief(x,y-2))/400);
-    double bank=std::min(lakeBank(at),fabs(y-channel(x))-2.8);
-    double flood=std::clamp(1-bank/6.,0.,1.);
-    bool marsh=region(at)==Marsh,rock=region(at)==Ridge;
-    if(marsh) flood=std::max(flood,std::clamp(1-fabs(x)/9.,0.,1.));
-    double wet=std::min(1.,(marsh?.68:rock?.1:.22)+mud*.18+flood*.3);
-    return {rock?.95:marsh?.38:.81-.25*slope,wet,rock?.92:marsh?.26:.74,
-        flood,slope,std::clamp(1-.55*slope-.35*flood-.25*wet,0.,1.)};
-}
 struct Lot {
     Point location{};
     Construction::Project project{};
@@ -97,7 +85,7 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr) const {
         double danger=0;
         for(auto& b:beasts) if(!b.prey() && b.awayUntil<=time && sees(p,b.pos))
             danger+=std::max(0.,13.-at.distance(b.pos));
-        double score=ground.suitability*9-caution*(risk*22+danger)-.17*walk
+        double score=ground.suitability*9-caution*(risk*22+danger+ground.preparation)-.17*walk
             -haul*(.66-.01*p.strength)-.13*water-.23*path+(1-2*p.social)*nearest+friends;
         if(score+2<=best.score) continue;
         Construction::Project lot;

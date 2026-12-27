@@ -1,0 +1,99 @@
+// Storm owns mutable yields. The first 90 slots are persistent stands.
+double density=1;
+Growth harvest[ProductCount]{};
+Point patches[2]{};
+Point productSite(int kind) const {
+    return kind<Herbs?resources[kind==Berries?1:3]:patches[kind-Herbs];
+}
+bool corridor(Point q) const {
+    if(q.distance({})<5) return true;
+    for(auto goal:resources){
+        double u=unit((q.x*goal.x+q.y*goal.y)/std::max(1.,goal.x*goal.x+goal.y*goal.y));
+        if(q.distance({u*goal.x,u*goal.y})<1.6) return true;
+    }
+    return false;
+}
+Wood speciesAt(Point q) const {
+    return woodAt(assessGround(q),.5+.5*terrain().corner(int(q.x*20),int(q.y*20),93));
+}
+void seedPlants(){
+    scree=Loose;
+    bankStone=scree+ShelfUnits*Shelves;
+    // Keep near-bank staples in sight of the opening camp.
+    resources[3]={-16.,8.};
+    for(int k=0;k<ProductCount;++k){
+        harvest[k].units=crops[k].capacity;
+        if(k<Herbs) continue;
+        double best=-1;
+        std::mt19937 local(seed+3021+k);
+        for(int n=0;n<64;++n){
+            Point q{int(local()%410)*.1-20,int(local()%410)*.1-20};
+            if(!dryTreeSite(q) || corridor(q) || (k==Fungi && q.distance(patches[0])<3)) continue;
+            auto land=assessGround(q);
+            double score=k==Fungi?land.canopy+.4*land.moisture:land.planting;
+            if(score>best){best=score;patches[k-Herbs]=q;}
+        }
+    }
+    for(int i=0;i<90;++i){
+        auto& tree=trees[i];
+        std::mt19937 local(seed+7717+97*i);
+        double best=-1;
+        for(int n=0;n<16;++n){
+            double radius=i<16?7.+local()%15:22.+local()%108;
+            double a=local()%6283*.001;
+            Point q{radius*cos(a),radius*sin(a)};
+            if(!dryTreeSite(q) || corridor(q)) continue;
+            bool open=true;
+            for(int j=0;j<i;++j) if(trees[j].pos.distance(q)<3) open=false;
+            for(auto p:patches) if(q.distance(p)<2) open=false;
+            if(!open) continue;
+            auto g=assessGround(q);
+            double score=(i%9?g.canopy+.27*g.fertility:g.moisture)+.45*(local()%100)*.01;
+            if(score>best){best=score;tree.pos=q;}
+        }
+        tree.species=speciesAt(tree.pos);
+        auto& type=timber(tree.species);
+        tree.stock=std::min(type.yield,3+int(local()%type.yield));
+        if(tree.stock<type.yield) tree.ready=type.renew/type.yield;
+    }
+}
+void growPlants(){
+    if(!ecology() || time%5) return;
+    // Weathering replenishes hand pickups, never the exposed seams.
+    if(time%(rain()?45:90)==0 && scree<Loose){++scree;++bankStone;}
+    for(int k=0;k<ProductCount;++k){
+        int delay=crops[k].interval;
+        if(rain() && (k==Fungi || k==Reeds)) delay/=2;
+        int flush=freeze()?crops[k].flush/2:crops[k].flush;
+        if(flush && harvest[k].grow(time,crops[k].capacity,delay,flush)) ++stockRevision;
+    }
+    // The closed-inventory village scenario has no living woodland. Only
+    // settled camps generate the surrounding forest and recruit new timber.
+    if(!fireside) return;
+    for(int k=0;k<90;k++){
+        auto& tree=trees[k];
+        if(!tree.ready || time<tree.ready) continue;
+        auto& type=timber(tree.species);
+        tree.stock=std::min(type.yield,tree.stock+1);
+        tree.ready=tree.stock<type.yield?time+type.renew/type.yield:0;
+        ++stockRevision;
+    }
+}
+void extract(Tree& tree,int count,Person& worker){
+    tree.stock-=count;
+    ++stockRevision;
+    if(!ecology() || &tree>=trees.data()+90) return;
+    auto& type=timber(tree.species);
+    if(!tree.ready) tree.ready=time+type.renew/type.yield;
+    worker.tired=unit(worker.tired+.011*type.effort*count*(worker.tool?.55:1.));
+}
+void gatherNearby(int i){
+    auto& p=people[i];
+    for(int k=Herbs;k<=Fungi;++k){
+        if((k==Herbs?p.tired:p.hunger)<.38 || p.pos.distance(productSite(k))>1.8) continue;
+        if(!harvest[k].take(time,crops[k].interval)) continue;
+        if(k==Herbs) p.tired-=.14; else p.hunger-=.33;
+        ++stockRevision;
+        note(i,k==Herbs?"picked restorative herbs":"gathered edible fungi");
+    }
+}

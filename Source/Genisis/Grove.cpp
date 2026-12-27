@@ -6,6 +6,8 @@
 #include "SettlerPalette.h"
 #include "Garments.h"
 #include "Engine/World.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Engine/StaticMeshActor.h"
@@ -53,6 +55,7 @@ V AGrove::Ground(Point p) const {return {-p.y*100,p.x*100,Height(p.x,p.y)};}
 #include "Lakeside/Playback.inl"
 #include "Motion/Quadruped.inl"
 #include "Motion/Wildlife.inl"
+#include "Environment/FoxLoad.inl"
 #include "Lakeside/Shore.inl"
 #include "Construction/Architecture.inl"
 
@@ -61,7 +64,7 @@ void AGrove::SurveyGround(){
     for(const auto& item:Batches) item.Value->SetVisibility(false);
 }
 void AGrove::Landscape(const Storm& S){
-    Shoreline=S.bankStone>=0 && S.size()==2;
+    Shoreline=!S.ecology() && S.bankStone>=0 && S.size()==2;
     Natural=S.fireside || Shoreline;
     const Point focus=Shoreline?Lakeside::Meeting:Point{};
     ReviewRelief=Shoreline && FParse::Param(FCommandLine::Get(),TEXT("LakeRelief"));
@@ -291,6 +294,15 @@ void AGrove::Landscape(const Storm& S){
         }
         forest.Add(scatter(*FString::Printf(TEXT("Tree%d"),k),tree,19500));
     }
+    if(Natural && S.ecology()){
+        for(auto name:{TEXT("SilverBirch"),TEXT("RiverWillow"),TEXT("BirchGrove"),TEXT("WillowGrove")})
+            forest.Add(PlantBatch(name,name));
+        for(auto name:{TEXT("Herbs"),TEXT("Fungi")}){
+            auto* patch=PlantBatch(name,name);
+            patch->ComponentTags.Add(TEXT("Landmark"));
+            patch->AddInstance(At(Ground(S.productSite(name==FString(TEXT("Herbs"))?Herbs:Fungi))));
+        }
+    }
     auto* fringe=Natural?PlantBatch(TEXT("Fringe"),TEXT("Spruce")):nullptr;
     auto* fringeOak=Natural?PlantBatch(TEXT("FringeOak"),TEXT("Oak")):nullptr;
     bool solidTrees=false;
@@ -305,9 +317,9 @@ void AGrove::Landscape(const Storm& S){
             if(p.distance({0,0})<4.2) return;
         }
         bool canopy=forest.Contains(batch);
-        if(Natural && canopy && p.distance(focus)<(Detail>=2?19:12)){
-            batch=forest.IndexOfByKey(batch)<3?fringe:fringeOak;
-            scale*=.75+.13*cos(p.x*3.1-p.y*1.6);
+        if(Natural && canopy && forest.IndexOfByKey(batch)<6 && p.distance(focus)<(Detail>=2?19:12)){
+            batch=forest.IndexOfByKey(batch)<(S.ecology()?2:3)?fringe:fringeOak;
+            if(!S.ecology() || stand<0) scale*=.75+.13*cos(p.x*3.1-p.y*1.6);
         }
         FTransform pose=At(Ground(p),random.FRand()*360,scale);
         int32 id=batch->AddInstance(pose);
@@ -316,7 +328,10 @@ void AGrove::Landscape(const Storm& S){
             Targets.sources[supply].Add({batch,id});
         }
         if(canopy && solidTrees){
-            if(stand>=0) Targets.trunks.Add({Picking::Subject::Timber,stand},{batch,id});
+            if(stand>=0){
+                Targets.trunks.Add({Picking::Subject::Timber,stand},{batch,id});
+                if(S.ecology()) StandCanopies.Add(stand,Trees.Num());
+            }
             else {
                 int index=Targets.woods.Add({{batch,id},p});
                 Targets.woodId.Add(Picking::Scene::coordinate(p),index);
@@ -408,16 +423,25 @@ void AGrove::Landscape(const Storm& S){
         if(fabs(a.x)<15 && fabs(a.y)<13 && batch==rocks) continue;
         place(batch,a,random.FRandRange(.44,1.22));
     }
+    auto model=[&](Wood type,int variant){
+        return forest[type==Spruce?variant%2:type==Oak?2+variant%4:
+            6+int(type==Willow)+2*(variant%2)];
+    };
     for(int i=0;i<90;i++){
         solidTrees=true; stand=i;
         auto a=S.trees[i].pos;
-        place(forest[i%6],a,.92);
+        auto& tree=S.trees[i];
+        if(S.ecology() && Natural) place(model(tree.species,i),a,tree.scale());
+        else place(forest[i%6],a,.92);
     }
     stand=-1;
     if(S.fireside){
         int kind=0;
-        for(auto& item:S.woodland) for(auto point:item.second)
-            place(forest[kind++%6],point,random.FRandRange(.7,1.35));
+        for(auto& item:S.woodland) for(auto point:item.second){
+            auto* mesh=S.ecology()?model(S.speciesAt(point),kind):forest[kind%6];
+            place(mesh,point,random.FRandRange(.7,1.35));
+            ++kind;
+        }
     }
     // These meshes already represent whole crowns. Camera height can exceed
     // every finite range, so only secondary dressing uses the scenery cutoff.
@@ -500,7 +524,7 @@ void AGrove::Landscape(const Storm& S){
         place(fruit,a,1);
         a=S.resources[2];
         a.y+=i*.96;
-        supply=2; if(!Shoreline) place(rocks,a,1.3);
+        supply=2; if(!Shoreline && !(Natural && S.ecology())) place(rocks,a,1.3);
         a=S.resources[3];
         a.x+=i*.61;
         supply=3; place(rushes,a,1.15);
@@ -670,8 +694,8 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
         light({-19,32,0},.68f,{.57f,.74f,1},false);
         light({-28,-141,0},.58f,{.84f,.86f,1},false);
     }else{
-        light({-14,32,0},1.06f,{.74f,.85f,1},false);
-        light({-18,-141,0},1.23f,{1,.86f,.69f},false);
+        Rim=light({-14,32,0},1.06f,{.74f,.85f,1},false);
+        Bounce=light({-18,-141,0},1.23f,{1,.86f,.69f},false);
     }
     Mist=NewObject<UExponentialHeightFogComponent>(this);
     Mist->SetupAttachment(GetRootComponent());
@@ -733,7 +757,7 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
         firepit->AddInstance(At(Ground({})));
         auto* fire=flames.Bake(this,0,TEXT("/Game/Art/Ember.Ember"));
         fire->SetCastShadow(false);
-        if(Detail>=2){
+        if(Detail>=2 || S.ecology()){
             Glow=NewObject<UPointLightComponent>(this);
             Glow->SetupAttachment(GetRootComponent());
             Glow->SetRelativeLocation(Ground({})+V(0,0,85));
@@ -741,6 +765,8 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
             Glow->SetAttenuationRadius(540);
             Glow->SetCastShadows(false);
             Glow->RegisterComponent();
+        }
+        if(Detail>=2){
             Shape spark,smoke;
             spark.Crown({},{1.4,1.4,3.8},0xffbd63,4);
             smoke.Crown({},{25,23,29},0x81796a,7);
@@ -1013,17 +1039,41 @@ void AGrove::SetRange(int metres){
     }
 }
 
+void AGrove::UpdateGroundCover(V eye,V aim){
+    if(Colonies.IsEmpty()) return;
+    auto* player=GetWorld()->GetFirstPlayerController();
+    if(!player || !player->PlayerCameraManager) return;
+    int width=0,height=0;
+    player->GetViewportSize(width,height);
+    if(!width || !height) return;
+    const double focal=.5*width/tan(FMath::DegreesToRadians(player->PlayerCameraManager->GetFOVAngle()*.5));
+    const V direction=(aim-eye).GetSafeNormal();
+    for(const auto& group:Colonies){
+        auto* plants=group.Plants;
+        // Test the nearest depth of the entire batch. Keep full detail whenever
+        // a plant could cover a few pixels or cast into the shadow cascades.
+        const auto& bounds=plants->Bounds;
+        const double nearest=V::DotProduct(bounds.Origin-eye,direction)-V::DotProduct(bounds.BoxExtent,direction.GetAbs());
+        constexpr double minimumPixels=2.25;
+        const bool visible=nearest<=Sun->DynamicShadowDistanceMovableLight ||
+            nearest*minimumPixels<=group.Diameter*focal;
+        if(plants->IsVisible()!=visible) plants->SetVisibility(visible);
+    }
+}
+
 void AGrove::ClearSight(V eye,V aim,bool follow){
-    if(Tracking==follow && eye.Equals(PreviousEye,1) && aim.Equals(PreviousAim,1)) return;
-    PreviousEye=eye;
-    PreviousAim=aim;
-    Tracking=follow;
+
     double distance=(eye-aim).Size();
     // Expand the cascades with the view, preserving near contact resolution.
     const float limit=Levels[Options.Shadow].ShadowReach;
     float shadowRange=FMath::Clamp(float(distance*2.15),11000.f,limit);
     if(FMath::Abs(Sun->DynamicShadowDistanceMovableLight-shadowRange)>300.f)
         Sun->SetDynamicShadowDistanceMovableLight(shadowRange);
+    UpdateGroundCover(eye,aim);
+    if(Tracking==follow && eye.Equals(PreviousEye,1) && aim.Equals(PreviousAim,1)) return;
+    PreviousEye=eye;
+    PreviousAim=aim;
+    Tracking=follow;
     // The conversation flag stays set when a manual camera leaves the pair.
     // In a wide shot the ray may pass a crown even though neither actor is behind it.
     const bool clear=distance<2200 || (follow && !Shoreline);
@@ -1064,6 +1114,18 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
             StockRevision=S.stockRevision;
             TArray<FTransform> stock;
             Targets.stocks.Reset();
+            if(S.ecology() && Natural){
+                for(auto& entry:StandCanopies){
+                    auto& crown=Trees[entry.Value];
+                    double scale=S.trees[entry.Key].scale();
+                    if(FMath::IsNearlyEqual(crown.Pose.GetScale3D().X,scale)) continue;
+                    crown.Pose.SetScale3D(V(scale));
+                    if(!crown.Hidden) crown.Mesh->UpdateInstanceTransform(crown.Index,crown.Pose,false,true);
+                }
+                Batches[TEXT("Herbs")]->SetVisibility(S.harvest[Herbs].units>0);
+                Batches[TEXT("Fungi")]->SetVisibility(S.harvest[Fungi].units>0);
+                Batches[TEXT("Fruit")]->SetVisibility(S.harvest[Berries].units>0);
+            }
             for(auto& tree:S.trees){
                 int first=stock.Num();
                 if(!Shoreline || &tree>=&S.trees[2]) for(int j=0;j<tree.stock;j++)
@@ -1096,13 +1158,14 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
         }
         LastTime=S.time;
     }
-    if(Shoreline) Supplies(S);
+    if(Shoreline || (Natural && S.ecology())) Supplies(S);
     if(!rate && tickChanged && Clock>0) delta=.18; // One new paused sample.
     PlaybackRate=rate;
     MotionDelta=delta;
     Clock+=delta;
     Blend=FMath::Min(1.,Blend+delta*rate);
     if(S.fireside){
+        if(S.ecology() && !FoxLoad) PrepareFox();
         LakeArt::Tracks visible[3];
         Targets.animals.Init(-1,Fauna.Num());
         for(int k=0;k<Fauna.Num();++k){
@@ -1145,9 +1208,16 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
                 if(!WildSkins[k]) WildSkins[k]=LakeArt::Skin(this,TEXT("Hare"));
                 if(WildSkins[k]){Bound(S,k,pose,pose.Distance>.001);continue;}
             }
+            if(beast.kind==Storm::Fox && FoxLoad && !FoxLoad->HasLoadCompleted()) continue;
             if(beast.kind!=Storm::Hare){
+                // The frozen quadruped player uses 54/126 cm cycles for
+                // non-bear, non-deer rigs. Convert the fox's 34/71 cm stride.
+                const double travelled=pose.Distance;
+                if(beast.kind==Storm::Fox)
+                    pose.Distance*=beast.activity=="Fleeing"?126./71.:54./34.;
                 Wildlife(beast,k,pose);
-                if(WildSkins[k] || beast.kind==Storm::Deer) continue;
+                pose.Distance=travelled;
+                if(WildSkins[k] || beast.kind>=Storm::Deer) continue;
             }
             auto& track=visible[beast.kind];
             Targets.animals[k]=track.body.Num();
