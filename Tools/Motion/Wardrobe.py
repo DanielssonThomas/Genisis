@@ -8,9 +8,9 @@ import hands,strides,clearance
 keys=[k for k,_,_ in hands.library+strides.people]
 batch='Generated'
 if '--batch' in sys.argv:
-    import dialogue
+    import dialogue,handling
     batch=sys.argv[-1]
-    keys=[key for key,_,_ in {'Dialogue':dialogue.library}[batch]]
+    keys=[key for key,_,_ in {'Dialogue':dialogue.library,'Handling':handling.library}[batch]]
 failed=[]
 for name in ['Finn','Birch','Linn','MaraWinter','FinnWinter']:
     bpy.ops.wm.open_mainfile(filepath=str(art/'Lakeside'/(name+'.blend')))

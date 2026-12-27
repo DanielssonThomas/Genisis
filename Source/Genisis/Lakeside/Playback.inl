@@ -35,7 +35,7 @@ void AGrove::LakeCast(const Storm& s){
         Clips.Add(name,Asset<UAnimSequence>(name));
     for(auto* name:{TEXT("Arc"),TEXT("Beat"),TEXT("Bite"),TEXT("Break"),TEXT("Burden"),TEXT("Check"),TEXT("ChopBeat"),TEXT("Cradle"),TEXT("Creep"),TEXT("Cuff"),TEXT("Dash"),TEXT("Fold"),TEXT("Hew"),TEXT("Hop"),TEXT("Make"),TEXT("Nibble"),TEXT("Offer"),TEXT("Pace"),TEXT("Point"),TEXT("Resting"),TEXT("Scoop"),TEXT("SetDown"),TEXT("Shield"),TEXT("Shrug"),TEXT("Sip"),TEXT("Spring"),TEXT("Stretch"),TEXT("Strike"),TEXT("Tend"),TEXT("Vault"),TEXT("Welcome")})
         Clips.Add(name,LoadObject<UAnimSequence>(nullptr,*FString::Printf(TEXT("/Game/Art/Motion/%s.%s"),name,name)));
-    for(auto* name:{TEXT("Refuse"),TEXT("Question"),TEXT("Reassure")})
+    for(auto* name:{TEXT("Refuse"),TEXT("Question"),TEXT("Reassure"),TEXT("LiftStock"),TEXT("Drive")})
         Clips.Add(name,LoadObject<UAnimSequence>(nullptr,*FString::Printf(TEXT("/Game/Art/Expression/%s.%s"),name,name)));
     Clips.Add(TEXT("Walk"),Asset<UAnimSequence>(TEXT("Walk")));
     if(FParse::Param(FCommandLine::Get(),TEXT("LakePilot"))){

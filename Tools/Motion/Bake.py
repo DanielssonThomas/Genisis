@@ -8,9 +8,9 @@ from forms import clip
 import strides,hands,Inspect,Deformation,clearance
 batch=sys.argv[-1] if '--' in sys.argv else 'Generated'
 libraries=[('Mara',strides.people+hands.library),('Hare',strides.hares)]
-if batch=='Dialogue':
-    import dialogue
-    libraries=[('Mara',dialogue.library)]
+if batch in ('Dialogue','Handling'):
+    import dialogue,handling
+    libraries=[('Mara',{'Dialogue':dialogue.library,'Handling':handling.library}[batch])]
 else:
     assert batch=='Generated'
 assert bpy.app.version[:3]==(5,3,1)

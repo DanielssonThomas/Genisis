@@ -73,6 +73,19 @@ int main(){
     s.hold=s.turns=0;
     p.task=Gather; p.source=0; p.tool=true;
     assert(work(s,0)==Action::Chop);
+    // Dropped inventory occupies a stock slot beyond the standing forest.
+    p.source=int(s.trees.size());
+    s.trees.push_back({p.pos,1,-1});
+    if(work(s,0)!=Action::Lift){
+        std::cerr<<"Recollecting a dropped log incorrectly swings an axe\n";
+        return 1;
+    }
+    p.source=0;
+    p.task=Carry;p.partner=-1;
+    assert(work(s,0)==Action::Idle);
+    p.partner=1;s.people[1].load=3;s.people[1].task=Carry;s.people[1].partner=0;
+    assert(work(s,0)==Action::Haul);
+    s.people[1].load=0;p.partner=-1;
     p.load=2; p.task=Deliver;
     assert(work(s,0)==Action::Haul);
     p.load=0;p.task=Build;assert(work(s,0)==Action::Hammer);

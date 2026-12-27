@@ -14,6 +14,10 @@ struct Performance {
     FName hands;
     TArray<FTransform> from,lastHands;
     Action event=Action::Idle;
+    Action performing=Action::Idle;
+    double began=0,phase=0;
+    bool gripped=false;
+    static constexpr double feedback=.94;
     double packingUntil=0;
     bool pickedStone=false;
     double until=0;
@@ -24,17 +28,18 @@ struct Performance {
         if(initialized && rate==1){
             if(p.stone>stone){packingUntil=now+1.6;pickedStone=true;}
             if(load && !p.load) next=Action::Release;
-            else if(p.load && !load) next=p.load==2?Action::Chop:Action::Lift;
+            else if(p.load && !load && p.load!=3) next=Action::Lift;
             else if(p.harvestAt>harvest) next=Action::Tend;
             else if(p.stone>stone) next=p.tool?Action::Mine:Action::Lift;
             else if(p.fibre>fibre || p.sticks>sticks) next=Action::Tend;
             else if(water!=p.water || (p.task==Clearing::Think && p.last=="drank" && previous==Clearing::Drink)) next=Action::Sip;
             else if((food!=p.provisions || previous==Clearing::Eat) && p.last.starts_with("ate")) next=Action::Bite;
         }
-        if(next!=Action::Idle){event=next;until=now+.94;}
+        if(next!=Action::Idle){event=next;until=now+feedback;}
+        if(load && p.load && load!=p.load) event=Action::Idle;
         if(rate>1 || now>=until || p.collapse || p.job.type>=0 ||
            (p.task!=Clearing::Think && p.task!=Clearing::Carry && p.task!=Clearing::Deliver)) event=Action::Idle;
-        if(rate>1 || p.job.type>=0 || p.load || p.collapse || p.task==Clearing::Sleep || now>=packingUntil)
+        if(rate>1 || p.job.type>=0 || p.load || p.collapse || p.stone<stone || p.task!=Clearing::Think || now>=packingUntil)
             pickedStone=false;
         previous=p.task;initialized=true;
         stone=p.stone;sticks=p.sticks;fibre=p.fibre;load=p.load;water=p.water;food=p.provisions;harvest=p.harvestAt;

@@ -17,12 +17,19 @@ inline Clearing::Point approach(const Clearing::Storm::Beast& beast,Clearing::Po
 }
 
 enum class Action { Idle, Lift, Haul, Chop, Mine, Hammer, Craft, Tend, Sip, Bite, Rest, Sleep, Guard, Teach, Release };
+// The original stand array precedes inventory appended by Storm::drop.
+inline constexpr int standingTrees=90;
 inline Action work(const Clearing::Storm& s,int i){
     using namespace Clearing;
     const auto& p=s.people[i];
     if(p.collapse) return Action::Sleep;
     if(s.tactical() && (i==s.combatant || i==s.helper || i==s.rival)) return Action::Guard;
-    if(p.load || p.task==Carry) return Action::Haul;
+    if(p.load) return Action::Haul;
+    if(p.task==Carry){
+        if(p.partner<0 || p.partner>=s.size()) return Action::Idle;
+        const auto& owner=s.people[p.partner];
+        return owner.task==Carry && owner.partner==i && owner.load==3?Action::Haul:Action::Idle;
+    }
     if(p.job.type>=100) return Action::Hammer;
     if(p.job.type==Lesson || p.job.type==Design) return Action::Teach;
     if(p.job.type==77 || p.job.type==80) return Action::Craft;
@@ -39,7 +46,7 @@ inline Action work(const Clearing::Storm& s,int i){
         [[fallthrough]];
     case Gather:case Lift:
         if(p.source<0 || p.source>=int(s.trees.size()) || !s.trees[p.source].stock) return Action::Idle;
-        return p.tool || p.skills[StoneAxe]?Action::Chop:Action::Lift;
+        return p.source<standingTrees && (p.tool || p.skills[StoneAxe])?Action::Chop:Action::Lift;
     default:return Action::Idle;
     }
 }

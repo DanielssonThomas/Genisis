@@ -2,11 +2,11 @@ namespace LakeArt {
 FName Activity(Motion::Action action,int load){
     using Motion::Action;
     switch(action){
-    case Action::Lift:return TEXT("Scoop");
+    case Action::Lift:return TEXT("LiftStock");
     case Action::Haul:return load==1?TEXT("Cradle"):TEXT("Burden");
     case Action::Chop:return TEXT("Hew");
     case Action::Mine:return TEXT("Break");
-    case Action::Hammer:return TEXT("Strike");
+    case Action::Hammer:return TEXT("Drive");
     case Action::Craft:return TEXT("Make");
     case Action::Tend:return TEXT("Tend");
     case Action::Sip:return TEXT("Sip");
@@ -48,10 +48,20 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     const double scale=p.female?.968:1.035;
     bool moving=walking || (!PlaybackRate && m.speed>0);
     if(moving && action!=Action::Haul && action!=Action::Guard) action=Action::Idle;
-    if(m.event!=Action::Idle && action!=Action::Guard && !conversation) action=m.event;
+    if(action==Action::Guard || action==Action::Sleep || conversation || moving){
+        m.event=Action::Idle;
+        m.pickedStone=false;
+    }
+    if(m.event!=Action::Idle) action=m.event;
     if(conversation && action==Action::Teach) action=Action::Idle;
     if(m.pickedStone && !conversation && action==Action::Idle) action=Action::Haul;
     const bool sleeping=action==Action::Sleep;
+    const bool changed=m.performing!=action;
+    if(changed){
+        m.performing=action;
+        m.began=Clock;
+    }
+    m.gripped=action==Action::Haul;
     auto transform=At(Last[i],yaw,scale);
     m.recline=FMath::FInterpConstantTo(m.recline,sleeping?1.:0.,MotionDelta,1.35);
     if(m.recline>0){
@@ -62,7 +72,7 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     actor->SetWorldTransform(transform);
     if(!swapped && !PlaybackRate && !MotionDelta && !m.clip.IsNone() && m.sampled==Clock && !m.stepOver) return true;
     const double sinceSample=FMath::Max(0.,Clock-m.sampled);
-    if(!Evaluate(m,Last[i],{Picking::Subject::Resident,i},speaker || action!=Action::Idle)) return true;
+    if(!Evaluate(m,Last[i],{Picking::Subject::Resident,i},changed || speaker || (action!=Action::Idle && range<2600))) return true;
 
     const auto* args=FCommandLine::Get();
     const double time=Clock*(.95+.016*(p.id%7))+p.id*1.713;
@@ -92,8 +102,21 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     }
     if(action!=Action::Idle && !sleeping){
         auto hand=Activity(action,p.load);
-        double beat=m.event==action?FMath::Clamp(1.-(m.until-Clock)/.94,0.,1.):fmod(time/1.53,1.);
+        const double elapsed=Clock-m.began;
+        const double progress=FMath::Clamp(1.-(m.until-Clock)/m.feedback,0.,1.);
+        double beat=m.event==action?progress:fmod(time/1.53,1.);
+        if(action==Action::Lift){
+            // Hold at the bottom until the simulation grants inventory. If it arrived
+            // in one tick, play the complete reach once, without restarting a bend.
+            if(m.event==Action::Lift){
+                beat=FMath::Min(1.,elapsed/m.feedback);
+                beat=FMath::Min(beat,.48+.52*progress);
+            }else beat=FMath::Min(.46,elapsed/1.45);
+            m.gripped=beat>=.45 && (p.load || m.pickedStone);
+        }
+        if(action==Action::Hammer) beat=fmod(elapsed/(1.06+.21*p.tired),1.);
         if(action==Action::Guard) beat=.48+.04*sin(time*3);
+        m.phase=beat;
         if(moving || action==Action::Haul){
             accent.hands=hand;accent.weight=1;accent.phase=beat;
         }else {base=hand;phase=beat;}
@@ -165,17 +188,27 @@ void AGrove::Props(int i,const Person& p,HandProps& held){
         attach(TEXT("Serving"),held.food,right+V(0,0,4),1.);
     else if(m.clip==TEXT("Sip") || m.hands==TEXT("Sip"))
         attach(TEXT("Cup"),held.drink,right+V(0,0,4),1.);
-    else if(m.pickedStone && m.hands==TEXT("Burden"))
+    else if(m.pickedStone && m.gripped)
         attach(TEXT("HandStone"),held.stone,(right+palm(TEXT("HandL"),TEXT("ElbowL")))*.5,.75);
-    if(p.load && Movement[i].event!=Motion::Action::Chop){
+    if(p.load && m.gripped){
         V left=palm(TEXT("HandL"),TEXT("ElbowL"));
-        held.timber.Add(FTransform(FRotationMatrix::MakeFromY(right-left).ToQuat(),(left+right)*.5+V(0,0,5),V(p.load==3?1.:.56)));
+        const double size=p.load==3?1.:p.load==2?.75:.56;
+        held.timber.Add(FTransform(FRotationMatrix::MakeFromY(right-left).ToQuat(),(left+right)*.5+V(0,0,4),V(size)));
         Targets.poles.Add({Picking::Subject::Resident,i});
-    }else if((p.tool || p.skills[StoneAxe]) && (Movement[i].clip==TEXT("Hew") || Movement[i].hands==TEXT("Hew") || Movement[i].hands==TEXT("Break") ||
-              Movement[i].clip==TEXT("Break") || Movement[i].clip==TEXT("Strike"))){
+    }else if((p.tool || p.skills[StoneAxe]) && (m.performing==Motion::Action::Chop ||
+              m.performing==Motion::Action::Mine || m.performing==Motion::Action::Hammer)){
         auto tool=At(right,Heading[i]);
         V arm=right-actor->GetSocketLocation(TEXT("ElbowR"));
-        tool.SetRotation(FRotator(arm.Rotation().Pitch-64,Heading[i],0).Quaternion());
+        double pitch=arm.Rotation().Pitch-64;
+        if(m.performing==Motion::Action::Hammer){
+            pitch=-8+36*Motion::accent(m.phase,.02,.26,.30,.48)-20*Motion::accent(m.phase,.31,.49,.55,.81);
+        }
+        tool.SetRotation(FRotator(pitch,Heading[i],0).Quaternion());
+        if(FParse::Param(FCommandLine::Get(),TEXT("MotionAudit")) && m.phase>=.49 && m.phase<=.55){
+            const auto body=actor->GetComponentTransform();
+            const V tip=body.InverseTransformPositionNoScale(tool.TransformPosition(V(13,0,26)));
+            UE_LOG(LogTemp,Display,TEXT("Tool sample %s phase=%.3f tip=%s"),*m.clip.ToString(),m.phase,*tip.ToString());
+        }
         held.axes.Add(tool);
         Targets.tools.Add(i);
     }
