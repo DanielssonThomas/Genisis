@@ -103,13 +103,35 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         if(id>=s.size()){Inspect=false;return;}
         auto& p=s.people[id];
         ObjectSpot=p.site;
-        title=p.work==180?str(s.kit[p.house].id):FString(TEXT("Building site"));
+        auto& a=p.project;
+        auto stock=s.materials(id);
+        auto cover=s.shelter(id);
+        auto k=Construction::stage(p.work);
+        title=a.claimed()?str(a.plan().label):p.work==180?str(s.kit[p.house].id):FString(TEXT("Building site"));
         field(TEXT("Resident"),name(id));
+        if(a.claimed()){
+            field(TEXT("Site choice"),str(a.choice));
+            auto land=s.assessGround(p.site);
+            field(TEXT("Stability"),percent(land.stability));
+            field(TEXT("Flood risk"),percent(land.flood));
+            field(TEXT("Phase"),str(Construction::sequence[k].name));
+            bool working=s.constructionAnchor(id).active;
+            field(TEXT("Builder"),working?str(p.name):p.task==Build?TEXT("Approaching"):p.work==180?TEXT("At home / away"):
+                p.task==Gather || p.task==Lift?TEXT("Gathering"):p.load?TEXT("Hauling"):!s.ready(p)?TEXT("Needs timber"):str(p.symptom));
+            if(k!=Construction::Occupied) field(TEXT("Technique"),s.aptitude(id,k)>.7?TEXT("Practised"):TEXT("Needs help"));
+            if(p.partner>=0) field(TEXT("Helper"),name(p.partner));
+            field(TEXT("Condition"),percent(a.condition));
+            field(TEXT("Structure"),str(s.warning(p)));
+            if(a.condition<.72) field(TEXT("Repair"),number(a.plan().patch)+TEXT(" sticks"));
+            field(TEXT("Held / moving"),number(stock.reserved)+TEXT(" / ")+number(stock.transit));
+            field(TEXT("Pile / fitted"),number(stock.loose)+TEXT(" / ")+number(stock.used));
+            if(a.fitted || a.stone || a.cord) field(TEXT("Extra kit"),FString::Printf(TEXT("%d boards %d rock %d ties"),a.fitted,a.stone,a.cord));
+            field(TEXT("Beds"),number(cover.occupants)+TEXT(" / ")+number(cover.capacity));
+        }
         field(TEXT("Construction"),percent(p.work/180.));
-        field(TEXT("Timber delivered"),number(p.wood)+TEXT(" / 6"));
-        field(TEXT("Loose timber"),number(FMath::Max(0,p.wood-p.work/30)));
-        field(TEXT("Guest"),name(p.guest));
-        field(TEXT("Protection"),percent(p.protection));
+        field(TEXT("Timber in"),number(p.wood)+TEXT(" / 6"));
+        if(p.guest>=0) field(TEXT("Guest"),name(p.guest));
+        field(TEXT("Protection"),percent(cover.protection));
         for(int j=Hearth;j<ItemCount;++j) if(p.furniture[j]) field(TEXT("Installed"),str(s.kit[j].id));
         break;
     }

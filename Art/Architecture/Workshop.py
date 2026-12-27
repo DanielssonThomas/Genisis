@@ -150,7 +150,85 @@ def bough():
 
 basic()
 bough()
-# Additional families share the same origin and assembly order.
+def gable(family,rise,tiles,trim,enclosed):
+    # The ridge runs along X. Ends of both inclined rafters bear on side posts.
+    begin(family+'Frame')
+    for x in (-99,99):
+        for sign in (-1,1):
+            y=sign*126
+            beam((x,y,18),(x,y,213),11,bark)
+            beam((x,y,128),(x,y*.55,203),7,honey)
+            beam((x,sign*168,205-rise/3),(x,0,205+rise),10,bark)
+            ties(x,y,176)
+            if x<0: beam((x,sign*54,20),(x,sign*54,200),8,honey)
+        beam((x,-151,199),(x,151,199),10,honey)
+        beam((x,0,200),(x,0,206+rise),7,honey)
+    for y in (-126,126): beam((-126,y,193),(121,y,193),10,bark)
+    beam((-147,0,201+rise),(146,0,201+rise),12,bark)
+    save()
+    begin(family+'Wall')
+    for j in range(10):
+        z=33+j*16.5
+        for sign in (-1,1):
+            y=sign*126
+            if j in (5,6,7) and enclosed:
+                for q in (-1,1): beam((q*40,y,z),(q*107,y,z),9,honey,8.5)
+            elif enclosed or j<6:
+                beam((-112-rng.uniform(0,4),y,z),(112,y,z),9,0xc28347,8.7)
+            if enclosed or j<4:
+                beam((-100,y,z),(-100,sign*55,z),9,0xb9713c,8.6)
+        beam((101,-132,z),(101,132,z),9,0xae6a39,8.6)
+    for sign in (-1,1):
+        if enclosed:
+            beam((-47,sign*138,106),(47,sign*138,106),8,trim,6)
+            for x in (-29,0,29): beam((x,sign*125,106),(x,sign*125,165),4,bark)
+        for j in range(1,int(rise/14)):
+            w=(1-14*j/rise)*127
+            beam((sign*99,-w,204+j*14),(sign*99,w,204+j*14),8,trim,8)
+    beam((-110,-75,188),(-110,75,188),8,trim,9)
+    for sign in (-1,1):
+        beam((-111,sign*53,138),(-111,sign*53,183),9,trim,9)
+        ties(-110,sign*53,130)
+    save()
+    begin(family+'Roof')
+    pitch=rise/126
+    for side in (-1,1):
+        for course in range(4):
+            for j in range(12):
+                x=(j-5.5)*24
+                y=168-42*course+rng.uniform(-3,4)
+                z=222+rise-pitch*y+course*3
+                beam((x,side*y,z),(x,side*(y-54),z+54*pitch),12.8,tiles[course],8,cut=False)
+        for x in (-147,147):
+            beam((x,side*172,217-pitch*46),(x,0,238+rise),8,honey,10)
+        beam((-154,side*163,211-37*pitch),(154,side*163,211-37*pitch),8,bark)
+    beam((-162,0,243+rise),(164,0,243+rise),13,bark)
+    for x in (-147,147):beam((x-6,0,243+rise),(x+6,0,243+rise),15,rope)
+    save()
+
+gable('Croft',74,[0xa65d32,0xc17135,0xd58442,0xe89e52],teal,False)
+gable('Lodge',104,[0x744132,0x964334,0xb35336,0xc85f3e],0x367871,True)
+gable('Stilt',119,[0x385651,0x3b675f,0x478478,0x649888],0xa04836,True)
+begin('Piles')
+for y in (-128,128):
+    beam((-124,y,55),(123,y,55),11)
+    for x in (-98,98):
+        beam((x,y,-49),(x+2,y,17),30,stone,n=7,cut=False)
+        beam((x,y,14),(x,y,58),19,bark)
+        beam((x,y,19),(x*.57,y,55),8,honey)
+for j in range(3):
+    x=-178+26*j
+    beam((x,-63,15+j*19),(x,63,15+j*19),15,honey,9)
+    for y in (-51,51): beam((x,y,-14),(x,y,12+j*19),10)
+save()
+begin('Damage')
+for side in (-1,1):
+    for x in (-114,115):
+        points=[(x,side*y,z) for y,z in [(88,88),(69,70),(89,58),(72,45),(93,26)]]
+        for a,b in zip(points,points[1:]): beam(a,b,3,0x39211c,n=6,cut=False)
+    for j in range(3):
+        beam((-104+j*20,side*146,8),(2+j*22,side*185,13),8,bark,5)
+save()
 path=root/'Art/Architecture/Workshop.blend'
 bpy.ops.wm.save_as_mainfile(filepath=str(path),compress=True)
 bpy.ops.wm.open_mainfile(filepath=str(path))

@@ -32,7 +32,7 @@ bool AGrove::Locate(const Storm& s,Target key,Point& spot) const {
     case Subject::Site: case Subject::Storage:
         if(i>=s.size()) return false;
         if(key.kind==Subject::Storage && !s.people[i].furniture[Rack]) return false;
-        if(!s.people[i].wood && !s.people[i].work) return false;
+        if(!s.people[i].project.claimed() && !s.people[i].wood && !s.people[i].work) return false;
         spot=s.people[i].site;
         break;
     case Subject::Timber:
@@ -118,12 +118,13 @@ TArray<Hit> AGrove::Query(const Storm& s,FVector eye,FVector ray,double focal,do
             for(auto* bone:{TEXT("HandL"),TEXT("HandR")}) test(body,Actors[i]->GetSocketLocation(bone),FVector(14));
         }else for(double z:{27.,68.,108.,151.}) test(body,Last[i]+FVector(0,0,z),{31,31,34});
         const auto& p=s.people[i];
-        if(!p.work && !p.wood) continue;
+        if(!p.work && !p.wood && !p.project.claimed()) continue;
         Target site{Subject::Site,i};
+        for(auto piece:Modules[i]) instance(site,piece);
         auto base=Ground(p.site);
         auto* hut=Batches.FindRef(*FString::Printf(TEXT("Hut%d"),i));
         if(p.work && hut) instance(site,{hut,0});
-        if(!p.work){
+        if(!p.work && !p.project.claimed()){
             test(site,base+FVector(0,0,20),{133,170,28});
             if(Shoreline && !i) for(int j=0;j<4;j++) instance(site,{Batches[TEXT("Markers")],j});
         }

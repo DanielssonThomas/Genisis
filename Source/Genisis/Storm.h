@@ -1,6 +1,7 @@
 #pragma once
 #include "Watershed.h"
 #include "Record.h"
+#include "Construction/Blueprints.h"
 #include <array>
 #include <cstdlib>
 #include <map>
@@ -16,6 +17,7 @@ namespace Clearing {
 enum Task { Think, Drink, Eat, Rest, Gather, Deliver, Lift, Carry, Build, Sleep, Study, Walk };
 struct Person : Life {
     Point pos,site;
+    Construction::Project project;
     double wet=0,cold=0;
     Task task=Think;
     int helped=-1,helpedAt=0;
@@ -207,6 +209,10 @@ struct Storm : Watershed {
     #include "Perception.inl"
     #include "Wildlife.inl"
     #include "WorldStats.inl"
+    #include "Construction/Sites.inl"
+    #include "Construction/Inventory.inl"
+    #include "Construction/Integrity.inl"
+    #include "Construction/Work.inl"
     #include "Journal.inl"
     int roofs() const {
         int n=0;
@@ -289,8 +295,8 @@ struct Storm : Watershed {
     }
     int place(int i) const {
         auto& p=people[i];
-        if(p.bed>=0 && people[p.bed].work==180) return p.bed;
-        return p.work==180 && time>=p.priorityUntil?i:-1;
+        if(p.bed>=0 && shelter(p.bed).capacity>0) return p.bed;
+        return p.work==180 && shelter(i).capacity && time>=p.priorityUntil?i:-1;
     }
     bool covered(int i) const {
         int roof=place(i);
@@ -323,6 +329,11 @@ struct Storm : Watershed {
             observe(p);
         }
         if(p.load){p.task=Deliver;return;}
+        if(fireside && p.work<180 && place(i)<0 && !urgent(p)) chooseSite(i);
+        if(p.project.claimed() && p.work==180 && p.project.condition<.72 && !urgent(p)){
+            if(ready(p)){p.task=Build;return;}
+            if(study(i,4,nearestWood(i))) return;
+        }
         if(!legacy && p.hunger<.68 && p.thirst<.68 && p.tired<.72 && pursue(i)) return;
         double best=-100;
         auto score=[&](Task task,double value){
@@ -333,15 +344,15 @@ struct Storm : Watershed {
         score(Rest,p.tired*2);
         if(place(i)>=0) score(Sleep,.35+p.wet+p.tired*2+(!legacy?p.comfort*.22+p.joy-p.crowding:0));
         else if(p.work==180) score(Rest,.4);
-        else if(p.wood==6) score(Build,1.4);
+        else if(ready(p)) score(Build,1.4);
         else {
             int id=nearestWood(i);
-            if(id>=0){
+            if(id>=0 && (!fireside || p.project.claimed() || p.wood || p.work)){
                 auto& t=trees[id];
                 double cost=p.pos.distance(t.pos)*(1+.4*p.localRain+p.wet*.2)+t.pos.distance(p.site)*(1+mud);
                 score(Gather,1.14+p.cold+.2*p.social-cost*.007+.12*(p.guest>=0)+.1*p.localRain);
             }
-            if(fireside && id<0 && best<.55){
+            if(fireside && (id<0 || (!p.project.claimed() && !p.wood && !p.work)) && best<.55){
                 for(int n=0;n<8;n++){
                     auto target=waypoint(i,(time/8+i+n)%8);
                     if(!reachable(target) || flooded(target)) continue;
@@ -350,7 +361,7 @@ struct Storm : Watershed {
             }
             if(p.task!=Gather || id<0) return;
             auto& tree=trees[id];
-            if(!reserveWood(i,id)){p.task=Think;return;}
+            if(!reserveDelivery(i,id)){p.task=Think;return;}
             if(time<p.retry||p.social<.35||tree.stock<3||p.bed>=0||p.wood>3||p.guest>=0) return;
             for(int j=0;j<size();j++){
                 auto& q=people[j];
@@ -395,6 +406,7 @@ struct Storm : Watershed {
         phaseIndex=0;
         for(int k=0;k<size();k++) tickStart[k]=people[k].pos;
         advanceWeather();
+        if(fireside) for(int i=0;i<size();++i) inspectStructure(i);
         for(int i=0;i<size();i++) {
             people[i].tendStores(time,people[i].work==180 && people[i].pos.distance(people[i].site)<3);
             if(!engaged(i)) metabolism(i);
@@ -477,7 +489,7 @@ struct Storm : Watershed {
             case Rest: if((p.tired-=.011)<=0){p.tired=0;p.task=Think;} break;
             case Sleep:
                 if(place(i)<0){p.task=Think;break;}
-                if(arrive(people[place(i)].site)){
+                if(auto& room=people[place(i)]; arrive(room.project.claimed()?room.project.entry(room.site):room.site)){
                     p.tired=std::max(0.,p.tired-.025);
                     if(p.tired<.16) p.sleptWell=true;
                 }
@@ -499,7 +511,7 @@ struct Storm : Watershed {
                     p.load=3;
                 } else {
                     if(!ready) break;
-                    p.load=p.skills[StoneAxe] && p.wood<=4 && tree.stock>=2?2:1;
+                    p.load=haulUnits(p,tree);
                     p.task=Deliver;
                     tree.owner=-1;
                     p.source=-1;
@@ -512,11 +524,12 @@ struct Storm : Watershed {
             }
             case Deliver:
             case Carry:{
-                bool done=navigate(p,p.site,speed*(p.partner>=0?.9:.65));
+                Point pile=p.project.claimed()?p.project.pile(p.site):p.site;
+                bool done=navigate(p,pile,speed*(p.partner>=0?.9:.65));
                 if(p.partner>=0){
                     auto& q=people[p.partner];
                     if(fireside){
-                        if(!navigate(q,p.site,speed*.9)) break;
+                        if(!navigate(q,p.project.claimed()?p.project.local(p.site,3.8,.85):p.site,speed*.9)) break;
                     } else q.pos=p.pos;
                     if(!done) break;
                     q.task=Think;
@@ -534,6 +547,11 @@ struct Storm : Watershed {
                 }
                 if(done){
                     p.wood+=p.load;
+                    if(p.project.claimed()){
+                        p.project.lastChange=time;
+                        ++p.project.trips;
+                        if(p.wood==p.load) logEvent(i,Shelter,"First load stacked beside the entrance");
+                    }
                     p.clues.set(Timber);
                     p.memory++;
                     note(i,p.load==3?"pole delivered together":"branch delivered");
@@ -543,12 +561,7 @@ struct Storm : Watershed {
                 break;
             }
             case Build:
-                if(arrive(p.site)&&(p.work=std::min(180,p.work+1+int(!legacy && p.skill>60 && time%4==0)))==180){
-                    if(p.firstUse) p.priorityUntil=time+30;
-                    if(p.guest>=0) interact(p.guest,i,Kept);
-                    note(i,p.firstUse?"roof ready / guest first":"roof finished");
-                    p.task=Think;
-                }
+                if(arrive(p.project.claimed()?p.project.entry(p.site):p.site)) advanceBuild(i);
                 break;
             default: break;
             }

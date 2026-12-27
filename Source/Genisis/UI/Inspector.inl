@@ -85,7 +85,7 @@ void AStormView::Details(float w,float h){
         field(TEXT("Defence"),p.skills[StoneAxe]?TEXT("Stone axe"):p.tool?TEXT("Stone tool"):p.stone?TEXT("Loose stone"):TEXT("Fists"));
         if(p.skills[Bucket] || p.water) field(TEXT("Bucket / drinks"),number(p.water)+TEXT(" / 2"));
         if(p.skills[Barrel]) field(TEXT("Barrel / servings"),number(FMath::Min(p.provisions,5))+TEXT(" / 5"));
-        field(TEXT("At building site"),number(FMath::Max(0,p.wood-p.work/30))+TEXT(" timber"));
+        field(TEXT("At building site"),number(s.materials(Selected).loose)+TEXT(" timber"));
         if(p.partner>=0) field(TEXT("Haul partner"),resident(p.partner));
         if(p.provisions && p.foodExpiry) field(p.stale(s.time)?TEXT("Stale / spoils in"):TEXT("Spoils in"),number(p.foodExpiry-s.time)+TEXT(" s"));
         gauge(TEXT("Solo pole risk"),p.risk(3,0,false));
@@ -126,6 +126,12 @@ void AStormView::Details(float w,float h){
     } else if(Page==6){
         int home=s.place(Selected);
         note(home<0?TEXT("Seeking shelter"):str(s.kit[s.people[home].house].id),Mint);
+        if(p.project.claimed()){
+            note(str(p.project.plan().label),Mint);
+            note(str(p.project.choice));
+            field(TEXT("Phase"),str(Construction::sequence[Construction::stage(p.work)].name));
+            field(TEXT("Status"),str(s.warning(p)));
+        }
         field(TEXT("Bed with"),resident(p.bed));field(TEXT("Guest"),resident(p.guest));
         field(TEXT("Time inside"),number(p.roomTime)+TEXT(" s"));
         gauge(TEXT("Protection"),p.protection,false);gauge(TEXT("Comfort"),p.comfort,false);

@@ -88,6 +88,7 @@ void AGrove::Highlight(Target hover,Target chosen){
             break;
         case Subject::Site:
             family(TEXT("Hut"));
+            for(auto module:Modules[i]) piece(module);
             if(!i && Shoreline){
                 whole(TEXT("Rope"));whole(TEXT("Markers"));whole(TEXT("Delivered"));
             }

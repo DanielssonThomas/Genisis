@@ -59,7 +59,7 @@ bool interact(int i,int j,int kind){
             if(q.work==180 && kind==Invite && (q.guest>=0||p.bed>=0||p.partner>=0)) accepts=false;
             record.outcome=accepts?1:-1;
             p.proposal=accepts?j:-1;
-            if(kind==Camp && accepts && p.work==0 && p.wood==0 && available(i)){
+            if(kind==Camp && !fireside && accepts && p.work==0 && p.wood==0 && available(i)){
                 Point candidate={q.site.x+5*(p.id%2?1:-1),q.site.y};
                 bool free=reachable(candidate) && !flooded(candidate) && (!fireside || openSite(i,candidate));
                 for(auto& owner:people) if(owner.site.distance(candidate)<4) free=false;
@@ -159,6 +159,10 @@ void cancelJob(int i){
         q.nextTalk=time+80;
         q.retry=time+1;
         note(other,"joint work interrupted");
+    }
+    if(p.project.claimed() && p.job.type>=100){
+        auto& bill=kit[p.job.type-100];
+        p.sticks+=bill.wood;p.stone+=bill.stone;p.fibre+=bill.fibre;
     }
     p.job={};
     p.task=Think;
@@ -272,7 +276,7 @@ void scoreRoom(int i,int owner){
     auto& p=people[i];
     auto& room=people[owner];
     auto& def=kit[room.house];
-    p.protection=def.protection;
+    p.protection=shelter(owner).protection;
     p.comfort=def.comfort;
     for(int k=Hearth;k<ItemCount;k++) if(room.furniture[k]){
         p.comfort+=kit[k].comfort;
@@ -300,7 +304,7 @@ bool advanceJob(int i){
         if(fact(p.obligation)->from!=i) return true;
         q.job.remaining--;
     }
-    if(job.type>=100 && !navigate(p,p.site,1.1)) return true;
+    if(job.type>=100 && !navigate(p,p.project.claimed()?p.project.entry(p.site):p.site,1.1)) return true;
     if(--p.job.remaining>0) return true;
     p.job={};
     p.task=Think;
@@ -332,7 +336,16 @@ bool advanceJob(int i){
     } else if(job.type>=100){
         int item=job.type-100;
         p.furniture.set(item);
-        if(item<=Cabin) p.house=item;
+        if(item<=Cabin){
+            p.house=item;
+            if(p.project.claimed()){
+                p.project.design=item==Hut?Construction::Lodge:Construction::Stilt;
+                p.project.reinforced|=item==Cabin;
+                p.project.stone+=kit[item].stone;
+                p.project.cord+=kit[item].fibre;
+                p.project.fitted+=kit[item].wood;
+            }
+        }
         note(i,"finished "+kit[item].id);
     } else if(job.type==79){
         return true;

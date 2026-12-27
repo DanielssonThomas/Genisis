@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=17;
+static constexpr int CurrentSchema=18;
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
     // Previous checkpoints stored floating-point attributes.
@@ -11,6 +11,12 @@ static void profile(Record& r,Identity& p){
 }
 static void individual(Record& r,Person& p,int schema=CurrentSchema){
     profile(r,p);
+    if(schema>=18){
+        auto& a=p.project;
+        r(a.design,a.orientation,a.revisit,a.lastChange,a.fitted,a.stone,a.cord,
+          a.practice,a.trips,a.defects,a.mending,a.fraction,a.condition,a.risk,
+          a.prepare,a.reinforced,a.repaired,a.choice);
+    }
     r(p.pos.x,p.pos.y,p.site.x,p.site.y,p.wet,p.cold,p.task,p.helped,p.helpedAt,p.wood,
       p.source,p.partner,p.bed,p.until,p.retry,p.memory,p.work,p.seen,p.known,p.discovered,
       p.guest,p.priorityUntil,p.firstUse,p.mealAt,p.taste,p.reason,p.last);
@@ -140,8 +146,12 @@ bool validWork(int i) {
     auto& job=p.job;
     if(p.partner==i || p.guest==i || p.bed==i || job.other==i) return false;
     if(p.collapse<0 || p.collapse>18 || (p.collapse>0 && p.task!=Rest)) return false;
-    if(p.work<180 && p.work>0 && p.wood!=6) return false;
-    if(p.task==Build && (p.wood!=6 || p.work>=180)) return false;
+    if(p.project.claimed()){
+        if(p.wood<Construction::used(p.work) || (p.task==Build && !ready(p))) return false;
+    }else{
+        if(p.work<180 && p.work>0 && p.wood!=6) return false;
+        if(p.task==Build && (p.wood!=6 || p.work>=180)) return false;
+    }
     if(p.wood<0 || p.wood>6 || p.sticks<0 || p.fibre<0 || p.stone<0 || p.provisions<0) return false;
     if(p.task==Gather && (p.wood>=6 || p.work==180)) return false;
     if(p.task==Deliver && p.wood>=6) return false;
@@ -160,7 +170,7 @@ bool validWork(int i) {
     if((p.source>=0)!=(solo || (joint && p.guest==p.partner))) return false;
     if(solo && trees[p.source].stock<=0) return false;
     int expected=p.task==Deliver?1:p.task==Carry && p.source>=0?3:0;
-    if(p.task==Deliver && p.skills[StoneAxe] && p.wood<=4 && p.load==2) expected=2;
+    if(p.task==Deliver && (p.skills[StoneAxe] || (p.project.claimed() && p.project.trips>=3)) && p.wood<=4 && p.load==2) expected=2;
     if(p.load!=expected) return false;
     if(p.obligation){
         auto* a=fact(p.obligation);
@@ -268,6 +278,12 @@ bool restore(const std::string& raw){
        evt.from<0 || evt.to<0 || !valid(evt.from) || !valid(evt.to)) return false;
     for(int i=0;i<next.size();i++){
         auto& p=next.people[i];
+        auto& a=p.project;
+        if(a.design< -1 || a.design>=Construction::Designs || a.orientation<0 || a.orientation>3 ||
+           a.condition<=0 || a.condition>1 || a.risk<0 || a.risk>1 || a.fraction<0 || a.fraction>=1 ||
+           a.defects<0 || a.defects>3 || a.practice<0 || a.trips<0 || a.mending<0 || a.mending>=24 ||
+           a.fitted<0 || a.fitted>64 || a.cord<0 || a.cord>64 || a.stone<0 || a.stone>64 || a.choice.size()>256 ||
+           !std::isfinite(p.site.x) || !std::isfinite(p.site.y) || p.site.distance({})>800) return false;
         auto& pending=next.inbox[i];
         if(!valid(pending.sender) || pending.sender==i || pending.choice.action.size()>64 ||
            (pending.sender>=0 && pending.choice.target!=i+1)) return false;

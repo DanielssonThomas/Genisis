@@ -84,7 +84,7 @@ bool travel(Person& p,Point goal,double speed){
     nearbyTrunks(p.pos,speed+trunk+.1,[&](Point spot){obstacle(spot,trunk);});
     for(auto& q:people){
         if(q.site.distance(goal)<.01) reach=houseRadius+.16;
-        if(q.work || q.wood || q.site.distance(goal)<.01) obstacle(q.site,houseRadius);
+        if(q.project.claimed() || q.work || q.wood || q.site.distance(goal)<.01) obstacle(q.site,houseRadius);
     }
     for(auto node:resources) if(node.distance(goal)<.01) reach=1.15;
     auto clear=[&](Point endpoint){

@@ -54,6 +54,7 @@ V AGrove::Ground(Point p) const {return {-p.y*100,p.x*100,Height(p.x,p.y)};}
 #include "Motion/Quadruped.inl"
 #include "Motion/Wildlife.inl"
 #include "Lakeside/Shore.inl"
+#include "Construction/Architecture.inl"
 
 void AGrove::SurveyGround(){
     // The terrain and river have their own batches outside this registry.
@@ -838,10 +839,36 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
     Batches.Add(TEXT("Rain"),rain.Bake(this));
 }
 
+static constexpr int Bark=0x73432a;
+static void Furnish(Shape& house,const Person& p,bool fine){
+    int trim=p.styleTrim%2?0xd46439:0x398993;
+    if(p.furniture[Screen]) for(int j=0;j<14;j++)
+        house.Beam({-80.+j*17,195,-10},{-89.+j*17,195,99.+j%3*8},10,0xa26838,5);
+    if(p.furniture[Hearth]){
+        for(int j=0;j<9;j++) house.Crown({-216+44*cos(j*.698),44*sin(j*.698),10},{17,15,17},0x665c56);
+        house.Beam({-215,0,9},{-210,0,79},28,0xff6821,6,0);
+        house.Beam({-227,0,9},{-230,0,55},15,0xffc539,5,0);
+    }
+    if(p.furniture[Roll]) house.Beam({-100,-100,59},{-100,-25,59},19,0xc28454);
+    if(p.furniture[Mat]) for(int j=0;j<10;j++)
+        house.Beam({-126.-j*6,-51,9},{-126.-j*6,51,9},4,j%3?0xddb66c:trim);
+    if(p.furniture[Post]){
+        house.Beam({-160,183,-15},{-160,183,161},14,Bark);
+        for(int j=0;j<5;j++) house.Crown({-160,183,82.+j*18},{19,19,11},j%2?trim:0xf3cb8c);
+    }
+    if(p.furniture[Pot]){
+        if(fine) house.Beam({-156,-174,32},{-156,-174,39},28,0xca6940,12);
+        house.Beam({-156,-174,0},{-156,-174,38},19,0xad5132,8,1.35);
+        house.Crown({-156,-174,45},{22,23,17},0x538537);
+        for(int j=-1;j<2;j++) house.Crown({-155.+j*12,-174,63.+j*5},{7,8,7},0xffbd3d);
+    }
+    if(p.furniture[Hanging]) for(int j=0;j<6;j++)
+        house.Beam({-135,32.+j*12,154},{-135,32.+j*12,215},8,j%3?trim:0xfce7af,4);
+}
+
 static void BuildShelter(Shape& house,int i,int phase,const Person& p,bool fine){
     int deck=p.house==Cabin?55:0;
     if(fine) house.BeamSides=10;
-    constexpr int Bark=0x73432a;
     for(int side:{-1,1}){
         double y=side*156.;
         house.Beam({-109,y,-25},{-109,y,228},12,Bark);
@@ -922,28 +949,7 @@ static void BuildShelter(Shape& house,int i,int phase,const Person& p,bool fine)
         for(int s:{-1,1}) for(int t:{-1,1}) house.Crown({s*100.,t*145.,17},{36,36,47},0x796f63);
         for(int j=0;j<3;j++) house.Beam({-190.+j*29,-90,12.+j*18},{-190.+j*29,90,12.+j*18},17,planks);
     }
-    if(p.furniture[Screen]) for(int j=0;j<14;j++)
-        house.Beam({-80.+j*17,195,-10},{-89.+j*17,195,99.+j%3*8},10,0xa26838,5);
-    if(p.furniture[Hearth]){
-        for(int j=0;j<9;j++) house.Crown({-216+44*cos(j*.698),44*sin(j*.698),10},{17,15,17},0x665c56);
-        house.Beam({-215,0,9},{-210,0,79},28,0xff6821,6,0);
-        house.Beam({-227,0,9},{-230,0,55},15,0xffc539,5,0);
-    }
-    if(p.furniture[Roll]) house.Beam({-100,-100,59},{-100,-25,59},19,0xc28454);
-    if(p.furniture[Mat]) for(int j=0;j<10;j++)
-        house.Beam({-126.-j*6,-51,9},{-126.-j*6,51,9},4,j%3?0xddb66c:trim);
-    if(p.furniture[Post]){
-        house.Beam({-160,183,-15},{-160,183,161},14,Bark);
-        for(int j=0;j<5;j++) house.Crown({-160,183,82.+j*18},{19,19,11},j%2?trim:0xf3cb8c);
-    }
-    if(p.furniture[Pot]){
-        if(fine) house.Beam({-156,-174,32},{-156,-174,39},28,0xca6940,12);
-        house.Beam({-156,-174,0},{-156,-174,38},19,0xad5132,8,1.35);
-        house.Crown({-156,-174,45},{22,23,17},0x538537);
-        for(int j=-1;j<2;j++) house.Crown({-155.+j*12,-174,63.+j*5},{7,8,7},0xffbd3d);
-    }
-    if(p.furniture[Hanging]) for(int j=0;j<6;j++)
-        house.Beam({-135,32.+j*12,154},{-135,32.+j*12,215},8,j%3?trim:0xfce7af,4);
+    Furnish(house,p,fine);
     if(phase==6) for(int j=0;j<3;j++)
         house.Beam({-135,-191,248.-j*4},{-135,191,248.-j*4},10,0x91512e);
 }
@@ -958,10 +964,22 @@ void AGrove::Shelter(int i,int phase,V origin,const Person& p){
         for(int j=0;j<3;j++) if(Detail>=2) rack.Board({155,-95,20.+j*36},{155,95,20.+j*36},18,4,p.styleWall%2?0x996244:0xb28050);
         else rack.Beam({155,-95,20.+j*36},{155,95,20.+j*36},11,p.styleWall%2?0x996244:0xb28050);
         auto* mesh=rack.Bake(this,0,Surface());
-        mesh->AddInstance(At(origin,(i%3-1)*11.+(i<4?18:158)));
+        mesh->AddInstance(At(origin,p.project.claimed()?90.*p.project.orientation:(i%3-1)*11.+(i<4?18:158)));
         Batches.Add(shelf,mesh);
     }
     Shape house,distant;
+    if(p.project.claimed()){
+        Batches.Remove(key);
+        bool hasProps=false;
+        for(int item=Hearth;item<ItemCount;++item) if(item!=Rack && p.furniture[item]) hasProps=true;
+        if(hasProps){
+            Furnish(house,p,Detail>=2);
+            auto* inside=house.Bake(this,0,Surface());
+            inside->AddInstance(At(origin,90.*p.project.orientation));
+            Batches.Add(key,inside);
+        }
+        return;
+    }
     if(!phase && ((Shoreline && !i) || !p.wood)){Batches.Remove(key);return;}
     if(!phase){
         // Empty lots with a delivery use the existing shelter post footprint.
@@ -1011,6 +1029,7 @@ void AGrove::ClearSight(V eye,V aim,bool follow){
     const bool clear=distance<2200 || (follow && !Shoreline);
     if(!clear && !Concealed) return;
     for(auto& tree:Trees){
+        if(tree.Cleared) continue;
         V base=tree.Pose.GetLocation();
         if(!tree.Hidden && (base-(follow?aim:eye)).SizeSquared()>FMath::Square(2000.)) continue;
         double scale=tree.Pose.GetScale3D().X;
@@ -1166,6 +1185,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
     HandProps held;
     auto& axes=held.axes;
     auto& loads=held.timber;
+    Architecture(S,target);
     Targets.handheld.Reset();
     for(int i=0;i<S.size();i++){
         auto& p=S.people[i];
@@ -1178,7 +1198,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
             Stage[i]=phase;
             Shelter(i,phase%10,site,p);
         }
-        if(!Shoreline || i!=0) for(int j=p.work/30;j<p.wood && phase%10<6;j++)
+        if(!p.project.claimed() && (!Shoreline || i!=0)) for(int j=p.work/30;j<p.wood && phase%10<6;j++)
             {loads.Add(At(site+V(-150,0,12+18*j)));Targets.poles.Add({Picking::Subject::Site,i});}
         auto* building=Batches.FindRef(*FString::Printf(TEXT("Hut%d"),i));
         if(building){
@@ -1191,7 +1211,13 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
             building->SetVisibility(p.work?!occupied:p.wood>0);
         }
         V pos=Ground(p.pos);
-        if(!S.fireside && p.task==Sleep && S.covered(i)){
+        if(p.task==Sleep && S.covered(i) && S.people[S.place(i)].project.claimed()){
+            auto& host=S.people[S.place(i)];
+            if(p.pos.distance(host.project.entry(host.site))<.32){
+                pos=Ground(host.site)+FRotator(0,90.*host.project.orientation,0).RotateVector(
+                    V(-40,host.id==p.id?-58:58,host.house==Cabin?73:27));
+            }
+        }else if(!S.fireside && p.task==Sleep && S.covered(i)){
             int home=S.place(i);
             pos=Ground(S.people[home].site)+FRotator(0,(home%3-1)*11.+(home<4?18:158),0).RotateVector(V(-68,home==i?-70:70,15));
         }
@@ -1203,7 +1229,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
         if(!S.fireside && p.partner>=0 && p.task==Carry) pos.Y+=p.source<0?55:-55;
         double previousYaw=Heading[i];
         if(Last[i].IsZero()) Heading[i]=atan2(p.pos.y,-p.pos.x)*180/PI;
-        if(p.task==Build || p.job.type>=100) Heading[i]=(i%3-1)*11.+(i<4?18:158);
+        if(p.task==Build || p.job.type>=100) Heading[i]=p.project.claimed()?90.*p.project.orientation:(i%3-1)*11.+(i<4?18:158);
         if(Last[i].IsZero() || (Last[i]-pos).Size()>450) From[i]=Last[i]=pos;
         V offset=pos-From[i];
         bool walking=rate && offset.Size2D()>3 && !Last[i].Equals(pos,.01);

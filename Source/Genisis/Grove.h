@@ -67,7 +67,11 @@ class AGrove : public AActor
     }
     double Heading[30]{},Stride[30]{},Gait[30]{},Reach[30][2]{};
     double Flex[30][2]{},Knees[30]{},Seat[30]{};
-    int Stage[30]{};
+    int Stage[30]{},LotState[30]{};
+    Clearing::Point LotOrigin[30]{};
+    TMap<FName,UInstancedStaticMeshComponent*> Parts;
+    TArray<Picking::Piece> Modules[30];
+    void Architecture(const Clearing::Storm& World,FVector Focus);
     decltype(Clearing::Storm::explored) Chart;
     int LastTime=-1;
     double Clock=0,Deferred=0;
@@ -76,7 +80,7 @@ class AGrove : public AActor
         UInstancedStaticMeshComponent* Mesh;
         int32 Index;
         FTransform Pose;
-        bool Shrub=false,Hidden=false;
+        bool Shrub=false,Hidden=false,Cleared=false;
     };
     TArray<Canopy> Trees;
     FVector PreviousEye=FVector::ZeroVector,PreviousAim=FVector::ZeroVector;

@@ -65,7 +65,7 @@ bool executeOffer(int i,int j,const std::string& verb){
     if(verb=="design") return design(i,j);
     if(verb=="haul"){
         int id=nearestWood(i);
-        if(!reserveWood(i,id)) return false;
+        if(!reserveDelivery(i,id)) return false;
         startHaul(i,j,false);
         return true;
     }
@@ -117,6 +117,9 @@ bool visibleStock(const Person& p,int k) const {
     // Do the range test initiator. Remembered terrain is static, inventory and leases are not.
     return sees(p,stand.pos) && stand.owner<0 && stand.stock>0 &&
         reachable(stand.pos) && !flooded(stand.pos);
+}
+bool reserveDelivery(int i,int k){
+    return k>=0 && chooseSite(i) && reserveWood(i,k);
 }
 bool reserveWood(int i,int k){
     auto& p=people[i];
@@ -201,7 +204,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     if(fireside){
         for(int j=0;j<size();j++) if(canAid(i,j)) add("first-aid",j+1);
         if(p.pos.distance({})>3) add("return-camp");
-        if(!p.work && !p.wood && openSite(i,p.pos)) add("settle-here");
+        if(!p.project.claimed() && !p.work && !p.wood && survey(i,false,&p.pos).project.claimed()) add("settle-here");
         for(int k=0;k<8;k++) if(clearPath(waypoint(i,k))) add("walk",k);
         for(int j=0;j<size();j++) if(canChat(i,j)){
             bool group=guestFor(i,j)>=0;
@@ -229,7 +232,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     if((!fireside || p.thirst>=.2) && (p.water || (p.known[0] && clearPath(resources[0])))) add("drink");
     if((!fireside || p.hunger>=.2) && (p.provisions || (p.known[1] && clearPath(resources[1])))) add("eat",1);
     if(place(i)>=0 && clearPath(people[place(i)].site)) add("sleep",place(i)+1);
-    if(p.wood==6 && p.work<180 && clearPath(p.site)) add("build");
+    if(ready(p) && clearPath(p.site)) add("build");
     int id=nearestWood(i);
     if(id>=0 && clearPath(trees[id].pos)){
         if(p.wood<6 && p.work<180 && clearPath(p.site)) add("gather",id);
@@ -462,7 +465,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         p.task=Walk;
     }
     else if(verb=="walk"){destination[i]=waypoint(i,k);p.task=Walk;}
-    else if(verb=="settle-here"){p.site=p.pos;note(i,"moved building site");}
+    else if(verb=="settle-here"){if(!claim(i,survey(i,false,&p.pos))) return false;}
     else if(verb=="forgive"){
         if(!interact(i,k-1,Sorry)) return false;
     }
@@ -473,7 +476,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     else if(verb=="cook") startMeal(p);
     else if(verb=="rest") p.task=Rest;
     else if(verb=="gather"){
-        if(!reserveWood(i,k)) return false;
+        if(!reserveDelivery(i,k)) return false;
         p.task=Gather;
     } else if(verb=="sticks" || verb=="stone" || verb=="reeds"){
         if(!study(i,verb=="sticks"?4:k,k)) return false;

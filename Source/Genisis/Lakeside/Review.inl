@@ -28,6 +28,7 @@ void AStormView::LakeReview(){
         UE_LOG(LogTemp,Display,TEXT("Lake seed=%u tier=%d effects=%d %dx%d cap=%.1f"),s.seed,Fidelity,EnvironmentEffects,Canvas->SizeX,Canvas->SizeY,IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))->GetFloat());
     }
 #include "../Motion/Study.inl"
+#include "../Construction/Review.inl"
     if(FParse::Param(args,TEXT("LakeTargets")) || FParse::Param(args,TEXT("LakeTrack"))){
         TargetReview(path,FParse::Param(args,TEXT("LakeTrack")));
         return;

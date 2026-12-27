@@ -57,7 +57,7 @@ std::string viewData(int i) const {
     data<<" | Objects dx,dy:";
     for(int j=0;j<size();j++){
         auto& q=people[j];
-        if((q.work||q.wood) && sees(p,q.site)){
+        if((q.project.claimed()||q.work||q.wood) && sees(p,q.site)){
             data<<(q.work==180?" shelter":" build site");at(q.site);
         }
     }
