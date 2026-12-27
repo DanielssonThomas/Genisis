@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=17;
+static constexpr int CurrentSchema=18;
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
     // Previous checkpoints stored floating-point attributes.
@@ -61,7 +61,15 @@ void archive(Record& r,int schema=CurrentSchema){
     if(schema>=16) r(bankStone);
     if(schema>=17) r(terrainVersion);
     else if(r.reading) terrainVersion=0;
-    r.list(trees,[&](Tree& t){r(t.pos.x,t.pos.y,t.stock,t.owner);});
+    if(schema>=18 && ecology()){
+        r(density,scree);
+        for(auto& c:harvest) r(c.units,c.ready);
+        for(auto& location:patches) r(location.x,location.y);
+    }
+    r.list(trees,[&](Tree& t){
+        r(t.pos.x,t.pos.y,t.stock,t.owner);
+        if(schema>=18 && ecology()) r(t.species,t.ready);
+    });
     r.list(agreements,[&](Agreement& a){r(a.id,a.kind,a.from,a.to,a.started,a.finished,a.outcome);});
     r.list(people,[&](Person& p){individual(r,p,schema);});
     if(schema<12 && r.reading) for(auto& p:people) if(p.provisions) p.foodExpiry=time+600;
@@ -199,7 +207,18 @@ bool restore(const std::string& raw){
     if(!raw.ends_with(" EndOfCamp")) return false;
     Storm next;
     next.archive(in,schema);
-    if(next.terrainVersion<0 || next.terrainVersion>1) return false;
+    if(next.terrainVersion<0 || next.terrainVersion>(schema>=18?2:1)) return false;
+    if(next.ecology()){
+        if(next.scree<0 || next.scree>Loose || next.scree>next.bankStone ||
+            next.bankStone-next.scree>Shelves*ShelfUnits) return false;
+        if(!(next.density>=.35 && next.density<=1.65)) return false;
+        for(int k=0;k<ProductCount;++k){
+            auto& crop=next.harvest[k];
+            if(crop.units<0 || crop.units>crops[k].capacity || crop.ready<0) return false;
+        }
+        for(auto q:next.patches) if(!next.dryTreeSite(q)) return false;
+        for(auto& t:next.trees) if(t.species<Oak || t.species>Willow || t.ready<0) return false;
+    }
     if(next.bankStone < -1 || next.bankStone > Shelves*ShelfUnits+Loose) return false;
     if(schema<12 && next.fireside) next.stockWilds();
     if(!in.data || next.size()<1 || next.size()>30 || next.trees.size()<90 ||

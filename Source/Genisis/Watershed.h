@@ -1,6 +1,6 @@
 #pragma once
 #include "Life.h"
-#include "Terrain.h"
+#include "Environment/Products.h"
 
 namespace Clearing {
 struct Point {
@@ -18,6 +18,10 @@ struct Watershed {
     unsigned seed=731;
     int terrainVersion=1;
     Terrain terrain() const {return {seed};}
+    bool ecology() const {return terrainVersion==2;}
+    GroundAssessment assessGround(Point q) const {
+        return ground(terrain(),q.x,q.y,lakeBank(q));
+    }
     Biome biome=Forest;
     std::string regeneration;
     double phase() const {return (seed%731)*.012;}

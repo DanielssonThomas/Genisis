@@ -12,16 +12,17 @@ void explore(Point spot){
             if(spot.distance(centreOfCell(x,y))<=19) explored.set(x+y*chartWidth);
 }
 
-enum Species { Hare, Boar, Bear, Deer };
+enum Species { Hare, Boar, Bear, Deer, Fox };
 struct Beast {
     Point pos;
     int kind=Hare,awayUntil=0,opponent=-1,resolve=0,keeper=-1;
     double hunger=0,thirst=0,fatigue=0;
     std::string activity="Roaming";
-    bool prey() const {return kind==Hare || kind==Deer;}
-    const char* species() const {return kind==Deer?"Deer":kind==Bear?"Bear":kind==Boar?"Boar":"Hare";}
+    Point rangeGoal{};
+    bool prey() const {return kind==Hare || kind==Deer || kind==Fox;}
+    const char* species() const {return kind==Fox?"Fox":kind==Deer?"Deer":kind==Bear?"Bear":kind==Boar?"Boar":"Hare";}
     const char* threat() const {return kind==Bear?"Predator":kind==Boar?"Defends territory":"Flees";}
-    const char* yieldName() const {return kind==Deer?"None":kind==Hare?"Herd food":"Provisions";}
+    const char* yieldName() const {return (kind==Deer || kind==Fox)?"None":kind==Hare?"Herd food":"Provisions";}
 };
 std::vector<Beast> beasts;
 int encounterAt=-1,combatant=-1;
@@ -29,8 +30,10 @@ std::string instinct;
 int wound[30]{},herd[30]{};
 static constexpr const char* wounds[]={"","Bleeding","Broken ribs","Infection","Concussion"};
 
+#include "Environment/Fauna.inl"
 void stockWilds(){
     explore({});
+    if(ecology()){populate();return;}
     std::mt19937 habitat(seed+817);
     for(int k=0;k<80;k++){
         double angle=k*2.39996;
@@ -63,6 +66,7 @@ void wildRecord(Record& r,int schema){
             else {b.opponent=-1;b.resolve=0;}
         }
     }
+    if(schema>=18 && ecology()) for(auto& b:beasts) r(b.rangeGoal.x,b.rangeGoal.y);
     if(!r.reading) return;
     auto validIndex=[&](int i){return i>=-1 && i<size();};
     bool ok=validIndex(combatant) && beasts.size()<=80 && validIndex(rival) && validIndex(helper) &&
@@ -77,8 +81,8 @@ void wildRecord(Record& r,int schema){
             assistance=="guard" || assistance=="strike" || assistance=="withdraw" || assistance=="calm":
             helper>=0 && (assistance=="cover" || assistance=="distract" || assistance=="stand-clear"));
     } else ok=ok && helper<0 && stance.empty() && assistance.empty() && turnRound==0;
-    for(auto& b:beasts) ok=ok && reachable(b.pos) && b.kind>=Hare && b.kind<=Deer &&
-        (b.kind!=Deer || (b.keeper==-1 && b.opponent==-1)) &&
+    for(auto& b:beasts) ok=ok && reachable(b.pos) && b.kind>=Hare && b.kind<=(ecology()?Fox:Deer) && reachable(b.rangeGoal) &&
+        ((b.kind!=Deer && b.kind!=Fox) || (b.keeper==-1 && b.opponent==-1)) &&
         b.hunger>=0 && b.hunger<=1 && b.thirst>=0 && b.thirst<=1 && b.fatigue>=0 && b.fatigue<=1 &&
         validIndex(b.opponent) && (b.opponent<0 || (adversary>=0 && &b==&beasts[adversary] && b.resolve>0)) && validIndex(b.keeper) && b.resolve>=0 && b.resolve<=6;
     for(int i=0;i<30;i++) ok=ok && wound[i]>=0 && wound[i]<=4 && herd[i]>=0 && herd[i]<=80;
@@ -138,19 +142,23 @@ void scatter(Beast& b,Point danger){
 }
 void forageWild(Beast& b,int index){
     bool tame=b.keeper>=0;
-    b.hunger=std::min(1.,b.hunger+(b.kind==Bear?.006:.003));
-    b.thirst=std::min(1.,b.thirst+(b.kind==Boar?.008:.004));
-    if(b.fatigue>=.9 || (b.activity=="Resting" && b.fatigue>.05)){
+    auto niche=niches[b.kind];
+    double cycle=cos((time%720-niche.peak*30)*.00872664626);
+    double activity=ecology()?.85+.32*cycle:1.;
+    b.hunger=std::min(1.,b.hunger+(ecology()?niche.food*activity:b.kind==Bear?.006:.003));
+    b.thirst=std::min(1.,b.thirst+(ecology()?niche.water*activity:b.kind==Boar?.008:.004));
+    if(b.fatigue>=(ecology()?.77+.13*cycle:.9) || (b.activity=="Resting" && b.fatigue>.05)){
         b.activity="Resting";
         b.fatigue-=.04;
         return;
     }
-    b.fatigue+=b.kind==Hare?.009:.005;
+    b.fatigue+=ecology()?niche.tire/activity:b.kind==Hare?.009:.005;
     double heading=(index+time/18)*2.39996;
     Point home=tame?people[b.keeper].site:b.pos;
     double radius=tame?2.:b.kind==Bear?16.:7.;
     Point goal{home.x+radius*cos(heading),home.y+radius*sin(heading)};
     b.activity=tame?"Grazing near home":"Roaming";
+    if(ecology() && !tame && b.thirst<=.6) goal=browse(b,index,b.hunger>.48);
     if(b.thirst>.6){
         b.activity="Seeking water";
         goal={b.pos.x,channel(b.pos.x)+(b.pos.y>channel(b.pos.x)?4.5:-4.5)};
@@ -158,6 +166,11 @@ void forageWild(Beast& b,int index){
         if(b.pos.distance(goal)<2){b.thirst=0;b.activity="Drinking";return;}
     } else if(b.hunger>.48){
         b.activity="Foraging";
+        if(ecology() && !tame){
+            if(b.pos.distance(goal)<2 || (time+index)%37==0){feedWild(b);return;}
+            animalMove(b,goal,niche.pace*activity);
+            return;
+        }
         if(!tame && b.pos.distance(resources[1])<20) goal=resources[1];
         if(b.pos.distance(goal)<2 || (time+index)%23==0){
             b.hunger=0;
@@ -165,7 +178,7 @@ void forageWild(Beast& b,int index){
             return;
         }
     }
-    animalMove(b,goal,b.kind==Hare?.65:b.kind==Boar?.38:.5);
+    animalMove(b,goal,ecology()?niche.pace*activity:b.kind==Hare?.65:b.kind==Boar?.38:.5);
 }
 void wildlifeStep(){
     if(tactical()) return;
@@ -204,7 +217,7 @@ void wildlifeStep(){
             continue;
         }
         int closest=-1;
-        double range=b.kind==Bear?8:b.kind==Boar?4:6;
+        double range=ecology()?niches[b.kind].avoid:b.kind==Bear?8:b.kind==Boar?4:6;
         for(int i=0;i<size();++i){
             double d=b.pos.distance(people[i].pos);
             if(d<range){closest=i;range=d;}
@@ -213,7 +226,7 @@ void wildlifeStep(){
             Point danger=b.pos;
             double distance=range;
             for(auto& predator:beasts){
-                if(predator.kind!=Bear || predator.awayUntil>time || predator.activity=="Resting") continue;
+                if((predator.kind!=Bear && !(b.kind==Hare && predator.kind==Fox)) || predator.awayUntil>time || predator.activity=="Resting") continue;
                 double d=b.pos.distance(predator.pos);
                 if(d<distance){danger=predator.pos;distance=d;}
             }
