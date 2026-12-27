@@ -103,7 +103,7 @@ class AGrove : public AActor
     struct HandProps {
         TArray<FTransform> timber,axes,stone,food,drink;
     };
-    void Props(int Index,const Clearing::Person& Resident,HandProps& Held);
+    void Props(int Index,const Clearing::Person& Resident,HandProps& Held,const Clearing::Construction::Anchor& Work);
     int IsolatedSubject=-1;
     bool Tracking=false;
     Clearing::Watershed Map;

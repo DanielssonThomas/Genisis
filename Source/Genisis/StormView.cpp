@@ -834,6 +834,7 @@ void AStormView::DrawHUD(){
         else if(Zoom==45 && Focus.x<-14) target.Z+=34;
     }
     if(lake && (FParse::Param(FCommandLine::Get(),TEXT("ConstructionTour")) ||
+                FParse::Param(FCommandLine::Get(),TEXT("ConstructionContacts")) ||
                 FParse::Param(FCommandLine::Get(),TEXT("ConstructionAtlas")))){
         if(Zoom>=32) target.Z+=90;
     }
@@ -861,6 +862,8 @@ void AStormView::DrawHUD(){
     const bool mixed=lake && FCString::Strifind(FCommandLine::Get(),TEXT("-MotionView=3"));
     if(lake && FParse::Param(FCommandLine::Get(),TEXT("ConstructionTour")))
         Grove->Sync(Sim,1./12,target,6);
+    else if(lake && FParse::Param(FCommandLine::Get(),TEXT("ConstructionContacts")))
+        Grove->Sync(Sim,1./30,target,1);
     else {
         const double frameDelta=foxStudy?1./24:(environment || strideReview || poses)?1./30:Rate || mixed?dt:0;
         Grove->Sync(Sim,frameDelta,target,strideReview || poses || mixed?1:Rate);

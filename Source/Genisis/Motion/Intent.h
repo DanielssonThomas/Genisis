@@ -31,6 +31,14 @@ inline Action work(const Clearing::Storm& s,int i){
         const auto& owner=s.people[p.partner];
         return owner.task==Carry && owner.partner==i && owner.load==3?Action::Haul:Action::Idle;
     }
+    if(p.project.claimed() && (p.task==Build || p.job.type>=100)){
+        auto point=s.constructionAnchor(i);
+        if(!point.active) return Action::Idle;
+        if(point.height<.68) return Action::Tend;
+        if(point.phase==Construction::Walls && point.tool==Construction::Tool::Axe)
+            return Action::Hammer;
+        return Action::Craft;
+    }
     if(p.job.type>=100) return Action::Hammer;
     if(p.job.type==Lesson || p.job.type==Design) return Action::Teach;
     if(p.job.type==77 || p.job.type==80) return Action::Craft;

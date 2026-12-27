@@ -56,7 +56,10 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     if(conversation && (action==Action::Teach || (speaker && Motion::stroke(action)))) action=Action::Idle;
     if(m.pickedStone && !conversation && action==Action::Idle) action=Action::Haul;
     const bool sleeping=action==Action::Sleep;
-    const bool changed=m.performing!=action;
+    int course=p.project.claimed() && (p.task==Build || p.job.type>=100)?
+        (p.job.type>=100?p.job.type:int(Construction::stage(p.work))):-1;
+    const bool changed=m.performing!=action || m.course!=course;
+    m.course=course;
     if(changed){
         m.performing=action;
         m.began=Clock;
@@ -184,7 +187,7 @@ V Palm(UPoseableMeshComponent* actor,const TCHAR* hand,const TCHAR* elbow){
     return wrist+(wrist-actor->GetSocketLocation(elbow)).GetSafeNormal()*7;
 }
 }
-void AGrove::Props(int i,const Person& p,HandProps& held){
+void AGrove::Props(int i,const Person& p,HandProps& held,const Construction::Anchor& work){
     auto* actor=Actors[i];
     if(!actor->IsVisible()) return;
     auto palm=[&](const TCHAR* hand,const TCHAR* elbow){
@@ -215,6 +218,14 @@ void AGrove::Props(int i,const Person& p,HandProps& held){
             const auto body=actor->GetComponentTransform();
             const V tip=body.InverseTransformPositionNoScale(tool.TransformPosition(V(13,0,26)));
             UE_LOG(LogTemp,Display,TEXT("Tool sample %s phase=%.3f tip=%s"),*m.clip.ToString(),m.phase,*tip.ToString());
+            if(work.active && m.performing==Motion::Action::Hammer){
+                const V target=Ground(work.contact);
+                const V worldTip=tool.TransformPosition(V(13,0,26));
+                const double height=worldTip.Z-Ground(p.site).Z;
+                UE_LOG(LogTemp,Display,TEXT("Joint design=%d female=%d phase=%d beat=%.3f xy=%.2f height=%.2f delta=%.2f grip=%.2f"),
+                    p.project.design,int(p.female),work.phase,m.phase,FVector::Dist2D(worldTip,target),height,
+                    height-100*work.height,FVector::Dist(right,tool.GetLocation()));
+            }
         }
         held.axes.Add(tool);
         Targets.tools.Add(i);

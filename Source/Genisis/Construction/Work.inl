@@ -20,15 +20,32 @@ Construction::Anchor constructionAnchor(int i) const {
     using namespace Construction;
     auto& p=people[i];
     auto& a=p.project;
-    if(!a.claimed() || p.task!=Build || p.collapse || tactical() || talking() ||
-       !ready(p) || p.pos.distance(a.entry(p.site))>.38) return {};
+    if(!a.claimed() || p.collapse || tactical() || talking() ||
+       p.load || p.partner>=0 || p.pos.distance(a.entry(p.site))>.38) return {};
+    const bool upgrade=p.job.type>=100 && p.job.type<100+ItemCount;
+    if(upgrade){
+        if(!a.safe() || p.work!=180) return {};
+    }else if(p.job.type>=0 || p.task!=Build || !ready(p)) return {};
     int k=stage(p.work);
     auto& c=sequence[k];
     int begin=k?sequence[k-1].end:0;
-    bool fix=k==Occupied;
-    double done=fix?a.mending/24.:(p.work-begin+a.fraction)/(c.end-begin);
-    return {true,a.local(p.site,1.15,.52),a.out(),c.height,done,
-        fix?24.:(c.end-begin)*a.plan().effort,k,fix?"Brace":c.name,c.tool};
+    // Local front faces of the standing posts in Art/Architecture/Workshop.py.
+    // A raised lodge has a taller post, the builder still stands on the ground.
+    const bool bough=a.design==Bough;
+    Point joint=a.local(p.site,bough?1.09:1.07,bough?1.26:.54);
+    if(upgrade){
+        const auto& item=kit[p.job.type-100];
+        double effort=12+item.wood*4;
+        return {true,joint,a.out(),1.05,unit(1-p.job.remaining/effort),effort,k,item.id.c_str(),Tool::Hands};
+    }
+    if(k==Occupied) return {true,joint,a.out(),.85,a.mending/24.,24,k,"Brace",Tool::Hands};
+    double done=(p.work-begin+a.fraction)/(c.end-begin);
+    // Stakes and cord mark the low work before the upright is present.
+    if(k<Frame) joint=a.local(p.site,1.17,1.50);
+    if(k==Frame) joint=a.local(p.site,1.10,.54);
+    auto tool=c.tool;
+    if(tool==Tool::Axe && !p.tool && !p.skills[StoneAxe]) tool=Tool::Hands;
+    return {true,joint,a.out(),c.height,done,(c.end-begin)*a.plan().effort,k,c.name,tool};
 }
 void advanceBuild(int i){
     using namespace Construction;

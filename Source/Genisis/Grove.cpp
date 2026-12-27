@@ -1292,10 +1292,20 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
             pos=Ground(S.people[home].site)+FRotator(0,(home%3-1)*11.+(home<4?18:158),0).RotateVector(V(-68,home==i?-70:70,15));
         }
         double workYaw=(i%3-1)*11.+(i<4?18:158);
-        if(!Actors[i] && (p.task==Build || p.job.type>=100) && p.pos.distance(p.site)<.3){
+        const auto work=S.constructionAnchor(i);
+        if(work.active){
+            // Move the presented stance to the working face. Navigation and
+            // ownership stay at the reserved entry. The clip owns the hands.
+            workYaw=V(work.outward.y,-work.outward.x,0).Rotation().Yaw;
+            const bool strike=work.tool==Construction::Tool::Axe && work.phase==Construction::Walls;
+            const V reach=V(strike?75:52,35,0)*(p.female?1.:1.065);
+            const V stance=Ground(work.contact)-FRotator(0,workYaw,0).RotateVector(reach);
+            pos+=(stance-pos).GetClampedToMaxSize2D(125.);
+            pos.Z=Height(pos.Y*.01,-pos.X*.01);
+        }else if(!p.project.claimed() && !Actors[i] && (p.task==Build || p.job.type>=100) && p.pos.distance(p.site)<.3){
             pos=site+FRotator(0,workYaw,0).RotateVector(V(-190,126,0));
             pos.Z=Height(pos.Y*.01,-pos.X*.01);
-        }else if(Actors[i] && (p.task==Build || p.job.type>=100) && p.pos.distance(p.site)<=(S.fireside?Storm::houseRadius+.16:.3)){
+        }else if(!p.project.claimed() && Actors[i] && (p.task==Build || p.job.type>=100) && p.pos.distance(p.site)<=(S.fireside?Storm::houseRadius+.16:.3)){
             // The navigation goal is the lot. Face an actual BuildShelter upright.
             const FRotator frame(0,workYaw,0);
             const V local=frame.UnrotateVector(pos-site);
@@ -1312,7 +1322,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
         if(!S.fireside && p.partner>=0 && p.task==Carry) pos.Y+=p.source<0?55:-55;
         double previousYaw=Heading[i];
         if(Last[i].IsZero()) Heading[i]=atan2(p.pos.y,-p.pos.x)*180/PI;
-        if(p.task==Build || p.job.type>=100) Heading[i]=p.project.claimed()?90.*p.project.orientation:workYaw;
+        if(work.active || (!p.project.claimed() && (p.task==Build || p.job.type>=100))) Heading[i]=workYaw;
         if(Last[i].IsZero() || (Last[i]-pos).Size()>450) From[i]=Last[i]=pos;
         V offset=pos-From[i];
         bool walking=rate && offset.Size2D()>3 && !Last[i].Equals(pos,.01);
@@ -1400,7 +1410,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
             motion.gait.advance(FVector::Dist2D(previous,Last[i]),(speed>142?139.:speed<78?73.:96.)*length*.01,delta,rate);
         }
         if(LakePerson(i,S,walking)){
-            Props(i,p,held);
+            Props(i,p,held,work);
             continue;
         }
         Gait[i]=FMath::Lerp(Gait[i],walking?(running?39.:27.):0.,ease);

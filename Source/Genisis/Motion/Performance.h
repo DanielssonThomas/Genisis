@@ -21,13 +21,20 @@ struct Performance {
     double packingUntil=0;
     bool pickedStone=false;
     double until=0;
-    int stone=0,sticks=0,fibre=0,load=0,water=0,food=0,harvest=0;
+    int stone=0,sticks=0,fibre=0,load=0,wood=0,water=0,food=0,harvest=0;
+    Clearing::Point site{};
+    int course=-1;
     bool initialized=false,starting=false,stepOver=false;
     void observe(const Clearing::Person& p,double now,int rate){
         Action next=Action::Idle;
         if(initialized && rate==1){
             if(p.stone>stone){packingUntil=now+1.6;pickedStone=true;}
-            if(load && !p.load) next=Action::Release;
+            if(load && !p.load){
+                // A failed haul creates a drop. Only a receipt can play SetDown.
+                event=Action::Idle;
+                if(p.wood==wood+load && p.site.distance(site)<.01 && p.task==Clearing::Think)
+                    next=Action::Release;
+            }
             else if(p.load && !load && p.load!=3) next=Action::Lift;
             else if(p.harvestAt>harvest) next=Action::Tend;
             else if(p.stone>stone) next=p.tool?Action::Mine:Action::Lift;
@@ -41,7 +48,9 @@ struct Performance {
            (p.task!=Clearing::Think && p.task!=Clearing::Carry && p.task!=Clearing::Deliver)) event=Action::Idle;
         if(rate>1 || p.job.type>=0 || p.load || p.collapse || p.stone<stone || p.task!=Clearing::Think || now>=packingUntil)
             pickedStone=false;
-        previous=p.task;initialized=true;
+        if(rate>1 || p.site.distance(site)>.01 || (event==Action::Release && (p.load || p.wood<wood)))
+            event=Action::Idle;
+        previous=p.task;initialized=true;wood=p.wood;site=p.site;
         stone=p.stone;sticks=p.sticks;fibre=p.fibre;load=p.load;water=p.water;food=p.provisions;harvest=p.harvestAt;
     }
     Clearing::Task previous=Clearing::Think;
