@@ -1,4 +1,5 @@
-param([string]$Replay,[string]$Python="C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/ThirdParty/Python3/Win64/python.exe")
+param([string]$Replay,[string]$Python="C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/ThirdParty/Python3/Win64/python.exe",
+      [string]$ReleaseFrames,[string[]]$Overview)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $vswhere="${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
@@ -41,6 +42,11 @@ try {
     if(!(Test-Path -LiteralPath $Python)){throw 'Supply a Python 3 interpreter with -Python for the release report tests'}
     & $Python -B "$PSScriptRoot/Release/FrameReportTest.py"
     if($LASTEXITCODE){throw 'Frame report tests failed'}
+    if($ReleaseFrames){& "$PSScriptRoot/Release/Playback.ps1" -Frames $ReleaseFrames}
+    if($Overview){
+        & $Python -B "$PSScriptRoot/Release/Overview.py" @Overview
+        if($LASTEXITCODE){throw 'Maximum overview regression failed'}
+    }
 } finally {
     Pop-Location
 }

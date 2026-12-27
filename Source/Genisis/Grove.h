@@ -45,8 +45,8 @@ class AGrove : public AActor
     UPoseableMeshComponent* Actors[30]{};
     UPoseableMeshComponent* Cords[30]{};
     UPROPERTY(Transient) TMap<FName,TObjectPtr<class UAnimSequence>> Clips;
-    TSharedPtr<struct FStreamableHandle> FoxLoad;
-    void PrepareFox();
+    TSharedPtr<struct FStreamableHandle> WildlifeLoad;
+    void PrepareWildlife(const Clearing::Storm& S);
     TArray<UPoseableMeshComponent*> WildSkins;
     UMaterialInstanceDynamic* MeadowFloor=nullptr;
     bool WinterMesh[30]{},Alternate[30]{},Natural=false;
@@ -121,6 +121,7 @@ class AGrove : public AActor
     Picking::Scene Targets;
     UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> Overlay;
     void Landscape(const Clearing::Storm& S);
+    void SurfaceMesh(const Clearing::Storm& S,Clearing::Point Focus);
     void Shelter(int Index,int Phase,FVector Origin,const Clearing::Person& Resident);
 public:
     AGrove();

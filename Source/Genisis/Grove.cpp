@@ -57,8 +57,9 @@ V AGrove::Ground(Point p) const {return {-p.y*100,p.x*100,Height(p.x,p.y)};}
 #include "Lakeside/Playback.inl"
 #include "Motion/Quadruped.inl"
 #include "Motion/Wildlife.inl"
-#include "Environment/FoxLoad.inl"
+#include "Environment/WildlifeLoad.inl"
 #include "Lakeside/Shore.inl"
+#include "Environment/Surface.inl"
 #include "Construction/Architecture.inl"
 
 void AGrove::SurveyGround(){
@@ -66,102 +67,14 @@ void AGrove::SurveyGround(){
     for(const auto& item:Batches) item.Value->SetVisibility(false);
 }
 void AGrove::Landscape(const Storm& S){
+    TRACE_CPUPROFILER_EVENT_SCOPE(CampLandscape);
     Shoreline=!S.ecology() && S.bankStone>=0 && S.size()==2;
     Natural=S.fireside || Shoreline;
     const Point focus=Shoreline?Lakeside::Meeting:Point{};
     ReviewRelief=Shoreline && FParse::Param(FCommandLine::Get(),TEXT("LakeRelief"));
-    const bool uniform=Shoreline && FParse::Param(FCommandLine::Get(),TEXT("LakeUniform"));
-    const bool coarse=Shoreline && FParse::Param(FCommandLine::Get(),TEXT("LakeSampling"));
     Map=S;
     FRandomStream random(S.seed+157);
-    Shape land;
-    auto vertex=[this](int x,int y){
-        double east=x*.01+(Natural?.075:.24)*sin(x*5.31+y*2.7);
-        double south=y*.01+(Natural?.063:.21)*cos(y*3.13-x*1.1);
-        return Ground({east,south});
-    };
-    // Shared border samples keep the outer coarse mesh connected to camp.
-    auto next=[this](int v){return v>=-3600 && v<3600?v+(Natural && v>=-2550 && v<1350?30:75):FMath::Min(v+400,v<0?-3600:50000);};
-    for(int x=-50000;x<50000;x=next(x)) for(int y=-50000;y<50000;y=next(y)){
-        V a=vertex(x,y),b=vertex(next(x),y),c=vertex(next(x),next(y)),d=vertex(x,next(y));
-        auto pigment=[&](V point){
-            double east=point.Y*.01,south=-point.X*.01;
-            double shore=Bank(east,south);
-            if(Natural){
-                if(uniform) return 0x647937;
-                if(coarse){
-                    double patches=.47+.21*sin(.83*east+.43*south)+.19*cos(.71*south-.31*east)+.13*sin(east*2.7+south*1.61);
-                    return Woodland::Blend(0x356633,0x829e3c,patches);
-                }
-                double clearingDistance=Point{east,south}.distance(focus);
-                int local=LakeArt::Cover({east,south},S).color(shore);
-                if(clearingDistance<12) return local;
-                // The outer mesh is sampled every four metres. Keep the low frequency
-                // regional gradient, attenuating high frequency colour before resampling.
-                if(S.terrainVersion){
-                    auto landform=S.terrain().sample(east,south);
-                    int green=Woodland::Blend(0x728944,0x20452f,landform.canopy);
-                    int scree=Woodland::Blend(0x665946,0xada487,FMath::Clamp(point.Z/1750.,0.,1.));
-                    int bank=Woodland::Blend(green,0x1e5144,landform.wet*.91);
-                    int valley=Woodland::Blend(bank,scree,landform.stone*.89);
-                    return Woodland::Blend(local,valley,FMath::SmoothStep(12.,32.,clearingDistance));
-                }
-                double vegetation=.49+.14*sin(east*.043+south*.016+.8*sin(south*.13))+.16*cos(south*.056-east*.018+sin(east*.04));
-                int green=Woodland::Blend(0x415e29,0x849843,vegetation);
-                double geology=sin(east*.018+S.phase())+.64*cos(south*.023+S.phase());
-                // Preserve the watershed boundary, grading bare rock by wind exposure and
-                // the height of individual spurs, rather than painting flat biome cells.
-                double spur=.25*cos(east*.031+south*.072)+.14*sin(east*.149-south*.029)+.1*sin(south*.23+east*.142);
-                double high=FMath::SmoothStep(.46,1.46,geology+.58*spur);
-                double wet=FMath::Max(.63*(1-FMath::SmoothStep(-1.21,.06,geology+spur)),1-FMath::SmoothStep(3.,22.,fabs(south-S.channel(east))));
-                int rock=Woodland::Blend(0x675744,0xb5a889,FMath::Clamp(.2+point.Z/2400.+spur,0.,1.));
-                int valley=Woodland::Blend(Woodland::Blend(green,rock,high*.84),0x23584b,wet*.84);
-                return Woodland::Blend(local,valley,FMath::SmoothStep(12.,24.,clearingDistance));
-            }
-            if(Detail>=2){
-                double patches=.47+.21*sin(.83*east+.43*south)+.19*cos(.71*south-.31*east)+.13*sin(east*2.7+south*1.61);
-                int green=Woodland::Blend(0x356633,0x829e3c,patches);
-                if(point.Size2D()>3500){
-                    auto region=S.region({east,south});
-                    if(region==Ridge) green=Woodland::Blend(green,0x8c7963,.56);
-                    if(region==Marsh) green=Woodland::Blend(green,0x28645a,.47);
-                } else {
-                    double trail=fabs(south-1.6*sin(.32*east)-.08*east);
-                    double wear=(1-FMath::SmoothStep(.35,1.9,trail))*(1-FMath::SmoothStep(13.,17.,fabs(east)));
-                    for(const auto& resident:S.people){
-                        double dist=resident.site.distance({east,south});
-                        wear=FMath::Max(wear,1-FMath::SmoothStep(1.7,3.8,dist));
-                        // Narrow approaches connect each home to the shared path.
-                        if(fabs(east-resident.site.x)<1.9 && south*resident.site.y>=0 && fabs(south)<fabs(resident.site.y)){
-                            double approach=fabs(east-resident.site.x-.47*sin(south*.95));
-                            wear=FMath::Max(wear,.68*(1-FMath::SmoothStep(.2,1.26,approach)));
-                        }
-                    }
-                    green=Woodland::Blend(green,Woodland::Blend(0x88522e,0xc3894e,patches),wear);
-                }
-                int sand=Woodland::Blend(0x987848,0xd7ae70,patches);
-                return Woodland::Blend(sand,green,FMath::SmoothStep(.14,2.25,shore+.42*patches));
-            }
-            if(point.Size2D()>3500){
-                switch(S.region({east,south})){
-                    case Ridge: return point.Z>900?0xa9a59b:0x9ca86b;
-                    case Marsh: return 0x71a47c;
-                    default: return 0x86b45c;
-                }
-            }
-            if(shore<1.3) return 0xe1c48e;
-            if(shore<2) return 0xb5bf70;
-            double trail=FMath::Abs(south-1.6*sin(.32*east)-.08*east);
-            if(fabs(east)<15 && trail<1.1) return 0xd3be7b;
-            for(auto& settler:S.people) if(settler.site.distance({east,south})<2.8) return 0xb9ab64;
-            return 0x8bc955;
-        };
-        land.Face(a,b,c,pigment(a),1,pigment(b),pigment(c));
-        land.Face(a,c,d,pigment(a),1,pigment(c),pigment(d));
-    }
-    auto* floor=land.Bake(this,0,Natural?TEXT("/Game/Art/Lakeside/M_Field.M_Field"):Surface());
-    floor->AddInstance(FTransform::Identity);
-    if(Natural) MeadowFloor=floor->CreateDynamicMaterialInstance(0);
+    SurfaceMesh(S,focus);
     Shape river;
     for(int x=-500;x<500;x++){
         auto bankPoint=[&](double east,double side){
@@ -670,6 +583,8 @@ void AGrove::Dress(int i,const Person& p){
 #include "Atmosphere.inl"
 
 void AGrove::Create(const Storm& S,Scenery Settings,int Features){
+    TRACE_CPUPROFILER_EVENT_SCOPE(CampCreation);
+    if(S.fireside) PrepareWildlife(S);
     Effects=Features;
     Options=Settings;
     Detail=Options.Geometry;
@@ -1205,7 +1120,6 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
     Blend=FMath::Min(1.,Blend+delta*rate);
     const double animals=costs?FPlatformTime::Seconds():0;
     if(S.fireside){
-        if(S.ecology() && !FoxLoad) PrepareFox();
         LakeArt::Tracks visible[3];
         Targets.animals.Init(-1,Fauna.Num());
         for(int k=0;k<Fauna.Num();++k){
@@ -1248,7 +1162,6 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 if(!WildSkins[k]) WildSkins[k]=LakeArt::Skin(this,TEXT("Hare"));
                 if(WildSkins[k]){Bound(S,k,pose,pose.Distance>.001);continue;}
             }
-            if(beast.kind==Storm::Fox && FoxLoad && !FoxLoad->HasLoadCompleted()) continue;
             if(beast.kind!=Storm::Hare){
                 // The frozen quadruped player uses 54/126 cm cycles for
                 // non-bear, non-deer rigs. Convert the fox's 34/71 cm stride.
