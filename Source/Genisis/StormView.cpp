@@ -299,7 +299,7 @@ void AStormView::DrawHUD(){
             if(FParse::Param(FCommandLine::Get(),TEXT("LakeMature"))){
                 for(int ticks=0;Sim.time<1200 && ticks<12000;ticks++) Sim.step();
                 UE_LOG(LogTemp,Display,TEXT("Aged camp t=%d roofs=%d"),Sim.time,Sim.roofs());
-            }else Sim.time=285;
+            }else if(!FParse::Param(FCommandLine::Get(),TEXT("ConstructionBench"))) Sim.time=285;
         }else Sim=Clearing::Lakeside::opening();
         Rate=0; owner.Voices=false;
         if(FCString::Strifind(FCommandLine::Get(),TEXT("-LakeOutput="))){

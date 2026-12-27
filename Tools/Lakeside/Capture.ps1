@@ -10,6 +10,7 @@ param(
     [ValidateRange(1,30)][int]$Population=8,
     [ValidateRange(0,3)][int]$WildlifeView=0,
     [switch]$CampZoom,
+    [switch]$ConstructionBench,
     [switch]$Mature,
     [switch]$Offscreen,
     [switch]$LargeUI,
@@ -39,6 +40,7 @@ foreach($case in $cases){
     $options=$base+@("-LakeOutput=`"$out`"","-abslog=`"$log`"")
     if($WildlifeView){$options+="-WildlifeView=$WildlifeView"}
     if($Offscreen){$options+='-RenderOffscreen'}
+    if($ConstructionBench){$options+='-ConstructionBench'}
     if($Walker){$options+='-LakeWalker'}
     if($LargeUI){$options+='-UIScale=1.35'}
     if($Mature){$options+='-LakeMature'}
