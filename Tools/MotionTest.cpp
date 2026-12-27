@@ -73,6 +73,12 @@ int main(){
     s.hold=s.turns=0;
     p.task=Gather; p.source=0; p.tool=true;
     assert(work(s,0)==Action::Chop);
+    for(auto a:{Action::Chop,Action::Hammer,Action::Mine}){
+        assert(stroke(a) && toolPitch(a,0)==toolPitch(a,1));
+        assert(toolPitch(a,.27)>toolPitch(a,.50));
+    }
+    assert(toolPitch(Action::Mine,.5)<toolPitch(Action::Chop,.5));
+    assert(!stroke(Action::Rest) && !stroke(Action::Haul));
     // Dropped inventory occupies a stock slot beyond the standing forest.
     p.source=int(s.trees.size());
     s.trees.push_back({p.pos,1,-1});

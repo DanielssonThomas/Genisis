@@ -19,6 +19,7 @@ inline Clearing::Point approach(const Clearing::Storm::Beast& beast,Clearing::Po
 enum class Action { Idle, Lift, Haul, Chop, Mine, Hammer, Craft, Tend, Sip, Bite, Rest, Sleep, Guard, Teach, Release };
 // The original stand array precedes inventory appended by Storm::drop.
 inline constexpr int standingTrees=90;
+inline bool stroke(Action a){return a==Action::Chop || a==Action::Mine || a==Action::Hammer;}
 inline Action work(const Clearing::Storm& s,int i){
     using namespace Clearing;
     const auto& p=s.people[i];

@@ -29,4 +29,20 @@ def drive(t):
     return p
 
 
-library = [('LiftStock', 42, lift), ('Drive', 36, drive)]
+def swing(t, low):
+    p = idle(t)
+    wind = pulse(t, 0, .28, .32, .5)
+    impact = pulse(t, .3, .49, .55, .91)
+    settle = pulse(t, .5, .61, .65, .91)
+    # Break stone in a lower plane. Keep the elbow soft at the trunk.
+    p['Chest'] = (0, 7-6*wind+(36 if low else 12)*impact,
+                  12*wind-5*impact)
+    p['Head'] = (0, (14 if low else 8)-12*impact, -5*wind)
+    arm(p, -1, 38+26*wind+(13 if low else 29)*impact-8*settle,
+        49+18*wind-28*impact, 6, 9)
+    arm(p, 1, 18+12*impact, 23+17*wind, 6+5*impact, 9)
+    return p
+
+
+library = [('LiftStock', 42, lift), ('Drive', 36, drive),
+           ('Fell', 42, lambda t: swing(t, False)), ('Quarry', 42, lambda t: swing(t, True))]

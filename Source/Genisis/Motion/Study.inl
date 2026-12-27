@@ -4,7 +4,7 @@ int study=0;
 if(FParse::Value(args,TEXT("MotionStudy="),study)){
     using namespace Clearing;
     const int frame=f-150;
-    constexpr int lengths[]={0,450,1080,360,360,360,420,360,360,360,450,360,720,720,720,360,450,540,420};
+    constexpr int lengths[]={0,450,1080,360,360,360,420,360,360,360,450,360,720,720,720,360,450,540,420,480};
     if(study<1 || study>=UE_ARRAY_COUNT(lengths)){quit();return;}
     if(frame==0){
         UGameViewportClient::OnScreenshotCaptured().AddWeakLambda(this,[this,path](int32 w,int32 h,const TArray<FColor>& pixels){
@@ -60,7 +60,31 @@ if(FParse::Value(args,TEXT("MotionStudy="),study)){
         auto& b=s.beasts[0];
         b.awayUntil=1000;
         if(Grove) Grove->Isolate(0);
-        if(study==17){
+        if(study==19){
+            // Control fixture for ownership changes difficult to time in real play.
+            if(Grove) Grove->Isolate(-1);
+            auto& partner=s.people[1];
+            p.pos.x-=.55;partner.pos=centre;partner.pos.x+=.55;
+            p.partner=partner.partner=-1;partner.task=Think;
+            s.combatant=s.rival=-1;
+            s.facing[0]=s.facing[1]=-PI/2;
+            Zoom=67;Tilt=24;Angle=7;
+            if(second<5){
+                p.partner=1;partner.partner=0;p.task=partner.task=Carry;p.load=3;
+            }else if(second<7){
+                p.task=Deliver;p.load=1;
+            }else if(second<13){
+                p.task=Gather;p.source=0;p.tool=true;
+                if(second==11){s.combatant=0;s.rival=1;}
+                if(second==12)s.trees[0].stock=0;
+            }else{p.task=Rest;p.tired=.95;}
+            if((second>=2 && second<5) || (second>=8 && second<11)){
+                s.hold=3;s.turn=second<5?2:3;
+                auto& line=s.transcript.back();
+                line.actor=0;line.other=1;line.audience=3;line.tone=-1;
+                line.choice="disagree";line.words="No.";line.proposal=0;
+            }
+        }else if(study==17){
             // Same proposal from a reserved and a sociable speaker, then a short exchange.
             if(Grove) Grove->Isolate(-1);
             p.pos.x+=.77; s.people[1].pos.x=centre.x-.77;

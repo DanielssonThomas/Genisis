@@ -36,4 +36,13 @@ inline double rise(double t,double a,double b){
 inline double accent(double t,double a,double b,double hold,double end){
     return rise(t,a,b)*(1-rise(t,hold,end));
 }
+
+// Grip is the origin of Grove's axe. Its edge is 13 cm forward and 26 cm up.
+// Match the anticipation and contact intervals of the corresponding Blender keys.
+inline double toolPitch(Action action,double t){
+    if(action==Action::Hammer)
+        return -8+36*accent(t,.02,.26,.30,.48)-20*accent(t,.31,.49,.55,.81);
+    const double impact=action==Action::Mine?-111.:-53.;
+    return -20+44*accent(t,0,.28,.32,.5)+(impact+20)*accent(t,.3,.49,.55,.91);
+}
 }
