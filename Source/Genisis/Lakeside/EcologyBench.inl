@@ -7,6 +7,7 @@ if(FParse::Param(args,TEXT("EcoBench")) || FParse::Param(args,TEXT("EcoViews")))
         s.explored.set();
         s.start=2050;s.end=2220;
     }
+    if(!views && f<=180){LakeStamp=now;return;}
     const double elapsed=now-LakeStamp;
     const int stage=views?(f-1)/90:int(elapsed/7);
     if(stage>=8){

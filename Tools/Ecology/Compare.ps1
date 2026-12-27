@@ -12,10 +12,15 @@ foreach($tier in 2,0,1,3){
             '-RenderOffscreen','-OfflineLock','-Lakeside',"-Fidelity=$tier",'-LakeRange=3',"-LakePopulation=$n",'-LakeField',"-Eco$mode",
             "-LakeOutput=$out","-abslog=$out/log.txt",'-ResX=1920','-ResY=1080')
         if($n -eq 30){$options+='-LakeMature'}
-        if(Get-Process UnrealEditor*,Genisis*,blender -ErrorAction Ignore){throw "Concurrent process"}
+        while($busy=Get-Process UnrealEditor*,Genisis*,blender -ErrorAction Ignore){
+            $busy | Select-Object Name,Id
+            Start-Sleep 3
+        }
         Write-Output "$out $(Get-Date)"
         $proc=Start-Process $editor -ArgumentList $options -WindowStyle Hidden -PassThru
         $gpu=while(!$proc.HasExited){
+            $other=Get-Process UnrealEditor*,Genisis*,blender -ErrorAction Ignore | Where-Object Id -ne $proc.Id
+            if($other){$other | Select-Object Name,Id | Out-File "$out/competition.txt" -Append}
             nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits
             Start-Sleep 1
         }

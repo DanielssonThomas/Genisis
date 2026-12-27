@@ -67,6 +67,13 @@ void AStormView::Details(float w,float h){
     } else if(Page==1){
         gauge(TEXT("Thirst"),p.thirst);gauge(TEXT("Hunger"),p.hunger);gauge(TEXT("Fatigue"),p.tired);
         gauge(TEXT("Wetness"),p.wet);gauge(TEXT("Cold"),p.cold);gauge(TEXT("Mood"),p.mood,false);
+        if(s.ecology()){
+            auto e=s.exposureAt(Selected);
+            field(TEXT("Air / felt"),FString::Printf(TEXT("%.1f / %.1f °C"),e.air,e.felt));
+            gauge(TEXT("Rain cover"),e.cover,false);
+            gauge(TEXT("Fire warmth"),e.heat,false);
+            gauge(TEXT("Recovery"),e.recovery,false);
+        }
         field(TEXT("Strength"),FString::Printf(TEXT("%d base   /   %.0f now"),p.strength,p.effective()));
         field(TEXT("Injury penalty"),number(p.injury));
         field(TEXT("Dexterity"),number(p.dexterity));

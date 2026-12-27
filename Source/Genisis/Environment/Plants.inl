@@ -64,8 +64,12 @@ void growPlants(){
     for(int k=0;k<ProductCount;++k){
         int delay=crops[k].interval;
         if(rain() && (k==Fungi || k==Reeds)) delay/=2;
-        if(!freeze() && harvest[k].grow(time,crops[k].capacity,delay)) ++stockRevision;
+        int flush=freeze()?crops[k].flush/2:crops[k].flush;
+        if(flush && harvest[k].grow(time,crops[k].capacity,delay,flush)) ++stockRevision;
     }
+    // The closed-inventory village scenario has no living woodland. Only
+    // settled camps generate the surrounding forest and recruit new timber.
+    if(!fireside) return;
     for(int k=0;k<90;k++){
         auto& tree=trees[k];
         if(!tree.ready || time<tree.ready) continue;

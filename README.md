@@ -2,6 +2,14 @@
 
 Genisis is an offline-first wilderness settlement simulation in Unreal Engine 5.7. Watch the settlers face their first storm, inspect their plans and follow the history of the village.
 
+## Ecology and survival · review build
+
+Use **Trees** in New clearing to cycle sparse, normal and dense woodland. You can also launch with `-WoodlandDensity=1.25` for custom density between 0.35 and 1.65. This affects new worlds. Existing saves keep their generation and density.
+
+Click revealed open ground or **Shift + click** below an object to inspect soil, flood risk, planting, foundations, geology and temperature. Click a standing tree for its timber properties and available units. Select a person and open **Body** to compare air temperature, felt temperature, cover and fire warmth. Settlers make their own decisions. The classic demo and the historical lakeside scene retain their original resource rules.
+
+[Ecology notes and checks](Evidence/Ecology.md) · [Local interactive review](Saved/Ecology/Review.html) · [Craft 3D handover](Evidence/Craft/Ecology.md)
+
 ## Campfire worlds
 
 Run `.\Play.cmd -FromSource` to use these changes when an older Windows package is installed. See the [expansion plan](PLAN.md) and [development contract](AGENTS.md).

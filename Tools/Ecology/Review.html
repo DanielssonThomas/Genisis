@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Genisis · The river valley</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f0e5;color:#263830;font:16px/1.55 system-ui}
+main{width:min(1360px,94%);margin:0 auto 5em}header,nav,#steps,.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #b1b8aa;margin:1.8rem 0 1.4rem;padding-bottom:1rem}
+h1,h2{font:normal clamp(30px,4vw,58px)/1.14 Georgia;margin:.12em 0}h2{font-size:clamp(22px,3vw,34px)}
+small,b{font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:650;color:#91602d}
+a{color:#21624e}button{background:transparent;border:1px solid #bbbfad;border-radius:22px;font:inherit;color:inherit;cursor:pointer;padding:7px 15px}
+button:hover{border-color:#295441}button[aria-pressed=true]{background:#244939;color:#fff;border-color:#244939}
+#steps button{font-size:14px;padding:4px 12px}#steps{margin:12px 0}
+#frame{position:relative;overflow:hidden;border-radius:10px;background:#1a2c25;max-width:100%;margin:auto}
+img,video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain;max-height:70vh}
+#over{position:absolute;inset:0}#bar{position:absolute;top:0;bottom:0;border-left:2px solid white;pointer-events:none}
+#frame span{position:absolute;color:#fff;background:#14291cce;top:15px;left:15px;padding:4px 10px;border-radius:5px}
+#frame span:last-child{left:auto;right:15px}#slide{width:100%;accent-color:#b67032}
+article{margin:1.2em 0 2em;display:grid;grid-template-columns:1fr 2fr;gap:1em}p{margin:.45em 0;max-width:78ch}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}td,th{padding:9px 13px;border-bottom:1px solid #ccc;text-align:right}td:first-child,th:first-child{text-align:left}
+footer{padding-top:1.5em;border-top:1px solid #b1b8aa;font-size:.95em}#metrics{overflow:auto}
+@media(max-width:680px){article{display:block}button{font-size:14px;padding:6px 11px}body{font-size:15px}}
+</style>
+<main>
+<header><div><small>Genisis &nbsp; / &nbsp; Milestone 05</small><h1>The river valley</h1></div>
+<div><a href="Valley.mp4">Watch the field film</a> &nbsp; · &nbsp; <a href="../../Evidence/Ecology.md">Review notes</a></div></header>
+<nav id="tabs"></nav><div id="steps"></div><div id="frame"></div>
+<input type="range" min="0" max="100" step="0.2" value="50" id="slide" aria-label="Comparison boundary">
+<article><div><b id="tag"></b><h2 id="heading"></h2></div><div id="copy"></div></article>
+<section id="metrics"></section>
+<footer><b>Independent review pending</b><p>Use the arrow keys to browse a section. Drag the divider to compare frames. Select a still to open it at full resolution.</p>
+<a href="Performance.csv">Frame and memory measurements</a> &nbsp; · &nbsp; <a href="../../Evidence/Craft/Ecology.md">Craft 3D handover</a> &nbsp; · &nbsp; <a href="Windows/Genisis.exe">Windows Development build</a></footer>
+</main>
+<script>
+const groups={}, add=(g,title,path,caption,tag,before='',labels=['M3.2','M5'])=>(groups[g]??=[]).push({title,path,caption,tag,before,labels})
+const $=id=>document.getElementById(id)
+for(const [id,title,copy] of [
+['Night','02:42','Look at the cool light beyond the circle and the warm faces near the fire. The settlement clock is at tick 81.'],
+['Dawn','05:50','Low sunlight reaches across the clearing. The air is still cool after the night.'],
+['Noon','12:00','Check the daytime palette, ground detail and original cast at normal observer distance.'],
+['Dusk','18:02','The lowering sun warms the edges of the clearing. Compare the direction of the shadows at dawn.'],
+['Wood','Woodland','Tree distribution follows canopy, drainage and exposure. Density changes preserve the open approaches to supplies.'],
+['Close','Close inspection','Compare clothing, silhouettes and nearby undergrowth.'],
+['Overview','Overview','Inspect the slopes and the bends in the river from maximum distance.']])
+add('Light & land',title,'After2Views/'+id+'.png',copy,'Controlled comparison · Clear · High','Before2Views/'+id+'.png')
+for(const seed of [731,473,882,97,1907])add('Five seeds','Seed '+seed,'../Lake/Final'+seed+'Atlas/World'+seed+'.png','Generated terrain with the exploration mask lifted for review. Darker woodland follows sheltered ground. Look for exposed grey ridges, green meadows and the damp margin of the channel.','Generated map · Noon',seed===731?'../Lake/BeforeAtlas/World731.png':'')
+for(const [id,title,copy] of [
+['Meadow','Meadow','At 220, −280 m the fertile loam scores 80% for planting and only 36% for foundations. The soil would benefit from drainage and compaction.'],
+['Shore','Wet shore','At −260, 180 m the channel floods easily. Silt holds water and the risk to untreated foundations is high.'],
+['Woodland','Mixed woodland','At 20, −185 m tree cover shades the loam. The soil is fertile, but a crop would receive less light here.'],
+['Upland','Rocky upland','At −215, −240 m exposed rock offers stable footing but poor planting conditions. Quartz is a clue. No underground deposit has been confirmed.']])
+add('Habitats',title,'Final2Detail/'+id+'.png',copy,'Seed 473 · Selected ground · High')
+for(const [id,copy] of Object.entries({
+Oak:'Slow renewal, harder processing and durable beams.',Spruce:'Straight framing timber with a preference for drained slopes.',Birch:'Pale bark and an airy crown mark the source of light craft wood.',Willow:'Hanging foliage and flexible wood along damp margins.',
+Herbs:'Restorative greens are gathered on passing when tired.',Fungi:'Edible woodland fungi relieve hunger. Damp weather speeds the next growth cycle.',Reeds:'Fibre supports cordage. A stone axe improves the harvest.',Berries:'The bushes provide food and stored provisions. A bare bush needs time to replenish.',Stone:'Loose stones are picked up by hand. The anchored shelves need a tool after the loose supply runs out.'}))
+add('Field guide',id,'Final2Detail/'+id+'.png',copy,'Generated · Fixed camera · High')
+for(const [id,title,copy] of [['Soil','Reading the ground','Click open ground or Shift-click beneath a tree. Planting and foundation suitability respond differently to drainage, slope and flood exposure. A geological hint remains uncertain.'],['Body','Exposure','The Body page shows air and felt temperatures, wetness, cover and fire warmth. Wind cools wet clothing and work raises heat and fatigue.'],['Rain','Cold rain','The weather fixture starts a shower above the same camp. Cold settlers can seek a bed or rest near the fire.'],['Fox','Red fox','Foxes prefer woodland edges, stalk hares and avoid people. Deer remain passive browsers. This close-up uses a staged animal.']])
+add('Inspection',title,'Final2Detail/'+id+'.png',copy,'Controlled view · High')
+add('Survival','Cold exposure','Final2Detail/Rain.png','In the controlled test, air is 6 °C, wind and rain are at maximum and clothing is 80% wet. A resting settler feels −5.2 °C outdoors, −2.4 °C under a damaged roof, −2.2 °C in partial shelter, 8.8 °C in full shelter and 7.8 °C at a fire outdoors. The image shows a separate rain demonstration.','Thermal fixture · Simulated values')
+add('Survival','Work and sleep','Final2Detail/Body.png','In the same wind, staying dry raises outdoor comfort by 9.6 °C. Work adds 4 °C and increases fatigue. A protected bed improves recovery. Ambient air reaches its daily peak three hours after noon. The Body panel reports conditions at the selected person.','Thermal fixture · Body panel example')
+add('Survival','Seeking cover','After2Views/Night.png','In a separate offline run starting at tick 285, all eight settlers exceeded half cold at tick 1680. The Chronicle recorded resident index 6 seeking shelter at 1786. No one exceeded half cold or wetness by 1920. A 30-person run reached 29 roofs by tick 3000. The picture illustrates camp lighting at 02:42.','Seed 473 · Offline simulation trace')
+add('Motion','Field film','Valley.mp4','An offline camp seen at several simulation speeds, followed by a directed fox movement study. Camera and playback controls are scripted.','Windows Development')
+add('Motion','Fox study','Final2Fox.mp4','Watch the feet, throat, ear roots and brush through each pose. The animal performs in place to isolate the animation.','Controlled pose sequence')
+add('Motion','Zoom','../Lake/FinalZoom.mp4','Continuous observer zoom in the generated camp.','Fixed camera route')
+for(const id of ['Birch','Willow','Stone','Reeds','Herbs','Fungi','Fox','Soil'])add('Scalability',id,'Final2Detail/'+id+'.png','The two cameras share the same world seed. The Low preset reduces decorative detail while the resources keep their simulation IDs.','Preset comparison','Final0Detail/'+id+'.png',['Low','High'])
+for(const tier of ['Low','Medium','High','Ultra'])add('Performance',tier,'','Milliseconds per frame, median and 95th percentile, at 1920 × 1080. The comparison uses the same fixed camera sequence and population within each pair. The 30-person camp runs to tick 1200 before sampling.','Unreal Editor · Offline')
+let group=Object.keys(groups)[0],index=0
+function buttons(id,items,current,click){
+ $(id).replaceChildren(...items.map((item,i)=>{let b=document.createElement('button');b.textContent=item;b.setAttribute('aria-pressed',i===current);b.onclick=()=>click(i);return b}))
+}
+const data=/*METRICS*/[]
+function display(){
+ const keys=Object.keys(groups),list=groups[group],entry=list[index]
+ buttons('tabs',keys,keys.indexOf(group),i=>{group=keys[i];index=0;display()})
+ buttons('steps',list.map(x=>x.title),index,i=>{index=i;display()})
+ const {path,title,before,caption,tag,labels}=entry
+ $('heading').textContent=title;$('copy').textContent=caption;$('tag').textContent=tag
+ $('metrics').innerHTML='';$('slide').hidden=!before;$('frame').innerHTML=''
+ if(!path){
+ const records=data.filter(r=>r.tier===title),a=records.filter(r=>r.build==='Before'),b=records.filter(r=>r.build==='After')
+ $('metrics').innerHTML='<table><tr><th>View</th><th>Settlers</th><th>Before median</th><th>After median</th><th>Before p95</th><th>After p95</th><th>GPU p95</th></tr>'+a.map((v,i)=>'<tr>'+[v.view,v.population,v.median,b[i].median,v.p95,b[i].p95,b[i].gpu95].map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</table><p>See the CSV for CPU thread timings, process memory and device-wide GPU memory. The benchmarks use still cameras. Performance in motion can differ.</p>'
+ }else if(path.endsWith('.mp4')) $('frame').innerHTML='<video controls preload="metadata" src="'+path+'"></video>'
+ else{
+ const img=(file,id)=>'<a href="'+file+'"><img alt="'+title+'" id="'+id+'" src="'+file+'"></a>'
+ $('frame').innerHTML=img(path,'base')+(before?img(before,'over')+'<div id="bar"></div><span>'+labels[0]+'</span><span>'+labels[1]+'</span>':'')
+ if(before){$('slide').oninput=()=>{$('over').style.clipPath='inset(0 '+(100-$('slide').value)+'% 0 0)';$('bar').style.left=$('slide').value+'%'};$('slide').oninput()}
+ }
+}
+document.onkeydown=e=>{if(e.target.matches('input,video')||!['ArrowRight','ArrowLeft'].includes(e.key))return;let n=groups[group].length;index=(index+n+(e.key==='ArrowRight'?1:-1))%n;display()}
+display()
+</script></html>

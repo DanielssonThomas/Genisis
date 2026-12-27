@@ -13,7 +13,10 @@ static void exposure(){
     auto open=sample({},.8,0,0,false),roof=sample(full,.8,0,0,false);
     auto half=sample(partial,.8,0,0,false),leak=sample(damaged,.8,0,0,false);
     auto fire=sample({},.8,1,0,false),work=sample({},.8,0,1,false);
-    assert(open.felt<sample({},0,0,0,false).felt);
+    auto dry=sample({},0,0,0,false);
+    std::cout<<"Dry / work C "<<dry.felt<<" "<<work.felt<<" fatigue rest / work "<<open.fatigue<<" "<<work.fatigue
+             <<" recovery exposed / roof "<<sample({},.8,0,0,true).recovery<<" "<<sample(full,.8,0,0,true).recovery<<"\n";
+    assert(open.felt<dry.felt);
     assert(open.felt<leak.felt && half.felt<roof.felt);
     assert(roof.soaking==0 && half.soaking<open.soaking && leak.soaking>half.soaking);
     assert(fire.felt>open.felt && fire.drying>open.drying);
@@ -78,12 +81,28 @@ int main(){
     Storm world(473,false,8);
     world.settle();
     Storm loaded;
+    auto meadow=world.assessGround({220,-280}),rock=world.assessGround({-215,-240});
+    auto shore=world.assessGround({-260,180}),wood=world.assessGround({20,-185});
+    assert(meadow.habitat==Habitat::Meadow && wood.habitat==Habitat::Woodland);
+    assert(shore.habitat==Habitat::Shore && rock.habitat==Habitat::Upland);
+    assert(meadow.planting>rock.planting && rock.suitability>meadow.suitability && shore.flood>.8);
+    assert(Storm::affinity(Storm::Bear,wood)>Storm::affinity(Storm::Bear,meadow));
+    assert(Storm::affinity(Storm::Hare,meadow)>Storm::affinity(Storm::Hare,rock));
+    assert(timber(Oak).effort>timber(Willow).effort && timber(Oak).renew>timber(Birch).renew);
     if(world.terrainVersion==1){
         std::ofstream("Intermediate/Before17.txt")<<world.snapshot();
         std::cerr<<"Missing ecology generation and fox habitat in a new camp\n";
         return 1;
     }
     assert(world.terrainVersion==2);
+    auto& first=world.people[0];
+    first.task=Eat;first.hunger=.9;first.thirst=.8;
+    first.known.set(0);first.pos=world.resources[1];
+    world.turns=0;
+    world.harvest[Berries]={0,10};
+    world.step();
+    assert(first.task==Drink);
+    first.task=Think;
     auto& collector=world.people[0];
     for(int k=0;k<Storm::Loose;++k) assert(world.takeStone(collector)==1);
     assert(world.needsPick() && !world.takeStone(collector));
@@ -96,6 +115,16 @@ int main(){
         return std::string(b.species())=="Fox";
     }));
     assert(loaded.restore(world.snapshot()) && loaded.snapshot()==world.snapshot());
+    Storm moving(473,false,8);
+    moving.settle();
+    int changes=0;
+    for(int tick=0;tick<1600;++tick){
+        if(tick%160==0) assert(loaded.restore(moving.snapshot()));
+        moving.step();loaded.step();
+        if(tick%160==1) assert(moving.snapshot()==loaded.snapshot());
+        for(auto& b:moving.beasts) if(b.kind==Storm::Fox && b.activity!="Roaming") ++changes;
+    }
+    assert(changes && moving.roofs()>0);
     for(unsigned key:{731,473,882,97,1907}){
         Storm a(key,false,8),b(key,false,8);
         a.settle();b.settle();
@@ -117,12 +146,15 @@ int main(){
         }
         b.density=.45;b.rebuild();
         auto sparse=trunks(b),normal=trunks(a);
-        assert(sparse<normal);
+        b.density=1.5;b.rebuild();
+        auto dense=trunks(b);
+        assert(sparse<normal && normal<dense);
+        assert(loaded.restore(b.snapshot()) && loaded.snapshot()==b.snapshot() && trunks(loaded)==dense);
         std::cout<<key<<" zones";
         for(auto n:zones) std::cout<<" "<<n;
         std::cout<<" timber";
         for(auto n:woods) std::cout<<" "<<n;
-        std::cout<<" trunks "<<sparse<<" "<<normal<<"\n";
+        std::cout<<" trunks "<<sparse<<" "<<normal<<" "<<dense<<"\n";
         auto& tree=a.trees[0];
         a.extract(tree,tree.stock,a.people[0]);
         assert(!tree.stock && tree.ready>0);

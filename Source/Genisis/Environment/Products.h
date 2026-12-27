@@ -26,10 +26,10 @@ inline Wood woodAt(const GroundAssessment& g,double draw){
 enum Product { Berries, Reeds, Herbs, Fungi, ProductCount };
 struct CropSpec {
     const char *name,*use;
-    int capacity,interval;
+    int capacity,interval,flush=1;
 };
 inline constexpr CropSpec crops[]={
-    {"Berries","Fresh food",32,7},{"Reeds","Fibre",20,12},
+    {"Berries","Fresh food",36,10,5},{"Reeds","Fibre",20,12},
     {"Herbs","Restorative greens",3,130},{"Fungi","Woodland food",4,90}
 };
 struct Growth {
@@ -40,9 +40,9 @@ struct Growth {
         if(!ready) ready=now+interval;
         return true;
     }
-    bool grow(int now,int capacity,int interval){
+    bool grow(int now,int capacity,int interval,int flush=1){
         if(!ready || now<ready) return false;
-        units=std::min(capacity,units+1);
+        units=std::min(capacity,units+flush);
         ready=units<capacity?now+interval:0;
         return true;
     }

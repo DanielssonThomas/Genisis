@@ -487,7 +487,10 @@ struct Storm : Watershed {
                 } else if(arrive(resources[1])){
                     if(ecology()){
                         auto& crop=harvest[Berries];
-                        if(!crop.take(time,crops[Berries].interval)) break;
+                        if(!crop.take(time,crops[Berries].interval)){
+                            if(p.thirst>.7 && p.known[0]){p.task=Drink;p.reason="Thirst / waiting for fruit";}
+                            break;
+                        }
                         ++stockRevision;
                         int stored=p.provisions;
                         p.gatherFood(time);

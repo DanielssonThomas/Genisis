@@ -42,7 +42,7 @@ bool seekCover(int i){
     bool room=place(i)>=0;
     p.task=room?Sleep:Rest;
     p.reason=room?"Cold / seeking shelter":p.wet>.3?"Wet / drying at fire":"Cold / seeking warmth";
-    logEvent(i,Needs,p.reason);
+    // The calling decision records the reason once in the Chronicle.
     return true;
 }
 void recover(int i,double speed){

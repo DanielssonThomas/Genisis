@@ -76,6 +76,7 @@ class AStormView : public AHUD
     double RouteStart=0,LastFrame=0,NextMemory=0;
     void TargetReview(const FString& Path,bool Film);
     void LakeReview();
+    double WoodlandDensity=1;
     int LakeFrame=0,LakeRecorded=-1;
     double LakeStamp=0;
     FString LakeSamples;

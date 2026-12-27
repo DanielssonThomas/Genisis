@@ -21,6 +21,8 @@ class AGrove : public AActor
     TMap<FName,UInstancedStaticMeshComponent*> Batches;
     UDirectionalLightComponent* Sun=nullptr;
     UDirectionalLightComponent* Sky=nullptr;
+    UDirectionalLightComponent *Rim=nullptr,*Bounce=nullptr;
+    double FireBoost=1;
     UPointLightComponent* Glow=nullptr;
     UMaterialInstanceDynamic* Water=nullptr;
     int Effects=0;
@@ -43,12 +45,14 @@ class AGrove : public AActor
     UPoseableMeshComponent* Actors[30]{};
     UPoseableMeshComponent* Cords[30]{};
     UPROPERTY(Transient) TMap<FName,TObjectPtr<class UAnimSequence>> Clips;
+    TSharedPtr<struct FStreamableHandle> FoxLoad;
+    void PrepareFox();
     TArray<UPoseableMeshComponent*> WildSkins;
     UMaterialInstanceDynamic* MeadowFloor=nullptr;
     bool WinterMesh[30]{},Alternate[30]{},Natural=false;
     void LakeOutfit(int Index,const Clearing::Person& Resident);
     bool Shoreline=false,ReviewRelief=false;
-    int LastBank=-2;
+    int LastBank=-2,LastLoose=-1;
     UInstancedStaticMeshComponent* PlantBatch(const TCHAR* Id,const TCHAR* Asset);
     void Shore(const Clearing::Storm& S);
     void Supplies(const Clearing::Storm& S);
@@ -79,6 +83,7 @@ class AGrove : public AActor
         bool Shrub=false,Hidden=false;
     };
     TArray<Canopy> Trees;
+    TMap<int,int> StandCanopies;
     FVector PreviousEye=FVector::ZeroVector,PreviousAim=FVector::ZeroVector;
     Motion::Performance Movement[30];
     double MotionDelta=0,JumpPhase=-1;
@@ -100,7 +105,7 @@ public:
     AGrove();
     void SurveyGround();
     UMaterialInstanceDynamic* ObserverMaterial() const { return Overlay; }
-    TArray<Picking::Hit> Query(const Clearing::Storm& S,FVector Origin,FVector Ray,double Focal,double Slop) const;
+    TArray<Picking::Hit> Query(const Clearing::Storm& S,FVector Origin,FVector Ray,double Focal,double Slop,Clearing::Point* SurfacePoint=nullptr) const;
     void Highlight(Picking::Target Hover,Picking::Target Chosen);
     bool Locate(const Clearing::Storm& S,Picking::Target Key,Clearing::Point& Spot) const;
     void Prioritize(Picking::Target key){Priority=key;}

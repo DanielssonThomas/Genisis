@@ -214,6 +214,8 @@ void AStormView::ApplyFidelity(){
 
 void AStormView::BeginPlay(){
     Super::BeginPlay();
+    FParse::Value(FCommandLine::Get(),TEXT("WoodlandDensity="),WoodlandDensity);
+    WoodlandDensity=FMath::Clamp(WoodlandDensity,.35,1.65);
     if(auto* viewport=GetWorld()->GetGameViewport()){
         auto& closing=viewport->OnWindowCloseRequested();
         if(!closing.IsBound()) closing.BindWeakLambda(this,[this](){return !Roster.guard();});
@@ -284,7 +286,7 @@ void AStormView::DrawHUD(){
             int worldSeed=731;
             FParse::Value(FCommandLine::Get(),TEXT("LakeSeed="),worldSeed);
             const bool original=FParse::Param(FCommandLine::Get(),TEXT("LakeLegacyAtlas"));
-            Sim=Clearing::Storm(worldSeed,false,8,Clearing::Forest,false,original?0:1);
+            Sim=Clearing::Storm(worldSeed,false,8,Clearing::Forest,false,original?0:2);
             Clearing::VillageFiles::definitions(Sim);
             Sim.settle();
             Sim.explored.set();
@@ -834,6 +836,11 @@ void AStormView::DrawHUD(){
         if(bodyStudy==5) target.Z-=33;
         if(bodyStudy>=12 && bodyStudy<=15) target.Z-=bodyStudy==13?47:23;
     }
+    if(lake && FParse::Param(FCommandLine::Get(),TEXT("EcoFox"))) target.Z-=51;
+    if(lake && FParse::Param(FCommandLine::Get(),TEXT("EcoDetail"))){
+        if(Zoom==22) target.Z+=190;
+        if(Zoom==128 || Zoom==96) target.Z-=55;
+    }
     FRotator view(-Tilt,Angle,0);
     Eye->SetActorLocationAndRotation(target+FVector(0,0,review && Zoom==67?0.:140*FMath::SmoothStep(24.,58.,Zoom))-view.Vector()*60000/Zoom,view);
     {
@@ -842,8 +849,9 @@ void AStormView::DrawHUD(){
     Grove->Prioritize(Current());
     int study=0;
     if(lake) FParse::Value(FCommandLine::Get(),TEXT("MotionStudy="),study);
+    bool foxStudy=lake && FParse::Param(FCommandLine::Get(),TEXT("EcoFox"));
     bool poses=study>0 && study!=9 && study!=10 && study!=16;
-    Grove->Sync(Sim,(environment || strideReview || poses)?1./30:Rate?dt:0,target,strideReview || poses?1:Rate);
+    Grove->Sync(Sim,foxStudy?1./24:(environment || strideReview || poses)?1./30:Rate?dt:0,target,strideReview || poses?1:Rate);
     if(audit){
         if(state!=Sim.snapshot()){UE_LOG(LogTemp,Error,TEXT("Rendering changed simulation state"));}
         else UE_LOG(LogTemp,Display,TEXT("Graphics invariant PASS frame %d state %08x"),lake?LakeFrame:CheckFrame,FCrc::MemCrc32(state.data(),int32(state.size())));
