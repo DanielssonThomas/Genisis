@@ -159,6 +159,28 @@ void AStormView::LakeReview(){
         if(FParse::Param(args,TEXT("LakeMature"))){Zoom=10;Tilt=51;HiddenUI=false;Chronicle=false;}
         if(f==500 && FParse::Param(args,TEXT("LakeMature"))) shot(TEXT("Settlement"));
         owner.Rate=1;
+        int motionView=0;
+        if(FParse::Value(args,TEXT("MotionView="),motionView)){
+            if(motionView==1){Focus=s.people[0].pos;Zoom=80;Tilt=18;Angle=15;}
+            if(motionView==2) valley();
+            // Saturate one floor with listeners alongside simultaneous workers.
+            if(motionView==3 && s.size()==30){
+                owner.Rate=0;
+                if(f==1){
+                    s.session=2;s.initiator=0;s.listener=1;s.visitors=0x7fff;s.hold=3;
+                    s.transcript.push_back({s.time,2,0,-1,1,"join","Yes.",0x7fffu});
+                    for(int i=0;i<30;i++){
+                        auto& person=s.people[i];
+                        person.pos={1.6*(i%6-2),1.6*(i/6-2)};
+                        person.task=i<15?Clearing::Think:Clearing::Study;
+                        if(i>=15) person.trip=3;
+                    }
+                }
+                s.turn=f==1?1:1+int((FPlatformTime::Seconds()-LakeStamp)/3.)%15;
+                s.transcript.back().actor=s.turn-1;
+                Zoom=28;Tilt=44;
+            }
+        }
         int wildlifeView=0;
         if(FParse::Value(args,TEXT("WildlifeView="),wildlifeView)){
             // Fixed subjects for repeatable close, village and valley comparisons.

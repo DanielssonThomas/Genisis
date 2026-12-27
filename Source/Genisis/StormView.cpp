@@ -843,7 +843,8 @@ void AStormView::DrawHUD(){
     int study=0;
     if(lake) FParse::Value(FCommandLine::Get(),TEXT("MotionStudy="),study);
     bool poses=study>0 && study!=9 && study!=10 && study!=16;
-    Grove->Sync(Sim,(environment || strideReview || poses)?1./30:Rate?dt:0,target,strideReview || poses?1:Rate);
+    const bool mixed=lake && FCString::Strifind(FCommandLine::Get(),TEXT("-MotionView=3"));
+    Grove->Sync(Sim,(environment || strideReview || poses)?1./30:Rate || mixed?dt:0,target,strideReview || poses || mixed?1:Rate);
     if(audit){
         if(state!=Sim.snapshot()){UE_LOG(LogTemp,Error,TEXT("Rendering changed simulation state"));}
         else UE_LOG(LogTemp,Display,TEXT("Graphics invariant PASS frame %d state %08x"),lake?LakeFrame:CheckFrame,FCrc::MemCrc32(state.data(),int32(state.size())));

@@ -9,6 +9,7 @@ param(
     [ValidateRange(0,3)][int]$Range=3,
     [ValidateRange(1,30)][int]$Population=8,
     [ValidateRange(0,3)][int]$WildlifeView=0,
+    [ValidateRange(0,3)][int]$MotionView=0,
     [switch]$CampZoom,
     [switch]$Mature,
     [switch]$Offscreen,
@@ -38,6 +39,7 @@ foreach($case in $cases){
     $video=$case -in 'Track','Film','Hare','Zoom','Click','Live','Turn','Orbit','FieldRun'
     $options=$base+@("-LakeOutput=`"$out`"","-abslog=`"$log`"")
     if($WildlifeView){$options+="-WildlifeView=$WildlifeView"}
+    if($MotionView){$options+="-MotionView=$MotionView"}
     if($Offscreen){$options+='-RenderOffscreen'}
     if($Walker){$options+='-LakeWalker'}
     if($LargeUI){$options+='-UIScale=1.35'}

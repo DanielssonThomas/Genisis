@@ -41,6 +41,17 @@ int main(){
     // The structured agreement wins even when quoting a disapproving word.
     l.tone=1;
     assert(feeling(s,0)==Feeling::Agree && feeling(s,1)==Feeling::Agree);
+    // Quoted words must not turn a delegation into a refusal or a question.
+    l.tone=0; l.proposal=2; l.choice="order"; l.words="You said 'Really?'";
+    if(feeling(s,0)!=Feeling::Explain){
+        std::cerr<<"Structured work proposal lost to quoted speech\n";
+        return 1;
+    }
+    l.proposal=0; l.choice="ask-group"; l.words="They said 'Danger.'";
+    assert(feeling(s,0)==Feeling::Confused);
+    l.choice="join"; l.tone=1; p.ties[1].anger=.6;
+    assert(feeling(s,0)==Feeling::Agree);
+    p.ties[1].anger=0;
     Beat b;
     b.start(1,1,1,0,4,0);
     int last=b.variant;
