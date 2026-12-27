@@ -30,6 +30,46 @@ void AGrove::SurveyLot(Point site,int sample) const {
     UE_LOG(LogTemp,Display,TEXT("Lot survey %d plants=%d supplies=%d positions=%08X"),sample,plants,supplies,signature);
 }
 
+// Only static, non-interactive scatter enters this index. Supplies can share a
+// mesh with decoration. Never clear a component or infer its role by name.
+static FIntPoint ScatterCell(Point p){
+    return {int(FMath::FloorToInt(p.x/6.)),int(FMath::FloorToInt(p.y/6.))};
+}
+
+void AGrove::IndexScatter(UInstancedStaticMeshComponent* mesh,int slot,const FTransform& pose,int shrub){
+    const V v=pose.GetLocation();
+    ScatterCells.FindOrAdd(ScatterCell({v.Y*.01,-v.X*.01})).Add({mesh,slot,shrub,float(v.Z)});
+}
+
+void AGrove::ClearLots(const Storm& s,const TSet<FIntPoint>& cells){
+    TSet<UInstancedStaticMeshComponent*> changed;
+    for(auto cell:cells){
+        auto* slots=ScatterCells.Find(cell);
+        if(!slots) continue;
+        for(auto& item:*slots){
+            FTransform pose;
+            if(!item.Mesh->GetInstanceTransform(item.Slot,pose)) continue;
+            auto v=pose.GetLocation();
+            bool remove=false;
+            for(int i=0;i<s.size();++i){
+                if(Prepared[i] && LotOrigin[i].distance({v.Y*.01,-v.X*.01})<2.6){remove=true;break;}
+            }
+            if(remove==item.Cleared) continue;
+            item.Cleared=remove;
+            if(item.Shrub!=INDEX_NONE){
+                auto& shrub=Trees[item.Shrub];
+                shrub.Cleared=remove;
+                if(shrub.Hidden){--Concealed;shrub.Hidden=false;}
+            }
+            v.Z=item.Height-(remove?3000.:0.);
+            pose.SetLocation(v);
+            item.Mesh->UpdateInstanceTransform(item.Slot,pose,false,false);
+            changed.Add(item.Mesh);
+        }
+    }
+    for(auto* mesh:changed) mesh->MarkRenderStateDirty();
+}
+
 // Shared batches, updated only at visible state changes. Instance slots belong
 // to the same selection target as the lot, even when the owner leaves.
 void AGrove::Architecture(const Storm& s,V focus){
@@ -44,30 +84,30 @@ void AGrove::Architecture(const Storm& s,V focus){
     }
     using namespace Clearing::Construction;
     bool changed=false;
+    TSet<FIntPoint> affected;
+    auto touch=[&](Point site){
+        auto center=ScatterCell(site);
+        for(int x=-1;x<=1;x++) for(int y=-1;y<=1;y++) affected.Add(center+FIntPoint(x,y));
+    };
     for(int i=0;i<s.size();++i){
         auto& p=s.people[i];
         auto& a=p.project;
         int key=a.claimed()?1+int(stage(p.work))+16*(a.design+4*a.orientation)+256*p.wood+
             2048*s.materials(i).loose+16384*((a.condition<.72)+2*(!a.safe())+4*a.repaired+8*a.reinforced+16*(a.fitted>0)):0;
         if(cutaway[i]) key+=1048576;
-        if(LotState[i]!=key || LotOrigin[i].distance(p.site)>.01) changed=true;
+        bool moved=LotOrigin[i].distance(p.site)>.01;
+        bool prepared=a.claimed() && stage(p.work)>=Drain;
+        if(moved || prepared!=Prepared[i]){
+            if(Prepared[i]) touch(LotOrigin[i]);
+            if(prepared) touch(p.site);
+            Prepared[i]=prepared;
+        }
+        if(LotState[i]!=key || moved) changed=true;
         LotState[i]=key;
         LotOrigin[i]=p.site;
     }
     if(!changed) return;
-    // Clear only decorative shrubs on prepared lots. No harvest or supply IDs change.
-    for(auto& shrub:Trees) if(shrub.Shrub){
-        auto pos=shrub.Pose.GetLocation();
-        bool remove=false;
-        for(auto& owner:s.people) if(owner.project.claimed() && stage(owner.work)>=Drain &&
-            owner.site.distance({pos.Y*.01,-pos.X*.01})<2.6){remove=true;break;}
-        if(remove==shrub.Cleared) continue;
-        shrub.Cleared=remove;
-        if(shrub.Hidden){--Concealed;shrub.Hidden=false;}
-        auto pose=shrub.Pose;
-        if(remove) pose.AddToTranslation(V(0,0,-3000));
-        shrub.Mesh->UpdateInstanceTransform(shrub.Index,pose,false,true);
-    }
+    if(!affected.IsEmpty()) ClearLots(s,affected);
     for(auto& batch:Parts) batch.Value->ClearInstances();
     // Isolate submission and shading in the frozen, offline camera study.
     if(FParse::Param(FCommandLine::Get(),TEXT("ConstructionBench")) &&

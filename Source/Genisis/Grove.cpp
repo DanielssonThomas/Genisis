@@ -338,7 +338,11 @@ void AGrove::Landscape(const Storm& S){
                 Targets.woodId.Add(Picking::Scene::coordinate(p),index);
             }
         }
-        if(canopy || (batch==bushes && supply<0)) Trees.Add({batch,id,pose,batch==bushes});
+        if(canopy) Trees.Add({batch,id,pose});
+        else if(supply<0){
+            int shrub=batch==bushes?Trees.Add({batch,id,pose,true}):INDEX_NONE;
+            IndexScatter(batch,id,pose,shrub);
+        }
     };
     // Group crowns at the edges of the clearing; leave the central routes readable.
     for(Point centerPoint:std::array<Point,9>{{{-14,-8},{-7.5,-9},{-.5,-8.8},{6.5,-8.8},{14,-7},{-14,10},{-8,12},{2,12},{14,11}}}){
@@ -459,7 +463,8 @@ void AGrove::Landscape(const Storm& S){
         FRandomStream scatterSeed(S.seed+919);
         auto plant=[&](UInstancedStaticMeshComponent* batch,Point p,double size){
             if(Shoreline && p.distance(Lakeside::Meeting)<9.7) return;
-            batch->AddInstance(At(Ground(p),scatterSeed.FRand()*360,size));
+            auto pose=At(Ground(p),scatterSeed.FRand()*360,size);
+            IndexScatter(batch,batch->AddInstance(pose),pose);
         };
         if(Detail>=2) for(int j=0;j<13;j++){
             int start=scatterSeed.RandRange(0,95);

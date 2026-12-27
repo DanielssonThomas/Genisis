@@ -73,7 +73,8 @@ void AGrove::Shore(const Storm& s){
     auto* pebble=PlantBatch(TEXT("Shale"),TEXT("Scree"));
     auto* crag=PlantBatch(TEXT("Bank"),TEXT("Ledge"));
     auto put=[&](auto* mesh,Point p,double scale){
-        mesh->AddInstance(At(Ground(p),rand(0,360),scale));
+        auto pose=At(Ground(p),rand(0,360),scale);
+        IndexScatter(mesh,mesh->AddInstance(pose),pose);
     };
     if(Shoreline) for(int k=0;k<2;k++){
         auto* batch=k?pine:oak;
@@ -168,8 +169,13 @@ void AGrove::Shore(const Storm& s){
             }
         }
     }
-    grass->AddInstances(nearGrass,false);
-    spray->AddInstances(farGrass,false);
+    auto meadow=[&](auto* mesh,const TArray<FTransform>& poses){
+        int first=mesh->GetInstanceCount();
+        mesh->AddInstances(poses,false);
+        for(int i=0;i<poses.Num();++i) IndexScatter(mesh,first+i,poses[i]);
+    };
+    meadow(grass,nearGrass);
+    meadow(spray,farGrass);
     if(!Shoreline && !s.ecology()) return;
     PlantBatch(TEXT("Shelf"),TEXT("Ledge"));
     PlantBatch(TEXT("Loose"),TEXT("Scree"));

@@ -79,6 +79,16 @@ class AGrove : public AActor
     double Flex[30][2]{},Knees[30]{},Seat[30]{};
     int Stage[30]{},LotState[30]{};
     Clearing::Point LotOrigin[30]{};
+    bool Prepared[30]{};
+    struct ScatterSlot {
+        UInstancedStaticMeshComponent* Mesh;
+        int Slot,Shrub;
+        float Height;
+        bool Cleared=false;
+    };
+    TMap<FIntPoint,TArray<ScatterSlot>> ScatterCells;
+    void IndexScatter(UInstancedStaticMeshComponent* Mesh,int Slot,const FTransform& Pose,int Shrub=INDEX_NONE);
+    void ClearLots(const Clearing::Storm& World,const TSet<FIntPoint>& Cells);
     TMap<FName,UInstancedStaticMeshComponent*> Parts;
     TArray<Picking::Piece> Modules[30];
     void Architecture(const Clearing::Storm& World,FVector Focus);
