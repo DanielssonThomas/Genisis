@@ -183,7 +183,8 @@ void AStormView::ApplyFidelity(){
     set(TEXT("r.AmbientOcclusionLevels"),indirect?2:1);
     set(TEXT("r.SSGI.Quality"),indirect?2:1);
     set(TEXT("r.Shadow.MaxResolution"),level.ShadowSize);
-    set(TEXT("r.Tonemapper.Sharpen"),level.AA==2?.26f:.08f);
+    const bool m1=FParse::Param(FCommandLine::Get(),TEXT("LakeM1Light"));
+    set(TEXT("r.Tonemapper.Sharpen"),m1?(level.AA==2?.45f:.12f):(level.AA==2?.26f:.08f));
     set(TEXT("r.SSR.Quality"),reflective?4:0);
     if(Eye){
         auto& post=Eye->GetCameraComponent()->PostProcessSettings;
@@ -196,9 +197,9 @@ void AStormView::ApplyFidelity(){
         post.bOverride_ScreenSpaceReflectionMaxRoughness=true;
         post.ScreenSpaceReflectionMaxRoughness=.65f;
         post.bOverride_ColorGain=true;
-        post.ColorGain=FVector4(1,1,1,1);
+        post.ColorGain=m1 && Fidelity==3?FVector4(1.035,1.,.98,1):FVector4(1,1,1,1);
         post.bOverride_ColorContrast=true;
-        post.ColorContrast=Fidelity>=2?FVector4(.99,.995,1.,1):FVector4(1,1,1,1);
+        post.ColorContrast=Fidelity>=2?(m1?FVector4(1.06,1.055,1.04,1):FVector4(.99,.995,1.,1)):FVector4(1,1,1,1);
         post.bOverride_BloomIntensity=true;
         post.BloomIntensity=.14f;
     }
@@ -235,7 +236,7 @@ void AStormView::BeginPlay(){
     settings.bOverride_MotionBlurAmount=true;
     settings.MotionBlurAmount=0;
     settings.bOverride_AmbientOcclusionIntensity=true;
-    settings.AmbientOcclusionIntensity=Fidelity>=2?1.14f:.85f;
+    settings.AmbientOcclusionIntensity=FParse::Param(FCommandLine::Get(),TEXT("LakeM1Light"))?.8f:(Fidelity>=2?1.14f:.85f);
     settings.bOverride_VignetteIntensity=true;
     settings.VignetteIntensity=.16f;
     GetOwningPlayerController()->SetViewTarget(Eye);

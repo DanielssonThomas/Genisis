@@ -24,12 +24,11 @@ class Mesh:
     def __init__(self):
         self.pts=[]; self.faces=[]; self.paint=[]; self.weights=[]; self.uv=[]
         self.bone='Root'
-        self.zone=1.
 
     def point(self,p,col,uv):
         w=self.bone(p) if callable(self.bone) else self.bone
         self.weights.append({w:1} if isinstance(w,str) else w)
-        self.pts.append(p); self.paint.append((*linear(col)[:3],self.zone)); self.uv.append(uv)
+        self.pts.append(p); self.paint.append(linear(col)); self.uv.append(uv)
         return len(self.pts)-1
 
     def loft(self,rows,n,col,shape,cap=True):
@@ -72,33 +71,6 @@ class Mesh:
             frames.append((row.xyz,max(.02,row.w)*u,max(.02,row.w)*v*flat))
         self.loft(frames,n,col,lambda r,a:r[0]+r[1]*cos(a)+r[2]*sin(a))
 
-    def sculpt(self,source,voxel,paint,detail=.28,relax=4):
-        """Unify overlapping masses, relax the seams and skin the resulting surface."""
-        data=bpy.data.meshes.new('Clay')
-        data.from_pydata(source.pts,[],source.faces)
-        obj=bpy.data.objects.new('Clay',data)
-        bpy.context.collection.objects.link(obj)
-        bpy.context.view_layer.objects.active=obj
-        data.remesh_voxel_size=voxel
-        bpy.ops.object.voxel_remesh()
-        smoothing=obj.modifiers.new('Polish','SMOOTH')
-        smoothing.factor=.76
-        smoothing.iterations=relax
-        simplify=obj.modifiers.new('Contours','DECIMATE')
-        simplify.ratio=detail
-        simplify.use_collapse_triangulate=True
-        evaluated=obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
-        result=evaluated.data
-        start=len(self.pts)
-        assert len(result.polygons)>50
-        for vertex in result.vertices:
-            p=vertex.co.copy()
-            self.point(p,paint(p,vertex.normal),(.5+.002*p.y,.002*p.z))
-        for poly in result.polygons:
-            self.faces.append(tuple(start+i for i in poly.vertices))
-        bpy.data.objects.remove(obj,do_unlink=True)
-        if not data.users: bpy.data.meshes.remove(data)
-
     def finish(self,name,rig=None,flat=False):
         data=bpy.data.meshes.new(name)
         data.from_pydata(self.pts,[],self.faces); data.update()
@@ -111,14 +83,9 @@ class Mesh:
             face.use_smooth=not flat
             seam=any(self.uv[i][0]>.75 for i in face.vertices)
             cap=len(face.vertices)>4
-            # Triplanar projection on the dominant face axis for remeshed triangles.
-            axis=max(range(3),key=lambda a:abs(face.normal[a])) if len(face.vertices)==3 else None
             for j,loop in enumerate(face.loop_indices):
                 i=data.loops[loop].vertex_index
                 x,y=self.uv[i]
-                if axis is not None:
-                    x,y=[self.pts[i][k]/64 for k in range(3) if k!=axis]
-                    seam=False
                 a=tau*j/len(face.vertices)
                 uv.data[loop].uv=(.5+.49*cos(a),.5+.49*sin(a)) if cap else (x+int(seam and x<.25),y)
                 colors.data[loop].color=self.paint[i]

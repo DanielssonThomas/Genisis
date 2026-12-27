@@ -1,6 +1,6 @@
 # Lakeside clearing · graphics milestones 0 and 1
 
-This is the historical baseline. The [Milestone 1.5 art review](Lakeside-Art.md) covers the current Blender version, importer, shared camp rendering and latest verification.
+These are the original Milestone 1 notes. Use the [recovery handover](M1-Recovery.md) for the active Blender 5.3.1 workflow, baseline checks and known defects.
 
 27 December 2026 · architectural-review at 2f8b1df0acb8030559b0bdea1ac400254f3d9206 plus the existing working tree. This checkout already had source, art, config, UI, tests and README work in progress. The comparison uses the running checkout with instrumentation before the new look, not HEAD, an old build or historical screenshots. No history or user changes were reset.
 

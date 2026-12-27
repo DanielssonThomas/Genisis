@@ -1,7 +1,7 @@
 """Check both moving speakers in the clearing. Use the same time and yaw as Grove."""
 from pathlib import Path
 import bpy
-from math import sin,cos,pi,radians,floor
+from math import radians,floor
 from mathutils import Matrix
 from mathutils.bvhtree import BVHTree
 
@@ -21,11 +21,8 @@ def load(name,clip,yaw,scale,y):
     assert len(faces)>1000 and rig.animation_data.action_slot
     transform=Matrix.Translation((0,y,0))@Matrix.Rotation(radians(yaw),4,'Z')@Matrix.Diagonal((scale,-scale,scale,1))
     scene=bpy.context.scene
-    def pose(t,phase,i):
-        keys=actor.data.shape_keys.key_blocks
-        reach=sin(pi*phase)**2
-        keys['CurlL'].value=.29+.16*sin(t*2.7+i)-.12*reach
-        keys['CurlR'].value=max(0,.28+.15*sin(t*3.3-i)-.21*reach)
+    def pose(phase):
+        assert not actor.data.shape_keys
         frame=1+phase*120
         scene.frame_set(floor(frame),subframe=frame-floor(frame))
         data=actor.evaluated_get(bpy.context.evaluated_depsgraph_get()).data.vertices
@@ -35,10 +32,10 @@ a,fa=load('Mara','Indicate',224,.968,61)
 b,fb=load('Finn','Hesitate',136,1.035,-61)
 fail=[]
 gap=122
-for frame in range(111):
+for frame in range(121):
     t=frame/30.
-    p=a(t,min(1,t/3.64),0)
-    q=b(t,t/4.94,1)
+    p=a(t/4.)
+    q=b(t/4.)
     clearance=min(v.y for v in p)-max(v.y for v in q)
     gap=min(gap,clearance)
     if clearance>0: continue
@@ -46,5 +43,5 @@ for frame in range(111):
     for dz in range(-6,7):
         right=BVHTree.FromPolygons([(v.x,v.y,v.z+dz) for v in q],fb)
         if left.overlap(right): fail.append((frame,dz))
-print('EXCHANGE 111 samples, minimum Y separation',gap,'intersection frames and offsets',fail,flush=True)
+print('EXCHANGE 121 samples, minimum Y separation',gap,'intersection frames and offsets',fail,flush=True)
 assert not fail

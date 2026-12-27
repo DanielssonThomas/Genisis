@@ -68,13 +68,11 @@ The two floating controls keep the camp and clock in view. Open **Village** for 
 
 ### Lakeside graphics review
 
-The [Milestone 1.5 correction](Evidence/Lakeside-Correction.md) is awaiting artistic review. New worlds use seed-specific hills, forest cover and a downhill river. Loading a save written through schema 16 retains its original terrain, including the former repeating geography. A resave records that choice in schema 17. Start a new world to see the revised terrain.
+[Milestone 1 settlers and hare](Evidence/M1-Recovery.md) are the approved visual baseline. Their editable scenes use Blender 5.3.1. The rejected 1.5 character work is archived. The generated camps and review clearing both use the restored cast. **F8 → Rendering** controls quality and draw distance.
 
-Use `.\Tools\Lakeside\Capture.ps1 -Mode Identity` for the same outfit on different builds, or `-Mode Atlas -Seed 731 -Layers` for a maximum-distance survey with terrain layers. Neither option changes normal play.
+New worlds retain the revised hills, forest cover and downhill river. Loading a save written through schema 16 retains its original terrain, including the former repeating geography. A resave records that choice in schema 17.
 
-Milestone 1.5 shares the Blender settlers, hares, trees, ground cover, rock and water materials with ordinary fireside camps. Use **F8 → Rendering** to compare quality presets and draw distance. The finite stone bank and opening scene remain specific to the lakeside review.
-
-For an offline comparison, run `.\Tools\Lakeside\Capture.ps1 -Mode Field` for the generated camp, `-Mode Garden` for close-ups or `-Mode Orbit` for individual turnarounds. The [art review notes](Evidence/Lakeside-Art.md) cover reproduction, checks and limitations.
+Use `.\Tools\Lakeside\Capture.ps1 -Mode Field` for an offline camp, `-Mode Orbit` for turnarounds or `-Mode Atlas -Seed 731 -Layers` for terrain diagnostics. Add `-M1Light` to reproduce the original lighting for comparisons. Normal play keeps the later woodland and lighting.
 
 Run `.\Play.cmd -FromSource -GameArgs "-Lakeside -OfflineLock -Fidelity=3"` to open the two-person clearing paused at noon. Press **Space** to read the exchange in the dialogue captions and watch the hare leave. **Q/E** orbit, **Page Up/Down** tilt, the wheel zooms and **H** hides the interface. For a full map, choose unlimited draw distance in **F8 → Rendering**, tilt to the top and scroll out. The clock reads village time. One 720-second day advances through 24 hours.
 

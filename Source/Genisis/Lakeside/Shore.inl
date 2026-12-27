@@ -30,6 +30,10 @@ UInstancedStaticMeshComponent* AGrove::PlantBatch(const TCHAR* id,const TCHAR* a
     auto* batch=NewObject<UInstancedStaticMeshComponent>(this);
     batch->SetupAttachment(GetRootComponent());
     batch->SetStaticMesh(LakeArt::Asset<UStaticMesh>(asset));
+    // The historical character material must retain its published package path.
+    // The pre-recovery scenery still references that path in its mesh slots.
+    if(batch->GetMaterial(0)==LakeArt::Asset<UMaterialInterface>(TEXT("M_Paint")))
+        batch->SetMaterial(0,LakeArt::Asset<UMaterialInterface>(TEXT("M_WoodPaint")));
     batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     batch->ComponentTags.Add(TEXT("Scenery"));
     batch->RegisterComponent();

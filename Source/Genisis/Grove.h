@@ -90,8 +90,7 @@ class AGrove : public AActor
         bool Offer=false;
     };
     Gesture Speaking[30]{};
-    bool Expressive[30]{};
-    int IsolatedSubject=-1,StudyIndex=0;
+    int IsolatedSubject=-1;
     bool Tracking=false;
     Clearing::Watershed Map;
     void Landscape(const Clearing::Storm& S);
@@ -99,7 +98,7 @@ class AGrove : public AActor
 public:
     AGrove();
     void SurveyGround();
-    void Isolate(int Subject,int Index=0){IsolatedSubject=Subject; StudyIndex=Index;}
+    void Isolate(int Subject){IsolatedSubject=Subject;}
     void Refresh(int i){Stage[i]=-1;}
     FVector Animal(int index) const {return Fauna.IsValidIndex(index)?Fauna[index].Position:FVector::ZeroVector;}
     FVector Character(int index) const {return Last[index]+FVector(0,0,85);}

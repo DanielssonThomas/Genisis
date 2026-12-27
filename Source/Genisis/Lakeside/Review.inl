@@ -43,16 +43,6 @@ void AStormView::LakeReview(){
         }
         return;
     }
-    if(FParse::Param(args,TEXT("LakeIdentity"))){
-        if(f<126) return;
-        const int n=(f-126)/26, subject=n/5;
-        if(n>=10){quit();return;}
-        if(Grove) Grove->Isolate(subject,n%5);
-        Focus=s.people[subject].pos;
-        Angle=subject?-28:60; Zoom=81; Tilt=12;
-        if((f-126)%26==23) shot(FString::Printf(TEXT("%s%d"),subject?TEXT("Finn"):TEXT("Mara"),n%5));
-        return;
-    }
     if(FParse::Param(args,TEXT("LakeProof"))){
         if(f<126) return;
         const int n=(f-126)/24, subject=n/4;

@@ -617,28 +617,34 @@ void AGrove::Create(const Storm& S,int QualityIndex,int Features){
     const int facets=Levels[Detail].Facets;
     for(TActorIterator<AStaticMeshActor> it(GetWorld());it;++it) it->SetActorHiddenInGame(true);
     for(TActorIterator<ADirectionalLight> it(GetWorld());it;++it) it->SetActorHiddenInGame(true);
-    auto light=[this](FRotator rotation,float power,FLinearColor tint,bool shadow){
+    const bool m1=FParse::Param(FCommandLine::Get(),TEXT("LakeM1Light"));
+    auto light=[this,m1](FRotator rotation,float power,FLinearColor tint,bool shadow){
         auto* lamp=NewObject<UDirectionalLightComponent>(this);
         lamp->SetupAttachment(GetRootComponent());
         lamp->SetRelativeRotation(rotation);
         lamp->SetIntensity(power);
         lamp->SetLightColor(tint);
         lamp->SetCastShadows(shadow && (Effects&Shadows));
-        lamp->ContactShadowLength=shadow && Detail>=2?.022f:0.f;
-        lamp->ShadowSharpen=.025f;
+        lamp->ContactShadowLength=shadow && Detail>=2?(m1?.025f:.022f):0.f;
+        lamp->ShadowSharpen=m1?.20f:.025f;
         lamp->ShadowBias=.21f;
         lamp->ShadowSlopeBias=.31f;
         lamp->DynamicShadowCascades=Detail==3?4:3;
         lamp->SetForwardShadingPriority(shadow?1:0);
-        lamp->SetLightSourceAngle(Detail>=2?4.7f:2.f);
+        lamp->SetLightSourceAngle(Detail>=2?(m1?3.f:4.7f):2.f);
         lamp->DynamicShadowDistanceMovableLight=11000;
         lamp->RegisterComponent();
         return lamp;
     };
     Sun=light({-51,131,0},7,{1,.87f,.7f},true);
     Sky=light({-61,-46,0},1.6f,{.55f,.76f,1},false);
-    light({-14,32,0},1.06f,{.74f,.85f,1},false);
-    light({-18,-141,0},1.23f,{1,.86f,.69f},false);
+    if(m1){
+        light({-19,32,0},.68f,{.57f,.74f,1},false);
+        light({-28,-141,0},.58f,{.84f,.86f,1},false);
+    }else{
+        light({-14,32,0},1.06f,{.74f,.85f,1},false);
+        light({-18,-141,0},1.23f,{1,.86f,.69f},false);
+    }
     Mist=NewObject<UExponentialHeightFogComponent>(this);
     Mist->SetupAttachment(GetRootComponent());
     Mist->SetFogInscatteringColor({.48f,.69f,.78f});
@@ -1108,7 +1114,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
         double ease=rate && delta>0?1-exp(-14*delta):1;
         if(!previous.IsZero()) Heading[i]=previousYaw+ease*FMath::FindDeltaAngleDegrees(previousYaw,Heading[i]);
         bool running=walking && offset.Size2D()>220;
-        double length=Actors[i]?(p.female?96.8:103.5)*(Shoreline?1.:LakeArt::Resident(S.seed,p.id).height):(running?225.:155.);
+        double length=Actors[i]?(p.female?96.8:103.5):(running?225.:155.);
         Stride[i]+=FVector::Dist2D(previous,Last[i])*2*PI/length;
         if(LakePerson(i,S,walking)) continue;
         Gait[i]=FMath::Lerp(Gait[i],walking?(running?39.:27.):0.,ease);

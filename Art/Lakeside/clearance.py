@@ -42,7 +42,9 @@ def test(name,action,shape='base'):
         overlaps=(len(right.overlap(left)),len(right.overlap(shirt)),len(left.overlap(shirt)),
                   len(right.overlap(cap_l)),len(left.overlap(cap_r)))
         if any(overlaps):failures.append((frame,*overlaps))
-    print('CONTACT',name,action,shape,len(failures),failures[::max(1,len(failures)//6)],flush=True)
+    print('CONTACT',name,action,shape,len(failures),[f[0] for f in failures],flush=True)
+    if failures:
+        print('PEAK PAIRS R-L, R-chest, L-chest, R-sleeve, L-sleeve', [max(f[i] for f in failures) for i in range(1,6)])
     return not failures
 
 if __name__=='__main__':

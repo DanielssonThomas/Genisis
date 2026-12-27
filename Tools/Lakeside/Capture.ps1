@@ -1,11 +1,12 @@
 param(
-    [ValidateSet('Stills','Bench','Study','Pilot','Fit','Winter','Swap','Film','Hare','Zoom','Click','Live','Quarry','Relief','Uniform','Sampling','Angles','Garden','Field','Turn','Orbit','FieldRun','FieldBench','Proof','Atlas','Identity','All')]
+    [ValidateSet('Stills','Bench','Study','Pilot','Fit','Winter','Swap','Film','Hare','Zoom','Click','Live','Quarry','Relief','Uniform','Sampling','Angles','Garden','Field','Turn','Orbit','FieldRun','FieldBench','Proof','Atlas','All')]
     [string]$Mode='Stills',
     [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine',
     [string]$Game='',
     [ValidateRange(0,3)][int]$Tier=3,
     [string]$Project='',
     [int]$Seed=731,
+    [switch]$M1Light,
     [switch]$LegacyAtlas,
     [switch]$Layers,
     [string]$Label='Review'
@@ -28,6 +29,7 @@ foreach($case in $cases){
     $benchmark=$case -in 'Bench','FieldBench'
     $video=$case -in 'Film','Hare','Zoom','Click','Live','Turn','Orbit','FieldRun'
     $options=$base+@("-LakeOutput=`"$out`"","-abslog=`"$log`"")
+    if($M1Light){$options+='-LakeM1Light'}
     if($case -ne 'Stills'){$options+="-Lake$case"}
     if($case -eq 'Atlas'){
         $options+="-LakeSeed=$Seed"
@@ -81,8 +83,8 @@ foreach($case in $cases){
             if((Get-Item ("$out/Stone{0:d2}.png" -f $count)).LastWriteTime -lt $started){throw 'Stale quarry frame'}
         }
     }
-    if($case -in 'Garden','Field','Angles','Proof','Identity'){
-        $expected=@{Garden=11;Field=6;Angles=16;Proof=14;Identity=10}[$case]
+    if($case -in 'Garden','Field','Angles','Proof'){
+        $expected=@{Garden=11;Field=6;Angles=16;Proof=14}[$case]
         $got=@(Get-ChildItem "$out/*.png"|Where-Object LastWriteTime -ge $started)
         if($got.Count -ne $expected){throw "Missing or stale $case shots"}
     }
