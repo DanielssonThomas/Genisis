@@ -1,3 +1,35 @@
+// The capture checks actual mesh slots, independently of construction bookkeeping.
+void AGrove::SurveyLot(Point site,int sample) const {
+    V center=Ground(site);
+    int plants=0,supplies=0;
+    uint32 signature=0;
+    for(auto& source:Targets.sources) for(auto& piece:source){
+        FTransform pose;
+        if(!piece.batch->GetInstanceTransform(piece.slot,pose)){
+            UE_LOG(LogTemp,Error,TEXT("Missing supply slot"));
+            continue;
+        }
+        ++supplies;
+        signature=HashCombine(signature,GetTypeHash(pose.GetLocation()));
+    }
+    for(auto name:{TEXT("Bush"),TEXT("Bracken"),TEXT("Flowers"),TEXT("Fern"),TEXT("Cream"),
+        TEXT("Pink"),TEXT("Gold"),TEXT("Blade"),TEXT("Cluster"),TEXT("Grass"),TEXT("Shore"),TEXT("Reeds")}){
+        auto* mesh=Batches.FindRef(name);
+        if(!mesh) continue;
+        for(int i=0;i<mesh->GetInstanceCount();i++){
+            FTransform pose;
+            if(!mesh->GetInstanceTransform(i,pose)) continue;
+            auto d=pose.GetLocation()-center;
+            if(d.SizeSquared2D()>=260.*260 || FMath::Abs(d.Z)>300.) continue;
+            bool resource=false;
+            for(auto& source:Targets.sources) for(auto& piece:source)
+                if(piece.batch==mesh && piece.slot==i) resource=true;
+            if(!resource) ++plants;
+        }
+    }
+    UE_LOG(LogTemp,Display,TEXT("Lot survey %d plants=%d supplies=%d positions=%08X"),sample,plants,supplies,signature);
+}
+
 // Shared batches, updated only at visible state changes. Instance slots belong
 // to the same selection target as the lot, even when the owner leaves.
 void AGrove::Architecture(const Storm& s,V focus){

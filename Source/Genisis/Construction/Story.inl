@@ -71,6 +71,7 @@ if(FParse::Param(args,TEXT("ConstructionStory"))){
         }else Focus=p.project.local(p.site,part==8?.25:1.55,.5);
     }
     if(frame>=0 && !(tick%cut.stride)){
+        if(StoryStep==494) Grove->SurveyLot(p.site,StoryStep);
         UE_LOG(LogTemp,Display,TEXT("Story frame=%d part=%d step=%d t=%d task=%d load=%d delivered=%d work=%d shelter=%d tired=%.4f wet=%.4f rain=%d calls=%d"),
             frame,part,StoryStep,s.time,int(p.task),p.load,p.wood,p.work,int(s.covered(Selected)),p.tired,p.wet,int(s.rain()),owner.Minds.Calls);
     }

@@ -12,6 +12,24 @@ $proc=Start-Process $exe -ArgumentList $options -WindowStyle Hidden -PassThru -W
 if($proc.ExitCode -or !(Test-Path "$out/log.txt") -or (Select-String 'Fatal error|LogTemp: Error' "$out/log.txt" -Quiet)){throw "view failed: $out"}
 
 if($mode -eq 'ConstructionTour' -and !(Select-String 'Construction snapshot round trip PASS' "$out/log.txt" -Quiet)){throw 'Missing reload result'}
+if($mode -eq 'ConstructionAtlas' -and !$Reel){
+    foreach($panel in 0..15){
+        $frame=Get-Item ("$out/Plate{0:D2}.png" -f $panel)
+        if(!$frame.Length -or $frame.LastWriteTime -lt $started){throw "Missing or stale panel $panel"}
+    }
+    $before,$deck,$after=foreach($panel in 0,4,15){
+        $row=@(Select-String "Lot survey $panel plants=(\d+) supplies=([1-9]\d*) positions=([A-F0-9]{8})" "$out/log.txt")
+        if($row.Count -ne 1){throw "Missing or duplicate lot survey for panel $panel"}
+        Write-Host $row[0].Line
+        $g=$row[0].Matches[0].Groups
+        [pscustomobject]@{plants=[int]$g[1].Value;supplies=$g[2].Value;positions=$g[3].Value}
+    }
+    if(!$before.plants -or $before.plants -ne $after.plants){throw 'Ground cover did not return after collapse'}
+    if($deck.plants){throw "$($deck.plants) decorative plants through the deck"}
+    foreach($reading in $deck,$after){
+        if($reading.supplies -ne $before.supplies -or $reading.positions -ne $before.positions){throw 'Supply slots moved or disappeared'}
+    }
+}
 if($mode -eq 'ConstructionContacts'){
     foreach($design in 0..3){
         foreach($female in 0..1){
@@ -35,6 +53,7 @@ if($mode -eq 'ConstructionContacts'){
     "PASS four plans, both scales, strike alignment, grip and eight releases. Inspect the 56 action frames for interruption."
 }
 if($mode -eq 'ConstructionStory'){
+    if(!(Select-String 'Lot survey 494 plants=0 supplies=[1-9]' "$out/log.txt" -Quiet)){throw 'Check ground cover in the occupied home'}
     $end=Select-String 'Story end frames=(\d+) calls=0 steps=1200 seconds=\d+ roofs=[1-9]' "$out/log.txt"
     if(!$end -or !(Select-String 'Story transit reload PASS t=\d+ load=1' "$out/log.txt" -Quiet)){throw 'Missing story or transit checkpoint'}
     $sight=@(Select-String 'Story sight step=\d+ first=0/7' "$out/log.txt").Count

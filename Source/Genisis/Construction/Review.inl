@@ -28,7 +28,7 @@ if(FParse::Param(args,TEXT("ConstructionAtlas"))){
     }
     Focus=p.site;Zoom=panel<5?33:panel==11?32:36;Tilt=29;Angle=-26.;
     if(panel<5) Focus.y+=1.2;
-    if(frame>=0 && frame%50==0){
+    if(frame>=0 && frame<800 && frame%50==0){
         if(panel<8){
             constexpr int work[]={0,12,30,54,78,112,137,180};
             constexpr int wood[]={0,2,4,4,4,5,6,6};
@@ -57,7 +57,10 @@ if(FParse::Param(args,TEXT("ConstructionAtlas"))){
         Inspect=true;InspectorSlide=1;Inspected=Picking::Subject::Site;ObjectIndex=0;HiddenUI=false;
         if(frame%50==44) shot(TEXT("Inspector"));
     }
-    if(frame>=0 && frame<800 && frame%50==30 && !FParse::Param(args,TEXT("Reel"))) shot(FString::Printf(TEXT("Plate%02d"),panel));
+    if(frame>=0 && frame<800 && frame%50==30 && !FParse::Param(args,TEXT("Reel"))){
+        if(panel==0 || panel==4 || panel==15) Grove->SurveyLot({5.5,6.8},panel);
+        shot(FString::Printf(TEXT("Plate%02d"),panel));
+    }
     if(frame>=0 && frame<800 && FParse::Param(args,TEXT("Reel"))) {
         Angle+=9.*((frame%50)/50.);
         shot(FString::Printf(TEXT("Frame%04d"),frame));

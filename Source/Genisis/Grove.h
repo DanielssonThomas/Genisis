@@ -114,6 +114,7 @@ class AGrove : public AActor
 public:
     AGrove();
     void SurveyGround();
+    void SurveyLot(Clearing::Point Site,int Sample) const;
     UMaterialInstanceDynamic* ObserverMaterial() const { return Overlay; }
     TArray<Picking::Hit> Query(const Clearing::Storm& S,FVector Origin,FVector Ray,double Focal,double Slop,Clearing::Point* SurfacePoint=nullptr) const;
     void Highlight(Picking::Target Hover,Picking::Target Chosen);
