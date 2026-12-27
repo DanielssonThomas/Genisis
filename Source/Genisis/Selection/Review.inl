@@ -42,6 +42,7 @@ void AStormView::TargetReview(const FString& path,bool film){
             ok && !owner.Minds.Calls?TEXT("PASS"):TEXT("FAIL"),label,int(Inspected),Current().index,ObjectPart,
             int(UnderCursor.kind),UnderCursor.index,owner.Minds.Calls);
     };
+#include "Settlement.inl"
     if(film){
         owner.Rate=frame<46?0:1;
         const bool walker=FParse::Param(FCommandLine::Get(),TEXT("LakeWalker"));
