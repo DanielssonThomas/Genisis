@@ -21,7 +21,8 @@ inline Phrasing phrasing(const Clearing::Storm& s,int i,Feeling mood){
     const double strength=(.68+.37*open)*energy*(speaker?1.:.7);
     const double duration=firm?1.68+.34*p.forgive:2.08+.38*(1-open)+.35*p.tired;
     const bool quiet=mood==Feeling::Neutral || mood==Feeling::Sad;
-    const bool hands=speaker && (!quiet || slot<open*7) && (open>.32 || slot<7 || firm);
+    const bool hands=speaker && (!quiet || slot<open*7) &&
+        (open>.32 || slot<7 || firm || mood==Feeling::Disbelief || mood==Feeling::Fear);
     // Audiences do not vote by nodding in unison. Give direct partners priority.
     const bool answer=speaker || l.other==i || slot<(mood==Feeling::Neutral?2:5);
     return {delay,std::min(duration,std::max(1.1,s.hold-.2-delay)),

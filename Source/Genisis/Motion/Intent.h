@@ -67,7 +67,8 @@ inline Feeling feeling(const Clearing::Storm& s,int i){
     if(c=="disagree" || c.starts_with("Counter")) return Feeling::Disagree;
     if(l.tone<0) return Feeling::Disagree;
     if(c.starts_with("ask")) return Feeling::Confused;
-    if(l.proposal || l.ballot || c.starts_with("order") || c.starts_with("lead") || c.starts_with("tell")) return Feeling::Explain;
+    if(l.proposal || l.ballot || (s.workPlan[i] && c==s.duty(s.workPlan[i])) ||
+       c.starts_with("order") || c.starts_with("lead") || c.starts_with("tell")) return Feeling::Explain;
     // Legacy unstructured speech hints only. Resolve once per line, outside the pose sampler.
     if(c!="say" && c!="reply" && !c.empty()) return Feeling::Neutral;
     const auto words=Clearing::Storm::foldedSpeech(l.words);

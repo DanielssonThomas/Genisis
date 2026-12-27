@@ -1251,7 +1251,16 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
                 int partner=line.actor==i?line.other:line.actor;
                 if(partner>=0 && partner!=i) look=Last[partner].IsZero()?Ground(S.people[partner].pos):Last[partner];
             }
-            if(S.participant(i) && !walking && (look-Last[i]).Size2D()>1) Heading[i]=(look-Last[i]).Rotation().Yaw;
+            const bool heard=!S.hold || speaking || (S.transcript.back().audience&(1u<<i));
+            const auto action=Motion::work(S,i);
+            if(heard && S.participant(i) && !walking && (look-Last[i]).Size2D()>1 &&
+               (action==Motion::Action::Idle || action==Motion::Action::Teach || action==Motion::Action::Haul)){
+                const double bearing=(look-Last[i]).Rotation().Yaw;
+                // Let the head lead small changes of attention. Feet need not turn for every reply.
+                double angle=FMath::FindDeltaAngleDegrees(previousYaw,bearing);
+                double slack=Actors[i] && !previous.IsZero() && !speaking?14.:0.;
+                Heading[i]=bearing-FMath::Clamp(angle,-slack,slack);
+            }
         }
         bool alert=S.tactical() && (S.combatant==i || S.rival==i || S.helper==i);
         if(alert){
@@ -1261,6 +1270,8 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate){
         }
         bool rest=!alert && (p.task==Rest || (p.task==Sleep && S.covered(i)));
         double ease=rate && delta>0?1-exp(-9*delta):1;
+        if(Actors[i] && rate && S.hold && !speaking && !walking && !alert && S.participant(i))
+            ease=1-exp(-(3.4+3.1*p.social)*delta);
         if(!rate && !tickChanged && !previous.IsZero()) ease=0;
         if(!previous.IsZero()) Heading[i]=previousYaw+ease*FMath::FindDeltaAngleDegrees(previousYaw,Heading[i]);
         bool running=walking && offset.Size2D()>220;

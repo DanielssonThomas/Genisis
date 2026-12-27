@@ -25,9 +25,12 @@ Accent Respond(const Storm& s,int i,Motion::Performance& m,double now,int rate,d
     // The animation already contains anticipation and return. Do not attenuate it twice.
     out.phase=t;
     out.weight=accent(t,0,.12,.83,1)*strength;
-    if(rate<5 && m.phrase.gesture && (detailed || speaking)){
+    if(rate<5 && m.phrase.gesture){
         int variant=beat.variant;
-        if(mood==Feeling::Explain && p.social<.35) variant=2;
+        if(mood==Feeling::Explain){
+            if(p.social<.35) variant=2;
+            else if(p.social>.7) variant=beat.variant==0?1:0;
+        }
         if(mood==Feeling::Agree && p.social<.35) variant=0;
         out.hands=signal.hands[variant];
     }
@@ -39,7 +42,7 @@ Accent Respond(const Storm& s,int i,Motion::Performance& m,double now,int rate,d
     }
     out.shake=signal.shake*strength*(accent(t,.06,.22,.26,.44)-.78*accent(t,.27,.47,.51,.73));
     // Only glance toward a known proposed destination. A reply is not a new order.
-    int job=line.proposal;
+    int job=line.proposal?line.proposal:s.workPlan[i];
     if(detailed && speaking && mood==Feeling::Explain && job>=1 && job<=3){
         int tree=job==1?s.nearestWood(i):-1;
         if(tree>=0 || (job>1 && p.known[job-2])){

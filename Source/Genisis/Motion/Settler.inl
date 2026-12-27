@@ -70,6 +70,11 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     FName base=TEXT("Idle");
     const bool detailed=range<2600 || Priority==Picking::Target{Picking::Subject::Resident,i};
     auto accent=conversation?Respond(s,i,m,Clock,PlaybackRate,yaw,detailed):Accent{};
+    if(conversation && !speaker && detailed && action==Action::Idle){
+        const auto& from=s.people[s.transcript.back().actor].pos;
+        const double bearing=atan2(from.x-p.pos.x,p.pos.y-from.y)*180/PI;
+        accent.shake+=FMath::Clamp(FMath::FindDeltaAngleDegrees(yaw,bearing),-25.,25.);
+    }
     if(action!=Action::Idle){
         accent.hands=NAME_None;
         accent.lean=0;
@@ -128,7 +133,7 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
         follow(m.nod,accent.nod);
         follow(m.tilt,accent.tilt);
         follow(m.lean,accent.lean);
-        double head=turn+m.shake+alert*glance*17;
+        double head=FMath::Clamp(turn+m.shake+alert*glance*17,-39.,39.);
         double lean=m.lean+6*p.tired+4*(p.injury>0)-2*p.social;
         Rotate(actor,pose,actor->GetBoneIndex(TEXT("Head")),FRotator(-m.nod-9*p.tired-5*alert*glance,head,m.tilt).Quaternion());
         Rotate(actor,pose,actor->GetBoneIndex(TEXT("Chest")),FRotator(-lean,m.shake*.22+turn*.35,alert*sin(time*1.15)*1.6).Quaternion());
