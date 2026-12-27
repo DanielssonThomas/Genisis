@@ -27,7 +27,18 @@ $options=@('-NoVSync','-NoSound','-NoSplash','-NoAnalytics','-unattended','-wind
 if($source){$options=@("`"$root/Genisis.uproject`"",'-game','-NoLiveCoding')+$options}
 if($Local){$options+='-TrialLocal'}else{$options+='-OfflineLock'}
 $started=[DateTime]::UtcNow
-@{utc=$started.ToString('o');offset=[DateTimeOffset]::Now.Offset.TotalMinutes;game=$Game;arguments=$options;git=(git rev-parse HEAD);dirty=[bool](git status --porcelain)} |
+$meta=@{utc=$started.ToString('o');offset=[DateTimeOffset]::Now.Offset.TotalMinutes;game=$Game;arguments=$options;git=(git rev-parse HEAD);dirty=[bool](git status --porcelain)}
+if(!$source){
+    $build=Join-Path (Split-Path $Game) '../../../../Build.json'
+    if(Test-Path -LiteralPath $build){
+        $manifest=Get-Content -LiteralPath $build -Raw | ConvertFrom-Json
+        $exe=@($manifest.files | Where-Object { (Split-Path $_.path -Leaf) -eq (Split-Path $Game -Leaf) -and $_.path -match 'Binaries' })
+        if($exe.Count -ne 1 -or (Get-FileHash $Game -Algorithm SHA256).Hash -ne $exe[0].sha256){throw 'Executable differs from package receipt'}
+        $meta.build=$manifest.head
+        $meta.sha256=$exe[0].sha256
+    }
+}
+$meta |
     ConvertTo-Json | Set-Content -LiteralPath "$folder/run.json" -Encoding UTF8
 $watch=$null
 try{

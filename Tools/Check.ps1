@@ -1,4 +1,4 @@
-param([string]$Replay)
+param([string]$Replay,[string]$Python="C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/ThirdParty/Python3/Win64/python.exe")
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $vswhere="${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
@@ -37,6 +37,10 @@ try {
     if($LASTEXITCODE){throw 'EcologyTest failed'}
     & "$PSScriptRoot/Integration/Verify.ps1"
     & "$PSScriptRoot/Package.ps1" -CheckOnly
+    & "$PSScriptRoot/Release/Population.ps1" -Quick
+    if(!(Test-Path -LiteralPath $Python)){throw 'Supply a Python 3 interpreter with -Python for the release report tests'}
+    & $Python -B "$PSScriptRoot/Release/FrameReportTest.py"
+    if($LASTEXITCODE){throw 'Frame report tests failed'}
 } finally {
     Pop-Location
 }
