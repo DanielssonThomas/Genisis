@@ -37,6 +37,8 @@ if($mode -eq 'ConstructionContacts'){
 if($mode -eq 'ConstructionStory'){
     $end=Select-String 'Story end frames=(\d+) calls=0 steps=1200 seconds=\d+ roofs=[1-9]' "$out/log.txt"
     if(!$end -or !(Select-String 'Story transit reload PASS t=\d+ load=1' "$out/log.txt" -Quiet)){throw 'Missing story or transit checkpoint'}
+    $sight=@(Select-String 'Story sight step=\d+ first=0/7' "$out/log.txt").Count
+    if($sight -ne 90){throw "Followed settler was first in $sight of the 90 pickup frames"}
     foreach($check in 'task=5 load=1','delivered=6 work=1[3-7]','work=180 shelter=1','task=9 .*shelter=1','task=1 .*work=180','rain=1'){
         if(!(Select-String "Story frame=.*$check" "$out/log.txt" -Quiet)){throw "Missing story evidence $check"}
     }

@@ -2,6 +2,14 @@
 // calls and aim the camera. No tasks, weather, skills or stock are supplied.
 if(FParse::Param(args,TEXT("ConstructionStory"))){
     using namespace Clearing;
+    // Sample the previous completed frame, before advancing the resident or
+    // moving the camera. The pickup at the willow used to be hidden for seconds.
+    if(StoryStep>=104 && StoryStep<=106 && FParse::Param(args,TEXT("MotionAudit"))){
+        const auto eye=Eye->GetActorLocation(),chest=Grove->Character(7);
+        const auto hits=Grove->Query(s,eye,(chest-eye).GetSafeNormal(),Canvas->SizeX,0);
+        auto first=hits.IsEmpty()?Picking::Target{}:hits[0].target;
+        UE_LOG(LogTemp,Display,TEXT("Story sight step=%d first=%d/%d"),StoryStep,int(first.kind),first.index);
+    }
     if(s.size()!=8 || s.seed!=473 || !s.ecology()){
         UE_LOG(LogTemp,Error,TEXT("Story requires the eight-person ecology field on 473"));
         quit();return;
