@@ -1,4 +1,5 @@
 #include "Grove.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Release/FieldTrial.h"
 #include "Lakeside/Scenario.h"
 #include "Woodland.h"

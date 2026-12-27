@@ -35,8 +35,16 @@ UInstancedStaticMeshComponent* AGrove::PlantBatch(const TCHAR* id,const TCHAR* a
     batch->SetupAttachment(GetRootComponent());
     bool river=FCString::Strcmp(id,asset)==0 && (FString(id).Contains(TEXT("Birch")) ||
         FString(id).Contains(TEXT("Willow")) || FString(id)==TEXT("Fungi") || FString(id)==TEXT("Herbs"));
-    batch->SetStaticMesh(river?LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Art/Ecology/%s.%s"),asset,asset)):
-        LakeArt::Asset<UStaticMesh>(asset));
+    static const auto distanceMeshes=[](){
+        TArray<FString> names;
+        GConfig->GetArray(TEXT("Genisis.Rendering"),TEXT("DistanceMesh"),names,GGameIni);
+        return names;
+    }();
+    if(river || distanceMeshes.Contains(asset)){
+        const TCHAR* folder=river?TEXT("Ecology"):TEXT("Distance");
+        batch->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,
+            *FString::Printf(TEXT("/Game/Art/%s/%s.%s"),folder,asset,asset)));
+    }else batch->SetStaticMesh(LakeArt::Asset<UStaticMesh>(asset));
     // The historical character material must retain its published package path.
     // The pre-recovery scenery still references that path in its mesh slots.
     if(batch->GetMaterial(0)==LakeArt::Asset<UMaterialInterface>(TEXT("M_Paint")))
