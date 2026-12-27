@@ -263,7 +263,7 @@ void AStormView::BeginPlay(){
 }
 
 void AStormView::EndPlay(const EEndPlayReason::Type reason){
-    if(Trial) FCoreDelegates::OnSyncLoadPackage.Remove(Trial->LoadHandle);
+    if(Trial && Trial->LoadHandle.IsValid()) FCoreDelegates::OnSyncLoadPackage.Remove(Trial->LoadHandle);
     if(auto* viewport=GetWorld()->GetGameViewport()){
         auto& closing=viewport->OnWindowCloseRequested();
         if(closing.IsBoundToObject(this)) closing.Unbind();

@@ -24,7 +24,7 @@ void AStormView::StartTrial(const TCHAR* args){
     owner.Rate=0;
     owner.Setup=owner.Voices=false;
     const bool early=scene==TEXT("Early");
-    const int steps=early?260:scene==TEXT("Building")?929:6400;
+    const int steps=early?260:scene==TEXT("Building")?929:scene==TEXT("Day")?7650:6400;
     owner.Sim=Storm(early?473:44,false,early?8:30);
     owner.Message=Clearing::VillageFiles::definitions(owner.Sim);
     if(!owner.Message.IsEmpty() || SamplePath.IsEmpty()){
@@ -35,6 +35,11 @@ void AStormView::StartTrial(const TCHAR* args){
     }
     owner.Sim.settle();
     for(int i=0;i<steps;i++) owner.Sim.step();
+    if(FParse::Param(args,TEXT("TrialAlbum"))){
+        run.AlbumFrame=0;
+        run.Before=owner.Sim.snapshot();
+        return;
+    }
     if(run.Local){
         owner.Minds.Locked=false;
         owner.Minds.scan(false,true); // Local-only verification, never subscription discovery.
@@ -43,7 +48,50 @@ void AStormView::StartTrial(const TCHAR* args){
     run.LoadHandle=FCoreDelegates::OnSyncLoadPackage.AddWeakLambda(this,[this](const FString&){++Trial->Loads;});
 }
 
+// Separate deterministic captures. Never take screenshots in a timed run.
+void AStormView::TrialAlbum(){
+    auto& run=Trial.GetValue();
+    auto& owner=Camp();
+    const auto& s=owner.Sim;
+    const int frame=++run.AlbumFrame;
+    const FString folder=FPaths::GetPath(SamplePath);
+    ManualCamera=true;
+    Focus={}; Angle=-15;
+    HiddenUI=true;
+    const TCHAR* title=nullptr;
+    auto view=[&](double zoom,double pitch,double yaw,int at,const TCHAR* file){
+        Zoom=Desired=zoom; Tilt=pitch; Angle=yaw;
+        if(frame==at) title=file;
+    };
+    if(frame<=182){
+        Focus=s.people[0].pos;
+        view(65,26,-15,180,TEXT("Street"));
+    }else if(frame<=238) view(10,51,-15,236,TEXT("Village"));
+    else if(frame<=294) view(2,67,-8,292,TEXT("Woodland"));
+    else if(frame<=350) view(.6,75,-4,348,TEXT("Valley"));
+    else if(frame<=470){
+        HiddenUI=frame<=410;
+        view(.16,81,0,404,TEXT("Overview"));
+        if(frame==468) title=TEXT("Locator");
+    }else{
+        Focus={410,-390};
+        view(.55,70,37,526,TEXT("Boundary"));
+    }
+    if(title) FScreenshotRequest::RequestScreenshot(folder/(FString(title)+TEXT(".png")),false,false);
+    if(frame>=535 && !FScreenshotRequest::IsScreenshotRequested()){
+        const auto actual=owner.Sim.snapshot();
+        bool passed=actual==run.Before && !owner.Rate && !owner.Minds.Calls;
+        FString line=FString::Printf(TEXT("%s seed=%u people=%d roofs=%d t=%d tier=%d save=%08x\n"),
+            passed?TEXT("PASS"):TEXT("FAIL"),s.seed,s.size(),s.roofs(),s.time,Fidelity,
+            FCrc::MemCrc32(actual.data(),int32(actual.size())));
+        FFileHelper::SaveStringToFile(line,*(folder/TEXT("album.txt")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
+        Finished=owner.Finished=true;
+        UKismetSystemLibrary::QuitGame(this,GetOwningPlayerController(),EQuitPreference::Quit,false);
+    }
+}
+
 void AStormView::MeasureTrial(){
+    if(Trial->AlbumFrame>=0){TrialAlbum();return;}
     auto& run=Trial.GetValue();
     auto& owner=Camp();
     auto& minds=owner.Minds;

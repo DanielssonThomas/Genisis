@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include <string>
 
 // Presentation counters are deliberately outside the journal and the decision layer.
 struct FPresentationCosts {
@@ -14,6 +15,8 @@ struct FFieldTrial {
     int64 EpochMs=0;
     int Components=0;
     bool Local=false;
+    int AlbumFrame=-1;
+    std::string Before;
     FPresentationCosts Costs;
     FDelegateHandle LoadHandle;
     FString Buffer;

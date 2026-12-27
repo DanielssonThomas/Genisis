@@ -91,6 +91,7 @@ class AStormView : public AHUD
     TOptional<FFieldTrial> Trial;
     void StartTrial(const TCHAR* Args);
     void MeasureTrial();
+    void TrialAlbum();
     AStormMode& Camp() const;
     void SaveCamp(bool Automatic);
     void LoadCamp(bool Automatic);
