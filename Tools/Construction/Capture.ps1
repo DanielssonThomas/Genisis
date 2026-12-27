@@ -5,7 +5,7 @@ $out="$pwd/Saved/M4/$label"
 New-Item $out -ItemType Directory -Force|Out-Null
 $options=@('-game','-windowed','-ForceRes','-NoLiveCoding','-NoSound','-NoSplash','-unattended','-OfflineLock','-Lakeside',"-Fidelity=$tier",'-LakeRange=3',"-LakePopulation=$n","-LakeOutput=$out","-abslog=$out/log.txt",'-RenderOffscreen','-LakeField',"-$mode","-ResX=$res","-ResY=$height",'-UseFixedTimeStep','-fps=30')
 if($Reel){$options+='-Reel'}
-if($mode -eq 'ConstructionContacts'){$options+='-MotionAudit'}
+if($mode -in 'ConstructionContacts','ConstructionStory'){$options+='-MotionAudit'}
 if($exe -like '*UnrealEditor*'){$options=@($project)+$options}
 $started=Get-Date
 $proc=Start-Process $exe -ArgumentList $options -WindowStyle Hidden -PassThru -Wait
@@ -30,10 +30,23 @@ if($mode -eq 'ConstructionContacts'){
             }
         }
     }
-    "PASS four plans, both scales, strike alignment and grip. Inspect the 56 action frames for interruption and release."
+    $releases=@(Select-String 'Resident [0-9]+ task=0 action=14 load=0' "$out/log.txt").Count
+    if($releases -ne 8){throw "Only $releases of 8 deliveries played SetDown"}
+    "PASS four plans, both scales, strike alignment, grip and eight releases. Inspect the 56 action frames for interruption."
+}
+if($mode -eq 'ConstructionStory'){
+    $end=Select-String 'Story end frames=(\d+) calls=0 steps=1200 seconds=\d+ roofs=[1-9]' "$out/log.txt"
+    if(!$end -or !(Select-String 'Story transit reload PASS t=\d+ load=1' "$out/log.txt" -Quiet)){throw 'Missing story or transit checkpoint'}
+    foreach($check in 'task=5 load=1','delivered=6 work=1[3-7]','work=180 shelter=1','task=9 .*shelter=1','task=1 .*work=180','rain=1'){
+        if(!(Select-String "Story frame=.*$check" "$out/log.txt" -Quiet)){throw "Missing story evidence $check"}
+    }
+    foreach($check in 'task=5 action=2 load=1','task=0 action=14 load=0'){
+        if(@(Select-String "Resident 7 $check" "$out/log.txt").Count -lt 2){throw "Missing a carry or release during the two 1x trips: $check"}
+    }
+    $end.Line
 }
 if($Reel){
-    $total=if($mode -eq 'ConstructionTour'){1440}else{800}
+    $total=if($mode -eq 'ConstructionTour'){1440}elseif($mode -eq 'ConstructionStory'){[int]$end.Matches[0].Groups[1].Value}else{800}
     foreach($n in 0..($total-1)){
         $frame=Get-Item ("$out/Frame{0:d4}.png" -f $n)
         if($frame.LastWriteTime -lt $started){throw "Stale frame $n"}

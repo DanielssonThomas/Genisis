@@ -17,10 +17,10 @@ $start=Get-Date
 $p=Start-Process -FilePath $Game -ArgumentList $options -PassThru -WindowStyle Hidden -Wait
 if($p.ExitCode -or (Get-Item $log).LastWriteTime -lt $start -or
    (Select-String -Quiet 'Fatal error|Target FAIL|LogTemp: Error|Ensure condition failed|Failed to compile Material' $log) -or
-   @(Select-String 'Target PASS .*calls=0' $log).Count -ne 19){
+   @(Select-String 'Target PASS .*calls=0' $log).Count -ne 31){
     throw "Settlement targeting failed, see $log"
 }
 foreach($image in 'Claim','Frame','Finished','Soil','Herbs','Fox'){
     if((Get-Item "$out/$image.png").LastWriteTime -lt $start){throw "Missing or stale $image"}
 }
-Write-Output "PASS $Label tier $Tier, 19 settlement checks"
+Write-Output "PASS $Label tier $Tier, 31 settlement checks"

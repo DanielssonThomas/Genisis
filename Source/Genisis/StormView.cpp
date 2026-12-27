@@ -303,6 +303,7 @@ void AStormView::DrawHUD(){
                 for(int ticks=0;Sim.time<1200 && ticks<12000;ticks++) Sim.step();
                 UE_LOG(LogTemp,Display,TEXT("Aged camp t=%d roofs=%d"),Sim.time,Sim.roofs());
             }else if(!FParse::Param(FCommandLine::Get(),TEXT("ConstructionBench")) &&
+                     !FParse::Param(FCommandLine::Get(),TEXT("ConstructionStory")) &&
                      !FParse::Param(FCommandLine::Get(),TEXT("ConstructionTour"))) Sim.time=285;
         }else Sim=Clearing::Lakeside::opening();
         Rate=0; owner.Voices=false;
@@ -463,7 +464,30 @@ void AStormView::DrawHUD(){
                 pass?TEXT("PASS"):TEXT("FAIL"),Sim.time,Selected+1,int(Following),int(Inspect),int(Chronicle),Minds.Calls);
             FScreenshotRequest::RequestScreenshot(TEXT("Chronicle.png"),false,false);
         }
-        if(CheckFrame==242) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+        if(FParse::Param(FCommandLine::Get(),TEXT("RateCheck"))){
+            // Keep the original pause, step and follow assertions before
+            // continuing through the real keyboard speed controls.
+            press(238,EKeys::K);
+            constexpr int rates[]={1,5,25};
+            const FKey buttons[]={EKeys::One,EKeys::Two,EKeys::Three};
+            for(int j=0;j<3;++j){
+                int begin=244+j*120;
+                press(begin,buttons[j]);
+                if(CheckFrame==begin) RateStart=Sim.time;
+                if(CheckFrame==begin+118){
+                    bool ok=Rate==rates[j] && Sim.time>RateStart && !Minds.Calls && Following;
+                    UE_LOG(LogTemp,Display,TEXT("Rate key %s requested=%d actual=%d advanced=%d calls=%d"),
+                        ok?TEXT("PASS"):TEXT("FAIL"),rates[j],Rate,Sim.time-RateStart,Minds.Calls);
+                }
+            }
+            press(606,EKeys::SpaceBar);
+            if(CheckFrame==610) RateStart=Sim.time;
+            if(CheckFrame==646){
+                bool ok=!Rate && Sim.time==RateStart && !Minds.Calls;
+                UE_LOG(LogTemp,Display,TEXT("Pause key %s t=%d calls=%d"),ok?TEXT("PASS"):TEXT("FAIL"),Sim.time,Minds.Calls);
+                UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+            }
+        }else if(CheckFrame==242) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
     }
     if(Check){
         Debug=true;
@@ -864,6 +888,8 @@ void AStormView::DrawHUD(){
         Grove->Sync(Sim,1./12,target,6);
     else if(lake && FParse::Param(FCommandLine::Get(),TEXT("ConstructionContacts")))
         Grove->Sync(Sim,1./30,target,1);
+    else if(lake && StoryRate)
+        Grove->Sync(Sim,1./30,target,StoryRate);
     else {
         const double frameDelta=foxStudy?1./24:(environment || strideReview || poses)?1./30:Rate || mixed?dt:0;
         Grove->Sync(Sim,frameDelta,target,strideReview || poses || mixed?1:Rate);

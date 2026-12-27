@@ -80,6 +80,7 @@ class AStormView : public AHUD
     void LakeReview();
     double WoodlandDensity=1;
     int LakeFrame=0,LakeRecorded=-1;
+    int StoryStep=0,StoryRate=0;
     double LakeStamp=0;
     FString LakeSamples;
     int RouteRate=0,Resident=0;
@@ -176,6 +177,6 @@ class AStormView : public AHUD
     virtual void BeginPlay() override;
     Clearing::Point Focus;
     int Selected=0;
-    int CheckFrame=0,Helper=-1;
+    int CheckFrame=0,Helper=-1,RateStart=0;
     virtual void DrawHUD() override;
 };

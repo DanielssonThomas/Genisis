@@ -31,6 +31,7 @@ void AStormView::LakeReview(){
 #include "EcologyReview.inl"
 #include "../Motion/Study.inl"
 #include "../Construction/Contacts.inl"
+#include "../Construction/Story.inl"
 #include "../Construction/Review.inl"
     if(FParse::Param(args,TEXT("LakeTargets")) || FParse::Param(args,TEXT("LakeTrack"))){
         TargetReview(path,FParse::Param(args,TEXT("LakeTrack")));

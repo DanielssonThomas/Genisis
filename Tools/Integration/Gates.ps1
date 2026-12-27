@@ -15,6 +15,7 @@ foreach($mode in $Checks){
     $options=@('-OfflineLock','-NoVSync','-NoSound','-NoSplash','-NoAnalytics','-unattended','-windowed','-ForceRes','-ResX=1920','-ResY=1080',"-${mode}Check","-abslog=`"$log`"")
     if($source){$options=@("`"$root/Genisis.uproject`"",'-game','-NoLiveCoding')+$options}
     if($mode -eq 'Tick'){$options+='-CheckpointDelay=250'}
+    if($mode -eq 'Observer'){$options+=@('-RateCheck','-UseFixedTimeStep','-fps=30')}
     if($mode -eq 'Storage'){$options+="-LegacyProof=`"$root/Intermediate/Legacy`""}
     $pattern=switch($mode){
         'WorldLibrary' {'Library gate: PASS'}
@@ -40,6 +41,9 @@ foreach($mode in $Checks){
         $ok=@(Select-String 'Migration PASS m.*\.txt ' $log).Count -eq 18
     }
     if($ok -and $mode -eq 'Village'){$ok=Select-String -Quiet 'Village totals: people=30 ' $log}
+    if($ok -and $mode -eq 'Observer'){
+        $ok=@(Select-String 'Rate key PASS requested=\d+ actual=\d+ advanced=[1-9]\d* calls=0' $log).Count -eq 3 -and (Select-String -Quiet 'Pause key PASS .*calls=0' $log)
+    }
     if(!$ok){$failures+="$mode exit $($p.ExitCode) at $log"}
 }
 if($failures.Count){throw ($failures -join [Environment]::NewLine)}
