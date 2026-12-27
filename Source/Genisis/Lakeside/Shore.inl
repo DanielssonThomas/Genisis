@@ -152,8 +152,8 @@ void AGrove::Shore(const Storm& s){
             if(g.habitat==Habitat::Upland && g.stone>.76) continue;
             auto* form=g.habitat==Habitat::Woodland?fern:g.habitat==Habitat::Shore?sedge:
                 g.planting>.52?(j%2?daisy:lupine):j%7?buttercup:Batches[TEXT("Bush")];
-            int count=2+int(5*g.fertility);
-            for(int k=0;k<count;++k){
+            int colonySize=2+int(5*g.fertility);
+            for(int k=0;k<colonySize;++k){
                 double a=k*2.4+j;
                 Point q{p.x+.66*k*cos(a),p.y+.66*k*sin(a)};
                 if(!s.reachable(q)) continue;
