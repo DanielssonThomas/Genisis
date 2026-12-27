@@ -55,6 +55,12 @@ class AGrove : public AActor
     int LastBank=-2,LastLoose=-1;
     UInstancedStaticMeshComponent* PlantBatch(const TCHAR* Id,const TCHAR* Asset);
     void Shore(const Clearing::Storm& S);
+    struct GroundCover {
+        UInstancedStaticMeshComponent* Plants;
+        double Diameter;
+    };
+    TArray<GroundCover> Colonies;
+    void UpdateGroundCover(FVector eye,FVector aim);
     void Supplies(const Clearing::Storm& S);
     void LakeCast(const Clearing::Storm& S);
     void Wildlife(const Clearing::Storm::Beast& Beast,int Index,AnimalPose& Pose);

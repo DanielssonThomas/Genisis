@@ -144,6 +144,12 @@ void AGrove::Shore(const Storm& s){
     }
     // Continue in colonies outside camp. This stream never moves a landmark.
     if(s.ecology()){
+        // Only decorative colonies share this visibility rule. Record the largest
+        // possible footprint once, including the upper scale of the placement stream.
+        for(auto* mesh:{fern,daisy,lupine,buttercup}){
+            const auto extent=mesh->GetStaticMesh()->GetBounds().BoxExtent;
+            Colonies.Add({mesh,2.*extent.Size()*1.35});
+        }
         FRandomStream colonies(s.seed+724);
         for(int j=0;j<6200;++j){
             Point p{colonies.FRandRange(-495.f,495.f),colonies.FRandRange(-495.f,495.f)};

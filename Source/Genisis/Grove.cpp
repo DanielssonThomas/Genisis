@@ -1021,17 +1021,41 @@ void AGrove::SetRange(int metres){
     }
 }
 
+void AGrove::UpdateGroundCover(V eye,V aim){
+    if(Colonies.IsEmpty()) return;
+    auto* player=GetWorld()->GetFirstPlayerController();
+    if(!player || !player->PlayerCameraManager) return;
+    int width=0,height=0;
+    player->GetViewportSize(width,height);
+    if(!width || !height) return;
+    const double focal=.5*width/tan(FMath::DegreesToRadians(player->PlayerCameraManager->GetFOVAngle()*.5));
+    const V direction=(aim-eye).GetSafeNormal();
+    for(const auto& group:Colonies){
+        auto* plants=group.Plants;
+        // Test the nearest depth of the entire batch. Keep full detail whenever
+        // a plant could cover a few pixels or cast into the shadow cascades.
+        const auto& bounds=plants->Bounds;
+        const double nearest=V::DotProduct(bounds.Origin-eye,direction)-V::DotProduct(bounds.BoxExtent,direction.GetAbs());
+        constexpr double minimumPixels=2.25;
+        const bool visible=nearest<=Sun->DynamicShadowDistanceMovableLight ||
+            nearest*minimumPixels<=group.Diameter*focal;
+        if(plants->IsVisible()!=visible) plants->SetVisibility(visible);
+    }
+}
+
 void AGrove::ClearSight(V eye,V aim,bool follow){
-    if(Tracking==follow && eye.Equals(PreviousEye,1) && aim.Equals(PreviousAim,1)) return;
-    PreviousEye=eye;
-    PreviousAim=aim;
-    Tracking=follow;
+
     double distance=(eye-aim).Size();
     // Expand the cascades with the view, preserving near contact resolution.
     const float limit=Levels[Options.Shadow].ShadowReach;
     float shadowRange=FMath::Clamp(float(distance*2.15),11000.f,limit);
     if(FMath::Abs(Sun->DynamicShadowDistanceMovableLight-shadowRange)>300.f)
         Sun->SetDynamicShadowDistanceMovableLight(shadowRange);
+    UpdateGroundCover(eye,aim);
+    if(Tracking==follow && eye.Equals(PreviousEye,1) && aim.Equals(PreviousAim,1)) return;
+    PreviousEye=eye;
+    PreviousAim=aim;
+    Tracking=follow;
     // The conversation flag stays set when a manual camera leaves the pair.
     // In a wide shot the ray may pass a crown even though neither actor is behind it.
     const bool clear=distance<2200 || (follow && !Shoreline);
