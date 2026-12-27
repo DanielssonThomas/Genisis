@@ -1,6 +1,6 @@
 # Pin the published objects. Never regenerate, reimport or modify the Git index here.
 [CmdletBinding()]
-param([ValidateSet('people','hare','shared','all')][string]$Family='all',[switch]$Restore)
+param([ValidateSet('people','hare','shared','wildlife','all')][string]$Family='all',[switch]$Restore)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $pin='8669a23ce7a2c272c78f61834ed3c60c74c55c59' # art/m1-cast-blender53
@@ -16,8 +16,19 @@ $groups.hare+=@('Hare','Hare_Skeleton','Listen','Crouch','Bound'|ForEach-Object 
 $paths=if($Family -eq 'all'){$groups.shared+$groups.people+$groups.hare}else{$groups[$Family]}
 Push-Location $root
 try {
+    if($Family -eq 'wildlife'){
+        if($Restore){throw 'Wildlife is read-only. Recover the approved checkpoint in a separate worktree.'}
+        $pin='a1624f7aeeef1badb784f8d959994abb0dd14084' # art/m3.2-wildlife
+        # Discover from the accepted tree so deleting a local clip cannot shrink the inventory.
+        $scope=@('Art/Wildlife','Content/Art/Wildlife/Bear','Content/Art/Wildlife/Boar',
+            'Content/Art/Wildlife/Deer','Tools/Wildlife/Bake.py','Tools/Wildlife/Import.py',
+            'Source/Genisis/Motion/Wildlife.inl')
+        $paths=@(git ls-tree --full-tree -r --name-only $pin -- $scope |
+            Where-Object {$_ -ne 'Art/Wildlife/README.md'})
+        if($LASTEXITCODE -or $paths.Count -ne 70){throw "Incomplete wildlife inventory at $pin"}
+    }
     $expected=@{}
-    foreach($line in git ls-tree -r $pin -- $paths){
+    foreach($line in git ls-tree --full-tree -r $pin -- $paths){
         if($line -match '^100644 blob ([0-9a-f]{40})\t(.*)$'){$expected[$Matches[2]]=$Matches[1]}
     }
     if($LASTEXITCODE -or $expected.Count -ne $paths.Count){throw "Incomplete historical objects at $pin. Stop recovery."}
@@ -27,8 +38,9 @@ try {
             if(!(Test-Path -LiteralPath $src -PathType Leaf)){throw "Absent $src"}
             $actual=git hash-object --no-filters -- $src
             if($LASTEXITCODE -or $actual -ne $expected[$file]){
-                # Git's Windows checkout can convert LF to CRLF in Python files only.
-                if(!$file.EndsWith('.py') -or (git hash-object --path=$file -- $src) -ne $expected[$file]){throw "Drift in $file"}
+                # Only text sources may be checked out with CRLF. Always compare binary bytes.
+                $textSource=$file.EndsWith('.py') -or ($Family -eq 'wildlife' -and $file.EndsWith('.inl'))
+                if(!$textSource -or (git hash-object --path=$file -- $src) -ne $expected[$file]){throw "Drift in $file"}
             }
         }
     }
@@ -47,4 +59,6 @@ try {
     }
     Test-BaselineFiles $root
     "PASS $Family · $($paths.Count) approved objects from $pin"
+    # Preserve the original M1-only restore operation. Default verification covers both pins.
+    if($Family -eq 'all' -and !$Restore){& $PSCommandPath -Family wildlife}
 } finally {Pop-Location}

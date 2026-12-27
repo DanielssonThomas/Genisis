@@ -1,26 +1,34 @@
-# Craft 3D intake · Genisis wildlife 3.2
+# Craft 3D handover · Genisis wildlife 3.2
 
-## A · Reusable production principles
+**Independently approved and frozen.** The bear, boar and deer designs and their current animations were accepted together. The checkpoint `art/m3.2-wildlife` points to `a1624f7aeeef1badb784f8d959994abb0dd14084`. Its assets and runtime match the reviewed `19aae40` tree. Use the existing files for recovery. No regeneration, retouching, weighting or animation edits are authorized.
 
-- Inspect the smallest useful gesture in the actual game first. An animal lowering its muzzle reveals neck reach, muzzle shape, elbow compression, grass occlusion and foot contact in one shot.
-- Keep the abdomen out of limb influence groups. An overlapping shoulder allows an editable boundary, but inspect the join at both ends of a stride. A numerical stretch test cannot decide whether a crease is a convincing shoulder.
-- Check stance in two spaces. Compare an authored ankle trajectory to the expected travel curve and inspect the real ground moving past the foot. A good local result says nothing about a capped clock or abrupt turn.
-- Close the importer. Reopen the packages in a new process and then play them. A reference can be valid in memory while its dependency is missing on disk.
+## Reusable modelling and integration lessons
 
-## B · Genisis decisions
+- Block the profile with a few changing cross-sections along the spine. Shape the chest, shoulder, waist and haunch before adding the smaller silhouette accents. Inspect both ends and a high camera view.
+- Let upper limbs overlap the torso where they rotate. Keep the abdomen out of leg groups and rigid facial details on the skull. Inspect each side in compression and extension for gaps, pinching and webbing. A local edge ratio alone cannot assess a shoulder.
+- Bake a two-link leg solution against ankle paths in Blender. Keep the root fixed for distance-driven travel. Compare the stance trajectory with ground contact in the game. Terrain, turns and capped playback can change the result.
+- Isolate one action per FBX, key both endpoints and disable NLA, extra leaf bones and simplification. Save the mesh and skeleton explicitly in Unreal. After closing the importer, reopen the packages and check skeleton identity, material, duration and live playback before processing another species.
 
-The supplied sheet and Craft 3D animal plate guide the wedge shape and tusks of the boar and the doe's ear rims, bib, split toes and flag. The bear was designed separately around the hare's small eyes, the cast's matte finish and the existing encounter space. Keep the hare and settlers pinned. Use original vertex colors with M_Paint. The shared writer preserves centimetres, +X forward, +Z up and Surface UVs. Keep every independently edited species in its own Blender file and Unreal folder.
+## Genisis art decisions and approved frames
 
-The three 21-bone rigs share a hierarchy and motion writer. Proportions, pivot positions, stance, stride and feed angles live in the species recipes. A standing doe unloads one rear foot. The bear reaches with one paw. The boar lifts its snout for defense. The game decides who moves and wins. The review driver may stage unused takes.
+The [cast comparison](Wildlife/Cast.png) shows the doe beside the approved hare and settlers. Small dark eyes, broad sculpted forms, warm pigment and restrained highlights carry across species. The existing Lakeside writer supplies Surface UVs and Paint corner colors for M_Paint. Distinct masses and limb proportions do the work at village zoom.
 
-## C · Failure cases
+| Animal | Approved render | Animation frame | Decisive shapes and movement |
+| --- | --- | --- | --- |
+| Bear | ![Bear](Wildlife/Bear.jpg) | ![Paw strike](Wildlife/Bear-strike.png) | Shoulder saddle, broad plantigrade feet, rounded ears and buff muzzle. A low weight shift supports the lifted forepaw. |
+| Boar | ![Boar](Wildlife/Boar.jpg) | ![Rooting](Wildlife/Boar-root.png) | High withers, short legs, crest locks and a wedge head. The plate tips down between the tusks to root. |
+| Deer | ![Doe](Wildlife/Deer.jpg) | ![Escape stride](Wildlife/Deer-flight.png) | Long neck, large rimmed ears, pale throat, flag and narrow split hooves. The doe unloads one hind foot at rest and extends into flight. |
 
-| Trigger and symptom | Cause and attempted remedy | Verified correction and remaining gap |
+The three-quarter stills are from the approved gallery. Animation frames are zero-based, 30 fps captures from Wild12 at 676, Wild13 at 504 and Wild14 at 401. Cast is Wild15 at 266. These are directed Unreal studies from the reviewed build.
+
+## Failure cases and corrections
+
+| Symptom | Cause and correction | Repeatable check |
 | --- | --- | --- |
-| First bear playback aborted at BoneContainer.cpp with “Bear missing skeleton.” Inspect Saved/Lake/Pilot12/log.txt. | First import checked the object and saved its mesh and actions. No Bear_Skeleton.uasset existed after exit. Importer success alone missed it. | Explicitly save the newly created skeleton and mesh. ReadBack in a fresh commandlet checked all clip bindings. Fixed12 and Wild12 ran. A separate FBX relative-matrix warning remains, with no established link to the missing package. |
-| Boar Eat reached −5.23 cm and Drink reached −3.74 cm. | The neck arc, projecting disk and 9 cm body drop together exceeded available clearance. Checking only the feet missed it. | Reduce body drop to 3.5 cm, keeping the disk. Minimum face heights became 0.27 and 1.76 cm. Recheck all vertices at every key and review the feeding clip. Rest still reaches −0.63 cm. |
-| Doe food and water poses stopped high. | At 10 cm body drop, the lowest measured face vertices were 7.52 and 8.66 cm above the reference plane. | Move to 17 cm drop. Eat and Drink minima became 0.52 and 1.66 cm. The plane does not describe the actual water surface. |
-| The first walking study ended behind a rock. | The camera followed the full 7.1 m traverse into the deposit. A closer crop could not show the legs. | Turn back through the clearing instead. Compare Source14 to Wild14 at 17 s. Preserve ordinary field footage and use the scrubber when plants obscure the orbit. |
-| First controller tour missed Z after selecting the overlapping resident. | Hover was empty at the check. The reason is unconfirmed. | No selection rule or existing expectation was relaxed. Six full subsequent tours passed on source and package. Repeat with the game focused if it recurs. |
+| First bear playback aborted with a missing skeleton | The importer retained a valid in-memory object without a saved package. Saving the skeleton and mesh explicitly fixed playback. | Close the importer and run ReadBack before playback. The separate FBX bind warning remains unresolved. |
+| Boar snout sank 5.23 cm while eating | Checking the feet missed the rooting disk. Reducing the body drop from 9 to 3.5 cm left 0.27 cm clearance. | Sample all vertices across the feed cycle, then check the side view. |
+| Deer muzzle stayed 7.52 cm above the feeding plane | The original 10 cm body drop was too shallow. At 17 cm the minimum was 0.52 cm. | Compare Eat and Drink at maximum reach. Check foreleg compression as well. |
+| Rocks hid the end of the first walk | The staged path crossed a deposit. Turning back through the clearing exposed the legs. | Keep an unobstructed view alongside ordinary gameplay footage. |
+| One controller run missed Z cycling | Hover was empty at the check. The cause remains unknown. | Six subsequent full tours passed with the original expectation intact. |
 
-Detailed evidence and limits are in [the review record](Wildlife-3.2.md). Keep this intake in the project until a separate skill update is requested.
+[Source inventory and recovery](../Art/Wildlife/README.md) · [Verification record and deferred engineering](Wildlife-3.2.md)

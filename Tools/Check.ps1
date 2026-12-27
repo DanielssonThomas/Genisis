@@ -26,6 +26,7 @@ try {
         }
         if ($LASTEXITCODE){throw "$test failed"}
     }
+    & "$PSScriptRoot/Wildlife/BaselineTest.ps1"
 } finally {
     Pop-Location
 }

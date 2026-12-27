@@ -1,10 +1,26 @@
 # Wildlife production
 
+**Milestone 3.2 is approved and frozen.** Preserve the bear, boar and deer designs, materials, geometry, skeletons, weights and all animation takes. Do not regenerate, reimport or polish them. The production procedure below is historical reference for separately authorized work.
+
+## Verify and recover
+
+Run `./Tools/Lakeside/Baseline.ps1` from the project root for both pins, or add `-Family wildlife` to check only the 70 files from commit `a1624f7aeeef1badb784f8d959994abb0dd14084` (tag `art/m3.2-wildlife`). The fixed Git tree supplies the inventory even if a local file disappears. Binary comparisons use raw bytes. Python and the wildlife playback source allow Git checkout line endings.
+
+| Protected responsibility | Count | Paths |
+| --- | ---: | --- |
+| Editable scenes and recipes | 8 | Three .blend scenes, three species scripts, anatomy.py and movement.py here |
+| Unreal meshes, skeletons and animation sequences | 59 | Content/Art/Wildlife/{Bear,Boar,Deer} with 18, 18 and 17 clips respectively |
+| Production and playback | 3 | Tools/Wildlife/Bake.py, Tools/Wildlife/Import.py and Source/Genisis/Motion/Wildlife.inl |
+
+The existing 35-file M1 check also covers the shared forms.py writer and M_Paint material. The full checkpoint preserves shared sampling, blending and integration code. Their general-purpose files remain outside the wildlife byte check. This gate detects changes to pinned paths. It does not evaluate new files or certify future engine behavior.
+
+For recovery use `git worktree add --detach ../Genisis-Wildlife-Recovery a1624f7aeeef1badb784f8d959994abb0dd14084` from a clone with full history. Inspect the separate checkout before copying any file. The wildlife check is read-only. The older M1 restore switch does not restore wildlife. Keep changes outside accepted assets intact and verify both pins again from the current checkout.
+
 Open [Bear.blend](Bear.blend), [Boar.blend](Boar.blend) or [Deer.blend](Deer.blend) in Blender 5.3.1. Each scene is independent. Select Armature and open the Action Editor. Use the Movement, Expression and Body bone collections to isolate controls. Select the coat to edit its rest mesh, weight groups and Paint corner colors. Use material preview or Solid with Color set to Attribute. Original Lakeside and Motion scenes are read only.
 
 All three models and actions were authored locally for this milestone. They use centimetres, +X forward, +Z up and 30 frames per second. No external textures, imported rigs, model downloads, output from an image generator or random geometry. The surface uses the existing M_Paint shader in Unreal. Source geometry has one slot, Surface UVs and matte vertex pigment.
 
-## Edit or regenerate one species
+## Historical production procedure
 
 Keep a Git checkpoint before an edit. Manual changes belong in the species scene. Save actions with fake users, preserve names and key frames 1 through N+1 for N intervals. The timeline opens on Idle. For export from the saved scene run this from the checkout root with the editor closed.
 
@@ -45,4 +61,4 @@ There is no wildlife health, injury animation state or death timer in the simula
 
 [Playback](../../Source/Genisis/Motion/Wildlife.inl) loads /Game/Art/Wildlife/Species/Species and SpeciesAction paths on first use, then shares clips across instances. Keep walk / fast distances consistent with the gait bake when changing proportions. Current distances in cm are bear 90 / 162, boar 54 / 126 and deer 88 / 186. [Queries](../../Source/Genisis/Selection/Query.cpp) use animated joints, including the lowered head. The existing hover and selection pass marks the whole poseable mesh. No physics asset is needed by these query-only actors.
 
-For rollback restore a complete species scene, recipe and corresponding Content/Art/Wildlife subtree from one checkpoint. Preserve compatible shared rig and movement scripts. Restore the entire pre-milestone tree in a separate checkout if reverting the species ID. See [verification](../../Evidence/Wildlife-3.2.md) before approving a change.
+[Approved references and Craft 3D handover](../../Evidence/Wildlife-lessons.md) · [Verification and deferred engineering](../../Evidence/Wildlife-3.2.md)
