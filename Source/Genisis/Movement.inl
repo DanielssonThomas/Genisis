@@ -73,19 +73,30 @@ bool travel(Person& p,Point goal,double speed){
     };
     if(passing) speed=std::max(speed,3.2);
     std::vector<std::pair<Point,double>> obstacles;
-    auto obstacle=[&](Point center,double radius){
-        if(center.distance(p.pos)<speed+radius+.01) obstacles.emplace_back(center,radius);
+    auto collectObstacles=[&](double range){
+        obstacles.clear();
+        auto obstacle=[&](Point center,double radius){
+            if(center.distance(p.pos)<range+radius+.01) obstacles.emplace_back(center,radius);
+        };
+        obstacle({},1.02);
+        for(int k=0;k<std::min(90,int(trees.size()));k++){
+            obstacle(trees[k].pos,trunk);
+            if(trees[k].pos.distance(goal)<.01) reach=trunk+.16;
+        }
+        nearbyTrunks(p.pos,range+trunk+.1,[&](Point spot){obstacle(spot,trunk);});
+        for(auto& q:people){
+            if(q.site.distance(goal)<.01) reach=houseRadius+.16;
+            if(q.project.claimed() || q.work || q.wood || q.site.distance(goal)<.01) obstacle(q.site,houseRadius);
+        }
     };
-    obstacle({},1.02);
-    for(int k=0;k<std::min(90,int(trees.size()));k++){
-        obstacle(trees[k].pos,trunk);
-        if(trees[k].pos.distance(goal)<.01) reach=trunk+.16;
+    // A reclaimed pole has no standing trunk. Its two carriers need the
+    // same working ring as a standing source to keep their spacing at pickup.
+    if(p.task==Lift && p.partner>=0){
+        int source=p.source>=0?p.source:people[p.partner].source;
+        if(source>=90 && source<int(trees.size()) && trees[source].pos.distance(goal)<.01)
+            reach=trunk+.16;
     }
-    nearbyTrunks(p.pos,speed+trunk+.1,[&](Point spot){obstacle(spot,trunk);});
-    for(auto& q:people){
-        if(q.site.distance(goal)<.01) reach=houseRadius+.16;
-        if(q.work || q.wood || q.site.distance(goal)<.01) obstacle(q.site,houseRadius);
-    }
+    collectObstacles(speed);
     for(auto node:resources) if(node.distance(goal)<.01) reach=1.15;
     auto clear=[&](Point endpoint){
         if(passing) for(int step=1;step<12;step++){
@@ -114,6 +125,49 @@ bool travel(Person& p,Point goal,double speed){
     double angle=atan2(goal.y-p.pos.y,goal.x-p.pos.x);
     // Keep a consistent passing side until clear. A short stride fits narrow gaps.
     int side=(p.id%2?1:-1)*((time/13)%2?1:-1);
+    // A trunk beside a wall may force several steps away from the destination.
+    // Probe a bounded neighbourhood only after a stall. The first step still
+    // uses the ordinary resident, flood and static collision sweeps.
+    auto detour=[&](){
+        constexpr int span=21, middle=span*span/2;
+        double pitch=std::min(.7,speed*.7);
+        // Include obstacles outside this tick's stride for the look-ahead.
+        collectObstacles(pitch*(span/2)*std::sqrt(2.));
+        std::array<int,span*span> first{},queue{};
+        int front=0,back=0;
+        queue[back++]=middle;
+        first[middle]=middle+1; // Store index + 1 so cell zero is a valid first step.
+        auto point=[&](int n){
+            return Point{p.pos.x+pitch*(n%span-span/2),p.pos.y+pitch*(n/span-span/2)};
+        };
+        while(front<back){
+            int node=queue[front++];
+            Point origin=point(node);
+            for(int dx=-1;dx<=1;dx++) for(int dy=-1;dy<=1;dy++){
+                if(node%span+dx<0 || node%span+dx>=span) continue;
+                int next=node+dx+span*dy;
+                if(next<0 || next>=span*span || first[next]) continue;
+                Point at=point(next);
+                if(node==middle){
+                    if(!clear(at)) continue;
+                }else{
+                    if(!reachable(at) || flooded(at)) continue;
+                    bool open=true;
+                    for(auto& [center,r]:obstacles) if(!misses(origin,at,center,r)){open=false;break;}
+                    if(!open) continue;
+                }
+                first[next]=node==middle?next+1:first[node];
+                if(at.distance(goal)+.25<crowd.best || at.distance(goal)<=reach){
+                    crowd.blocked=3;
+                    p.pos=point(first[next]-1);
+                    return true;
+                }
+                queue[back++]=next;
+            }
+        }
+        return false;
+    };
+    if(crowd.blocked==3 && !passing && !obstacles.empty() && detour()) return progress();
     for(double fraction:{1.,.52,.24}){
         double stride=std::min(speed*fraction,distance-std::max(0.,reach-.07));
         for(int offset:{0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,7,-7,8,-8}){
@@ -124,6 +178,7 @@ bool travel(Person& p,Point goal,double speed){
             return progress();
         }
     }
+    if(!hitResident && !crowd.blocked && !obstacles.empty() && detour()) return progress();
     // Every heading and stride failed. Crowd recovery already handles temporary queues.
     if(!hitResident && index>=0 && index<size() && time>=warned[index]){
         signalDecision(index);

@@ -85,7 +85,7 @@ void assignOrder(int i){
     int source=subject==1?nearestWood(i):-1;
     switchTask(i,subject==1?Gather:subject==2?Drink:subject==3?Eat:Walk,
         "Order from "+people[initiator].name+" / "+duty(subject));
-    if(subject==1) reserveWood(i,source);
+    if(subject==1 && !reserveDelivery(i,source)) p.task=Think;
     if(subject==4) for(int n=0;n<8;n++){
         auto point=waypoint(i,(i+n)%8);
         if(reachable(point) && !flooded(point)){destination[i]=point;break;}

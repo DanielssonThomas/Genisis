@@ -28,7 +28,7 @@ void startWork(){
         p.reason="Delegate work / "+p.goal;
         p.remember(p.reason);
         cooldown[k]=time+55;
-        if(job==1 && reserveWood(k,nearestWood(k))) p.task=Gather;
+        if(job==1 && reserveDelivery(k,nearestWood(k))) p.task=Gather;
         else if(job==2 && p.known[0]) p.task=Drink;
         else if(job==3 && p.known[1]) p.task=Eat;
         else {

@@ -28,6 +28,7 @@ void AStormView::LakeReview(){
         UE_LOG(LogTemp,Display,TEXT("Lake seed=%u tier=%d effects=%d %dx%d cap=%.1f"),s.seed,Fidelity,EnvironmentEffects,Canvas->SizeX,Canvas->SizeY,IConsoleManager::Get().FindConsoleVariable(TEXT("t.MaxFPS"))->GetFloat());
     }
 #include "../Motion/Study.inl"
+#include "../Construction/Review.inl"
     if(FParse::Param(args,TEXT("LakeTargets")) || FParse::Param(args,TEXT("LakeTrack"))){
         TargetReview(path,FParse::Param(args,TEXT("LakeTrack")));
         return;
@@ -200,6 +201,22 @@ void AStormView::LakeReview(){
         }
         double now=FPlatformTime::Seconds();
         if(f==1) LakeStamp=now;
+        if(FParse::Param(args,TEXT("ConstructionBench"))){
+            // Hold the pre-roll fixed for paired renderer measurements.
+            if(FParse::Param(args,TEXT("ConstructionFreeze"))) owner.Rate=0;
+            if(f==1){
+                double begin=FPlatformTime::Seconds();
+                int ticks=0, target=s.size()==8?260:1800;
+                while(s.time<target && ticks++<30000) s.step();
+                int sites=0;
+                for(auto& p:s.people) if((p.wood||p.work) && p.work<180) sites++;
+                UE_LOG(LogTemp,Display,TEXT("Construction bench at %d, %d active, %d roofs, %.3f ms for %d steps"),
+                    s.time,sites,s.roofs(),(FPlatformTime::Seconds()-begin)*1000,ticks);
+            }
+            if(now-LakeStamp>20) valley();
+            else {Focus=s.people[0].site; Zoom=40; Angle=24; Tilt=36;}
+            if(f==145) shot(TEXT("Inspection"));
+        }
         if(now-LakeStamp>10){
             LakeSamples+=FString::Printf(TEXT("%.6f,%.4f,%.4f,%.4f,%d,%d\n"),now-LakeStamp,
                 FPlatformTime::ToMilliseconds(GGameThreadTime),FPlatformTime::ToMilliseconds(GRenderThreadTime),

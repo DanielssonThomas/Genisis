@@ -110,7 +110,6 @@ bool openSite(int i,Point point) const {
 void settle(){
     fireside=true;
     stockWilds();
-    std::mt19937 layout(seed+71);
     for(auto& tree:trees) if(tree.pos.distance({})<5) tree.pos.x+=10;
     rebuild();
     for(auto& p:people) p.site={};
@@ -122,10 +121,15 @@ void settle(){
         p.pos={radius*cos(angle),radius*sin(angle)};
         facing[i]=atan2(-p.pos.y,-p.pos.x);
         p.goal.clear();
-        for(int attempt=0;attempt<500;attempt++){
-            Point spot={double(int(layout()%401)-200)/10,double(int(layout()%401)-200)/10};
-            if(openSite(i,spot)){p.site=spot;break;}
+        // Survey a visible candidate. Only a later, feasible decision can bind it.
+        p.site=survey(i,true).location;
+        if(!p.site.distance({})){
+            double heading=facing[i];
+            facing[i]+=3.14159265359;
+            p.site=survey(i,true).location;
+            facing[i]=heading;
         }
+        observe(p);
     }
     for(int i=0;i<size();i++) tickStart[i]=people[i].pos;
     if(size()>1){session=1;turns=size();finishedSpeaking=0;}

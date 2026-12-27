@@ -300,7 +300,8 @@ void AStormView::DrawHUD(){
             if(FParse::Param(FCommandLine::Get(),TEXT("LakeMature"))){
                 for(int ticks=0;Sim.time<1200 && ticks<12000;ticks++) Sim.step();
                 UE_LOG(LogTemp,Display,TEXT("Aged camp t=%d roofs=%d"),Sim.time,Sim.roofs());
-            }else Sim.time=285;
+            }else if(!FParse::Param(FCommandLine::Get(),TEXT("ConstructionBench")) &&
+                     !FParse::Param(FCommandLine::Get(),TEXT("ConstructionTour"))) Sim.time=285;
         }else Sim=Clearing::Lakeside::opening();
         Rate=0; owner.Voices=false;
         if(FCString::Strifind(FCommandLine::Get(),TEXT("-LakeOutput="))){
@@ -830,6 +831,10 @@ void AStormView::DrawHUD(){
         else if(Zoom==22) target.Z+=260;
         else if(Zoom==45 && Focus.x<-14) target.Z+=34;
     }
+    if(lake && (FParse::Param(FCommandLine::Get(),TEXT("ConstructionTour")) ||
+                FParse::Param(FCommandLine::Get(),TEXT("ConstructionAtlas")))){
+        if(Zoom>=32) target.Z+=90;
+    }
     int bodyStudy=0;
     if(lake && FParse::Value(FCommandLine::Get(),TEXT("MotionStudy="),bodyStudy)){
         if(bodyStudy==4) target.Z-=48;
@@ -846,7 +851,9 @@ void AStormView::DrawHUD(){
     if(lake) FParse::Value(FCommandLine::Get(),TEXT("MotionStudy="),study);
     bool poses=study>0 && study!=9 && study!=10 && study!=16;
     const bool mixed=lake && FCString::Strifind(FCommandLine::Get(),TEXT("-MotionView=3"));
-    Grove->Sync(Sim,(environment || strideReview || poses)?1./30:Rate || mixed?dt:0,target,strideReview || poses || mixed?1:Rate);
+    if(lake && FParse::Param(FCommandLine::Get(),TEXT("ConstructionTour")))
+        Grove->Sync(Sim,1./12,target,6);
+    else Grove->Sync(Sim,(environment || strideReview || poses)?1./30:Rate || mixed?dt:0,target,strideReview || poses || mixed?1:Rate);
     if(audit){
         if(state!=Sim.snapshot()){UE_LOG(LogTemp,Error,TEXT("Rendering changed simulation state"));}
         else UE_LOG(LogTemp,Display,TEXT("Graphics invariant PASS frame %d state %08x"),lake?LakeFrame:CheckFrame,FCrc::MemCrc32(state.data(),int32(state.size())));

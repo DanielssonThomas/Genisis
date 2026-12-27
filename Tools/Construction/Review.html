@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Under cover · Genisis 04</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#112722;color:#edebd7;font:16px/1.5 "Segoe UI",sans-serif}main{max-width:1450px;margin:auto;padding:2vw 4vw}
+header,nav,footer,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,footer{justify-content:space-between}
+footer{padding:1.6em 0;border-top:1px solid #44645b}small,.tag{font:bold 12px/1.5 "Segoe UI",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#b1ccbb}
+h1,h2{font:normal clamp(40px,6.5vw,99px)/1 Georgia;margin:.24em 0;color:#ffdea6;letter-spacing:-.04em}h2{font-size:clamp(28px,3vw,48px)}
+a{color:#f3ca84}nav{gap:4px;margin:18px 0}
+button{color:#bed5c7;font:inherit;background:transparent;border:1px solid #36554c;border-radius:4px;padding:.5em 1em;cursor:pointer}
+button[aria-pressed=true],button:hover{background:#e8bc78;color:#102624}
+section{display:grid;grid-template-columns: minmax(0,3fr) minmax(260px,1fr);gap:2vw;align-items:center}
+figure{margin:0}img,video{width:100%;display:block;aspect-ratio:16/9;border-radius:6px;object-fit:contain;background:#0a1a16}
+input{flex:1;accent-color:#e8bc78}aside{padding:1vw}p{color:#ccdbc9}details{margin:1em 0;border-top:1px solid #476154;padding-top:.85em}summary{cursor:pointer;color:#f0d7aa}
+#readout{font:14px monospace;color:#e8bc78;margin-left:auto}#links{margin-top:24px}#links a{margin-right:22px}#caption{min-height:6em}
+@media(max-width:850px){section{display:block}main{padding:20px}button{font-size:14px;padding:.5em .7em}#caption{min-height:0}}
+</style>
+<main><header><small>Genisis &nbsp; / &nbsp; Milestone 04</small><small>Independent review · Windows</small></header>
+<h1>Under cover</h1>
+<nav id="tabs"></nav>
+<section><figure><img id="photo" alt=""><div class="row" style="margin-top:14px"><button id="back" aria-label="Previous image">←</button><input id="scrub" aria-label="Frame" type="range" min="0"><button id="next" aria-label="Next image">→</button><span id="readout"></span></div></figure>
+<aside><div class="tag" id="tag"></div><h2 id="heading"></h2><p id="caption"></p><div id="number"></div></aside></section>
+<div id="links"><a href="UnderCover.mp4">Watch the 2 min 50 s reel</a> <a href="Play/Windows/Genisis.exe">Windows build</a> <a href="../../Evidence/Construction-4.md">Technical record</a> <a href="../../Art/Architecture/Workshop.blend">Blender workshop</a></div>
+<details><summary>What happens when the worker or the ground changes?</summary>
+<p>With the same croft and six timber units, direct work took 188 seconds for the novice and 105 for the trained builder. One joint group failed the novice’s inspection. The trained worker recorded no defects. This controlled comparison varies attributes, training, skills and tool together. It excludes hauling, rest and interruptions.</p>
+<p>The model checks the footing, frame and roof once each. On weak ground, compaction and drainage take extra work but reduce later settlement. Every 30 simulation seconds, the owner’s building receives a condition check. Cracks precede leaks, evacuation and loss of the roof. Intact loose stock and the design’s recoverable share of installed timber return as a selectable drop.</p></details>
+<details><summary>Review limits and controls</summary>
+<p>Run the executable from its Windows folder with -OfflineLock. Start a new camp and use 3 for 25×, Space to pause, K for Chronicle and a click to inspect. Use Z to cycle overlapping objects. Older active homes retain their previous rules.</p>
+<p>The tour follows a natural seed with a scripted camera. The gallery sets known stock and work checkpoints. Night views of the mixed pile and the village sequence are brightened for readability. The damage study applies accelerated wear to a controlled foundation. Ground information uses the current terrain until M5 integration. Contact targets are available for M3.1. The existing strokes can miss the intended contact. Travel uses local avoidance and a crowded site may stall. Architecture has no debris physics. Artistic and gameplay approval are pending.</p></details>
+<footer><small>Clearing · seed 473</small><span>Use ← and → to browse</span></footer>
+</main>
+<script>
+const groups=[
+['Before & after','Matched offline run',[
+['../Lake/Before8FieldBench/Inspection.png','Before','A fixed lot with a stack of timber. The original loop waits for all six units before work begins.'],
+['../Lake/After8FieldBench/Inspection.png','After','Same seed, pre-roll and camera settings. The camera follows the owner’s chosen lot, so the surrounding terrain changes.'],
+['../Lake/After30FieldBench/Inspection.png','A mature camp','At 1,800 simulated seconds, thirty residents have 14 finished roofs and 14 worksites in progress. At the same time the original camp had 26 roofs and four sites in progress.']]],
+['Village','Offline gameplay',[
+[20,'Opening discussion','Eight settlers start around a fire. The assigned work influences the first trips.'],
+[70,'Oscar’s choice','Oscar picks a croft on firm ground with easy access. His stakes and cord mark a claim.'],
+[130,'One load at a time','One unit is enough to start the footing. The other five units can wait.'],
+[320,'A working floor','The second load supports the floorboards.'],
+[420,'Independent lots','Dina chose a place near Ian. Hugo and Ruth preferred a quieter edge. Astrid prioritised a shorter haul.'],
+[620,'The frame','Raising structural timber rewards strength and endurance.'],
+[870,'Dina’s shelter','Dina builds a lighter, open-front design.'],
+[1120,'Fitting the roof','The roof is the last major assembly. The builder still has to check the joints.'],
+[1320,'Occupation','Oscar completed the sixth delivery and inspection. The croft can now shelter its occupants.']]],
+['Construction','Controlled stages',[
+[0,'The claim','The footprint, entry path and staging space are checked together.'],
+[1,'Clearing','Two timber units are stacked outside the footprint.'],
+[2,'Ground preparation','Soft lots call for extra work. A cold settler may accept the risk of skipping it.'],
+[3,'Foundation','The first unit is installed. The rest remain in the pile.'],
+[4,'Floorboards','The second unit supports the deck.'],
+[5,'Frame','Braced posts carry the ridge.'],
+[6,'Enclosure','Walls fill in below the frame and leave a clear entrance.'],
+[7,'Habitable','Roofing and inspection complete the six-unit timber budget.'],
+['atlas/Kit.png','Raised foundation kit','Four shaped timbers and four stones stage beside three units of rough timber. The builder also supplies two fibre from the pack.']]],
+['Designs','Controlled comparison',[
+[8,'Bough shelter','A fast sloping roof with limited enclosure. Half the fitted timber can be recovered.'],
+[9,'Timber croft','An open gable and a stronger frame for a longer stay.'],
+[10,'Gabled lodge','Joinery and cordage allow enclosed walls and a sheltered entrance.'],
+[11,'Raised lodge','A raised design uses stone footings and a stepped entrance to protect the floor.']]],
+['Structural risk','Controlled stress test',[
+[12,'Cracking','An untreated site deteriorates. Protection falls before the home loses capacity.'],
+['atlas/Inspector.png','Inspection','Check the site choice, phase, stock, condition and repair demand in the ordinary inspector.'],
+[13,'Reinforcement','The builder uses a stick and 24 work ticks to brace the structure. Condition recovers to 98%.'],
+[14,'Partial failure','In the second case the owner leaves settlement unresolved. Below 25% the dwelling is evacuated.'],
+[15,'Collapse','The claim has been released. Recoverable timber remains beside the old site.']]]];
+const el=id=>document.getElementById(id);let group=0,n=0;
+function show(g,i){group=g;const [title,label,slides]=groups[g];n=(i+slides.length)%slides.length;
+const [src,name,desc]=slides[n];el('photo').src=typeof src==='string'?src:g===1?'tour/Frame'+String(src).padStart(4,'0')+'.png':'atlas/Plate'+String(src).padStart(2,'0')+'.png';
+el('photo').style.filter=src==='atlas/Kit.png'?'brightness(1.95)':g===1?'brightness(1.24)':'none';el('photo').alt=name;el('tag').textContent=label;el('heading').textContent=name;el('caption').textContent=desc;el('readout').textContent=(n+1)+' / '+slides.length;el('scrub').max=slides.length-1;el('scrub').value=n;
+Array.from(el('tabs').children).forEach((b,j)=>b.setAttribute('aria-pressed',j===g));}
+groups.forEach(([name],g)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>show(g,0);el('tabs').appendChild(b)});
+el('scrub').oninput=e=>show(group,+e.target.value);el('back').onclick=()=>show(group,n-1);el('next').onclick=()=>show(group,n+1);
+onkeydown=e=>{if(e.target.type==='range')return;if(e.key==='ArrowRight')show(group,n+1);if(e.key==='ArrowLeft')show(group,n-1)};show(3,1)
+</script></html>

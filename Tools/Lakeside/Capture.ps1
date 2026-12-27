@@ -11,6 +11,7 @@ param(
     [ValidateRange(0,3)][int]$WildlifeView=0,
     [ValidateRange(0,3)][int]$MotionView=0,
     [switch]$CampZoom,
+    [switch]$ConstructionBench,
     [switch]$Mature,
     [switch]$Offscreen,
     [switch]$LargeUI,
@@ -42,6 +43,7 @@ foreach($case in $cases){
     if($WildlifeView){$options+="-WildlifeView=$WildlifeView"}
     if($MotionView){$options+="-MotionView=$MotionView"}
     if($Offscreen){$options+='-RenderOffscreen'}
+    if($ConstructionBench){$options+='-ConstructionBench'}
     if($Walker){$options+='-LakeWalker'}
     if($DisturbPointer){
         if($case -notin 'Targets','Track'){throw 'Pointer interference requires Targets or Track'}
