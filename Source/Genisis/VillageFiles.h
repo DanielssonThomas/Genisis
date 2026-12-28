@@ -259,6 +259,32 @@ public:
                restored->id,giftId);
         return true;
     }
+    static bool supplyCheckpoint(){
+        Storm rules(731,false,1,Marsh);
+        auto& farmer=rules.people[0];
+        farmer.pos=farmer.site;
+        farmer.work=180;
+        farmer.wood=6;
+        farmer.house=Hut;
+        farmer.skills.set(Bucket);
+        farmer.skills.set(Barrel);
+        farmer.skills.set(Farming);
+        farmer.known.set();
+        rules.turns=0;
+        for(int tick=0;tick<1600;++tick) rules.step();
+        if(save(rules)!=TEXT("Camp saved")) return false;
+        Storm copy;
+        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=rules.snapshot()) return false;
+        for(int tick=1600;tick<2880;++tick){
+            copy.step();
+            rules.step();
+        }
+        auto& supply=copy.people[0].supplies;
+        if(copy.snapshot()!=rules.snapshot() || supply.surplusDays<2) return false;
+        UE_LOG(LogTemp,Display,TEXT("Supply gate: PASS offline seed 731 / disk reload at 1600 / %d surplus days / %d supply seconds"),
+               supply.surplusDays,supply.work);
+        return true;
+    }
     static bool packCheckpoint(){
         Storm world(731,false,3,Forest);
         for(int i=0;i<world.size();++i){
@@ -379,7 +405,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && careCheckpoint() && packCheckpoint() && furnishingCheckpoint() && restorationCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && furnishingCheckpoint() && restorationCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);

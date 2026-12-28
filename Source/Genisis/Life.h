@@ -160,7 +160,19 @@ struct Life : Identity, Inventory::Stock {
     }
     double thirst=0,hunger=0,tired=0,social=0,trust=.5;
     int load=0;
+    Inventory::Intake intake;
+    Inventory::Supplies supplies;
+    Inventory::FoodGroup cooking=Inventory::FoodGroup::Unknown;
     int harvestAt=0;
+    void consumeFood(Inventory::FoodGroup group){
+        intake.eat(group);
+        ++supplies.eaten;
+    }
+    void consumeWater(Inventory::WaterSource source){
+        intake.drink(source);
+        ++supplies.drunk;
+        thirst=0;
+    }
     void gatherFood(int now){
         if(skills[Barrel]){
             provisions+=std::max(0,5-carriedStock(Good::Food));
@@ -178,19 +190,34 @@ struct Life : Identity, Inventory::Stock {
     bool canStoreFood() const {return canCarry(Good::Food,1);}
     bool stale(int now) const {return foodExpiry>0 && foodExpiry-now<=120;}
     void eatStored(int now){
-        takeStock(Good::Food,1);
+        consumeFood(takeStock(Good::Food,1).food.first());
         hunger=stale(now)?hunger*.5:0;
     }
-    void tendStores(int now,bool home){
+    void tendStores(int now,bool home,bool current=false){
         if(provisions && foodExpiry && now>=foodExpiry){
-            provisions=0;
+            takeStock(Good::Food,provisions);
             remember("Discarded spoiled food");
         }
         if(skills[Farming] && home && now>=harvestAt && water && !provisions){
-            takeStock(Good::Water,1);
-            gatherFood(now);
+            if(current){
+                if(!canStoreFood() || drinks.first()==Inventory::WaterSource::Contaminated) return;
+                // The existing garden yields up to five servings. Harvest
+                // pulses alongside roots and rotate single unbarrelled crops.
+                int yield=skills[Barrel]?5-carriedStock(Good::Food):1;
+                if(yield<1) return;
+                takeStock(Good::Water,1);
+                int pulses=yield>1?yield/2:(harvestAt/600)%2;
+                int expiry=now+(skills[Barrel]?1800:600);
+                if(pulses) receiveStock(Inventory::serving(Inventory::FoodGroup::Pulses,expiry,pulses));
+                if(yield>pulses) receiveStock(Inventory::serving(Inventory::FoodGroup::Roots,expiry,yield-pulses));
+                supplies.grown+=yield;
+                ++supplies.work;
+            }else{
+                takeStock(Good::Water,1);
+                gatherFood(now);
+            }
             harvestAt=now+600;
-            remember("Watered garden and gathered roots");
+            remember(current?"Harvested garden servings":"Watered garden and gathered roots");
         }
     }
     int nextStudy=0,slowUntil=0;

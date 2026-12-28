@@ -55,6 +55,7 @@ int join(){
     resizeRoster(i+1);
     auto& p=people[i];
     p.randomize(seed,i,equal);
+    p.intake.firstDay=time/720+(time%720!=0);
     // Keep the historical sex bit and mix slot. Reserve a new voice key
     // even if a migrated or re-rolled resident already used this mix.
     while(std::any_of(people.begin(),people.begin()+i,[&](auto& q){return q.voiceId==p.voiceId;}))
@@ -111,6 +112,7 @@ bool leave(int i){
     accepted.remove(i);
     workPlan[i]=ballots[i]=0;
     p.job={};
+    p.cooking=Inventory::FoodGroup::Unknown;
     withdrawPermission(p.id);
     p.departed=true;
     rebuildRecipients();

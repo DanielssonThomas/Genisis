@@ -164,6 +164,7 @@ void cancelJob(int i){
         p.jobWood={};
     }
     p.job={};
+    p.cooking=Inventory::FoodGroup::Unknown;
     p.task=Think;
     p.nextTalk=time+80;
     p.retry=time+1;
@@ -354,6 +355,8 @@ bool advanceJob(int i){
     } else if(job.type==79){
         return true;
     } else if(job.type==80){
+        p.consumeFood(p.cooking);
+        p.cooking=Inventory::FoodGroup::Unknown;
         p.hunger=0;p.mealAt=time;p.mood=std::min(1.,p.mood+.12);
         p.tired=std::max(0.,p.tired-.08);
         note(i,"ate hot meal");

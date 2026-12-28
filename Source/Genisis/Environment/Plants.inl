@@ -92,7 +92,14 @@ void gatherNearby(int i){
     for(int k=Herbs;k<=Fungi;++k){
         if((k==Herbs?p.tired:p.hunger)<.38 || p.pos.distance(productSite(k))>1.8) continue;
         if(!harvest[k].take(time,crops[k].interval)) continue;
-        if(k==Herbs) p.tired-=.14; else p.hunger-=.33;
+        if(k==Herbs) p.tired-=.14;
+        else {
+            p.hunger-=.33;
+            if(trackSupplies()){
+                p.consumeFood(Inventory::FoodGroup::Fungi);
+                ++p.supplies.work;
+            }
+        }
         ++stockRevision;
         note(i,k==Herbs?"picked restorative herbs":"gathered edible fungi");
     }
