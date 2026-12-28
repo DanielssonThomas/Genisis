@@ -250,6 +250,7 @@ struct Storm : Watershed {
     #include "Households/Membership.inl"
     #include "Households/Names.inl"
     #include "Inventory/Operations.inl"
+    #include "Inventory/Disputes.inl"
     #include "Inventory/Barter.inl"
     #include "Households/Duties.inl"
     #include "Furnishings/Services.inl"
@@ -390,7 +391,7 @@ struct Storm : Watershed {
             observe(p);
         }
         if(p.load){p.task=Deliver;return;}
-        if(tryOfflineTrade(i)) return;
+        if(tryOfflineRepayment(i) || tryOfflineTrade(i)) return;
         if(seekCover(i)) return;
         if(fireside && p.work<180 && place(i)<0 && !urgent(p)) chooseSite(i);
         if(p.patching() && !urgent(p)){

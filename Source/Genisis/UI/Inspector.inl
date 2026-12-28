@@ -88,6 +88,10 @@ void AStormView::Details(float w,float h){
         note(str(p.status),Mint);
     } else if(Page==2){
         field(p.pack?TEXT("Pack"):TEXT("Pockets"),FString::Printf(TEXT("%.1f / %d L"),p.volume(),p.pack?15:4));
+        for(auto& debt:s.agreements) if(debt.kind==TimberDispute && !debt.outcome){
+            if(debt.from==Selected) field(TEXT("Owe 1 stick"),str(s.people[debt.to].name),Gold);
+            if(debt.to==Selected) field(TEXT("Trade on hold"),str(s.people[debt.from].name),Gold);
+        }
         field(TEXT("Weight"),FString::Printf(TEXT("%.1f kg"),p.mass()));
         field(TEXT("Hands used"),number(p.hands())+TEXT(" / 2"));
         using Inventory::Good;
@@ -202,8 +206,13 @@ void AStormView::Details(float w,float h){
             }
             field(TEXT("Trust"),number(bond(link.trust+.5)));field(TEXT("Gratitude"),number(bond(link.thanks)));
             field(TEXT("Anger"),number(bond(link.anger)));
-            for(auto id:link.evidence) if(auto* fact=s.fact(id))
+            for(auto id:link.evidence) if(auto* fact=s.fact(id)){
+                if(fact->kind==TimberDispute){
+                    field(TEXT("#")+number(id)+TEXT("   Late timber"),fact->outcome?TEXT("Repaid"):TEXT("1 stick due"));
+                    continue;
+                }
                 field(TEXT("#")+number(id)+TEXT("   ")+agreement(fact->kind),result(fact->outcome));
+            }
         }
     } else if(Page==4){
         for(auto& memory:p.landmarks) note(str(memory),Mint);

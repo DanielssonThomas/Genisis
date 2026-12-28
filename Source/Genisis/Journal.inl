@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=33;
+static constexpr int CurrentSchema=34;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -433,8 +433,9 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     for(auto& e:next.events) if(e.at<0 || e.at>next.time || e.actor<0 || !valid(e.actor) ||
         !valid(e.other) || e.topic<Shelter || e.topic>Strategy || e.count<1 ||
         !std::isfinite(e.location.x) || !std::isfinite(e.location.y)) return false;
-    for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>(schema>=22?SharedHome:Lesson) || evt.outcome< -2 || evt.outcome>1 ||
+    for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>(schema>=34?TimberDispute:schema>=22?SharedHome:Lesson) || evt.outcome< -2 || evt.outcome>1 ||
        evt.from<0 || evt.to<0 || !valid(evt.from) || !valid(evt.to)) return false;
+    if(schema>=34 && !next.validDisputes()) return false;
     if(schema>=22 && !next.validHouseholds()) return false;
     if(schema>=32 && !next.validNames()) return false;
     for(int i=0;i<next.size();i++){

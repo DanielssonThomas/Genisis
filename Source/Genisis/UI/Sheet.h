@@ -53,7 +53,7 @@ inline const TCHAR* climate(const Storm& s){
 }
 inline const TCHAR* agreement(int kind){
     const TCHAR* names[]={TEXT("Help"),TEXT("Breach"),TEXT("Gift"),TEXT("Apology"),TEXT("Invitation"),
-        TEXT("Camp"),TEXT("Talk"),TEXT("Haul"),TEXT("Departure"),TEXT("Design"),TEXT("Lesson"),TEXT("Household")};
+        TEXT("Camp"),TEXT("Talk"),TEXT("Haul"),TEXT("Departure"),TEXT("Design"),TEXT("Lesson"),TEXT("Household"),TEXT("Late timber")};
     return names[kind];
 }
 inline FString result(int outcome){

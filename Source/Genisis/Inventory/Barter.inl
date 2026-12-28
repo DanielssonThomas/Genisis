@@ -16,7 +16,7 @@ bool canTrade(int i,int j,const std::string& action) const {
     if(replayBeforeBarter || !fireside || !priced(action) ||
        !available(i) || !nearby(i,j) || !buyer.consent || urgent(buyer) || urgent(worker) ||
        !buyer.canCarry(Good::Stick,1) ||
-       !worker.canStoreFood() || worker.payer || buyer.payer) return false;
+       openCut(i,j) || !worker.canStoreFood() || worker.payer || buyer.payer) return false;
     if(a.goods.units){
         if(!a.priced || !a.awaitingReply || a.claimant!=worker.id ||
            !matchesGiftPrompt(buyer) || inbox[j].choice.action!=action || !a.fresh(time)) return false;
@@ -73,13 +73,16 @@ bool contracted(const Person& buyer,const Person& worker) const {
         worker.task==Study && worker.trip==4 && worker.source>=0 &&
         worker.source<int(trees.size()) && trees[worker.source].owner==worker.id-1;
 }
+bool canDeliverCut(const Person& buyer,const Person& worker,const Tree& tree) const {
+    return contracted(buyer,worker) && buyer.consent && worker.consent &&
+        buyer.pos.distance(worker.pos)<=3 && buyer.canCarry(Good::Stick,1) && worker.canStoreFood() &&
+        tree.stock && !flooded(tree.pos);
+}
 void finishCut(Person& worker,Tree& tree){
     int i=workerIndex(worker.payer);
     if(i<0) return;
     auto& buyer=people[i];
-    if(!contracted(buyer,worker) || !buyer.offer.fresh(time) || !buyer.consent || !worker.consent ||
-       buyer.pos.distance(worker.pos)>3 || !buyer.canCarry(Good::Stick,1) || !worker.canStoreFood() ||
-       !tree.stock || flooded(tree.pos)){
+    if(!buyer.offer.fresh(time) || !canDeliverCut(buyer,worker,tree)){
         revokeStock(buyer.id);
         return;
     }
