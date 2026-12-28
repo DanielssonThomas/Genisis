@@ -239,8 +239,7 @@ void wildlifeStep(){
         if(closest<0){forageWild(b,k);continue;}
         auto& p=people[closest];
         if(b.kind==Hare && p.skills[Snaring] && p.fibre && p.sticks && !p.collapse){
-            --p.fibre;
-            p.spendSticks(1,Willow);
+            p.spendMaterials(1,0,1,Willow);
             b.keeper=closest;
             b.activity="Tamed";
             ++herd[closest];

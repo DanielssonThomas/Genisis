@@ -20,6 +20,7 @@ enum Task { Think, Drink, Eat, Rest, Gather, Deliver, Lift, Carry, Build, Sleep,
 struct Person : Life {
     bool departed=false;
     Point pos,site;
+    Inventory::Stock rack;
     Construction::Project project;
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
     bool extending() const {return project.extension.building();}
@@ -239,6 +240,8 @@ struct Storm : Watershed {
     #include "Reflections.inl"
     #include "Environment/Exposure.inl"
     #include "Households/Membership.inl"
+    #include "Inventory/Operations.inl"
+    #include "Furnishings/Services.inl"
     #include "Community.inl"
     #include "Choices.inl"
     #include "Exchange.inl"
@@ -468,6 +471,7 @@ struct Storm : Watershed {
         growPlants();
         for(int i=0;i<size();i++) {
             if(!member(i)) continue;
+            tendOffer(people[i]);
             people[i].tendStores(time,shelter(i).capacity && people[i].pos.distance(people[i].site)<3);
             if(!engaged(i)){
                 metabolism(i);
@@ -530,13 +534,13 @@ struct Storm : Watershed {
                 break;
             case Drink:
                 if(p.water){
-                    --p.water;
+                    p.takeStock(Good::Water,1);
                     p.thirst=0;
                     p.task=Think;
                     note(i,"drank from bucket");
                 } else if(arrive(resources[0])){
                     ++p.riverTrips;
-                    p.water=p.skills[Bucket]?2:0;
+                    p.water=p.skills[Bucket]?2-p.carriedStock(Good::Water):0;
                     p.thirst=0;
                     p.task=Think;
                     note(i,"drank");
@@ -569,7 +573,7 @@ struct Storm : Watershed {
             case Sleep:
                 if(place(i)<0){p.task=Think;break;}
                 if(auto& room=people[place(i)]; arrive(room.project.claimed()?room.project.entry(room.sleepSite(i)):room.site)){
-                    p.tired=std::max(0.,p.tired-.025*(ecology()?exposureAt(i).recovery:1.));
+                    p.tired=std::max(0.,p.tired-sleepRecovery(i,place(i)));
                     if(p.tired<.16) p.sleptWell=true;
                 }
                 if(!legacy && p.tired<.16 && !warming(p) && (!p.localRain || p.cold<.3) && time%20==0) p.task=Think;

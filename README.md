@@ -31,7 +31,11 @@ Click a completed home to compare the foundation, frame, walls and roof in each 
 
 Run `./Tools/Construction/Capture.ps1 -label Bay14Live -mode ExtensionRun -n 4` after building the Editor to watch a surveyed, occupied hut expand offline. The fixture starts with a household and an accepted plan. The simulation owns gathering, carrying and building. It reloads during the first delivery. For the staged visual check, run `./Tools/Construction/Capture.ps1 -label Bay14 -mode ExtensionStudy -n 1` from the project root after building the Editor. This fixture supplies boards at each shortage and checks save reload at the wall stage. The portable construction fixture covers actual cutting, carriage, delivery and invitations.
 
-The current camp format is **24**. Each settler keeps a permanent place in the camp’s history. The reader migrates earlier rosters in their original order. Format 22 added voluntary households. Format 23 saves each room’s condition, moisture, mold and rot. Earlier homes retain their recorded condition at the foundation and start with dry sections. Keep an original copy before saving a migrated world. The reader distinguishes both historical versions of format 18 and preserves terrain generation, construction progress and recorded resources. Huts built before format 21 start with their original beds and no sleeping bay. Timber carried before species were recorded is shown as unsorted. See [integration and migration checks](Evidence/Integration.md).
+A bedroll improves fatigue recovery for sleepers assigned to that home. Cooking uses one provision and one stick when the resident starts a meal. The cook walks home to the hearth. A missing hearth or unsafe room interrupts the meal.
+
+Click a storage rack to inspect its contents. It holds six units in any mix of stone, fibre and sticks. At home the resident can use **store** and **withdraw** in local decisions. The target selects stone (2), fibre (3) or sticks (4). Each action moves one unit. If the home collapses, the resident recovers stone and fibre and the wood returns to the salvage pile.
+
+The current camp format is **26**. Earlier racks start empty. Format 25 introduced offers. Pack supplies, shared offers and their claims survive reload. Existing packs start without offers. [Inventory checks](Evidence/Inventory.md) track who owns each handoff. Format 24 introduced stable membership. Each settler keeps a permanent place in the camp’s history. The reader migrates earlier rosters in their original order. Format 22 added voluntary households. Format 23 saves each room’s condition, moisture, mold and rot. Earlier homes retain their recorded condition at the foundation and start with dry sections. Keep an original copy before saving a migrated world. The reader distinguishes both historical versions of format 18 and preserves terrain generation, construction progress and recorded resources. Huts built before format 21 start with their original beds and no sleeping bay. Timber carried before species were recorded is shown as unsorted. See [integration and migration checks](Evidence/Integration.md).
 
 ## Ecology and survival
 
@@ -182,7 +186,7 @@ Press Alt+P in Clearing. Check Saved/Logs/Genisis.log for UEDPIE_0_Clearing and 
 
 For the desktop regression run, add `-game -windowed -ResX=1920 -ResY=1080 -ForceRes -OfflineLock -NoSound -DesktopCheck` to the editor command. Look for `Desktop gate: PASS` in the log. This exercises controller input, preset and world restore, pause restoration, native text editing, dirty draft decisions, a synthetic model inventory and chart navigation. Replace `-DesktopCheck` with `-UIReview` for the 21-screen tour. Both runs use disposable data under `Saved/Worlds/UIReview`. The tour writes PNGs to `Saved/Screenshots/WindowsEditor` and includes Slate in the roster and document captures.
 
-Replace `-DesktopCheck` with `-InspectionCheck` to click a boar, follow its changing position in the panel, inspect a berry patch, a home and dropped timber, then open a settler’s Pack and click all three clothing choices under Body. Keep the game focused for controller input. Look for `Inspection gate: PASS` in the log.
+Replace `-DesktopCheck` with `-InspectionCheck` to click a boar, follow its changing position in the panel, inspect a berry patch, a home and dropped timber, then open a settler’s Pack and click all three clothing choices under Body. The Pack check offers water, an oak stick and the last serving in turn. It captures the reserved serving in `Saved/Screenshots/WindowsEditor/PackOffer.png` before releasing it. Keep the game focused for controller input. Look for `Inspection gate: PASS` in the log.
 
 ## Setup record
 
@@ -289,6 +293,8 @@ Axiom Core v2 d15781e31eddd539d9e4401082613640931a6444. Windows editor and stand
 ### Observe
 
 For an offline example, start eight adults in the forest with seed 4 and standard varied profiles. After 1,221 simulation seconds, inspect the second settler on **Bonds** to see household #12 and food gift #11.
+
+Watch **Pack** during an offer. The offered item shows free and reserved counts. **Offer ends in** shows how long the recipient has to collect it. **Held food expiry** tracks the reserved food’s original shelf life, even for the last serving. When a settler needs time to reply, the giver sets aside one serving. It still weighs the same. The giver can eat or give away the remaining servings. Acceptance moves the food once. A refusal or unanswered offer returns the serving if it is still edible. Saving while the recipient decides preserves the claim.
 
 After a food gift, open **Bonds**, choose the other settler with **Y** and press **B** to ask two nearby offline adults to form a household. Each weighs sociability, trust, generosity, gratitude, anger and fatigue and can refuse. Offline adults can also propose after sharing food on their own. Model settlers can choose `share-home`, then the recipient can accept or decline. Bonds shows the other member and the original gift number after both agree. A household gives no automatic bed, family tie or access to private knowledge.
 

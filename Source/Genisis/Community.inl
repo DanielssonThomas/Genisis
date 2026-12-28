@@ -24,13 +24,7 @@ bool interact(int i,int j,int kind){
     auto& link=p.ties[j];
     int previousTrust=trustPoints(link.trust);
     if(kind==Sorry && (!link.breach||link.breach==link.apology)) return false;
-    if(kind==Gift){
-        if(!p.consent) return false;
-        if(!q.provisions || !q.consent || !p.canStoreFood()) return false;
-        --q.provisions;
-        if(!p.provisions || (q.foodExpiry && q.foodExpiry<p.foodExpiry)) p.foodExpiry=q.foodExpiry;
-        ++p.provisions;
-    }
+    if(kind==Gift && !giveFood(q,p)) return false;
     if(kind==Chat){
         if(q.known[0] && !p.known[0]){
             p.known.set(0);
@@ -146,7 +140,7 @@ bool design(int i,int j){
     if(!canDesign(i,j)) return false;
     auto& a=people[i];auto& b=people[j];
     if(!collaborate(i,j,Design,Footings,40)) return false;
-    --a.stone; --b.stone;
+    a.takeStock(Good::Stone,1); b.takeStock(Good::Stone,1);
     return true;
 }
 void cancelJob(int i){
@@ -266,15 +260,13 @@ bool canUpgrade(int i,int item) const {
     if(item==Hut && !p.skills[Timber]) return false;
     if(kit[item].fibre && !p.skills[Rope]) return false;
     auto& d=kit[item];
-    if(p.fibre<d.fibre || p.sticks<d.wood || p.stone<d.stone) return false;
-    return true;
+    return p.hasMaterials(d.wood,d.stone,d.fibre);
 }
 bool upgrade(int i,int item){
     if(!canUpgrade(i,item)) return false;
     auto& p=people[i];
     auto& d=kit[item];
-    p.fibre-=d.fibre;p.stone-=d.stone;
-    p.jobWood=p.spendSticks(d.wood,Construction::fittingWood(item));
+    p.jobWood=p.spendMaterials(d.wood,d.stone,d.fibre,Construction::fittingWood(item));
     p.job={100+item,-1,0,12+d.wood*4};
     p.reason="Improve home / "+d.id;
     return true;
@@ -310,8 +302,9 @@ bool advanceJob(int i){
         if(fact(p.obligation)->from!=i) return true;
         q.job.remaining--;
     }
-    if((job.type>=100 || job.type==80) && !p.project.safe()){cancelJob(i);return true;}
-    if(job.type>=100 && !navigate(p,p.project.claimed()?p.project.entry(p.site):p.site,1.1)) return true;
+    if(job.type>=100 && !p.project.safe()){cancelJob(i);return true;}
+    if(job.type==80 && !workAtHearth(i)) return true;
+    if(job.type>=100 && !navigate(p,fittingSite(p),1.1)) return true;
     if(--p.job.remaining>0) return true;
     p.job={};
     p.task=Think;
@@ -391,14 +384,6 @@ bool study(int i,int resource,int source){
     p.task=Study;
     return true;
 }
-bool canCook(const Person& p) const {
-    return p.work==180 && p.project.safe() && p.skills[Meal] && p.furniture[Hearth] && p.sticks>0 && p.provisions>0;
-}
-void startMeal(Person& p){
-    --p.provisions;
-    p.spendSticks(1);
-    p.job={80,-1,Meal,9};
-}
 void startTrial(Person& p,int k){
     p.consume(k);
     p.job={77,-1,k,recipes[k].seconds};
@@ -475,6 +460,20 @@ bool pursue(int i){
         if(wanted>=0){
             auto& def=kit[wanted];
             resource=p.fibre<def.fibre?3:p.stone<def.stone?2:4;
+        }
+    }
+    if(p.furniture[Rack] && atFitting(p)){
+        Good needed=resource==4?Good::Stick:resource==2?Good::Stone:Good::Fibre;
+        if(moveStock(i,needed,false)){
+            p.reason="Fetch supplies from rack";
+            return true;
+        }
+        // Free room for the next gathering trip without shelving the requested material.
+        double required=resource==4?.9:.6;
+        if(p.spaceLeft()<required) for(auto kind:rackGoods){
+            if(kind==needed || !moveStock(i,kind,true)) continue;
+            p.reason="Store spare supplies at home";
+            return true;
         }
     }
     int stand=resource==4?nearestWood(i):-1;

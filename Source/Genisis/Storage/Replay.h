@@ -84,12 +84,15 @@ struct Replay {
             ~ReplayGuard(){
                 world.replayBeforePlans=world.replayBeforeBays=false;
                 world.replayBeforeHouseholds=world.replayBeforeSections=false;
+                world.replayBeforeStock=world.replayBeforeFurnishings=false;
             }
         } guard{s};
         s.replayBeforePlans=previous;
         s.replayBeforeBays=schema<21;
         s.replayBeforeHouseholds=schema<22;
         s.replayBeforeSections=schema<23;
+        s.replayBeforeStock=schema<25;
+        s.replayBeforeFurnishings=schema<26;
         int time,climate,phase;
         char kind;
         while(in>>kind>>time>>s.start>>s.end>>climate>>s.intensity>>phase){

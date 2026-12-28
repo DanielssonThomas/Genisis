@@ -30,10 +30,9 @@ bool stageKit(Person& p){
     int room=site.plan().room;
     if(room==Lean || site.fitted) return true;
     auto& bill=kit[room];
-    if(p.sticks<bill.wood || p.stone<bill.stone || p.fibre<bill.fibre) return false;
+    if(!p.hasMaterials(bill.wood,bill.stone,bill.fibre)) return false;
     site.fitted=bill.wood;site.stone=bill.stone;site.cord=bill.fibre;
-    site.fittings=p.spendSticks(bill.wood,Construction::fittingWood(room));
-    p.stone-=bill.stone;p.fibre-=bill.fibre;
+    site.fittings=p.spendMaterials(bill.wood,bill.stone,bill.fibre,Construction::fittingWood(room));
     return true;
 }
 // Installed boards are a prefix. A new course can only reorder loose stock.
@@ -72,8 +71,11 @@ void retireSite(int i,bool failed){
     }
     // Keep every loose delivery, then recover the first sound installed
     // boards in construction order. The existing salvage fraction owns quantity.
-    int returned=0;
-    TimberBatch salvaged;
+    p.stone+=p.rack.stone;
+    p.fibre+=p.rack.fibre;
+    int returned=p.rack.sticks;
+    TimberBatch salvaged=p.rack.packWood;
+    p.rack={};
     auto recover=[&](int work,int wood,auto& boards){
         int installed=Construction::used(work);
         int sound=int(installed*a.plan().salvage);
