@@ -242,6 +242,9 @@ static void previousRecording(){
     assert(Replay::play(tape,resumed) && !resumed.replayBeforeNutrition);
     assert(resumed.people[0].water==2 && !resumed.people[0].intake.safeDrinks);
     Storm migrated;
+    assert(original.time==1 && migrated.restore(original.snapshot(29)));
+    assert(migrated.people[0].intake.firstDay==0 && !migrated.people[0].intake.safeDrinks);
+    original.time=210;
     assert(migrated.restore(original.snapshot(29)) && migrated.people[0].intake.firstDay==1);
     assert(migrated.people[0].drinks.first()==WaterSource::Unknown);
     migrated.people[0].drinks.add(WaterSource::Rain,3);

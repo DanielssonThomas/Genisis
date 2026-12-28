@@ -325,7 +325,10 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     }else if(!first) return false;
     // Tape playback needs the original 24-tick counter until its final frame.
     if(schema<28 && !tape) next.migrateRepairs();
-    if(schema<30) for(auto& p:next.people) p.intake.firstDay=next.time/720+(next.time%720!=0);
+    // The opening roster is present when tick 1 starts. Later, an old save
+    // has no reliable evidence for a partial day. Never invent prior intake.
+    if(schema<30 && next.time>1)
+        for(auto& p:next.people) p.intake.firstDay=next.time/720+(next.time%720!=0);
     next.rebuildIndices();
     *this=std::move(next);
     if(savedSchema) *savedSchema=schema;
