@@ -54,8 +54,8 @@ bool proposeName(int home,int actor,NameOffer offer,int child=0,bool automatic=f
         (talk.declined?" declined a name":" proposed "+offer.first+" / "+offer.second));
     if(talk.agreed() && !child){
         auto rename=[](Person& person,const std::string& family){
-            if(person.surname()==family) return;
-            person.formerName=person.fullName();
+            if(person.surname()!=family) person.formerName=person.fullName();
+            // Even a retained surname must survive edits to the generated profile.
             person.family=family;
         };
         rename(people[pair->from],offer.first);
@@ -134,8 +134,10 @@ bool validNames(){
     if(children.size()>RosterReadLimit) return false;
     for(auto& p:people){
         if(!p.family.empty() && !NameOffer{p.family,p.family}.valid()) return false;
-        if(!p.formerName.empty() && (p.family.empty() || !p.formerName.starts_with(p.name+" ") ||
-            !NameOffer{p.formerName.substr(p.name.size()+1),p.family}.valid())) return false;
+        if(p.formerName.empty()) continue;
+        auto space=p.formerName.find(' ');
+        if(p.family.empty() || !space || space==std::string::npos ||
+           !NameOffer{p.formerName.substr(0,space),p.formerName.substr(space+1)}.valid()) return false;
     }
     return true;
 }

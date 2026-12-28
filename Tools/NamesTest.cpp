@@ -112,6 +112,42 @@ static void identity(){
     assert(std::find(copy.people[2].story.begin(),copy.people[2].story.end(),memories.back())!=copy.people[2].story.end());
 }
 
+static void personalEdits(){
+    auto s=household();
+    int home=s.household(0)->id;
+    auto before=s.people[0].fullName();
+    auto kept=s.people[2].surname();
+    NameOffer offer{"Alder",kept};
+    assert(s.proposeName(home,1,offer));
+    s.changeName(0);
+    s=reload(s);
+    assert(!s.nameTalk(home).agreed() && s.people[0].family.empty());
+    auto prior=s.people[0].fullName();
+    assert(prior!=before && s.proposeName(home,3,offer));
+    s.changeName(0);
+    s=reload(s);
+    assert(s.previousName(1)==prior && s.people[0].surname()=="Alder");
+    auto& p=s.people[0];
+    p.female=!p.female;
+    p.assignVoice(p.voiceId);
+    p.style^=1;
+    s.changeName(0);
+    s.changeName(2);
+    s=reload(s);
+    assert(s.previousName(1)==prior && s.previousName(3).empty());
+    auto& peer=s.people[2];
+    ++peer.rolls;
+    peer.randomize(s.seed,2,s.equal);
+    s.uniqueNames(2);
+    s=reload(s);
+    assert(s.people[2].surname()==kept && s.previousName(3).empty() && s.nameTalk(home).agreed());
+    for(auto invalid:{"NoSeparator"," Hill","Ari ","Ari Hill Snow","Ari! Hill","Ari Hill-","Ari\tHill"}){
+        s.people[0].formerName=invalid;
+        Storm rejected;
+        assert(!rejected.restore(s.snapshot()));
+    }
+}
+
 static void playOffline(Storm& s,int schema=Storm::CurrentSchema){
     s.replayBeforeNames=schema<32;
     std::stringstream tape;
@@ -212,5 +248,6 @@ int main(){
     assert(discussion.turns>=2 && discussion.turns<=4 && !offline.modelDecisions);
     playOffline(offline);
     assert(offline.nameTalk(home)==discussion);
+    personalEdits();
     puts("Household names / both initiators, refusal, bounded proposals, legacy identities and child replay");
 }

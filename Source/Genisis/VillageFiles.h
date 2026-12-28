@@ -214,6 +214,28 @@ public:
            restored.personalProfile[0]!=b.personalProfile[0]) return false;
         return eraseWorld(y);
     }
+    static bool personalNameCheckpoint(){
+        Storm rules;
+        if(!Households::careOpening(rules) || !rules.household(0)) return false;
+        int home=rules.household(0)->id;
+        auto before=rules.people[0].fullName();
+        NameOffer shared{"Alder","Alder"};
+        if(!rules.proposeName(home,1,shared) || !rules.proposeName(home,3,shared)) return false;
+        rules.changeName(0);
+        if(save(rules)!=TEXT("Camp saved")) return false;
+        Storm copy;
+        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=rules.snapshot() ||
+           copy.previousName(1)!=before) return false;
+        auto& owner=copy.people[0];
+        owner.female=!owner.female;
+        owner.assignVoice(owner.voiceId);
+        owner.style^=1;
+        copy.changeName(0);
+        if(save(copy)!=TEXT("Camp saved") || load(rules)!=TEXT("Camp restored") ||
+           rules.snapshot()!=copy.snapshot() || rules.previousName(1)!=before) return false;
+        UE_LOG(LogTemp,Display,TEXT("Personal names gate: PASS given name and sex edits / two disk reloads"));
+        return true;
+    }
     static bool namesCheckpoint(){
         Storm rules;
         if(!Households::careOpening(rules) || !rules.household(0)) return false;
@@ -464,7 +486,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);
