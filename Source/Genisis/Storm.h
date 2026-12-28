@@ -225,6 +225,7 @@ struct Storm : Watershed {
     int size() const {return int(people.size());}
     #include "Reflections.inl"
     #include "Environment/Exposure.inl"
+    #include "Households/Membership.inl"
     #include "Community.inl"
     #include "Choices.inl"
     #include "Exchange.inl"

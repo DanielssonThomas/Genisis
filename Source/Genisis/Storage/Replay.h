@@ -33,6 +33,11 @@ struct Replay {
         input(s,'T');
         out<<actor<<' '<<tokens<<' '<<online<<' '<<price<<'\n';
     }
+    void householdRequest(Storm& s,int i,int j){
+        if(!out.is_open()) return;
+        input(s,'H');
+        out<<i<<' '<<j<<'\n';
+    }
     void step(Storm& s){
         if(!out.is_open()) return;
         input(s,'S');
@@ -53,14 +58,17 @@ struct Replay {
             fprintf(stderr,"Replay 1 requires the original simulation. Use the a16b0e8 verifier for the review tapes.\n");
             return false;
         }
-        if((version!=2 && version!=3 && version!=4 && version!=5) || !(in>>std::quoted(text)) || !s.restore(text)) return false;
+        int schema=0;
+        if((version!=2 && version!=3 && version!=4 && version!=5) || !(in>>std::quoted(text)) ||
+           !s.restore(text,&schema)) return false;
         // Historical tapes require every byte of their original projection.
-        const bool previous=text.starts_with("Genisis 2 19 0 0 ");
+        const bool previous=schema==19;
         struct ReplayGuard {
             Storm& world;
-            ~ReplayGuard(){world.replayBeforePlans=false;}
+            ~ReplayGuard(){world.replayBeforePlans=false;world.replayBeforeHouseholds=false;}
         } guard{s};
         s.replayBeforePlans=previous;
+        s.replayBeforeHouseholds=schema<22;
         int time,climate,phase;
         unsigned active,waiting,fallback;
         char kind;
@@ -73,6 +81,9 @@ struct Replay {
                 int actor,tokens;bool online;double price;
                 if(!(in>>actor>>tokens>>online>>price) || actor<0 || actor>=s.size() || tokens<0 || !std::isfinite(price)) return false;
                 s.usage.add(time/720,actor,tokens,online,price);
+            } else if(kind=='H'){
+                int i,j;
+                if(schema<22 || !(in>>i>>j) || !s.askHousehold(i,j)) return false;
             } else if(kind=='S'){
                 if(!(in>>waiting>>fallback)) return false;
                 apply(s.waiting,waiting);
@@ -98,7 +109,7 @@ struct Replay {
             } else if(kind=='E'){
                 if(!(in>>std::quoted(text))) return false;
                 if(previous && (!s.groupPlan.members.empty() || s.nextParty)) return false;
-                auto actual=s.snapshot(previous?19:Storm::CurrentSchema);
+                auto actual=s.snapshot(schema);
                 if(actual==text) return true;
                 auto offset=std::mismatch(actual.begin(),actual.end(),text.begin(),text.end()).first-actual.begin();
                 fprintf(stderr,"Difference at %lld: %.100s vs %.100s\n",(long long)offset,actual.c_str()+offset,text.c_str()+offset);

@@ -1,9 +1,9 @@
 // Member functions of Storm. All time, distance and inventory checks happen
 // in the simulation, including for actions initiated from the observer.
-int promise(int from,int to,int kind){
-    if(lastAgreement && lastAgreement%128==0) retireFacts();
+int promise(int from,int to,int kind,int care=0){
+    if(lastAgreement && lastAgreement%128==0) retireFacts(care);
     int id=++lastAgreement;
-    agreements.push_back({id,kind,from,to,time});
+    agreements.push_back({id,kind,from,to,time,0,0,care});
     logEvent(from,Promises,"agreement #"+std::to_string(id),to);
     return id;
 }
@@ -414,7 +414,8 @@ bool pursue(int i){
             if(q.work<180 && q.wood==0 && q.proposal<0) interact(j,i,Camp);
             for(int k=Rope;k<Footings;k++) if(beginLesson(i,j,k)) return true;
             interact(i,j,Chat);
-            if(p.provisions && q.hunger>.52 && p.giving>.5) interact(j,i,Gift);
+            if(p.provisions && q.hunger>.52 && p.giving>.5 && interact(j,i,Gift))
+                askHousehold(i,j);
             if(p.bed<0 && p.mood<.4 && spareBed(j)) interact(i,j,Invite);
             break;
         }

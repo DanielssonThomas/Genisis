@@ -15,7 +15,7 @@ enum Climate { Fair, Shower, Gale, Frost };
 enum class Outfit { Summer, Winter, Unclothed };
 enum Technique { Branches, Rope, Pack, Masonry, Timber, Fire, Meal, StoneAxe, Bucket, Barrel, Farming, Snaring, Defence, Footings, TechniqueCount };
 enum Item { Lean, Hut, Cabin, Hearth, Roll, Rack, Mat, Post, Pot, Hanging, Screen, ItemCount };
-enum Meeting { Kept, Broken, Gift, Sorry, Invite, Camp, Chat, Ask, Depart, Design, Lesson };
+enum Meeting { Kept, Broken, Gift, Sorry, Invite, Camp, Chat, Ask, Depart, Design, Lesson, SharedHome };
 struct Definition {
     std::string id;
     int wood,stone,fibre,capacity;
@@ -73,6 +73,7 @@ struct Agreement {
     int id,kind,from,to,started,finished=0;
     // 0 pending, 1 honoured, -1 refused, -2 broken
     int outcome=0;
+    int care=0; // SharedHome points to an earlier food gift.
 };
 struct Identity {
     int id=0,style=0,rolls=0;

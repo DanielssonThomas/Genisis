@@ -105,8 +105,18 @@ void AStormView::Details(float w,float h){
             if(GetOwningPlayerController()->WasInputKeyJustPressed(EKeys::Y) || (!DetailOffset && ui.hit(x+12,contentTop+(m.Waiting[Selected]?24:0),284,22))) ++Partner;
             Partner%=s.size();
             if(Partner==Selected) Partner=(Partner+1)%s.size();
+            if(!Panel && Inspect && GetOwningPlayerController()->WasInputKeyJustPressed(EKeys::B)){
+                if(s.askHousehold(Selected,Partner)) m.Tape.householdRequest(s,Selected,Partner);
+                else note(TEXT("No agreement this time"),Gold);
+            }
             auto& link=p.ties[Partner];
             field(TEXT("Next bond   Y"),resident(Partner),Mint);
+            if(auto* home=s.household(Selected)){
+                field(TEXT("Household #")+number(home->id),resident(home->from==Selected?home->to:home->from),Mint);
+                field(TEXT("Shared food"),TEXT("Gift #")+number(home->care));
+            } else if(s.careTogether(Selected,Partner) && !s.controlled[Selected] && !s.controlled[Partner]){
+                note(TEXT("B   Ask both about a household"),Mint);
+            }
             field(TEXT("Trust"),number(bond(link.trust+.5)));field(TEXT("Gratitude"),number(bond(link.thanks)));
             field(TEXT("Anger"),number(bond(link.anger)));
             for(auto id:link.evidence) if(auto* fact=s.fact(id))

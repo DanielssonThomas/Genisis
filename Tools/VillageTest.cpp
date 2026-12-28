@@ -1,4 +1,4 @@
-#include "../Source/Genisis/Storm.h"
+#include "../Source/Genisis/Storage/Replay.h"
 #include <cassert>
 #include <cstdio>
 using namespace Clearing;
@@ -55,7 +55,110 @@ static void checkAspirations(){
     farmer.pos=garden.resources[1];
     assert(garden.aspiration()=="Secure food for everyone");
 }
+static void checkHouseholds(){
+    Storm camp(17,false,4,Forest);
+    auto& a=camp.people[0];
+    auto& b=camp.people[1];
+    auto& outsider=camp.people[2];
+    for(auto& p:camp.people){
+        p.pos={};
+        p.social=p.trust=.8;
+        p.task=Think;
+    }
+    auto prior=outsider.assist(0);
+    outsider.pos={50,50};
+    auto privateView=camp.options(2);
+    auto outsiderStory=outsider.story;
+    assert(!camp.canOffer(0,1,"share-home"));
+    a.gatherFood(camp.time);
+    assert(camp.interact(1,0,Gift));
+    int care=camp.lastAgreement;
+    assert(!camp.household(0));
+    Storm offline=camp;
+    offline.people[0].work=180;
+    offline.people[0].giving=.9;
+    offline.people[0].gatherFood(offline.time);
+    offline.people[1].hunger=.6;
+    offline.people[1].work=180;
+    offline.pursue(0);
+    assert(offline.household(0) && offline.household(0)==offline.household(1));
+
+    Storm models=camp;
+    models.controlled.fill(true);
+    assert(!models.askHousehold(0,1));
+    assert(!models.executeOffer(0,1,"share-home"));
+    assert(models.commit(0,{"share-home",2},models.options(0)));
+    assert(!models.household(0) && !models.household(1));
+    Storm refusal=models;
+    assert(refusal.commit(1,{"decline",1},refusal.options(1)));
+    assert(!refusal.household(0) && !refusal.household(1));
+    auto answer=models.options(1);
+    models.people[0].consent=false;
+    assert(!models.commit(1,{"accept",1},answer));
+    models.people[0].consent=true;
+    assert(models.commit(1,{"accept",1},models.options(1)));
+    assert(models.household(1) && models.household(1)->care==care);
+
+    b.consent=false;
+    assert(!camp.executeOffer(0,1,"share-home"));
+    assert(!camp.household(0) && !camp.household(1));
+    b.consent=true;
+    Storm reluctant=camp;
+    reluctant.people[1].trust=reluctant.people[1].social=0;
+    assert(!reluctant.askHousehold(0,1) && !reluctant.household(0));
+    Storm boundary=camp;
+    for(int k=boundary.lastAgreement;k<256;k++) assert(boundary.interact(1,0,Kept));
+    assert(boundary.askHousehold(0,1) && boundary.fact(care));
+    assert(boundary.household(0)->care==care);
+
+    Storm previous;
+    assert(previous.restore(camp.snapshot(21)) && !previous.household(0));
+    assert(previous.fact(care) && previous.fact(care)->care==0);
+    auto before=camp.snapshot();
+    assert(camp.askHousehold(0,1));
+    std::stringstream tape;
+    tape<<"ClearingReplay 5 "<<std::quoted(before)<<"\n";
+    auto frame=[&](char kind){
+        tape<<kind<<' '<<camp.time<<' '<<camp.start<<' '<<camp.end<<' '<<int(camp.weather)<<' '
+            <<std::setprecision(17)<<camp.intensity<<' '<<camp.phaseIndex<<" 0 ";
+    };
+    frame('H');
+    tape<<"0 1\n";
+    frame('E');
+    tape<<std::quoted(camp.snapshot())<<"\n";
+    Storm replayed;
+    assert(Replay::play(tape,replayed) && replayed.snapshot()==camp.snapshot());
+    auto* home=camp.household(0);
+    assert(home && home==camp.household(1) && home->from==0 && home->to==1 && home->care==care);
+    int homeId=home->id;
+    assert(a.bed<0 && b.bed<0 && a.guest<0 && b.guest<0);
+    assert(outsider.assist(0)==prior && outsider.ties[0].evidence.empty() && !camp.household(2));
+    assert(camp.options(2)==privateView && outsider.story==outsiderStory);
+    auto& other=camp.people[3];
+    other.gatherFood(camp.time);
+    assert(camp.interact(0,3,Gift));
+    a.consent=false;
+    assert(!camp.askHousehold(3,0));
+    assert(camp.household(0)==camp.household(1) && camp.household(0)->care==care && !camp.household(3));
+    a.consent=true;
+    assert(!camp.askHousehold(3,0) && !camp.household(3));
+    for(int k=0;k<140;k++) assert(camp.interact(1,0,Kept));
+    camp.retireFacts();
+    assert(camp.fact(care) && camp.household(1)->care==care);
+    Storm loaded;
+    Storm malformed=camp;
+    malformed.fact(homeId)->care=homeId;
+    assert(!loaded.restore(malformed.snapshot()));
+    malformed.fact(homeId)->care=care;
+    malformed.fact(homeId)->from=-1;
+    assert(!loaded.restore(malformed.snapshot()));
+    assert(loaded.restore(camp.snapshot()));
+    assert(loaded.household(0) && loaded.household(0)==loaded.household(1) && loaded.household(0)->care==care);
+    assert(loaded.snapshot()==camp.snapshot());
+    puts("PASS: voluntary households, private care, refusal, replay, retention and restore");
+}
 int main(){
+    checkHouseholds();
     for(int seed=1;seed<100;seed++){
         Storm carry(seed,false,1);
         auto& mover=carry.people[0];

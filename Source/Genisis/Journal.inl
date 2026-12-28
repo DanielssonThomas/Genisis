@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=20;
+static constexpr int CurrentSchema=22;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -83,7 +83,10 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         r(t.pos.x,t.pos.y,t.stock,t.owner);
         if(schema>=19 || (schema==18 && ecology())) r(t.species,t.ready);
     });
-    r.list(agreements,[&](Agreement& a){r(a.id,a.kind,a.from,a.to,a.started,a.finished,a.outcome);});
+    r.list(agreements,[&](Agreement& a){
+        r(a.id,a.kind,a.from,a.to,a.started,a.finished,a.outcome);
+        if(schema>=22) r(a.care);
+    });
     // Check the roster length before indexing any per-resident storage.
     r.list(people,[&](Person& p){individual(r,p,schema,layout);},30);
     if(!r.data) return;
@@ -217,7 +220,7 @@ bool validWork(int i) {
     if(job.type==80) return job.skill==Meal && job.remaining<=9;
     return job.type>100 && job.type<100+ItemCount && job.skill==0;
 }
-bool restore(const std::string& raw){
+bool restore(const std::string& raw,int* savedSchema=nullptr){
     Record in(raw);
     std::string title;
     int version=0;
@@ -245,6 +248,7 @@ bool restore(const std::string& raw){
     }else if(!first) return false;
     next.rebuildIndices();
     *this=std::move(next);
+    if(savedSchema) *savedSchema=schema;
     return true;
 }
 static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout){
@@ -327,8 +331,9 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout){
     for(auto& e:next.events) if(e.at<0 || e.at>next.time || e.actor<0 || !valid(e.actor) ||
         !valid(e.other) || e.topic<Shelter || e.topic>Strategy || e.count<1 ||
         !std::isfinite(e.location.x) || !std::isfinite(e.location.y)) return false;
-    for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>Lesson || evt.outcome< -2 || evt.outcome>1 ||
+    for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>(schema>=22?SharedHome:Lesson) || evt.outcome< -2 || evt.outcome>1 ||
        evt.from<0 || evt.to<0 || !valid(evt.from) || !valid(evt.to)) return false;
+    if(schema>=22 && !next.validHouseholds()) return false;
     for(int i=0;i<next.size();i++){
         auto& p=next.people[i];
         auto& a=p.project;
@@ -339,6 +344,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout){
            !std::isfinite(p.site.x) || !std::isfinite(p.site.y) || p.site.distance({})>800) return false;
         auto& pending=next.inbox[i];
         if(!valid(pending.sender) || pending.sender==i || pending.choice.action.size()>64 ||
+           (schema<22 && pending.choice.action=="share-home") ||
            (pending.sender>=0 && pending.choice.target!=i+1)) return false;
         if(p.id!=i+1 || p.style<0 || p.style>7 || p.task<Think || p.task>Walk || p.work<0 || p.work>180 || p.house<Lean || p.house>Cabin ||
            !valid(p.partner)||!valid(p.guest)||!valid(p.bed)||!valid(p.job.other)||
