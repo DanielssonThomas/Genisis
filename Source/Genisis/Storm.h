@@ -471,7 +471,9 @@ struct Storm : Watershed {
         for(int k=0;k<size();k++) tickStart[k]=people[k].pos;
         advanceWeather();
         if(trackSupplies() && time%720==0) closeSupplyDay();
-        if(trackSupplies() && spring.grow(time,36,10,rain()?6:3)) ++stockRevision;
+        // Thirty residents can each need one drink per ~90 seconds.
+        // Leave headroom for carrying, irrigation and temporary demand spikes.
+        if(trackSupplies() && spring.grow(time,36,10,rain()?9:6)) ++stockRevision;
         if(fireside) for(int i=0;i<size();++i) if(member(i)) inspectStructure(i);
         growPlants();
         for(int i=0;i<size();i++) {
