@@ -33,6 +33,7 @@ try {
                 if($row.accepted -ne $count -or [int]$row.residents -ne $count -or $row.status -ne 'verified' -or
                    [int]$row.calls -le $last -or [int]$row.delta_s -le 0 -or
                    [int]$row.samples -ne ([int]$row.calls-$last) -or [int]$row.bytes -le 0 -or
+                   [double]$row.snapshot_us -le 0 -or [double]$row.restore_us -le 0 -or
                    [double]$row.steps_per_s -le 0 -or [double]$row.p50_us -le 0 -or
                    [double]$row.p95_us -lt [double]$row.p50_us -or [double]$row.p99_us -lt [double]$row.p95_us){
                     throw "Invalid population interval for $seed/$count at $last"

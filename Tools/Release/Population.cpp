@@ -40,11 +40,20 @@ struct Activity {
     }
 };
 
-size_t verify(Storm& s,Storm& copy){
+struct Checkpoint {
+    size_t bytes;
+    double snapshotUs,restoreUs;
+};
+
+Checkpoint verify(Storm& s,Storm& copy){
+    auto start=Clock::now();
     auto raw=s.snapshot();
+    auto saved=Clock::now();
     if(!copy.restore(raw)) throw std::runtime_error("restore rejected");
+    auto loaded=Clock::now();
     if(copy.snapshot()!=raw) throw std::runtime_error("round trip differs");
-    return raw.size();
+    using Microseconds=std::chrono::duration<double,std::micro>;
+    return {raw.size(),Microseconds(saved-start).count(),Microseconds(loaded-saved).count()};
 }
 
 void run(std::ostream& out,int seed,int count,int calls){
@@ -73,17 +82,18 @@ void run(std::ostream& out,int seed,int count,int calls){
             }
             if(s.time<=start || s.size()!=count) throw std::runtime_error("population or clock stalled");
             if(s.snapshot()!=replay.snapshot()) throw std::runtime_error("forward replay differs");
-            auto bytes=verify(s,replay);
+            auto checkpoint=verify(s,replay);
             std::sort(cost.begin(),cost.end());
             auto percentile=[&](int p){return cost[(n*p+99)/100-1];};
             double seconds=std::accumulate(cost.begin(),cost.end(),0.)/1e6;
             int stalls=int(std::count_if(cost.begin(),cost.end(),[](double us){return us>=16667.;}));
             out<<"verified,"<<count<<','<<s.size()<<','<<seed<<','<<call<<','<<n<<','<<s.time<<','
-               <<s.time-start<<','<<bytes<<','<<seconds<<','<<n/seconds<<','<<percentile(50)<<','
+               <<s.time-start<<','<<checkpoint.bytes<<','<<seconds<<','<<n/seconds<<','<<percentile(50)<<','
                <<percentile(95)<<','<<percentile(99)<<','<<cost.back()<<','<<stalls<<','
                <<a.talk<<','<<a.combat<<','<<a.weather<<','<<a.night<<','<<a.travel<<','<<a.gather<<','
                <<a.build<<','<<a.repairs<<','<<a.peakSites<<','<<a.peakOccupied<<','<<s.roofs()<<','
-               <<s.beasts.size()<<','<<s.trees.size()<<','<<s.population()<<std::endl;
+               <<s.beasts.size()<<','<<s.trees.size()<<','<<s.population()<<','
+               <<checkpoint.snapshotUs<<','<<checkpoint.restoreUs<<std::endl;
         }
     } catch(const std::exception& e){
         std::cerr<<"seed="<<seed<<" population="<<count<<" call="<<call<<" time="<<s.time<<" "<<e.what()<<std::endl;
@@ -103,10 +113,10 @@ int main(int argc,char** argv){
         out.precision(12);
         out<<"status,requested,accepted,seed,calls,samples,world_s,delta_s,bytes,step_s,steps_per_s,"
               "p50_us,p95_us,p99_us,max_us,ge16667_us,talk_calls,tactical_calls,weather_calls,night_calls,"
-              "moves,load_gains,work_gains,repair_actions,peak_sites,peak_covered_owners,roofs,beasts,trees,residents\n";
+              "moves,load_gains,work_gains,repair_actions,peak_sites,peak_covered_owners,roofs,beasts,trees,residents,snapshot_us,restore_us\n";
         for(int request:{50,100,200,500}){
             Storm probe(44,false,request);
-            out<<"unsupported,"<<request<<','<<probe.size()<<std::string(27,',')<<std::endl;
+            out<<"unsupported,"<<request<<','<<probe.size()<<std::string(29,',')<<std::endl;
             if(probe.size()!=30) throw std::runtime_error("unexpected constructor limit");
         }
         for(int count:{8,30}) for(int seed:{44,473}) run(out,seed,count,calls);
