@@ -26,9 +26,15 @@ static void history(){
     assert(!camp.household(0) && camp.people[0].bed<0 && camp.leader<0);
     assert(camp.fact(home)->care==care && camp.fact(home)->to==1);
     assert(!camp.recipients[0] && camp.inbox[2].sender<0);
+    camp.ballots[2]=camp.size()*2+1;
+    auto good=camp.snapshot();
+    camp.ballots[2]=2;
+    Storm bad;
+    assert(!bad.restoreRoster(camp.snapshot()));
+    assert(camp.restoreRoster(good));
     int fresh=camp.join();
     assert(fresh==3 && !camp.member(1) && camp.population()==3);
-    assert(camp.ballots[2]==camp.size()+1 && camp.workPlan[fresh]==0);
+    assert(camp.ballots[2]==2*camp.size()+1 && camp.workPlan[fresh]==0);
     assert(camp.usage.bySettler[1]==14 && !camp.usage.bySettler[fresh]);
     assert(camp.workerIndex(1)==0 && camp.workerIndex(2)<0);
     camp.controlled[fresh]=true;

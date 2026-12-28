@@ -428,7 +428,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     }
     if(!speechIssue(i,c,speech).empty()) return false;
     if(verb=="delegate" || suggestion(verb)){
-        if(vote<0 || vote>3*size() || (vote>2*size() && vote!=2*size()+i+1) || vote==size()+i+1 ||
+        if(vote<0 || vote>3*size() || (vote && !member((vote-1)%size())) || (vote>2*size() && vote!=2*size()+i+1) || vote==size()+i+1 ||
            feeling < -size() || feeling>size() || std::abs(feeling)==i+1 || speech.size()>1440) return false;
         int other=std::abs(feeling)-1;
         int line=feeling?evidenceFor(i,other):0;
