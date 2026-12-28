@@ -57,9 +57,9 @@ bool canOffer(int i,int j,const std::string& verb) const {
     if(verb=="propose-site") return !q.wood && !q.work && q.proposal<0;
     return verb=="offer-food" && p.provisions>0 && q.canStoreFood();
 }
-bool executeOffer(int i,int j,const std::string& verb,bool accepted=false){
+bool executeOffer(int i,int j,const std::string& verb,bool offerAccepted=false){
     if(!canOffer(i,j,verb)) return false;
-    if(verb=="share-home") return (!controlled[j] || accepted) && formHousehold(i,j);
+    if(verb=="share-home") return (!controlled[j] || offerAccepted) && formHousehold(i,j);
     if(verb.starts_with("teach-")){
         for(int k=Rope;k<Footings;k++) if(verb.substr(6)==recipes[k].name) return beginLesson(i,j,k);
         return false;
