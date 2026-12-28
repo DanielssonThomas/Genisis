@@ -41,6 +41,13 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(row['participants'], 'NA')
         self.assertEqual(row['latency95_s'], 'NA')
 
+    def test_sampled_peak_queue_age(self):
+        capture = self.path.with_suffix('.csv')
+        rows = capture.read_text().splitlines()
+        ages = ['queue_age_s', '0', '1.25', '7.125', '4', '0']
+        capture.write_text(''.join(f'{row},{age}\n' for row, age in zip(rows, ages)))
+        self.assertEqual(self.run_report('continuous')['queue_age_s'], '7.125')
+
     def test_rules_cannot_pass_as_local(self):
         self.assertEqual(self.run_report('offline')['result'], 'INVALID')
 

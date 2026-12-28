@@ -24,6 +24,7 @@ void Council::invalidate(Storm& world){
     StepRequested=false;
     Active=-1;
     Blocked=0;
+    Schedule={};
     for(int i=0;i<30;i++){
         world.controlled[i]=Waiting[i]=Fallback[i]=false;
         Queued[i]=0;Correction[i].clear();
@@ -387,6 +388,53 @@ bool Council::schedulingFixtures(){
             return false;
         }
     }
+    Storm village(731,false,4);
+    village.settle();village.turns=0;village.leader=-1;
+    village.beasts.clear();
+    for(int actor:{2,3}){
+        auto& scout=village.people[actor];
+        scout.task=Walk;
+        scout.pos={100.,double(actor)};
+        village.destination[actor]={190.,double(actor)};
+        scout.thirst=scout.hunger=scout.tired=.1;
+        village.facing[actor]=0;
+    }
+    Council continuous;
+    continuous.Locked=false;continuous.Global=TEXT("fixture");
+    continuous.Models.Add(continuous.Global);
+    continuous.Next=FPlatformTime::Seconds()+100;
+    continuous.advance(village,true);
+    village.beasts={{{107,2},Storm::Boar}};
+    for(int actor:{2,3}) village.observe(village.people[actor]);
+    TPromise<Reply> stall;
+    continuous.FixtureTransport=[&](int actor,int token){
+        if(actor==2) return stall.GetFuture();
+        Reply routine;
+        routine.Actor=actor+1;routine.Serial=token;routine.Action={"look",0};
+        return MakeFulfilledPromise<Reply>(MoveTemp(routine)).GetFuture();
+    };
+    double witnessStartX=village.people[3].pos.x;
+    double observer=village.people[2].pos.x;
+    continuous.Next=0;
+    continuous.advance(village,true);
+    bool prioritized=continuous.Active==2 && continuous.Waiting[0] && continuous.Calls==1 &&
+        !continuous.Waiting[3] && continuous.Arrivals==3;
+    bool witnessed=village.time==2 && !village.tactical() && village.people[3].pos.x>witnessStartX &&
+        village.people[2].pos.x==observer && village.seesThreat(village.people[3],village.beasts.front());
+    village.beasts.clear();
+    double start=village.people[3].pos.x;
+    for(int tick=0;tick<30;++tick) continuous.advance(village,true);
+    bool progressed=village.time>=30 && village.people[3].pos.x>start && continuous.Calls==1;
+    stall.SetValue(Reply{});
+    continuous.Next=0;
+    continuous.advance(village,true);
+    bool resumed=continuous.Calls==2 && (continuous.Active==0 || continuous.Active==1);
+    if(!prioritized || !witnessed || !progressed || !resumed){
+        UE_LOG(LogTemp,Error,TEXT("Continuous priority=%d witness=%d time=%d calls=%d"),int(prioritized),int(witnessed),village.time,continuous.Calls);
+        return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Shared threat calls=1, advancing scout %.1fm, resumed actor=%d at t=%d"),
+        village.people[3].pos.x-start,continuous.Active,village.time);
     Storm encounter(731,false,1);
     encounter.settle();encounter.turns=0;
     encounter.beasts={{encounter.people[0].pos,Storm::Bear}};
@@ -539,8 +587,10 @@ bool Council::advance(Storm& world,bool running){
     if(!running || ProviderPaused) return false;
     Blocked=0;
     Age=0;
+    Storm::DeferredWitnesses deferred{};
     int next=-1;
     for(int i=0;i<world.size();i++) world.controlled[i]=!effective(i).IsEmpty();
+    if(!Locked && !ForcedOffline) Schedule.refresh(world,Strict);
     // Admit the planner first, even when parallel work or the rotating
     // scheduler would otherwise dispatch member prompts before its response.
     std::vector<int> reserved;
@@ -556,6 +606,11 @@ bool Council::advance(Storm& world,bool running){
             !world.urgent(p) && !world.reconsider(i) && world.inbox[i].sender<0 &&
             i!=world.leader && std::find(reserved.begin(),reserved.end(),i)!=reserved.end();
         if(held) continue;
+        if(world.controlled[i] && Schedule.deferred(world,i) && !busy(i) && !Fallback[i] && Correction[i].empty()){
+            deferred[i]=true;
+            Waiting[i]=false;
+            continue;
+        }
         if(!world.controlled[i] || (!world.boundary(i) && !preview)){
             Fallback[i]=false;Correction[i].clear();
             if(i==Active && Waiting[i]){
@@ -572,12 +627,12 @@ bool Council::advance(Storm& world,bool running){
             WaitStart[i]=world.time;
             world.observe(p);
         }
-        // A cancelled worker still occupies a provider slot. Bound a tactical queue wait
-        // independently so that a stalled transport cannot trap a turn.
-        if(Waiting[i] && world.tactical() && i!=Active && !Strict && now-Queued[i]>=8){
+        // A cancelled worker still occupies its slot. Only unissued work can
+        // fall back here. Flights keep their provider deadlines and usage accounting.
+        if(Waiting[i] && !Strict && !busy(i) && Schedule.queueExpired(world,now-Queued[i])){
             Waiting[i]=false;
             Fallback[i]=true;
-            Status=TEXT("Turn queue timeout / rules fallback");
+            Status=TEXT("Queue timeout / rules fallback");
             ++Failed;
             ++PerFailures[i];
         }
@@ -596,13 +651,7 @@ bool Council::advance(Storm& world,bool running){
         Age=FMath::Max(Age,now-Queued[i]);
         ++Blocked;
         if(busy(i)) continue;
-        auto priority=[&](int actor){
-            if(world.tactical() && world.turnActor()==actor) return 4;
-            if(world.talking() || world.inbox[actor].sender>=0) return 3;
-            if(world.reconsider(actor)) return 2;
-            return 1;
-        };
-        if(next<0 || priority(i)>priority(next)) next=i;
+        if(next<0 || Schedule.priority(world,i)>Schedule.priority(world,next)) next=i;
     }
     if(next>=0 && Retired.IsEmpty() && now>=Next){
         auto model=effective(next);
@@ -629,6 +678,7 @@ bool Council::advance(Storm& world,bool running){
             } else {
                 ++Calls;
                 ++PerCalls[next];
+                Schedule.dispatched(next);
                 job.TrackUsage=true;job.RequestActor=next;
                 job.OnlineRequest=model.StartsWith(TEXT("ChatGPT / "));
                 if(online && Parallelism>1) Next=now+.25;
@@ -641,6 +691,8 @@ bool Council::advance(Storm& world,bool running){
             promote();
         }
     }
+    // Pace only when everyone is waiting. Unrelated work still gets a tick.
+    Pacing=Pacing && Blocked==world.size();
     if(Pacing || (world.tactical() && Blocked)) return false;
     if((Strict || (world.talking() && world.listener<0)) && Blocked) return false;
     for(int i=0;i<world.size();i++){
@@ -649,8 +701,8 @@ bool Council::advance(Storm& world,bool running){
         Fallback[i]=false;
     }
     StepRequested=false;
-    Tape.step(world);
-    world.step();
+    Tape.step(world,deferred);
+    world.step(deferred);
     return true;
 }
 }

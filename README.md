@@ -9,7 +9,7 @@ For the 30-adult population comparison, build GenisisEditor and start the cloud-
     ./Tools/Route.ps1 population -Label M6
     & 'C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/ThirdParty/Python3/Win64/python.exe' -B Tools/Report.py M6/offline M6/continuous M6/strict
 
-Each editor process runs one policy in order, offline rules, continuous local decisions and strict local waits. The harness checks the first eligible installed model against the game log. Keep the files together in `Saved/Routes/M6`. The report separates dispatches, decoded replies, validated model decisions and all decisions. `NA` marks unavailable counters. See [population evidence and growth gates](Evidence/Population.md) for units, sampling windows and stop conditions.
+Each editor process runs one policy in order, offline rules, continuous local decisions and strict local waits. The harness checks the first eligible installed model against the game log. Keep the files together in `Saved/Routes/M6`. The report separates dispatches, decoded replies, validated model decisions and all decisions. `queue_age_s` is the peak sampled wall age in seconds of the oldest waiting choice, including time in flight. `NA` marks unavailable counters, including age in older captures. See [population evidence and growth gates](Evidence/Population.md) for units, sampling windows and stop conditions.
 
 The current simulation supports 1–30 adults. Run `./Tools/Release/Population.ps1` for the portable cap probes, step timings and deterministic reload checks. Add `-Calls 86400` for longer histories. Larger requests are reported as unsupported.
 
@@ -69,7 +69,7 @@ The progress bars show unique techniques and fully satisfied settlers. Satisfact
 
 **F8 → Activity → View model log** shows 100 recent errors and cancellations with settler, simulation time, provider and elapsed seconds. **Logs folder** opens the Unreal logs. Search for `Model diagnostic`. Cancellations reflect a changed situation and do not increment the error counter. Diagnostics omit prompts and generated dialogue.
 
-A settler keeps working or walking until completion, failure or a change that warrants a choice. Seeing a nearby predator, discovering needed water or food, finding every step blocked by terrain, or witnessing a promise being broken can prompt a continue/stop decision. A 30-second simulation cooldown limits repeated prompts. Tactical encounters take priority. Continuous play lets others work for up to eight simulation seconds while a settler waits at a decision point. The clock then holds for a reply or fallback. Strict mode waits immediately.
+A settler keeps working or walking until completion, failure or a change that warrants a choice. Seeing a nearby predator, discovering needed water or food, finding every step blocked by terrain, or witnessing a promise being broken can prompt a continue/stop decision. A 30-second simulation cooldown limits repeated prompts. Tactical encounters take priority. In continuous play, a visible threat jumps ahead of routine work at the next free provider slot. When several settlers see the same nearby predator, one observer considers whether to stop. The others keep their own tasks and can still respond to personal needs, requests and combat. Routine choices resume in rotating order. Other settlers keep working while a request stalls. If everyone is waiting, the clock holds after eight simulation seconds. Strict mode waits immediately and keeps individual choices.
 
 Heat from the central fire falls off with distance and reaches 4.5 metres. Settlers can observe cold and wetness and choose to return to camp. Their prompts contain no explanation of the effect.
 
@@ -305,7 +305,7 @@ Press F8, L to unlock and M to connect. Wait for discovery. The first installed 
 
 F6 and F7 inside F8 save and load the experiment in Saved/Experiment.txt. The lock takes priority over loaded preferences. Use the separate roster preset for the map seed and personalities. B creates a 30-local setup after discovery. The 3 and 6 presets require the exact matching installed model IDs shown in F8. On this PC both named experiments were unavailable. Selecting one with an absent ID displays a message.
 
-S switches between strict and continuous. Strict holds a simulation tick at a decision boundary and retries failures. Continuous lets everyone else proceed. If the reply is invalid, disconnected or takes more than 12 wall seconds for local inference or 100 for ChatGPT, excluding time in the queue, the rules take over that choice. Urgent needs preempt waiting. Pausing stops simulation changes. Locked mode invalidates prior requests, including those still completing on a worker. For a stalled strict run press F8, then L for offline play or S for continuous fallback.
+S switches between strict and continuous. Strict holds a simulation tick at a decision boundary and retries failures. Continuous lets everyone else proceed. If the reply is invalid, disconnected or takes more than 12 wall seconds for local inference or 100 for ChatGPT, excluding time in the queue, the rules take over that choice. Unsent work falls back to rules after eight wall seconds in continuous play outside conversations. Urgent needs preempt waiting. Pausing stops simulation changes. Locked mode invalidates prior requests, including those still completing on a worker. For a stalled strict run press F8, then L for offline play or S for continuous fallback.
 
 Thoughts, impressions and dialogue are requested in English. A local check catches malformed text, unsupported scripts and common language switches. It can miss unfamiliar phrases or flag names. While time remains on the original request, the game tries once to remove a pair of enclosing backticks from invalid lines and checks the result again. This runs locally for every provider and requires no second generation. Directions use the verified bearing from the asker's position. The game keeps the chosen action and valid lines, uses a brief English fallback for failed thoughts or speech and drops unsupported impressions. Offline rules use their usual scripted lines.
 
@@ -369,7 +369,7 @@ The two short profile runs use identical driver options and the same camera scri
 
 Use `-RecordRun` for one uninterrupted session and exit normally. The private export includes a starting snapshot, recorded control masks, weather, accepted actions, public explanations and a final checkpoint. Player edits, loading another world and restarting are outside the format. Normal autosaves omit replay data.
 
-New recordings use replay version 2 because the simulation rules changed. Keep the verifier from commit `a16b0e8` for earlier version 1 recordings. Existing game saves and roster presets have separate compatibility paths.
+Replay version 6 records which settlers continued their tasks during a shared sighting on each tick. The verifier also reads versions 2 through 5. Keep the verifier from commit `a16b0e8` for earlier version 1 recordings. Existing game saves and roster presets have separate compatibility paths.
 
 ```powershell
 & ./Tools/Route.ps1 localtest
