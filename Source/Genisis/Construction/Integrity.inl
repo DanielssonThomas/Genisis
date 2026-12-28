@@ -1,7 +1,7 @@
 struct DwellingOccupancy {
-    int capacity=0,owner=-1,guest=-1;
+    int capacity=0,owner=-1,guest=-1,extra=-1;
     bool flooded=false;
-    int occupants() const {return int(owner>=0)+int(guest>=0);}
+    int occupants() const {return int(owner>=0)+int(guest>=0)+int(extra>=0);}
 };
 int plannedBeds(int i) const {
     auto& p=people[i];
@@ -18,11 +18,30 @@ DwellingOccupancy assignedBeds(int i) const {
     if(room.capacity>0 && time>=host.priorityUntil) room.owner=i;
     if(room.capacity>room.occupants() && host.guest>=0 && people[host.guest].bed==i)
         room.guest=host.guest;
+    auto& bay=host.project.extension;
+    if(bay.side && bay.work==180 && !host.patching() &&
+       !flooded(host.project.bay(host.site)) && kit[Roll].capacity>0){
+        ++room.capacity;
+        if(bay.guest>=0 && people[bay.guest].bed==i) room.extra=bay.guest;
+    }
     return room;
+}
+bool hosts(int i,int guest) const {
+    auto& p=people[i];
+    return p.guest==guest || p.project.extension.guest==guest;
+}
+void leaveBed(int i){
+    auto& p=people[i];
+    auto& host=people[p.bed];
+    if(host.guest==i) host.guest=-1;
+    else host.project.extension.guest=-1;
+    p.bed=-1;
 }
 int guestPlace(int i) const {
     int host=people[i].bed;
-    return host>=0 && assignedBeds(host).guest==i?host:-1;
+    if(host<0) return -1;
+    auto room=assignedBeds(host);
+    return room.guest==i || room.extra==i?host:-1;
 }
 DwellingOccupancy dwellingOccupancy(int i) const {
     auto room=assignedBeds(i);
@@ -43,9 +62,12 @@ Construction::Shelter shelter(int i) const {
             a.condition,room.occupants(),room.capacity};
 }
 bool spareBed(int owner) const {
-    // Schema 19 records one guest per home. Keep the owner's bed reserved
-    // even during guest priority or a temporary stay elsewhere.
-    return people[owner].guest<0 && dwellingOccupancy(owner).capacity>=2;
+    auto& p=people[owner];
+    auto room=assignedBeds(owner);
+    // Keep the owner's place reserved during guest priority and stays elsewhere.
+    int base=plannedBeds(owner);
+    return (p.guest<0 && base>=2 && room.capacity>=2) ||
+        (p.project.extension.guest<0 && room.capacity>base);
 }
 static double wear(const Construction::Project& a,bool wet,bool flood,double life=timber(Unsorted).durability){
     double load=a.risk*(a.reinforced?.19:1.)+.04*a.defects;
@@ -71,7 +93,7 @@ void inspectStructure(int i){
         return;
     }
     double old=a.condition;
-    a.condition-=wear(a,rain(),flooded(p.site),durability(p));
+    a.condition-=wear(a,rain(),flooded(p.site) || (a.extension.side && flooded(a.bay(p.site))),durability(p));
     if(a.condition<=0){retireSite(i,true);return;}
     for(double limit:{.72,.42,Construction::Project::evacuation}) if(old>=limit && a.condition<limit)
         logEvent(i,Shelter,std::string(warning(p))+" / repair with "+std::to_string(a.plan().patch)+" sticks");

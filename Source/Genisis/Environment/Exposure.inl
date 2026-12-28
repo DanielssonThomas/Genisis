@@ -9,7 +9,7 @@ Exposure exposureAt(int i) const {
     int owner=place(i);
     bool admitted=owner>=0;
     if(!admitted) owner=i;
-    bool inside=(admitted || p.work<180) && p.pos.distance(people[owner].site)<(fireside?houseRadius+.2:1.);
+    bool inside=(admitted || p.work<180) && p.pos.distance(people[owner].sleepSite(i))<(fireside?houseRadius+.2:1.);
     double warmth=fireside?unit((4.5-p.pos.distance({}))/3.):0;
     if(admitted && inside && people[owner].furniture[Hearth]) warmth=std::max(warmth,.7);
     double effort=p.load || p.task==Build || p.task==Lift || p.task==Gather?1.:
