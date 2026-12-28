@@ -5,6 +5,25 @@
 using namespace Clearing;
 using Good=Storm::Good;
 
+static void previousGift(Storm s){
+    // Schema 24 recorded only the prompt. Reproduce its command and compare
+    // the historical end checkpoint before continuing on current rules.
+    std::stringstream tape;
+    tape<<std::setprecision(17)<<"ClearingReplay 7 "<<std::quoted(s.snapshot(24))
+        <<"\nC 0 "<<s.start<<' '<<s.end<<' '<<int(s.weather)<<' '<<s.intensity
+        <<" 0 7 0 \"offer-food\" 2 \"meal\" \"\" 0 0 0 \"\" \"\"";
+    s.observe(s.people[0]);
+    s.replayBeforeStock=true;
+    assert(s.commit(0,{"offer-food",2},s.options(0)));
+    s.decision(0,"Local","meal");
+    tape<<"\nE 0 "<<s.start<<' '<<s.end<<' '<<int(s.weather)<<' '<<s.intensity
+        <<" 0 7 "<<std::quoted(s.snapshot(24))<<'\n';
+    Storm copy;
+    assert(Replay::play(tape,copy) && !copy.replayBeforeStock);
+    assert(copy.people[0].provisions==1 && !copy.people[0].offer.goods.units);
+    assert(copy.commit(1,{"accept",1},copy.options(1)) && copy.people[1].provisions==1);
+}
+
 static void pendingGift(){
     Storm s(731,false,3,Forest);
     for(int i=0;i<s.size();++i){
@@ -14,10 +33,21 @@ static void pendingGift(){
     }
     auto& owner=s.people[0];
     owner.gatherFood(s.time);
+    previousGift(s);
     assert(s.commit(0,{"offer-food",2},s.options(0)));
     assert(!owner.provisions && s.ownedStock(1,Good::Food)==1 && owner.offer.claimant==2);
     Storm copy;
     assert(copy.restore(s.snapshot()) && copy.snapshot()==s.snapshot());
+    Storm displaced=copy;
+    displaced.inbox[1]={2,displaced.time+20,{"invite",2}};
+    displaced.tendOffer(displaced.people[0]);
+    assert(displaced.people[0].provisions==1 && !displaced.people[0].offer.goods.units);
+    assert(displaced.inbox[1].sender==2 && !displaced.collectStock(2,1));
+    Storm invalid=copy;
+    auto& permission=invalid.people[0].offer;
+    permission.claimant=permission.permitted[0]=invalid.size()+1;
+    auto original=s.snapshot();
+    assert(!s.restore(invalid.snapshot()) && s.snapshot()==original);
     assert(!copy.collectStock(3,1) && !copy.interact(2,0,Gift));
     assert(copy.commit(1,{"accept",1},copy.options(1)));
     assert(!copy.collectStock(2,1) && !copy.ownedStock(1,Good::Food) && copy.people[1].provisions==1);

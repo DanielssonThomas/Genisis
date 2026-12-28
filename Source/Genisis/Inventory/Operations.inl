@@ -24,12 +24,21 @@ bool offerStock(int owner,std::vector<int> permitted,Good kind,int units){
     p.offer={p.takeStock(kind,units),std::move(permitted),0,time+offerLifetime};
     return true;
 }
+bool matchesGiftPrompt(const Person& owner) const {
+    auto& a=owner.offer;
+    int j=workerIndex(a.claimant);
+    if(j<0 || !a.awaitingReply) return false;
+    auto& msg=inbox[j];
+    return msg.sender==owner.id-1 && msg.choice.action=="offer-food" &&
+        msg.choice.target==a.claimant && msg.expires==a.deadline-1;
+}
 bool canClaimStock(int actor,int owner) const {
     int i=workerIndex(owner),j=workerIndex(actor);
     if(i<0 || j<0 || i==j) return false;
     auto& p=people[i];
     auto& a=p.offer;
-    return p.consent && people[j].consent && a.permits(actor) && a.fresh(time);
+    return p.consent && people[j].consent && a.permits(actor) && a.fresh(time) &&
+        (!a.awaitingReply || matchesGiftPrompt(p));
 }
 bool reserveStock(int actor,int owner){
     if(!canClaimStock(actor,owner)) return false;
@@ -41,12 +50,10 @@ bool reserveStock(int actor,int owner){
 // A controlled recipient can decline an offer through the inbox. Removing
 // the corresponding prompt also invalidates a delayed provider reply.
 void clearGiftPrompt(const Person& owner){
-    if(!owner.offer.awaitingReply) return;
+    if(!matchesGiftPrompt(owner)) return;
     int j=workerIndex(owner.offer.claimant);
-    if(j>=0 && inbox[j].sender==owner.id-1 && inbox[j].choice.action=="offer-food"){
-        recipients[owner.id-1].remove(j);
-        inbox[j]={};
-    }
+    recipients[owner.id-1].remove(j);
+    inbox[j]={};
 }
 bool revokeStock(int owner){
     int i=workerIndex(owner);
@@ -100,7 +107,7 @@ void tendOffer(Person& p){
         clearGiftPrompt(p);
         a={};
         p.remember("Discarded spoiled food");
-    }else if(a.deadline<=time || !p.consent){
+    }else if(a.deadline<=time || !p.consent || (a.awaitingReply && !matchesGiftPrompt(p))){
         revokeStock(p.id);
     }else if(a.claimant){
         int j=workerIndex(a.claimant);
@@ -117,17 +124,13 @@ bool validOffers() const {
         if(workerIndex(p.id)<0 || !p.validBatch(a.goods) || !a.fresh(time) ||
            a.deadline-time>offerLifetime || a.permitted.empty() ||
            (a.claimant && !a.permits(a.claimant))) return false;
-        if(a.awaitingReply){
-            if(a.goods.kind!=Good::Food || a.goods.units!=1 ||
-               !a.claimant || a.permitted.size()!=1) return false;
-            auto& msg=inbox[a.claimant-1];
-            if(msg.sender!=p.id-1 || msg.choice.action!="offer-food" || msg.expires!=a.deadline-1) return false;
-        }
         int previous=0;
         for(int actor:a.permitted){
             if(actor==p.id || actor<=previous || workerIndex(actor)<0) return false;
             previous=actor;
         }
+        if(a.awaitingReply && (a.goods.kind!=Good::Food || a.goods.units!=1 ||
+           a.permitted.size()!=1 || !matchesGiftPrompt(p))) return false;
     }
     return true;
 }
