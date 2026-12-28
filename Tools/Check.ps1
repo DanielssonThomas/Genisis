@@ -43,6 +43,8 @@ try {
     if(!(Test-Path -LiteralPath $Python)){throw 'Supply a Python 3 interpreter with -Python for the release report tests'}
     & $Python -B "$PSScriptRoot/Release/FrameReportTest.py"
     if($LASTEXITCODE){throw 'Frame report tests failed'}
+    & $Python -B "$PSScriptRoot/Release/ReportTest.py"
+    if($LASTEXITCODE){throw 'Route report tests failed'}
     if($ReleaseFrames){& "$PSScriptRoot/Release/Playback.ps1" -Frames $ReleaseFrames}
     if($DistanceMeshes){
         & $Editor "$root/Genisis.uproject" "-ExecutePythonScript=$PSScriptRoot/Release/Distance.py" -NullRHI -NoLiveCoding -Unattended -NoP4 -NoSound -NoSplash -NoAnalytics -stdout

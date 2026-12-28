@@ -4,6 +4,13 @@ Genisis is an offline-first wilderness settlement simulation in Unreal Engine 5.
 
 ## Measuring a settlement
 
+For the 30-adult population comparison, build GenisisEditor and start the cloud-disabled loopback server under [Local decisions](#local-decisions). Run these commands in PowerShell 7 from the project root on an idle machine. Use a fresh label per repetition. Supply `-Policy offline` to run without a server or `-Speed 5` for accelerated diagnostics.
+
+    ./Tools/Route.ps1 population -Label M6
+    & 'C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/ThirdParty/Python3/Win64/python.exe' -B Tools/Report.py M6/offline M6/continuous M6/strict
+
+Each editor process runs one policy in order, offline rules, continuous local decisions and strict local waits. The harness checks the first eligible installed model against the game log. Keep the files together in `Saved/Routes/M6`. The report separates dispatches, decoded replies, validated model decisions and all decisions. `NA` marks unavailable counters. See [population evidence and growth gates](Evidence/Population.md) for units, sampling windows and stop conditions.
+
 The current simulation supports 1–30 adults. Run `./Tools/Release/Population.ps1` for the portable cap probes, step timings and deterministic reload checks. Add `-Calls 86400` for longer histories. Larger requests are reported as unsupported.
 
 Build GenisisEditor and run `./Tools/Release/Capture.ps1 -Label Town1 -Scene Town -Rate 1 -Tier 2 -Board` from the project root. Add `-Game "$pwd/Saved/Package/Windows/Genisis/Binaries/Win64/Genisis.exe"` to measure a fresh Development package. Use a new label for each run. **Early**, **Building** and **Town** start from 260, 929 and 6,400 natural rule steps. The first uses eight adults on seed 473. The others use thirty on seed 44. Choose **Close**, **Village**, **Overview** or **Travel** with `-Camera` and 1, 5 or 25 with `-Rate`. Tiers 0–3 run from Low to Ultra. Omit `-Board` without NVIDIA tools.
