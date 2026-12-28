@@ -15,7 +15,7 @@ std::string endorsement(int ballot) const {
 void startWork(){
     std::vector<int> support(size()),royal(size()),claims(size());
     for(int k=0;k<size();++k){
-        if(!member(k)) continue;
+        if(!adult(k)) continue;
         int vote=ballots[k];
         if(vote){
             int nominee=(vote-1)%size();

@@ -11,14 +11,14 @@ struct GroupPlan {
 GroupPlan groupPlan;
 
 int workerIndex(int actor) const {
-    return actor>0 && member(actor-1) && people[actor-1].id==actor?actor-1:-1;
+    return actor>0 && adult(actor-1) && people[actor-1].id==actor?actor-1:-1;
 }
 bool authorizedPlanner(int i) const {
-    return fireside && member(i) && i==leader && !talking() && !tactical();
+    return fireside && adult(i) && i==leader && !talking() && !tactical();
 }
 bool validPlan(const GroupPlan& proposal) const {
     if(proposal.members.empty()) return !proposal.planner && !proposal.goal;
-    if(!member(leader) || people[leader].id!=proposal.planner ||
+    if(!adult(leader) || people[leader].id!=proposal.planner ||
        proposal.goal<1 || proposal.goal>4 || proposal.members.size()>people.size()) return false;
     std::set<int> actors;
     for(auto& a:proposal.members){

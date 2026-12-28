@@ -50,6 +50,7 @@ void learnNode(int i,int kind,int node){
     } else p.known.set(node);
 }
 bool maySwitch(int i) const {
+    if(!adult(i)) return false;
     auto& p=people[i];
     return p.job.type<0 && p.partner<0 && !p.load && !urgent(p) && !p.collapse &&
         p.task!=Sleep && trips[i].guide<0 && (p.source<0 || p.task==Gather);
@@ -96,7 +97,7 @@ void startTrip(int guide,const ActorSet& group){
     if(!member(guide) || !group || !usableNode(subject,guideNode) || !maySwitch(guide)) return;
     auto goal=nodePosition(subject,guideNode);
     int deadline=time+60+int(people[guide].pos.distance(goal)*4);
-    for(int k=0;k<size();k++) if(member(k) && (k==guide || group.contains(k))){
+    for(int k=0;k<size();k++) if(adult(k) && (k==guide || group.contains(k))){
         std::string job=k==guide?"Leading to ":("Following "+people[guide].name+" to ");
         switchTask(k,Walk,job+topicName(subject));
         trips[k]={guide,subject,guideNode,deadline};

@@ -17,7 +17,7 @@ std::vector<int> warned{},cooldown{},intentUntil{};
 std::vector<Point> destination{};
 bool talking() const {return turns>0 || hold>0;}
 bool participant(int i) const {
-    return member(i) && (listener<0 || i==initiator || i==listener || i==third || visitors.contains(i));
+    return adult(i) && (listener<0 || i==initiator || i==listener || i==third || visitors.contains(i));
 }
 #include "Delegation.inl"
 int addressed() const {
@@ -143,7 +143,7 @@ Point waypoint(int i,int k) const {
 }
 bool canChat(int i,int j) const {
     auto& q=people[j];
-    return member(i) && member(j) && fireside && trips[i].guide<0 && trips[j].guide<0 && i!=j && time>=cooldown[i] && time>=cooldown[j] &&
+    return adult(i) && adult(j) && fireside && trips[i].guide<0 && trips[j].guide<0 && i!=j && time>=cooldown[i] && time>=cooldown[j] &&
         people[i].consent && q.consent && !q.collapse && q.partner<0 && q.job.type<0 &&
         q.task!=Sleep && !urgent(q) && !awaitingAnswer(j) && inbox[j].sender<0 &&
         people[i].pos.distance(q.pos)<=3;

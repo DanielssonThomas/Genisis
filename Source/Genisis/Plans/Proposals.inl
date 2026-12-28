@@ -10,7 +10,7 @@ void organizeSearch(){
     GroupPlan proposal{people[leader].id,1,{}};
     for(int k=0;k<size() && proposal.members.size()<5;++k){
         int j=(leader+k)%size();
-        if(!member(j) || workPlan[j]!=1 || people[j].task!=Walk || controlled[j] ||
+        if(!adult(j) || workPlan[j]!=1 || people[j].task!=Walk || controlled[j] ||
             (j!=leader && !hears(leader,j) && !sees(people[leader],people[j].pos))) continue;
         for(int n=0;n<8;n++){
             if(waypoint(j,n).distance(destination[j])>.001) continue;
@@ -32,7 +32,7 @@ std::vector<int> workParty(int i) const {
        !available(i) || urgent(people[i]) || awaitingAnswer(i) || inbox[i].sender>=0) return {};
     std::vector<int> crew{i};
     for(int j=0;j<size() && crew.size()<5;++j){
-        if(!member(j) || i==j || (!replayBeforeCare && people[j].collapse)) continue;
+        if(!adult(j) || i==j || (!replayBeforeCare && people[j].collapse)) continue;
         if(people[i].pos.distance(people[j].pos)>6 || !sees(people[i],people[j].pos)) continue;
         crew.push_back(j);
     }

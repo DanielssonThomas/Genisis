@@ -92,7 +92,7 @@ void wildRecord(Record& r,int schema,int width){
 }
 bool canAid(int j,int i) const {
     auto& q=people[j];
-    if(!member(i) || !member(j) || i==j) return false;
+    if(!adult(i) || !adult(j) || i==j) return false;
     if(!replayBeforeCare && household(i) && household(i)==household(j)) return mayOfferCare(j,i);
     if(!replayBeforeCare && people[i].careSeconds) return false;
     return wound[i] && people[i].collapse>=5 && q.pos.distance(people[i].pos)<=3 &&
@@ -188,13 +188,13 @@ void forageWild(Beast& b,int index){
 void wildlifeStep(){
     if(tactical()) return;
     for(int i=0;i<size();++i){
-        if(!member(i)) continue;
+        if(!adult(i)) continue;
         explore(people[i].pos);
         if(wound[i]) aidWounded(i);
     }
     if(time>=truceUntil){
         for(int i=0;i<size();++i) for(int j=0;j<size();++j){
-            if(!member(i) || !member(j) || i==j || people[i].ties[j].anger<.45 || people[i].collapse || people[j].collapse) continue;
+            if(!adult(i) || !adult(j) || i==j || people[i].ties[j].anger<.45 || people[i].collapse || people[j].collapse) continue;
             if(people[i].pos.distance(people[j].pos)<=2 && sees(people[i],people[j].pos)){
                 beginEncounter(j,-1,i);
                 return;
@@ -225,7 +225,7 @@ void wildlifeStep(){
         int closest=-1;
         double range=ecology()?niches[b.kind].avoid:b.kind==Bear?8:b.kind==Boar?4:6;
         for(int i=0;i<size();++i){
-            if(!member(i)) continue;
+            if(!adult(i)) continue;
             double d=b.pos.distance(people[i].pos);
             if(d<range){closest=i;range=d;}
         }

@@ -143,6 +143,10 @@ struct Life : Identity, Inventory::Stock {
     std::vector<Bond> ties{};
     std::bitset<TechniqueCount> skills{1},clues;
     int trials[TechniqueCount]{},failures[TechniqueCount]{},teacher[TechniqueCount]{};
+    // Birth links are one-based permanent IDs. Care assignments can change.
+    int bornAt=0,generation=0;
+    std::array<int,2> parents{};
+    int carer=0,lastHelper=0,lastCare=-1,unmet=-1;
     int careSeconds=0;
     int injury=0,collapse=0,detours=0,visits=0;
     TimberBatch jobWood;

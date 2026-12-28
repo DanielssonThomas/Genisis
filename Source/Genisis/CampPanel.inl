@@ -370,7 +370,7 @@ void AStormView::Observer(float width,float height,bool gate){
             if(key(EKeys::G)||key(EKeys::U)) Message=Sim.interact(Partner,Selected,Gift)?TEXT("Food given"):TEXT("Needs nearby food, space and consent");
             if(key(EKeys::Y)){
                 bool started=false;
-                for(int k=Rope;k<Footings;k++) if(Sim.beginLesson(Selected,Partner,k)){started=true;break;}
+                for(int k=Branches;k<Footings;k++) if(Sim.beginLesson(Selected,Partner,k)){started=true;break;}
                 Message=started?TEXT("Lesson accepted"):TEXT("Needs a willing learner with materials nearby");
             }
             if(key(EKeys::J)) Message=Sim.design(Selected,Partner)?TEXT("Joint design started"):TEXT("Needs joiner, mason, stone and proximity");

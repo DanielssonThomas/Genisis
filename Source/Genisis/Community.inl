@@ -17,7 +17,7 @@ void closePromise(int i,int result){
     p.obligation=0;
 }
 bool interact(int i,int j,int kind){
-    if(!member(i) || !member(j) || i==j) return false;
+    if(!adult(i) || !adult(j) || i==j) return false;
     if(kind!=Broken && kind!=Kept && people[i].pos.distance(people[j].pos)>(fireside?3:12)) return false;
     auto& p=people[i];
     auto& q=people[j];
@@ -95,7 +95,7 @@ bool interact(int i,int j,int kind){
     return true;
 }
 bool available(int i) const {
-    if(!member(i)) return false;
+    if(!adult(i)) return false;
     auto& p=people[i];
     return p.job.type<0 && p.task!=Study && p.partner<0 && p.source<0 && !p.load && !p.collapse;
 }
@@ -118,8 +118,9 @@ bool collaborate(int i,int j,int kind,int k,int duration){
     return true;
 }
 bool canTeach(int i,int j,int k) const {
+    if(!adult(i) || !adult(j)) return false;
     auto& learner=people[j];
-    if(k<=Branches||k>=Footings||!people[i].skills[k]||learner.skills[k]||!learner.ready(k)) return false;
+    if(k<Branches||k>=Footings||!people[i].skills[k]||learner.skills[k]||!learner.ready(k)) return false;
     return true;
 }
 bool beginLesson(int i,int j,int k){
@@ -291,6 +292,7 @@ void scoreRoom(int i,int owner){
     ++p.roomTime;
 }
 bool advanceJob(int i){
+    if(!adult(i)) return false;
     auto& p=people[i];
     auto job=p.job;
     if(job.type<0) return false;
@@ -382,6 +384,7 @@ bool mayStudy(const Person& p,int resource) const {
         reachable(resources[resource]) && !flooded(resources[resource]);
 }
 bool study(int i,int resource,int source){
+    if(!adult(i)) return false;
     auto& p=people[i];
     if(!mayStudy(p,resource)) return false;
     if(resource==4){
@@ -399,16 +402,17 @@ bool canTry(const Person& p,int k) const {
     return !p.skills[k] && p.clues[k] && p.ready(k);
 }
 bool pursue(int i){
+    if(!adult(i)) return false;
     auto& p=people[i];
     if(p.work<180 && !(p.wood>=2 && !p.clues[Rope] && p.wood<6)) return false;
     if(p.work==180 && time>=p.nextTalk){
         p.nextTalk=time+40;
         for(int j=0;j<size();j++){
             auto& q=people[j];
-            if(!member(j) || i==j || controlled[j] || p.pos.distance(q.pos)>3 || !available(j)) continue;
+            if(!adult(j) || i==j || controlled[j] || p.pos.distance(q.pos)>3 || !available(j)) continue;
             if(design(i,j)) return true;
             if(q.work<180 && q.wood==0 && q.proposal<0) interact(j,i,Camp);
-            for(int k=Rope;k<Footings;k++) if(beginLesson(i,j,k)) return true;
+            for(int k=Branches;k<Footings;k++) if(beginLesson(i,j,k)) return true;
             interact(i,j,Chat);
             if(p.provisions && q.hunger>.52 && p.giving>.5 && interact(j,i,Gift))
                 askHousehold(i,j);
@@ -561,8 +565,10 @@ bool emergency(int i){
         release(p.partner>=0 && p.source<0?p.partner:i);
         p.collapse=18;
         p.task=Rest;
-        p.hunger=std::min(.88,p.hunger);
-        p.thirst=std::min(.9,p.thirst);
+        if(adult(i)){
+            p.hunger=std::min(.88,p.hunger);
+            p.thirst=std::min(.9,p.thirst);
+        }
         note(i,"collapsed / recovering");
         return true;
     }
@@ -575,6 +581,7 @@ bool emergency(int i){
             return true;
         }
     }
+    if(!adult(i)) return false;
     if(p.task!=Drink && p.task!=Eat && (p.thirst>=1 || p.hunger>=1)){
         release(i);
         p.task=p.thirst>=p.hunger?Drink:Eat;
@@ -584,6 +591,7 @@ bool emergency(int i){
     return false;
 }
 bool live(int i){
+    if(!adult(i)) return false;
     auto& p=people[i];
     if(!fireside && !controlled[i] && !legacy && p.work==0 && p.wood==0 && p.proposal<0 && p.source<0 &&
        time>=p.nextTalk && p.social>.5 && available(i)){
@@ -591,7 +599,7 @@ bool live(int i){
         // A proposal is local. Each neighbour makes a separate choice.
         for(int j=0;j<size();j++){
             auto& neighbour=people[j];
-            if(!member(j) || i==j || controlled[j] || neighbour.work || neighbour.proposal>=0 || p.pos.distance(neighbour.pos)>4) continue;
+            if(!adult(j) || i==j || controlled[j] || neighbour.work || neighbour.proposal>=0 || p.pos.distance(neighbour.pos)>4) continue;
             interact(j,i,Camp);
         }
     }

@@ -81,6 +81,10 @@ try {
     if($LASTEXITCODE){throw "DisputeTest compile failed"}
     & ./Intermediate/DisputeTest.exe
     if($LASTEXITCODE){throw "DisputeTest failed"}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/CohortTest.cpp /Fo:Intermediate/CohortTest.obj /Fe:Intermediate/CohortTest.exe
+    if($LASTEXITCODE){throw "CohortTest compile failed"}
+    & ./Intermediate/CohortTest.exe
+    if($LASTEXITCODE){throw "CohortTest failed"}
 } finally {
     Pop-Location
 }

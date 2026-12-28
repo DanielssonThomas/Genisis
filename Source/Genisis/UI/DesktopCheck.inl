@@ -173,6 +173,29 @@ void AStormView::InspectionCheck(){
         FScreenshotRequest::RequestScreenshot(TEXT("HouseholdNames.png"),false,false);
     }
     if(CheckFrame==217){
+        s=Storm(731,false,2);
+        s.settle();
+        s.turns=0;
+        s.time=360;
+        int child=s.admitDependent(0,1);
+        expect(child==2,TEXT("controlled cohort admission"));
+        if(child>=0){
+            s.time+=6*s.yearSeconds+37;
+            s.people[child].hunger=s.people[child].thirst=.5;
+            Recreate();
+            Inspect=true;
+            Inspected=Subject::Resident;
+            Selected=child;
+            Page=1;
+            DetailOffset=0;
+        }
+    }
+    if(CheckFrame==237){
+        expect(Inspect && Inspected==Subject::Resident && Selected==2 && Page==1 && !owner.Minds.Calls,
+            TEXT("offline child Body inspector"));
+        FScreenshotRequest::RequestScreenshot(TEXT("CohortBody.png"),false,false);
+    }
+    if(CheckFrame==243){
         UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
         UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
     }

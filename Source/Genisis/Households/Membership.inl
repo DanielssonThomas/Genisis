@@ -1,5 +1,4 @@
-// The current roster contains adults only. A shared home is a social
-// agreement. Bed assignments and guests have independent lifetimes.
+// Shared homes require adult consent. Beds have an independent lifetime.
 bool replayBeforeHouseholds=false;
 const Agreement* household(int resident) const {
     for(auto& home:agreements)
@@ -11,7 +10,7 @@ static bool sharedCare(const Agreement& gift,int i,int j){
         ((gift.from==i && gift.to==j) || (gift.from==j && gift.to==i));
 }
 int careTogether(int i,int j) const {
-    if(!member(i) || !member(j) || replayBeforeHouseholds || household(i) || household(j)) return 0;
+    if(!adult(i) || !adult(j) || replayBeforeHouseholds || household(i) || household(j)) return 0;
     for(auto it=agreements.rbegin();it!=agreements.rend();++it)
         if(sharedCare(*it,i,j)) return it->id;
     return 0;

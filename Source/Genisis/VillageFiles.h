@@ -490,6 +490,28 @@ public:
                plain.people[0].tired,p.tired);
         return true;
     }
+    static bool cohortCheckpoint(){
+        Storm world(731,false,4);
+        world.settle();
+        world.turns=0;
+        world.beasts.clear();
+        world.time=360;
+        for(auto& actor:world.people) actor.consent=false;
+        int child=world.admitDependent(0,1);
+        if(child!=4 || save(world)!=TEXT("Camp saved")) return false;
+        Storm loaded;
+        if(load(loaded)!=TEXT("Camp restored") || loaded.snapshot()!=world.snapshot() ||
+           !loaded.support(child).needsCare || !loaded.support(child).needsHome) return false;
+        loaded.people[2].consent=true;
+        loaded.people[2].hunger=loaded.people[2].thirst=loaded.people[2].tired=0;
+        loaded.people[2].pos=loaded.people[child].pos;
+        loaded.controlled.fill(true);
+        loaded.step();
+        if(loaded.support(child).caregiver!=3 || loaded.people[child].parents[0]!=1 ||
+           loaded.people[child].parents[1]!=2 || loaded.ageSeconds(child)!=1) return false;
+        UE_LOG(LogTemp,Display,TEXT("Cohort gate: PASS noon admission / unresolved support / disk reload / volunteer"));
+        return true;
+    }
     static bool exercise(){
         if(!FParse::Param(FCommandLine::Get(),TEXT("VillageCheck"))) return false;
         Storm original(882,false,3,Forest);
@@ -518,7 +540,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);

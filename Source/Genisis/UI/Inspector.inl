@@ -65,6 +65,19 @@ void AStormView::Details(float w,float h){
         if(p.obligation) field(TEXT("Agreement"),TEXT("#")+number(p.obligation));
         if(!p.last.empty()) note(str(p.last),Muted);
     } else if(Page==1){
+        field(TEXT("Age"),FString::Printf(TEXT("%lld y / %lld s"),s.ageSeconds(Selected)/s.yearSeconds,s.ageSeconds(Selected)%s.yearSeconds));
+        if(p.generation){
+            field(TEXT("Generation"),number(p.generation));
+            field(TEXT("Birth parents"),number(p.parents[0])+TEXT(" / ")+number(p.parents[1]));
+        }
+        if(!s.adult(Selected)){
+            auto needs=s.support(Selected);
+            field(TEXT("Caregiver"),resident(needs.caregiver-1));
+            if(needs.needsCare) note(TEXT("Seeking supervision"),Gold);
+            if(needs.needsHome) note(TEXT("Needs a safe bed"),Gold);
+            if(needs.needsFood) note(TEXT("Waiting for a meal"),Gold);
+            if(needs.needsWater) note(TEXT("Waiting for a drink"),Gold);
+        }
         gauge(TEXT("Thirst"),p.thirst);gauge(TEXT("Hunger"),p.hunger);gauge(TEXT("Fatigue"),p.tired);
         gauge(TEXT("Wetness"),p.wet);gauge(TEXT("Cold"),p.cold);gauge(TEXT("Mood"),p.mood,false);
         if(s.ecology()){
@@ -279,6 +292,20 @@ void AStormView::Details(float w,float h){
     int detailPages=FMath::Max(1,FMath::DivideAndRoundUp(rows.Num(),perPage));
     DetailOffset=FMath::Clamp(DetailOffset,0,detailPages-1);
     int start=DetailOffset*perPage,count=FMath::Min(perPage,rows.Num()-start);
+    if(CheckFrame==237 && FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))){
+        auto visible=[&](const TCHAR* label,const TCHAR* value){
+            for(int i=start;i<start+count;++i)
+                if(rows[i].name==label && rows[i].value==value) return true;
+            return false;
+        };
+        if(!visible(TEXT("Age"),TEXT("6 y / 37 s")) || !visible(TEXT("Generation"),TEXT("1")) ||
+           !visible(TEXT("Birth parents"),TEXT("1 / 2")) || !visible(TEXT("Caregiver"),TEXT("None")) ||
+           !visible(TEXT(""),TEXT("Seeking supervision")) || !visible(TEXT(""),TEXT("Needs a safe bed")) ||
+           !visible(TEXT(""),TEXT("Waiting for a meal")) || !visible(TEXT(""),TEXT("Waiting for a drink"))){
+            DesktopPassed=false;
+            UE_LOG(LogTemp,Error,TEXT("Inspection failed cohort Body fields"));
+        }
+    }
     float footer=listTop+count*rowHeight+6;
     if(Page==8){
         int visible=0;
