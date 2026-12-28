@@ -120,7 +120,7 @@ bool collaborate(int i,int j,int kind,int k,int duration){
 bool canTeach(int i,int j,int k) const {
     if(!adult(i) || !adult(j)) return false;
     auto& learner=people[j];
-    if(k<=Branches||k>=Footings||!people[i].skills[k]||learner.skills[k]||!learner.ready(k)) return false;
+    if(k<Branches||k>=Footings||!people[i].skills[k]||learner.skills[k]||!learner.ready(k)) return false;
     return true;
 }
 bool beginLesson(int i,int j,int k){
@@ -412,7 +412,7 @@ bool pursue(int i){
             if(!adult(j) || i==j || controlled[j] || p.pos.distance(q.pos)>3 || !available(j)) continue;
             if(design(i,j)) return true;
             if(q.work<180 && q.wood==0 && q.proposal<0) interact(j,i,Camp);
-            for(int k=Rope;k<Footings;k++) if(beginLesson(i,j,k)) return true;
+            for(int k=Branches;k<Footings;k++) if(beginLesson(i,j,k)) return true;
             interact(i,j,Chat);
             if(p.provisions && q.hunger>.52 && p.giving>.5 && interact(j,i,Gift))
                 askHousehold(i,j);

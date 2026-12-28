@@ -299,7 +299,7 @@ bool validWork(int i) {
         return (job.type==Lesson || job.type==Design) && p.obligation &&
             q.obligation==p.obligation && q.job.type==job.type && q.job.other==i &&
             q.job.remaining==job.remaining && q.job.skill==job.skill &&
-            (job.type==Design?job.skill==Footings:job.skill>=Rope && job.skill<Footings);
+            (job.type==Design?job.skill==Footings:job.skill>=Branches && job.skill<Footings);
     }
     if(job.type==77) return job.skill>=Rope && job.skill<Footings && job.remaining<=recipes[job.skill].seconds;
     if(job.type==79) return job.skill==0 && job.remaining<=4;

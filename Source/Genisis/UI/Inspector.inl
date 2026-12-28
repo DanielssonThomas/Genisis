@@ -292,6 +292,20 @@ void AStormView::Details(float w,float h){
     int detailPages=FMath::Max(1,FMath::DivideAndRoundUp(rows.Num(),perPage));
     DetailOffset=FMath::Clamp(DetailOffset,0,detailPages-1);
     int start=DetailOffset*perPage,count=FMath::Min(perPage,rows.Num()-start);
+    if(CheckFrame==237 && FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))){
+        auto visible=[&](const TCHAR* label,const TCHAR* value){
+            for(int i=start;i<start+count;++i)
+                if(rows[i].name==label && rows[i].value==value) return true;
+            return false;
+        };
+        if(!visible(TEXT("Age"),TEXT("6 y / 37 s")) || !visible(TEXT("Generation"),TEXT("1")) ||
+           !visible(TEXT("Birth parents"),TEXT("1 / 2")) || !visible(TEXT("Caregiver"),TEXT("None")) ||
+           !visible(TEXT(""),TEXT("Seeking supervision")) || !visible(TEXT(""),TEXT("Needs a safe bed")) ||
+           !visible(TEXT(""),TEXT("Waiting for a meal")) || !visible(TEXT(""),TEXT("Waiting for a drink"))){
+            DesktopPassed=false;
+            UE_LOG(LogTemp,Error,TEXT("Inspection failed cohort Body fields"));
+        }
+    }
     float footer=listTop+count*rowHeight+6;
     if(Page==8){
         int visible=0;

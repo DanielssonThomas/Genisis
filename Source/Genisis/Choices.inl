@@ -43,7 +43,7 @@ bool canOffer(int i,int j,const std::string& verb) const {
     auto& p=people[i];
     auto& q=people[j];
     if(verb.starts_with("teach-")){
-        for(int k=Rope;k<Footings;k++) if(verb.substr(6)==recipes[k].name)
+        for(int k=Branches;k<Footings;k++) if(verb.substr(6)==recipes[k].name)
             return canWorkTogether(i,j) && canTeach(i,j,k);
         return false;
     }
@@ -69,7 +69,7 @@ bool executeOffer(int i,int j,const std::string& verb,bool offerAccepted=false){
         return (!controlled[j] || offerAccepted) && handOver(*fact(household(i)->id),i,j,item->kind,item->description);
     if(verb=="share-home") return (!controlled[j] || offerAccepted) && formHousehold(i,j);
     if(verb.starts_with("teach-")){
-        for(int k=Rope;k<Footings;k++) if(verb.substr(6)==recipes[k].name) return beginLesson(i,j,k);
+        for(int k=Branches;k<Footings;k++) if(verb.substr(6)==recipes[k].name) return beginLesson(i,j,k);
         return false;
     }
     if(verb=="design") return design(i,j);
@@ -291,7 +291,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         offer("design");
         offer("propose-site");
         offer("invite");
-        for(int k=Rope;k<Footings && int(result.size())<offerLimit;k++) if(p.skills[k]) offer(std::string("teach-")+recipes[k].name);
+        for(int k=Branches;k<Footings && int(result.size())<offerLimit;k++) if(p.skills[k]) offer(std::string("teach-")+recipes[k].name);
     }
     return result;
 }

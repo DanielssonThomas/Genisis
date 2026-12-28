@@ -101,9 +101,46 @@ static void lesson(Storm& world){
     assert(world.demonstrate(0,learner,Rope));
     assert(world.people[learner].skills[Rope] && !world.people[learner].skills[Fire]);
     assert(!world.people[absent].skills[Rope]);
+    assert(world.demonstrate(0,learner,Branches));
+    assert(world.people[learner].skills[Branches] && world.people[learner].teacher[Branches]==0);
+    assert(!world.people[absent].skills[Branches]);
     Storm loaded;
     assert(loaded.restore(world.snapshot()));
     assert(loaded.people[learner].skills[Rope] && !loaded.people[absent].skills[Rope]);
+    assert(loaded.people[learner].skills[Branches] && !loaded.people[absent].skills[Branches]);
+}
+
+static void independentHome(){
+    Storm world(97,false,2);
+    world.settle();
+    world.turns=0;
+    int pupil=world.admitDependent(0,1);
+    assert(pupil==2);
+    auto& p=world.people[pupil];
+    auto& mentor=world.people[0];
+    mentor.pos=p.pos={1,2};
+    mentor.task=p.task=Think;
+    mentor.consent=p.consent=true;
+    p.social=p.trust=1;
+    world.time+=18*year-1;
+    assert(!world.beginLesson(0,pupil,Branches));
+    ++world.time;
+    world.observe(p);
+    assert(world.nearestWood(pupil)>=0);
+    assert(world.adult(pupil) && p.skills.none() && !world.survey(pupil).project.claimed());
+    for(int attempt=0;attempt<2 && !world.people[pupil].skills[Branches];++attempt){
+        bool offered=false;
+        for(auto& choice:world.menu(0))
+            if(choice.action=="teach-Lean-to" && choice.target==pupil+1) offered=true;
+        assert(offered);
+        assert(world.executeOffer(0,pupil,"teach-Lean-to"));
+        Storm loaded;
+        assert(loaded.restore(world.snapshot()));
+        for(int tick=0;tick<recipes[Branches].seconds+12;++tick) loaded.advanceJob(0);
+        world=std::move(loaded);
+    }
+    assert(world.people[pupil].skills[Branches] && world.people[pupil].teacher[Branches]==0);
+    assert(world.claim(pupil,world.survey(pupil)));
 }
 
 static void care(Storm& world){
@@ -212,6 +249,10 @@ static void offline(){
     group.time=noon+13*year-1;
     group.step();
     assert(pupil.fibre==1 && mentor.fibre==1 && !pupil.load);
+    assert(!pupil.skills[Branches]);
+    group.time+=Storm::careInterval-1;
+    group.step();
+    assert(pupil.skills[Branches] && !group.people[distant].skills[Branches]);
     for(int k=0;k<180;++k) group.step();
     assert(pupil.fibre==1 && mentor.fibre==1 && !group.modelDecisions);
 }
@@ -279,6 +320,7 @@ int main(){
     birthdays(siblings);
     auto school=opening();
     lesson(school);
+    independentHome();
     offline();
     housing();
     historical();

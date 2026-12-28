@@ -46,7 +46,7 @@ int admitDependent(int a,int b){
 
 bool demonstrate(int mentor,int child,int technique){
     if(!member(child) || adult(child) || !canWork(child,Study,mentor) || !readyForHome(mentor) ||
-       (technique!=Rope && technique!=Farming) || !people[mentor].skills[technique]) return false;
+       (technique!=Branches && technique!=Rope && technique!=Farming) || !people[mentor].skills[technique]) return false;
     auto& pupil=people[child];
     if(pupil.skills[technique]) return false;
     note(mentor,std::string("Demonstrated ")+recipes[technique].name+" for "+pupil.name);
@@ -109,7 +109,9 @@ void careVisit(int volunteer,int child,const Support& needs){
         p.receiveStock(q.takeStock(Good::Fibre,1));
         note(child,"Carried one bundle of fibre with "+q.name);
         ++stockRevision;
+        return;
     }
+    demonstrate(volunteer,child,Branches);
 }
 
 void reviewDependent(int i,DecisionFlags& busy){
