@@ -19,11 +19,36 @@ static void compareSleep(){
     Storm plain(731,false,1);
     furnish(plain);
     Storm soft=plain;
-    soft.people[0].furniture.set(Roll);
+    auto& builder=soft.people[0];
+    builder.skills.set(Rope);
+    builder.fibre=soft.kit[Roll].fibre;
+    assert(soft.upgrade(0,Roll));
+    for(int tick=0;tick<12;++tick) soft.advanceJob(0);
+    assert(builder.furniture[Roll] && !builder.fibre);
+    builder.task=Sleep;
     plain.step();
     soft.step();
     assert(plain.people[0].tired<.8);
     assert(soft.people[0].tired<plain.people[0].tired);
+}
+
+static void guestSleep(){
+    Storm camp(731,false,2);
+    furnish(camp);
+    auto& host=camp.people[0];
+    auto& guest=camp.people[1];
+    host.guest=1;
+    guest.bed=0;
+    guest.pos=host.site;
+    guest.task=Sleep;
+    assert(camp.place(1)==0 && camp.covered(1));
+    auto basic=camp.sleepRecovery(1,0);
+    guest.furniture[Roll]=true;
+    assert(camp.sleepRecovery(1,0)==basic);
+    host.furniture[Roll]=true;
+    assert(camp.sleepRecovery(1,0)>basic);
+    camp.replayBeforeFurnishings=true;
+    assert(camp.sleepRecovery(1,0)==basic);
 }
 
 static void interruptMeal(){
@@ -71,6 +96,7 @@ static void rackTransfers(){
     assert(loaded.restore(old) && loaded.snapshot(25)==old && !loaded.people[0].rack.sticks);
     assert(loaded.restore(camp.snapshot()));
     auto& resident=loaded.people[0];
+    for(int tick=0;tick<4;++tick) loaded.advanceJob(0);
     resident.project.condition=.1;
     assert(!loaded.moveStock(0,Good::Stick,false));
     resident.project.condition=1.;
@@ -100,16 +126,43 @@ static void rackCapacity(){
     p.fibre=5;
     p.sticks=1;
     assert(!camp.moveStock(0,Good::Stone,false) && p.rack.stone==6);
+    auto before=camp.snapshot();
+    assert(!camp.moveStock(0,Good::Food,false) && camp.snapshot()==before);
     p.project.design=Construction::Lodge;
     camp.retireSite(0,true);
     assert(p.stone==7 && !p.rack.stone && !p.furniture[Rack]);
+    assert(!p.canCarry(Good::Stone,1));
+    Storm recovered;
+    assert(recovered.restore(camp.snapshot()) && recovered.people[0].stone==7);
     assert(!camp.moveStock(0,Good::Stone,false));
+}
+
+static void reservedStick(){
+    using Inventory::Good;
+    Storm camp(731,false,2);
+    furnish(camp);
+    auto& p=camp.people[0];
+    p.task=Think;
+    p.consent=true;
+    p.furniture[Rack]=true;
+    p.sticks=1;
+    assert(camp.offerStock(p.id,{camp.people[1].id},Good::Stick,1));
+    assert(!camp.moveStock(0,Good::Stick,true));
+    Storm beforeRacks;
+    auto old=camp.snapshot(25);
+    assert(beforeRacks.restore(old) && beforeRacks.snapshot(25)==old);
+    assert(beforeRacks.people[0].offer.goods.units==1 && !beforeRacks.moveStock(0,Good::Stick,true));
+    assert(camp.revokeStock(p.id));
+    assert(camp.moveStock(0,Good::Stick,true));
+    assert(!camp.moveStock(1,Good::Stick,false));
 }
 
 int main(){
     compareSleep();
+    guestSleep();
     interruptMeal();
     rackTransfers();
     rackCapacity();
+    reservedStick();
     puts("Furnishing checks passed");
 }

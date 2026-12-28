@@ -302,8 +302,9 @@ bool advanceJob(int i){
         if(fact(p.obligation)->from!=i) return true;
         q.job.remaining--;
     }
-    if((job.type>=100 || job.type==80) && !p.project.safe()){cancelJob(i);return true;}
-    if(job.type>=100 && !navigate(p,p.project.claimed()?p.project.entry(p.site):p.site,1.1)) return true;
+    if(job.type>=100 && !p.project.safe()){cancelJob(i);return true;}
+    if(job.type==80 && !workAtHearth(i)) return true;
+    if(job.type>=100 && !navigate(p,fittingSite(p),1.1)) return true;
     if(--p.job.remaining>0) return true;
     p.job={};
     p.task=Think;
@@ -383,14 +384,6 @@ bool study(int i,int resource,int source){
     p.task=Study;
     return true;
 }
-bool canCook(const Person& p) const {
-    return p.work==180 && p.project.safe() && p.skills[Meal] && p.furniture[Hearth] && p.sticks>0 && p.provisions>0;
-}
-void startMeal(Person& p){
-    p.takeStock(Good::Food,1);
-    p.spendSticks(1);
-    p.job={80,-1,Meal,9};
-}
 void startTrial(Person& p,int k){
     p.consume(k);
     p.job={77,-1,k,recipes[k].seconds};
@@ -467,6 +460,20 @@ bool pursue(int i){
         if(wanted>=0){
             auto& def=kit[wanted];
             resource=p.fibre<def.fibre?3:p.stone<def.stone?2:4;
+        }
+    }
+    if(p.furniture[Rack] && atFitting(p)){
+        Good needed=resource==4?Good::Stick:resource==2?Good::Stone:Good::Fibre;
+        if(moveStock(i,needed,false)){
+            p.reason="Fetch supplies from rack";
+            return true;
+        }
+        // Free room for the next gathering trip without shelving the requested material.
+        double required=resource==4?.9:.6;
+        if(p.spaceLeft()<required) for(auto kind:rackGoods){
+            if(kind==needed || !moveStock(i,kind,true)) continue;
+            p.reason="Store spare supplies at home";
+            return true;
         }
     }
     int stand=resource==4?nearestWood(i):-1;

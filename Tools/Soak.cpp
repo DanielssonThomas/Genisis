@@ -12,7 +12,7 @@ static uint64_t hashState(const std::string& data){
 static int wood(const Storm& s){
     int total=0;
     for(auto& tree:s.trees) total+=tree.stock;
-    for(auto& p:s.people) total+=p.load+p.wood+p.sticks;
+    for(auto& p:s.people) total+=p.load+p.wood+p.sticks+p.rack.sticks;
     return total;
 }
 static bool run(unsigned seed,int count,Biome region,double giving=-1){

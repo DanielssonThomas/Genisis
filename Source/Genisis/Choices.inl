@@ -261,6 +261,10 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         for(int k=Hut;k<ItemCount;k++) if(canUpgrade(i,k)) add("make-"+kit[k].id,k);
     if(p.bed>=0 && p.pos.distance(people[p.bed].pos)<=(fireside?3:12) && p.bed!=i && hosts(p.bed,i)) add("leave",p.bed+1);
     if(canCook(p)) add("cook");
+    if(p.furniture[Rack]) for(auto kind:rackGoods){
+        if(canMoveStock(i,kind,true)) add("store",int(kind));
+        if(canMoveStock(i,kind,false)) add("withdraw",int(kind));
+    }
     if(!p.consent) return result;
     int offerLimit=fireside?int(result.size())+12:26;
     for(int j=0;j<size() && int(result.size())<offerLimit;j++){
@@ -387,6 +391,9 @@ std::string options(int i,bool preview=false) const {
      <<", supplies "<<p.provisions<<", hands used "<<p.hands()<<", work "<<p.progress()<<"/180"
      <<", personality "<<introduction(personalProfile[i])
      <<". Allowed action:target pairs only:";
+    if(!replayBeforeFurnishings && p.furniture[Rack] && atFitting(p))
+        s<<" Rack units by target 2 stone "<<p.rack.stone<<", 3 fibre "<<p.rack.fibre<<", 4 sticks "<<p.rack.sticks
+         <<". Store or withdraw one unit.";
     if(fireside) s<<" Available choices:";
     auto feasible=menu(i,preview);
     auto& request=inbox[i];
@@ -493,7 +500,10 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     else if(verb=="sleep") p.task=Sleep;
     else if(verb=="extend"){if(!startExtension(i)) return false;}
     else if(verb=="build") p.task=Build;
-    else if(verb=="cook") startMeal(p);
+    else if(verb=="cook"){if(!startMeal(p)) return false;}
+    else if(verb=="store" || verb=="withdraw"){
+        if(!moveStock(i,Good(k),verb=="store")) return false;
+    }
     else if(verb=="rest") p.task=Rest;
     else if(verb=="gather"){
         if(!reserveDelivery(i,k)) return false;

@@ -20,6 +20,7 @@ enum Task { Think, Drink, Eat, Rest, Gather, Deliver, Lift, Carry, Build, Sleep,
 struct Person : Life {
     bool departed=false;
     Point pos,site;
+    Inventory::Stock rack;
     Construction::Project project;
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
     bool extending() const {return project.extension.building();}
@@ -240,6 +241,7 @@ struct Storm : Watershed {
     #include "Environment/Exposure.inl"
     #include "Households/Membership.inl"
     #include "Inventory/Operations.inl"
+    #include "Furnishings/Services.inl"
     #include "Community.inl"
     #include "Choices.inl"
     #include "Exchange.inl"
@@ -571,7 +573,7 @@ struct Storm : Watershed {
             case Sleep:
                 if(place(i)<0){p.task=Think;break;}
                 if(auto& room=people[place(i)]; arrive(room.project.claimed()?room.project.entry(room.sleepSite(i)):room.site)){
-                    p.tired=std::max(0.,p.tired-.025*(ecology()?exposureAt(i).recovery:1.));
+                    p.tired=std::max(0.,p.tired-sleepRecovery(i,place(i)));
                     if(p.tired<.16) p.sleptWell=true;
                 }
                 if(!legacy && p.tired<.16 && !warming(p) && (!p.localRain || p.cold<.3) && time%20==0) p.task=Think;
