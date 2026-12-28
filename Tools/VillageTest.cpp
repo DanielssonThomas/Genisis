@@ -74,14 +74,16 @@ static void checkHouseholds(){
     assert(camp.interact(1,0,Gift));
     int care=camp.lastAgreement;
     assert(!camp.household(0));
-    Storm offline=camp;
-    offline.people[0].work=180;
-    offline.people[0].giving=.9;
-    offline.people[0].gatherFood(offline.time);
-    offline.people[1].hunger=.6;
-    offline.people[1].work=180;
-    offline.pursue(0);
-    assert(offline.household(0) && offline.household(0)==offline.household(1));
+    Storm offline(4,false,8,Forest,false,2);
+    offline.settle();
+    for(int tick=0;tick<2700 && offline.time<1220;tick++) offline.step();
+    assert(offline.time==1220);
+    assert(!offline.household(1) && !offline.household(2));
+    assert(offline.people[1].task==Think && offline.people[2].task==Think);
+    offline.step();
+    auto* natural=offline.household(1);
+    assert(natural && natural==offline.household(2));
+    assert(offline.fact(natural->care) && Storm::sharedCare(*offline.fact(natural->care),1,2));
 
     Storm models=camp;
     models.controlled.fill(true);
