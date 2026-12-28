@@ -45,6 +45,7 @@ bool validHouseholds(){
         if(home.from<0 || home.to<0 || home.from>=size() || home.to>=size() ||
            home.from==home.to || (member(home.from) && member(home.to) &&
            (!members.insert(home.from).second || !members.insert(home.to).second)) ||
+           home.deliveriesMade<0 || home.deliveriesMade>2LL*(time-1LL*home.started+1) ||
            home.outcome!=1 || home.started<0 || home.started!=home.finished || home.finished>time ||
            !gift || gift->id>=home.id || gift->started<0 || gift->finished!=gift->started || gift->finished>home.started ||
            !sharedCare(*gift,home.from,home.to)) return false;

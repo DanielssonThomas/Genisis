@@ -74,6 +74,7 @@ struct Agreement {
     // 0 pending, 1 honoured, -1 refused, -2 broken
     int outcome=0;
     int care=0; // SharedHome points to an earlier food gift.
+    int deliveriesMade=0;
 };
 struct Identity {
     int id=0,style=0,rolls=0;

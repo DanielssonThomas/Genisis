@@ -1,0 +1,144 @@
+bool replayBeforeDuties=false;
+
+// A duty is a current shortage, never a second inventory or a reservation.
+// Re-evaluate the volunteer when work, health, proximity or stock changes.
+bool readyForHome(int i) const {
+    auto& p=people[i];
+    return member(i) && !p.offer.goods.units && p.task==Think && !scheduled(i) && !p.obligation &&
+        p.consent && available(i) && maySwitch(i);
+}
+bool freeForHome(int i) const {
+    return !controlled[i] && !waiting[i] && readyForHome(i) && !awaitingAnswer(i) &&
+        (inbox[i].sender<0 || inbox[i].expires<time);
+}
+bool canContribute(int i,int peer,Good kind) const {
+    auto& p=people[i];
+    int reserve=0;
+    if(kind==Good::Water && p.thirst>=.35) reserve=1;
+    if(kind==Good::Food){
+        if(p.foodExpiry && p.foodExpiry<=time) return false;
+        if(p.hunger>=.35) reserve=1;
+    }
+    if(kind==Good::Stick && p.patching()) reserve=p.project.plan().patch;
+    return p.availableStock(kind)>reserve && people[peer].canCarry(kind,1);
+}
+bool handOver(Agreement& home,int i,int peer,Good kind,const std::string& label){
+    auto& p=people[i];
+    auto& q=people[peer];
+    if(!offerStock(p.id,{q.id},kind,1)) return false;
+    if(!reserveStock(q.id,p.id) || !collectStock(q.id,p.id)){
+        revokeStock(p.id);
+        return false;
+    }
+    ++home.deliveriesMade;
+    logEvent(i,Cooperation,"Household #"+std::to_string(home.id)+" / delivered "+label,peer);
+    return true;
+}
+// Provider offers use only the contributor's own surplus. The partner can
+// decline. Nothing is withdrawn until the final local action validates.
+struct Contribution {
+    const char* action;
+    Good kind;
+    const char* description;
+};
+static constexpr Contribution contributionsAtHome[]={
+    {"home-water",Good::Water,"Water"},
+    {"home-meal",Good::Food,"Meal"},
+    {"home-repair",Good::Stick,"Repair sticks"}
+};
+const Contribution* homeOffer(int i,int peer,const std::string& verb) const {
+    auto* home=household(i);
+    if(replayBeforeDuties || !controlled[i] || !home || home!=household(peer) ||
+       !readyForHome(i) || !readyForHome(peer) || (!controlled[peer] && people[peer].assist(i)<=.9)) return nullptr;
+    for(auto& item:contributionsAtHome)
+        if(verb==item.action && canContribute(i,peer,item.kind)) return &item;
+    return nullptr;
+}
+
+struct HomeDuty {
+    const char* label;
+    Good kind;
+    int supplier=-1;
+};
+HomeDuty homeDuty(int i,int peer,bool peerRecovering=false) const {
+    auto& p=people[i];
+    auto& q=people[peer];
+    auto supply=[&](Good kind,const char* label){
+        bool willing=!peerRecovering && freeForHome(i) && freeForHome(peer) &&
+            q.assist(i)>.9 && p.pos.distance(q.pos)<=3;
+        int supplier=-1;
+        if(willing && canContribute(peer,i,kind)) supplier=peer;
+        else if(freeForHome(i)){
+            if(kind==Good::Water && p.known[0] && reachable(resources[0]) && !flooded(resources[0])) supplier=i;
+            if(kind==Good::Food && p.known[1] && reachable(resources[1]) && !flooded(resources[1]) &&
+               (!ecology() || harvest[Berries].units)) supplier=i;
+            if(kind==Good::Stick && nearestWood(i)>=0) supplier=i;
+        }
+        return HomeDuty{label,kind,supplier};
+    };
+    if(!p.carriedStock(Good::Water) && p.thirst>=.35) return supply(Good::Water,"Water");
+    if(!p.carriedStock(Good::Food) && p.hunger>=.35) return supply(Good::Food,"Meal");
+    if(p.patching() && p.carriedStock(Good::Stick)<p.project.plan().patch) return supply(Good::Stick,"Repair sticks");
+    return {"Supplied",Good::Food};
+}
+
+bool supplyHome(Agreement& home,int i,int peer,bool recoveringPeer){
+    auto dutyNow=homeDuty(i,peer,recoveringPeer);
+    if(dutyNow.supplier<0) return false;
+    auto& p=people[i];
+    if(dutyNow.supplier==i){
+        // The supplier can no longer cover this need. Use the resident's
+        // normal travel, harvesting, survival and repair handlers.
+        if(dutyNow.kind==Good::Water) p.task=Drink;
+        else if(dutyNow.kind==Good::Food) p.task=Eat;
+        else study(i,4,nearestWood(i));
+        return true;
+    }
+    return handOver(home,peer,i,dutyNow.kind,dutyNow.label);
+}
+
+const char* homeStatus(int i,int peer) const {
+    if(place(i)>=0 && place(i)==place(peer)) return "Together";
+    if(people[i].extending() || people[peer].extending()) return "Building bay";
+    if(people[i].patching() || people[peer].patching()) return "Repair";
+    if(place(i)>=0 && place(peer)>=0) return "Separate roofs";
+    if(spareBed(i) || spareBed(peer)) return "Can invite";
+    if(place(i)>=0 || place(peer)>=0) return "Full / need bed";
+    return "Need shelter";
+}
+
+bool arrangeHousing(int host,int guest){
+    auto& owner=people[host];
+    auto& visitor=people[guest];
+    if(owner.work<180 || owner.extending() ||
+       !willingToShare(host,guest) || !willingToShare(guest,host)) return false;
+    // Reciprocal invitations can leave two partners sleeping apart.
+    // Return to the reserved owner bed only when both places are safe.
+    if(owner.bed>=0 && guestPlace(guest)==host && assignedBeds(host).owner==host){
+        interact(host,owner.bed,Depart);
+        leaveBed(host);
+        logEvent(host,Shelter,"Household agreed to return to a shared roof",guest);
+        return true;
+    }
+    if(visitor.bed>=0 || owner.bed>=0) return false;
+    if(canOffer(host,guest,"invite")) return executeOffer(host,guest,"invite");
+    if(place(guest)>=0 || owner.patching() || visitor.work>=180 || !startExtension(host)) return false;
+    logEvent(host,Shelter,"Household agreed to build a sleeping bay",guest);
+    return true;
+}
+void dispatchHouseholds(const DecisionFlags& recovering){
+    // Invitations append facts and may retire old ones. Resolve a pair's
+    // agreement by ID again after any housing negotiation.
+    std::vector<int> active;
+    for(auto& home:agreements)
+        if(home.kind==SharedHome && member(home.from) && member(home.to)) active.push_back(home.id);
+    for(int id:active){
+        auto& home=*fact(id);
+        int i=home.from,j=home.to;
+        if(!recovering[i] && freeForHome(i) && supplyHome(home,i,j,recovering[j])) continue;
+        if(!recovering[j] && freeForHome(j) && supplyHome(home,j,i,recovering[i])) continue;
+        if(recovering[i] || recovering[j] || !freeForHome(i) || !freeForHome(j) ||
+           people[i].pos.distance(people[j].pos)>3) continue;
+        if(!arrangeHousing(i,j)) arrangeHousing(j,i);
+    }
+}

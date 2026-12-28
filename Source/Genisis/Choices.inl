@@ -52,6 +52,7 @@ bool canOffer(int i,int j,const std::string& verb) const {
         int id=nearestWood(i);
         return canHaul(i,j,id) && (controlled[j] || q.assist(i)>=.55);
     }
+    if(verb.starts_with("home-")) return homeOffer(i,j,verb);
     if(verb=="share-home") return willingToShare(i,j) && careTogether(i,j);
     if(verb=="invite") return spareBed(i) && q.bed<0;
     if(verb=="propose-site") return !q.wood && !q.work && q.proposal<0;
@@ -62,6 +63,8 @@ bool canOffer(int i,int j,const std::string& verb) const {
 }
 bool executeOffer(int i,int j,const std::string& verb,bool offerAccepted=false){
     if(!canOffer(i,j,verb)) return false;
+    if(auto* item=homeOffer(i,j,verb))
+        return (!controlled[j] || offerAccepted) && handOver(*fact(household(i)->id),i,j,item->kind,item->description);
     if(verb=="share-home") return (!controlled[j] || offerAccepted) && formHousehold(i,j);
     if(verb.starts_with("teach-")){
         for(int k=Rope;k<Footings;k++) if(verb.substr(6)==recipes[k].name) return beginLesson(i,j,k);
@@ -273,6 +276,8 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         auto offer=[&](const std::string& verb){
             if(int(result.size())<offerLimit && canOffer(i,j,verb)) add(verb,j+1);
         };
+        if(controlled[i] && household(i)==household(j) && household(i))
+            for(auto& item:contributionsAtHome) offer(item.action);
         offer("share-home");
         offer("haul");
         offer("offer-food");
@@ -405,7 +410,7 @@ std::string options(int i,bool preview=false) const {
     if(planning) s<<" | Choose one party job for the listed nearby IDs. Scout fans out from the given direction. For wood you gather and others scout. Workers decide locally. No speech required.";
     for(auto& c:feasible) s<<((talking() && listener<0)?" / ":" ")<<c.token();
     for(auto& c:feasible){
-        if(!purpose(c.action) && c.action!="ask-group" && c.action!="ask" && c.action!="forgive" && c.action!="haul" && c.action!="share-home" && c.action!="offer-food" && c.action!="propose-site" && c.action!="invite" &&
+        if(!purpose(c.action) && c.action!="ask-group" && c.action!="ask" && c.action!="forgive" && c.action!="haul" && c.action!="share-home" && !c.action.starts_with("home-") && c.action!="offer-food" && c.action!="propose-site" && c.action!="invite" &&
            c.action!="design" && !c.action.starts_with("teach-")) continue;
         int j=c.target-1;
         if(included[j]) continue;
