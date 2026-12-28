@@ -49,7 +49,7 @@ class AGrove : public AActor
     void PrepareWildlife(const Clearing::Storm& S);
     TArray<UPoseableMeshComponent*> WildSkins;
     UMaterialInstanceDynamic* MeadowFloor=nullptr;
-    std::vector<uint8> WinterMesh,Alternate;
+    std::vector<bool> WinterMesh,Alternate;
     bool Natural=false;
     void LakeOutfit(int Index,const Clearing::Person& Resident);
     bool Shoreline=false,ReviewRelief=false;
@@ -82,7 +82,7 @@ class AGrove : public AActor
     std::vector<std::array<double,2>> Flex;
     std::vector<int> Stage,LotState;
     std::vector<Clearing::Point> LotOrigin;
-    std::vector<uint8> Prepared,BayPrepared;
+    std::vector<bool> Prepared,BayPrepared;
     std::vector<Clearing::Point> BayOrigin;
     struct ScatterSlot {
         UInstancedStaticMeshComponent* Mesh;
@@ -146,6 +146,7 @@ public:
     void Refresh(int i){Stage[i]=-1;}
     FVector Animal(int index) const {return Fauna.IsValidIndex(index)?Fauna[index].Position:FVector::ZeroVector;}
     FVector Character(int index) const {return Last[index]+FVector(0,0,85);}
+    bool FitsRoster(const Clearing::Storm& S) const {return int(Actors.size())==S.size();}
     void Create(const Clearing::Storm& S,Meadow::Scenery Settings,int Features);
     bool Reconfigure(Meadow::Scenery Settings,int Features);
     void SetRange(int metres);

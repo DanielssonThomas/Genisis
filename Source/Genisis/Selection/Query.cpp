@@ -18,7 +18,7 @@ bool AGrove::Locate(const Storm& s,Target key,Point& spot) const {
         spot=s.productSite(i);
         break;
     case Subject::Resident:
-        if(i>=s.size()) return false;
+        if(!s.member(i)) return false;
         spot=s.people[i].pos;
         return true;
     case Subject::Wildlife:
@@ -137,6 +137,7 @@ TArray<Hit> AGrove::Query(const Storm& s,FVector eye,FVector ray,double focal,do
         test(key,pose.TransformPosition(bounds.Origin),size.ComponentMax(FVector(5)),pose.Rotator());
     };
     for(int i=0;i<s.size();i++){
+        if(!s.member(i)) continue;
         Target body{Subject::Resident,i};
         if(Actors[i] && Actors[i]->IsVisible()){
             for(auto* bone:{TEXT("BootL"),TEXT("BootR"),TEXT("ShinL"),TEXT("ShinR"),TEXT("Hips"),TEXT("Chest"),TEXT("Head")})

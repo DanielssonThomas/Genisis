@@ -66,7 +66,7 @@ struct Council : Flight {
     void promote();
     std::vector<std::string> Correction;
     bool StepRequested=false;
-    std::vector<uint8> Waiting,Fallback;
+    std::vector<bool> Waiting,Fallback;
     TArray<FString> Diagnostics;
     DecisionSchedule Schedule;
     std::vector<int> WaitStart;
