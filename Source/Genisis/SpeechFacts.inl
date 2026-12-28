@@ -64,6 +64,7 @@ std::string speechIssue(int i,const Choice& c,const std::string& words) const {
     if(receiver>=size()) return "That recipient isn't here.";
     int named=-1;
     for(int k=0;k<size();k++) if(member(k) && k!=i && has(foldedSpeech(people[k].name))){
+        if(ambiguousName(k)) return "Several residents share that name. Omit the name and use the selected recipient.";
         if(named<0) named=k;
     }
     for(size_t at=words.find('@');at!=std::string::npos;at=words.find('@',at+1)){
@@ -72,6 +73,7 @@ std::string speechIssue(int i,const Choice& c,const std::string& words) const {
         auto tag=foldedSpeech(words.substr(first,words.find_first_of(" },.!?:;-",first)-first));
         int target=-1;
         for(int k=0;k<size();++k) if(member(k) && k!=i && foldedSpeech(people[k].name)==tag) target=k;
+        if(target>=0 && ambiguousName(target)) return "That name belongs to several residents. Omit the tag.";
         if(target<0 || !hears(i,target) || (talking() && !participant(target)) ||
            (receiver>=0 && receiver!=target && (!c.action.starts_with("together-group-") || guestFor(i,receiver)!=target)))
             return "Address the actual recipient by first name.";

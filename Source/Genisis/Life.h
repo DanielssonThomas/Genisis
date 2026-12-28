@@ -84,13 +84,18 @@ struct Identity {
         voiceId=(key&0xffffffc0u) | (female?32u:0u) | (unsigned(id)&31u);
     }
     std::string name;
-    std::string fullName() const {
+    std::string family,formerName;
+    std::string surname() const {
+        return family.empty()?originalSurname():family;
+    }
+    std::string fullName() const {return name+" "+surname();}
+    std::string originalSurname() const {
         static constexpr const char* families[]={"Isaksson","Berg","Lind","Holt","Vale","Dahl","Stone","Sato",
             "Reyes","Ellis","Brooks","Khan","Lund","Voss","Frost","Tran","Nyberg","Park","Ward","Costa",
             "Silva","Patel","Meyer","Chen","Reed","Kaur","Bennett","Lopez","Andersson","Hayes","Novak","Gray"};
         unsigned key=unsigned(rolls)*7927u+unsigned(id)*17u;
         for(unsigned char c:name) key=key*31u+c;
-        return name+" "+families[(key^(key>>16))%std::size(families)];
+        return families[(key^(key>>16))%std::size(families)];
     }
     bool female=false,locked=false;
     static constexpr int startingMax=35;

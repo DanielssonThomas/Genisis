@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=31;
+static constexpr int CurrentSchema=32;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -19,6 +19,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         return;
     }
     profile(r,p);
+    if(schema>=32) r(p.family,p.formerName);
     if(schema>=19 || (schema==18 && layout==Layout18::Construction)){
         auto& a=p.project;
         r(a.design,a.orientation,a.revisit,a.lastChange,a.fitted,a.stone,a.cord,
@@ -139,6 +140,10 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         if(schema>=22) r(a.care);
         if(schema>=27 && a.kind==SharedHome) r(a.deliveriesMade);
     });
+    if(schema>=32) r.list(nameTalks,[&](NameTalk& talk){
+        r(talk.home,talk.child,talk.turns,talk.last,talk.declined,talk.automatic);
+        for(auto& offer:talk.offers) r(offer.first,offer.second);
+    },RosterReadLimit*2);
     // The slot count bounds every actor dimension, including relationship
     // rows. Never allocate a nested row from an independent length.
     int count=size();
@@ -430,6 +435,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>(schema>=22?SharedHome:Lesson) || evt.outcome< -2 || evt.outcome>1 ||
        evt.from<0 || evt.to<0 || !valid(evt.from) || !valid(evt.to)) return false;
     if(schema>=22 && !next.validHouseholds()) return false;
+    if(schema>=32 && !next.validNames()) return false;
     for(int i=0;i<next.size();i++){
         auto& p=next.people[i];
         auto& a=p.project;
