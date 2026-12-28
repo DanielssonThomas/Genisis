@@ -76,10 +76,12 @@ void AGrove::ClearLots(const Storm& s,const TSet<FIntPoint>& cells){
 // to the same selection target as the lot, even when the owner leaves.
 void AGrove::Architecture(const Storm& s){
     using namespace Clearing::Construction;
-    // Cache the same two visible thresholds for each room that assembly uses.
+    // Each room owns four bits. Keep the two damage thresholds separate
+    // from installed fittings and temporary props, even at the same condition.
     auto roomState=[](const RoomStructure& room){
         double condition=room.weakest();
-        return int(condition<Project::braceAt)+int(condition<Project::evacuation);
+        int damage=int(condition<Project::braceAt)+int(condition<Project::evacuation);
+        return damage+4*(room.braces>0)+8*room.shored;
     };
     bool changed=OpenRoom!=PreviousRoom;
     TSet<FIntPoint> affected;
@@ -91,7 +93,7 @@ void AGrove::Architecture(const Storm& s){
         auto& p=s.people[i];
         auto& a=p.project;
         int key=a.claimed()?1+int(stage(p.work))+16*(a.design+4*a.orientation)+256*p.wood+
-            2048*s.materials(i).loose+16384*(roomState(a)+4*a.repaired+8*a.reinforced+16*(a.fitted>0)):0;
+            2048*s.materials(i).loose+16384*(roomState(a)+16*a.reinforced+32*(a.fitted>0)):0;
         auto& bay=a.extension;
         bool cleared=bay.side && stage(bay.work)>=Drain;
         Point origin=a.bay(p.site);
@@ -149,7 +151,7 @@ void AGrove::Architecture(const Storm& s){
             Modules[i].Add({mesh,slot});
         };
         auto assemble=[&](Point site,int work,const RoomStructure& room,bool extension){
-            int damage=roomState(room);
+            int damage=roomState(room)&3;
             V base=Ground(site);
             auto k=stage(work);
             FString family(UTF8_TO_TCHAR(a.plan().module));
@@ -166,7 +168,7 @@ void AGrove::Architecture(const Storm& s){
             if(k>=Roof && !revealed) add(family+TEXT("Wall"),floor);
             if(k>=Inspect && !revealed && damage<2) add(family+TEXT("Roof"),floor);
             if(damage) add(TEXT("Damage"),floor);
-            if(a.repaired) add(TEXT("Brace"),floor);
+            if(room.braces) add(TEXT("Brace"),floor);
         };
         assemble(p.site,p.work,a,false);
         if(a.extension.side) assemble(a.bay(p.site),a.extension.work,a.extension,true);

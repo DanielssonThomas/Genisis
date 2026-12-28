@@ -217,7 +217,60 @@ void AStormView::InteriorCheck(){
     if(frame==384) survey(false,true,TEXT("InteriorGuest"));
     press(388,EKeys::Escape);
     if(frame==424) survey(false,false,TEXT("InteriorClosed"));
-    if(frame==434){
+    // Exercise room-local collapse with both floors closed, after the
+    // camera and tape checks. Both worlds pay exactly the same two bills.
+    if(frame==430) for(auto* world:{&s,InteriorControl.Get()}){
+        auto& host=world->people[0];
+        auto& a=host.project;
+        a.extension.supports.condition=.2;
+        host.pos=a.entry(bay);
+        host.sticks=2*a.plan().patch;
+        host.packWood={};
+        host.packWood.add(Oak,host.sticks);
+        host.task=Clearing::Build;
+        expect(world->place(1)<0 && world->place(0)==0,TEXT("bay-only evacuation"));
+    }
+    auto checkSupport=[&](int roof,int damage,int brace){
+        int foundRoof=0,foundDamage=0,foundBrace=0,mainRoof=0,mainMarkers=0;
+        TInlineComponentArray<UInstancedStaticMeshComponent*> batches(Grove);
+        for(auto* mesh:batches){
+            if(!mesh->IsRegistered() || !mesh->GetStaticMesh()) continue;
+            const auto part=mesh->GetStaticMesh()->GetName();
+            if(part!=TEXT("LodgeRoof") && part!=TEXT("Damage") && part!=TEXT("Brace")) continue;
+            for(int j=0;j<mesh->GetInstanceCount();++j){
+                FTransform pose;
+                if(!mesh->GetInstanceTransform(j,pose)) continue;
+                if(pose.GetLocation().Equals(Grove->Ground(p.site),1.)){
+                    if(part==TEXT("LodgeRoof")) ++mainRoof;
+                    else ++mainMarkers;
+                }
+                if(!pose.GetLocation().Equals(Grove->Ground(bay),1.)) continue;
+                if(part==TEXT("LodgeRoof")) ++foundRoof;
+                if(part==TEXT("Damage")) ++foundDamage;
+                if(part==TEXT("Brace")) ++foundBrace;
+            }
+        }
+        UE_LOG(LogTemp,Display,TEXT("Restoration frame %d main roofs=%d markers=%d bay roof=%d damage=%d brace=%d"),
+            frame,mainRoof,mainMarkers,foundRoof,foundDamage,foundBrace);
+        expect(mainRoof==1 && mainMarkers==0 && foundRoof==roof && foundBrace==brace && foundDamage==damage,
+            TEXT("roof, damage and brace confined to the affected room"));
+    };
+    if(frame==435) checkSupport(0,1,0);
+    if(frame==436 || frame==444) for(auto* world:{&s,InteriorControl.Get()}){
+        auto& host=world->people[0];
+        host.task=Clearing::Build;
+        const int work=host.project.effort();
+        for(int tick=0;tick<work;++tick) world->advanceBuild(0);
+    }
+    if(frame==442){
+        checkSupport(1,1,1);
+        expect(p.project.extension.shored && s.place(1)<0,TEXT("temporary bay cover without a bed"));
+    }
+    if(frame==450){
+        checkSupport(1,0,1);
+        expect(!p.project.extension.shored && s.place(1)==0 && !p.sticks,TEXT("restored guest bed after paid labour"));
+    }
+    if(frame==452){
         expect(!owner.Minds.Calls && s.time==6,TEXT("offline progression"));
         UE_LOG(LogTemp,Display,TEXT("Interior gate: %s seconds=%d calls=%d snapshot=%08x"),
             DesktopPassed?TEXT("PASS"):TEXT("FAIL"),s.time,owner.Minds.Calls,FCrc::MemCrc32(visible.data(),int32(visible.size())));

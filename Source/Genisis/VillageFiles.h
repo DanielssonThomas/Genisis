@@ -1,6 +1,7 @@
 #pragma once
 #include "Misc/CommandLine.h"
 #include "Storm.h"
+#include "Construction/ExtensionReview.h"
 #include "Storage/Slots.h"
 #include "Async/Async.h"
 #include "HAL/FileManager.h"
@@ -268,6 +269,39 @@ public:
         UE_LOG(LogTemp,Display,TEXT("Inventory gate: PASS rules seed 731 food owner #1 %d recipient #2 %d / #3 refused / consumed 1 / two disk reloads"),owner,recipient);
         return true;
     }
+    static bool restorationCheckpoint(){
+        Storm world;
+        if(!Construction::fullHousehold(world)) return false;
+        auto& owner=world.people[0];
+        auto& a=owner.project;
+        auto& bay=a.extension;
+        bay.work=180;
+        bay.wood=6;
+        owner.task=Think;
+        world.controlled.fill(true);
+        world.people[2].pos=owner.pos;
+        if(!world.executeOffer(0,2,"invite")) return false;
+        world.controlled.fill(false);
+        world.people[2].task=Sleep;
+        world.people[2].pos=a.entry(a.bay(owner.site));
+        bay.supports.condition=.2;
+        const int bill=a.plan().patch;
+        const int kit=a.fitted;
+        owner.sticks=2*bill;
+        owner.packWood.add(Oak,owner.sticks);
+        if(world.place(2)>=0 || world.place(0)!=0) return false;
+        for(int tick=0;tick<120 && !bay.shored;++tick) world.step();
+        if(!bay.shored || world.place(2)>=0 || world.covered(2) || world.people[2].task==Sleep ||
+           owner.sticks!=bill || a.fitted!=kit+bill || save(world)!=TEXT("Camp saved")) return false;
+        Storm loaded;
+        if(load(loaded)!=TEXT("Camp restored") || loaded.snapshot()!=world.snapshot()) return false;
+        for(int tick=0;tick<120 && loaded.place(2)<0;++tick) loaded.step();
+        auto& worker=loaded.people[0];
+        if(worker.sticks || worker.project.fitted!=kit+2*bill || worker.patching() ||
+           loaded.place(2)!=0 || loaded.shelter(0).capacity!=3) return false;
+        UE_LOG(LogTemp,Display,TEXT("Restoration gate: PASS offline seed 166 / bay evacuated / temporary cover / disk reload / %d sticks / three beds"),2*bill);
+        return true;
+    }
     static bool furnishingCheckpoint(){
         Storm world(731,false,1,Forest);
         auto& p=world.people[0];
@@ -328,7 +362,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && packCheckpoint() && furnishingCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && packCheckpoint() && furnishingCheckpoint() && restorationCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);
