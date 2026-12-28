@@ -105,8 +105,8 @@ bool urgent(const Person& p) const {
 }
 bool boundary(int i) const {
     if(tactical()) return i>=0 && turnActor()==i;
-    if(scheduled(i)) return false;
     if(talking()) return speaker()==i || canNotice(i);
+    if(scheduled(i)) return false;
     if(trips[i].guide>=0) return false;
     if(reconsider(i)) return true;
     auto& p=people[i];

@@ -156,6 +156,30 @@ static void negotiatedPlan(){
     assert(safe.assignmentFor(2) && safe.people[2].task==Drink);
     assert(safe.assignmentFor(2)->target.distance(safe.resources[0])<.001);
 }
+static void scheduledListener(){
+    Storm camp(731,false,2);
+    camp.settle();
+    camp.turns=0;
+    camp.leader=0;
+    for(auto& p:camp.people){
+        p.task=Think;
+        p.pos={0,0};
+        p.trust=1;
+        p.consent=true;
+        p.tired=p.hunger=p.thirst=0;
+    }
+    camp.controlled[1]=true;
+    assert(camp.proposePlan(0,{camp.people[0].id,4,{{camp.people[1].id,4,0,10,1}}}));
+    assert(!camp.boundary(1));
+    assert(camp.canChat(0,1));
+    camp.speak(0,{"ask",2},"Can you scout the shore?");
+    while(camp.hold) camp.step();
+    assert(camp.speaker()==1 && camp.boundary(1));
+    assert(camp.commit(1,{"reply",1},camp.options(1),"I'll check the shore."));
+    camp.controlled[1]=false;
+    for(int tick=0;tick<30 && camp.talking();++tick) camp.step();
+    assert(!camp.talking() && camp.scheduled(1) && !camp.boundary(1));
+}
 static void sharedPlanning(){
     Storm world(731,false,5);
     world.settle();
@@ -249,6 +273,7 @@ int main(){
     sharedPlanning();
     negotiatedPlan();
     authorizedPlan();
+    scheduledListener();
     Storm a(731,false,8);
     a.observe(a.people[0]);
     a.people[1].remember("PRIVATE_SENTINEL");
