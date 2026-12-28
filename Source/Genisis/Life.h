@@ -55,7 +55,7 @@ inline constexpr Recipe recipes[]={
     {"Stone axe",Masonry,1,1,1,22,"Cut two logs or up to three sticks","Stone"},
     {"Bucket",Timber,2,0,1,18,"Carry two extra drinks","Wood"},
     {"Barrel",Bucket,3,0,2,30,"Keep five servings for 1800 seconds","Wood"},
-    {"Farming",Barrel,1,0,1,25,"Water a garden for roots and pulses","Food"},
+    {"Farming",Barrel,1,0,1,25,"Water a home garden for roots","Food"},
     {"Snares",Rope,1,0,2,18,"A loop tightens on a trail","Hunting"},
     {"Defence",StoneAxe,1,0,0,24,"A sharp edge wards off predators","Hunting"},
     {"Raised design",-1,0,0,0,40,"Stone would lift a frame","Housing"}
