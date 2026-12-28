@@ -53,7 +53,7 @@ void run(std::ostream& out,int seed,int count,int calls){
     Storm replay;
     int call=0;
     try {
-        if(s.size()!=count) throw std::runtime_error("population mismatch");
+        if(s.size()!=count || s.population()!=count) throw std::runtime_error("population mismatch");
         verify(s,replay);
         while(call<calls){
             int n=std::min(interval,calls-call);
@@ -67,6 +67,7 @@ void run(std::ostream& out,int seed,int count,int calls){
                 auto end=Clock::now();
                 ++call;
                 cost.push_back(std::chrono::duration<double,std::micro>(end-begin).count());
+                if(s.size()!=count || s.population()!=count) throw std::runtime_error("resident lost");
                 a.observe(s,replay);
                 replay.step();
             }
@@ -82,7 +83,7 @@ void run(std::ostream& out,int seed,int count,int calls){
                <<percentile(95)<<','<<percentile(99)<<','<<cost.back()<<','<<stalls<<','
                <<a.talk<<','<<a.combat<<','<<a.weather<<','<<a.night<<','<<a.travel<<','<<a.gather<<','
                <<a.build<<','<<a.repairs<<','<<a.peakSites<<','<<a.peakOccupied<<','<<s.roofs()<<','
-               <<s.beasts.size()<<','<<s.trees.size()<<std::endl;
+               <<s.beasts.size()<<','<<s.trees.size()<<','<<s.population()<<std::endl;
         }
     } catch(const std::exception& e){
         std::cerr<<"seed="<<seed<<" population="<<count<<" call="<<call<<" time="<<s.time<<" "<<e.what()<<std::endl;
@@ -99,12 +100,13 @@ int main(int argc,char** argv){
         std::ofstream out;
         out.exceptions(std::ios::badbit|std::ios::failbit);
         out.open(argv[2]);
+        out.precision(12);
         out<<"status,requested,accepted,seed,calls,samples,world_s,delta_s,bytes,step_s,steps_per_s,"
               "p50_us,p95_us,p99_us,max_us,ge16667_us,talk_calls,tactical_calls,weather_calls,night_calls,"
-              "moves,load_gains,work_gains,repair_actions,peak_sites,peak_covered_owners,roofs,beasts,trees\n";
+              "moves,load_gains,work_gains,repair_actions,peak_sites,peak_covered_owners,roofs,beasts,trees,residents\n";
         for(int request:{50,100,200,500}){
             Storm probe(44,false,request);
-            out<<"unsupported,"<<request<<','<<probe.size()<<std::string(26,',')<<std::endl;
+            out<<"unsupported,"<<request<<','<<probe.size()<<std::string(27,',')<<std::endl;
             if(probe.size()!=30) throw std::runtime_error("unexpected constructor limit");
         }
         for(int count:{8,30}) for(int seed:{44,473}) run(out,seed,count,calls);
