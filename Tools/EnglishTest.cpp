@@ -19,31 +19,23 @@ int main(){
     assert(offline.commit(actor,choice,snapshot,line));
     assert(offline.transcript.back().words==line);
 
-    auto now=[] {return 1.;};
-    int attempts=0;
     English::Lines valid{"I\xE2\x80\x99ll help.",line,"I liked that idea."};
-    auto unchanged=English::repair(valid,true,[&]{++attempts;return English::Lines{};},12.,now);
-    assert(attempts==0 && unchanged.reason==valid.reason && unchanged.speech==line && unchanged.impression==valid.impression);
+    auto unchanged=English::repair(valid,true,12.,1.);
+    assert(!unchanged.rewritten && !unchanged.fallback && unchanged.reason==valid.reason && unchanged.speech==line && unchanged.impression==valid.impression);
     assert(English::readable("Meet @Ian by the caf\xC3\xA9."));
     assert(English::readable("Put the grain in the bin."));
     assert(English::readable("Help Una with the water."));
     assert(English::readable("Keep non-food items separate."));
     assert(English::readable("I can do you a favor."));
-    assert(English::combinedPrice(.25,.5)==.75);
-    assert(English::combinedPrice(-1,.5)==-1 && English::combinedPrice(.5,-1)==-1);
     for(auto invalid:{"Hello, gracias!", "I\x01 need help", "I\x7F need help", "I need \xE6\xB0\xB4", "Hola amigo", "I need water, por favor", "I need water. Je suis fatigue.", "I need water. Ich bin durstig.", "I need agua.", "123", "test\nline", "{\"action\":1}", ""}){
-        attempts=0;
-        auto fixed=English::repair({invalid,invalid,invalid},true,[&]{
-            ++attempts;
-            return English::Lines{"...","Bonjour","\xFF"};
-        },12.,now);
-        assert(attempts==1 && fixed.reason=="I need to think this through." && fixed.speech=="Sorry, give me a moment." && fixed.impression.empty());
+        auto fixed=English::repair({invalid,invalid,invalid},true,12.,1.);
+        assert(fixed.fallback && fixed.reason=="I need to think this through." && fixed.speech=="Sorry, give me a moment." && fixed.impression.empty());
     }
-    auto corrected=English::repair({"Hola",line,""},true,[&]{return English::Lines{"I'm tired.","Altered.",""};},12.,now);
-    assert(corrected.reason=="I'm tired." && corrected.speech==line);
-    auto silent=English::repair({"Drink.","",""},false,[]{assert(false);return English::Lines{};},12.,now);
+    auto corrected=English::repair({"`I'm tired.`",line,""},true,12.,1.);
+    assert(corrected.reason=="I'm tired." && corrected.speech==line && !corrected.rewritten);
+    auto silent=English::repair({"Drink.","",""},false,12.,1.);
     assert(silent.speech.empty());
-    auto fallback=English::repair({"Hola","Salut",""},true,[]{return English::Lines{};},12.,now);
+    auto fallback=English::repair({"Hola","Salut",""},true,12.,1.);
     assert(meeting.commit(actor,choice,snapshot,fallback.speech,0,0,fallback.reason));
     assert(meeting.transcript.size()==original+1 && meeting.transcript.back().words==fallback.speech);
 
@@ -57,29 +49,28 @@ int main(){
     assert(visible.people[0].pos.distance(point)>=2);
     auto direction=visible.compassPoint(visible.bearing(visible.people[0].pos,point));
     Storm::Choice directions{"give-directions",0};
-    auto reply=English::repair({"I'll answer.","Hola",""},true,[]{return English::Lines{};},12.,now);
+    auto reply=English::repair({"I'll answer.","Hola",""},true,12.,1.);
     auto words=reply.fallback?visible.fallbackSpeech(1,directions):reply.speech;
     assert(words.find(direction)!=std::string::npos);
     assert(visible.speechIssue(1,directions,words).empty());
     assert(visible.commit(1,directions,visible.options(1),words));
 
     for(double instant:{11.5,12.,13.}){
-        int calls=0;
-        auto timed=English::repair({"Hola",line,""},true,[&]{
-            ++calls;
-            return English::Lines{"I'm tired.","Altered.",""};
-        },12.,[&]{return instant;});
-        assert(calls==(instant<12?1:0));
+        auto timed=English::repair({"`I'm tired.`",line,""},true,12.,instant);
         assert(timed.reason==(instant<12?"I'm tired.":"I need to think this through."));
         assert(timed.speech==line && !timed.fallback);
     }
 
-    double elapsed=11.;
-    auto late=English::repair({"Hola","Salut",""},true,[&]{
-        elapsed=12.1;
-        return English::Lines{"I'm tired.","Altered.",""};
-    },12.,[&]{return elapsed;});
-    assert(late.fallback && late.reason=="I need to think this through.");
+    auto local=English::repair({"`I can help.`","Hello, gracias!",""},true,12.,1.);
+    assert(local.reason=="I can help." && local.fallback && local.speech=="Sorry, give me a moment.");
+    auto wrapped=valid;
+    wrapped.speech="`"+line+"`";
+    wrapped=English::repair(wrapped,true,12.,1.);
+    assert(wrapped.rewritten && !wrapped.fallback && wrapped.speech==line);
+    auto nested=English::repair({"Drink.","``I can help.``",""},true,12.,1.);
+    assert(nested.fallback && !nested.rewritten);
+    auto expired=English::repair({"Drink.","`I can help.`",""},true,12.,12.);
+    assert(expired.fallback && !expired.rewritten);
 
     std::cout<<"English reply boundary passed\n";
 }

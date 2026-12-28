@@ -27,7 +27,7 @@ struct Reply {
     FString Error,Reason,Speech,Quant,ImpressionReason;
     int Vote=0,Feeling=0;
     Storm::Choice Action;
-    int Actor=0,Serial=0,Tokens=0,Generated=0;
+    int Actor=0,Serial=0,Tokens=0;
     double Price=-1;
     double Duration=0,Throughput=0;
     bool FallbackSpeech=false,RewrittenSpeech=false;

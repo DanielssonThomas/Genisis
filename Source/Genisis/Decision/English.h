@@ -59,31 +59,24 @@ inline bool readable(std::string_view text){
     return letters && finish();
 }
 
-// A missing provider price makes the combined charge unknown.
-inline double combinedPrice(double first,double second){
-    return first<0 || second<0?-1:first+second;
-}
-
-template<class Rewrite,class Clock>
-Lines repair(Lines lines,bool speaking,Rewrite rewrite,double deadline,Clock now){
-    bool thought=!readable(lines.reason);
-    bool dialogue=speaking && !readable(lines.speech);
-    bool impression=!lines.impression.empty() && (!readable(lines.impression) || lines.impression.size()<8);
+// Retry only a single pair of Markdown delimiters. Never guess which
+// words to delete from a mixed-language line.
+inline Lines repair(Lines lines,bool speaking,double deadline,double now){
+    auto accept=[&](std::string& line,size_t minimum=0){
+        if(line.size()>=minimum && readable(line)) return true;
+        if(now>=deadline || line.size()<minimum+2 || line.front()!='`' || line.back()!='`') return false;
+        line=line.substr(1,line.size()-2);
+        return readable(line);
+    };
+    if(!accept(lines.reason)) lines.reason="I need to think this through.";
     if(!speaking) lines.speech.clear();
-    if(thought || dialogue || impression){
-        Lines revision;
-        if(now()<deadline){
-            revision=rewrite();
-            if(now()>=deadline) revision={};
-        }
-        if(thought) lines.reason=readable(revision.reason)?revision.reason:"I need to think this through.";
-        if(dialogue){
-            lines.fallback=!readable(revision.speech);
-            lines.rewritten=!lines.fallback;
-            lines.speech=lines.fallback?"Sorry, give me a moment.":revision.speech;
-        }
-        if(impression) lines.impression=readable(revision.impression) && revision.impression.size()>=8?revision.impression:"";
+    else {
+        auto originalLength=lines.speech.size();
+        lines.fallback=!accept(lines.speech);
+        lines.rewritten=!lines.fallback && originalLength!=lines.speech.size();
+        if(lines.fallback) lines.speech="Sorry, give me a moment.";
     }
+    if(!lines.impression.empty() && !accept(lines.impression,8)) lines.impression.clear();
     return lines;
 }
 }
