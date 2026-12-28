@@ -24,8 +24,8 @@ struct Proposal {
     int sender=-1,expires=0;
     Choice choice;
 };
-std::array<Proposal,30> inbox{};
-std::array<unsigned,30> recipients{};
+std::vector<Proposal> inbox{};
+std::vector<ActorSet> recipients{};
 bool awaitingAnswer(int i) const {
     if(!recipients[i]) return false;
     for(int j=0;j<size();j++){
@@ -34,7 +34,7 @@ bool awaitingAnswer(int i) const {
     return false;
 }
 bool nearby(int i,int j) const {
-    return i!=j && people[i].pos.distance(people[j].pos)<=3 && available(j) &&
+    return member(i) && member(j) && i!=j && people[i].pos.distance(people[j].pos)<=3 && available(j) &&
         people[j].task==Think && people[j].consent;
 }
 bool canOffer(int i,int j,const std::string& verb) const {
@@ -77,8 +77,8 @@ bool askHousehold(int i,int j){
     return i>=0 && j>=0 && i<size() && j<size() && !controlled[i] && !controlled[j] &&
         executeOffer(i,j,"share-home");
 }
-std::array<bool,30> controlled{},waiting{},fallback{};
-std::array<std::string,30> sourceLabel{},publicReason{},personalProfile{};
+DecisionFlags controlled{},waiting{},fallback{};
+std::vector<std::string> sourceLabel{},publicReason{},personalProfile{};
 static std::string introduction(const std::string& raw){
     size_t end=std::min<size_t>(240,raw.find("[offline]"));
     while(end<raw.size() && end>0 && (static_cast<unsigned char>(raw[end])&0xc0)==0x80) --end;
@@ -110,6 +110,7 @@ bool urgent(const Person& p) const {
     return std::max(p.hunger,p.thirst)>=.96 || p.tired>=.86;
 }
 bool boundary(int i) const {
+    if(!member(i)) return false;
     if(tactical()) return i>=0 && turnActor()==i;
     if(talking()) return speaker()==i || canNotice(i);
     if(scheduled(i)) return false;
@@ -152,6 +153,7 @@ int nearestWood(int i) const {
 }
 #include "Plans/Proposals.inl"
 bool previewWalk(int i) const {
+    if(!member(i)) return false;
     auto& p=people[i];
     return fireside && !scheduled(i) && trips[i].guide<0 && !talking() && p.task==Walk && available(i) && !urgent(p) &&
         !reconsider(i) && !awaitingAnswer(i) && inbox[i].sender<0 && p.pos.distance(destination[i])<6;
@@ -160,7 +162,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     auto& p=people[i];
     if(tactical()) return tacticalMenu(i);
     std::vector<Choice> result;
-    if(!boundary(i) && !(preview && previewWalk(i))) return result;
+    if(!member(i) || (!boundary(i) && !(preview && previewWalk(i)))) return result;
     auto add=[&](std::string verb,int target=0){result.push_back({verb,target});};
     if(talking()){
         if(listener<0){
@@ -185,10 +187,10 @@ std::vector<Choice> menu(int i,bool preview=false) const {
             for(int id=int(transcript.size());id>0 && id>int(transcript.size())-8;--id){
                 auto& line=transcript[id-1];
                 if(line.session!=session) break;
-                if(line.actor==i || !(line.audience&(1u<<i))) continue;
+                if(line.actor==i || !(line.audience.contains(i))) continue;
                 int responses=0;
                 for(int n=id;n<int(transcript.size());n++)
-                    if(transcript[n].replyTo==id && (transcript[n].audience&(1u<<i))) ++responses;
+                    if(transcript[n].replyTo==id && (transcript[n].audience.contains(i))) ++responses;
                 if(responses>=2 && addressed()!=i) continue;
                 if(initiator<0 && (addressed()==i || id==int(transcript.size()))){
                     add("trust",id);add("hesitate",id);add("dislike",id);
@@ -234,7 +236,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         int remembered=knownNode(i,1);
         if(remembered>=0 && p.pos.distance(trees[remembered].pos)>1.5) add("visit-wood",remembered);
         for(int k=0;k<4;k++) if(p.known[k] || sees(p,resources[k])) add("visit",k);
-        for(int j=0;j<size();j++) if(i!=j && sees(p,people[j].pos)) add("meet",j+1);
+        for(int j=0;j<size();j++) if(member(j) && i!=j && sees(p,people[j].pos)) add("meet",j+1);
     }
     add("decline");
     add("rest");
@@ -326,7 +328,7 @@ std::string options(int i,bool preview=false) const {
             for(int n=int(transcript.size())-9;n>=0 && budget>0;--n){
                 auto& prior=transcript[n];
                 if(prior.session!=session) break;
-                if(!(prior.audience&(1u<<i))) continue;
+                if(!(prior.audience.contains(i))) continue;
                 auto excerpt=prior.words.substr(0,160);
                 s<<" | "<<people[prior.actor].name<<" "<<excerpt;
                 budget-=int(excerpt.size());
@@ -334,12 +336,12 @@ std::string options(int i,bool preview=false) const {
             s<<" | Recent discussion, oldest first:";
             for(int n=std::max(0,int(transcript.size())-8);n<int(transcript.size());n++){
                 auto& line=transcript[n];
-                if(line.session!=session || !(line.audience&(1u<<i))) continue;
+                if(line.session!=session || !(line.audience.contains(i))) continue;
                 int replies=0;
                 for(int r=n+1;r<int(transcript.size());r++)
-                    if(transcript[r].replyTo==n+1 && (transcript[r].audience&(1u<<i))) ++replies;
+                    if(transcript[r].replyTo==n+1 && (transcript[r].audience.contains(i))) ++replies;
                 s<<" | #"<<n+1<<" "<<people[line.actor].name;
-                if(line.replyTo && (transcript[line.replyTo-1].audience&(1u<<i))) s<<" replying to #"<<line.replyTo;
+                if(line.replyTo && (transcript[line.replyTo-1].audience.contains(i))) s<<" replying to #"<<line.replyTo;
                 s<<" ["<<replies<<" responses]: "<<line.words;
             }
             if(listener<0){
@@ -388,7 +390,7 @@ std::string options(int i,bool preview=false) const {
     if(request.sender>=0 && request.expires>=time && nearby(i,request.sender)){
         s<<" Incoming "<<request.choice.action<<" from #"<<request.sender+1;
     }
-    std::bitset<30> included;
+    std::vector<bool> included(size());
     bool planning=std::any_of(feasible.begin(),feasible.end(),[](auto& c){return c.action.starts_with("party-");});
     if(planning) s<<" | Choose one party job for the listed nearby IDs. Scout fans out from the given direction. For wood you gather and others scout. Workers decide locally. No speech required.";
     for(auto& c:feasible) s<<((talking() && listener<0)?" / ":" ")<<c.token();
@@ -397,7 +399,7 @@ std::string options(int i,bool preview=false) const {
            c.action!="design" && !c.action.starts_with("teach-")) continue;
         int j=c.target-1;
         if(included[j]) continue;
-        included.set(j);
+        included[j]=true;
         auto& link=p.ties[j];
         s<<" | nearby #"<<j+1<<" "<<people[j].name.substr(0,24)
          <<(link.anger>.15?" wary":link.trust>0?" trusted":" unfamiliar");
@@ -417,13 +419,13 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     int k=c.target;
     auto& verb=c.action;
     if(canNotice(i)){
-        noticed|=1u<<i;
-        if(verb=="approach") approaching|=1u<<i;
+        noticed.add(i);
+        if(verb=="approach") approaching.add(i);
         return true;
     }
     if(!speechIssue(i,c,speech).empty()) return false;
     if(verb=="delegate" || suggestion(verb)){
-        if(vote<0 || vote>3*size() || (vote>2*size() && vote!=2*size()+i+1) || vote==size()+i+1 ||
+        if(vote<0 || vote>3*size() || (vote && !member((vote-1)%size())) || (vote>2*size() && vote!=2*size()+i+1) || vote==size()+i+1 ||
            feeling < -size() || feeling>size() || std::abs(feeling)==i+1 || speech.size()>1440) return false;
         int other=std::abs(feeling)-1;
         int line=feeling?evidenceFor(i,other):0;
@@ -503,7 +505,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         auto offer=inbox[i];
         if(verb=="accept" && !executeOffer(k-1,i,offer.choice.action,true)) return false;
         if(verb=="decline") logEvent(i,Refused,"declined "+offer.choice.action,k-1);
-        recipients[offer.sender]&=~(1u<<i);
+        recipients[offer.sender].remove(i);
         inbox[i]={};
     } else if(verb=="leave"){
         if(!interact(i,p.bed,Depart)) return false;
@@ -511,8 +513,8 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         note(i,"left home");
     } else if(verb!="decline"){
         if(controlled[k-1]){
-            if(inbox[k-1].sender>=0) recipients[inbox[k-1].sender]&=~(1u<<(k-1));
-            recipients[i]|=1u<<(k-1);
+            if(inbox[k-1].sender>=0) recipients[inbox[k-1].sender].remove(k-1);
+            recipients[i].add(k-1);
             inbox[k-1]={i,time+20,c};
             logEvent(i,Cooperation,"offered "+verb,k-1);
         } else if(!executeOffer(i,k-1,verb)) return false;

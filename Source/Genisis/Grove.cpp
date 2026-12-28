@@ -585,6 +585,28 @@ void AGrove::Dress(int i,const Person& p){
 #include "Atmosphere.inl"
 
 void AGrove::Create(const Storm& S,Scenery Settings,int Features){
+    Last.resize(S.size());
+    From.resize(S.size());
+    Wardrobe.resize(S.size());
+    Actors.resize(S.size());
+    Cords.resize(S.size());
+    WinterMesh.resize(S.size());
+    Alternate.resize(S.size());
+    Heading.resize(S.size());
+    Stride.resize(S.size());
+    Gait.resize(S.size());
+    Reach.resize(S.size());
+    Knees.resize(S.size());
+    Seat.resize(S.size());
+    Flex.resize(S.size());
+    Stage.resize(S.size());
+    LotState.resize(S.size());
+    LotOrigin.resize(S.size());
+    Prepared.resize(S.size());
+    BayPrepared.resize(S.size());
+    BayOrigin.resize(S.size());
+    Modules.resize(S.size());
+    Movement.resize(S.size());
     TRACE_CPUPROFILER_EVENT_SCOPE(CampCreation);
     if(S.fireside) PrepareWildlife(S);
     Effects=Features;
@@ -1049,6 +1071,7 @@ void AGrove::ClearSight(V eye,V aim,bool follow){
 }
 
 void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCosts* costs){
+    if(!ensure(FitsRoster(S))) return;
     if(costs) *costs={};
     const bool tickChanged=S.time!=LastTime;
     Deferred+=delta;
@@ -1142,6 +1165,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 if(opponent<0){
                     double range=2;
                     for(int i=0;i<S.size();++i){
+                        if(!S.member(i)) continue;
                         double distance=beast.pos.distance(S.people[i].pos);
                         if(distance<range){opponent=i;range=distance;}
                     }
@@ -1237,8 +1261,13 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             // dialogue must not erase the very building under the cursor.
             bool occupied=false;
             if((target-site).Size2D()<185 && (Tracking || (relative-target).Size()<1550))
-                for(auto& occupant:S.people) if(occupant.pos.distance(p.site)<1.55){occupied=true;break;}
+                for(auto& occupant:S.people) if(!occupant.departed && occupant.pos.distance(p.site)<1.55){occupied=true;break;}
             building->SetVisibility(p.work?!occupied:p.wood>0);
+        }
+        if(p.departed){
+            if(Actors[i]) Actors[i]->SetVisibility(false);
+            if(Cords[i]) Cords[i]->SetVisibility(false);
+            continue;
         }
         V pos=Ground(p.pos);
         if(p.task==Sleep && S.covered(i) && S.people[S.place(i)].project.claimed()){
@@ -1335,7 +1364,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 int partner=line.actor==i?line.other:line.actor;
                 if(partner>=0 && partner!=i) look=Last[partner].IsZero()?Ground(S.people[partner].pos):Last[partner];
             }
-            const bool heard=!S.hold || speaking || (S.transcript.back().audience&(1u<<i));
+            const bool heard=!S.hold || speaking || (S.transcript.back().audience.contains(i));
             const auto action=Motion::work(S,i);
             if(heard && S.participant(i) && !walking && (look-Last[i]).Size2D()>1 &&
                (action==Motion::Action::Idle || action==Motion::Action::Teach ||

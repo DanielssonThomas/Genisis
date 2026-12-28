@@ -75,7 +75,7 @@ void AGrove::ClearLots(const Storm& s,const TSet<FIntPoint>& cells){
 // Shared batches, updated only at visible state changes. Instance slots belong
 // to the same selection target as the lot, even when the owner leaves.
 void AGrove::Architecture(const Storm& s,V focus){
-    bool cutaway[30]{};
+    std::vector<bool> cutaway(s.size());
     if(Tracking) for(auto& guest:s.people){
         if(guest.task!=Sleep) continue;
         int home=s.place(guest.id-1);

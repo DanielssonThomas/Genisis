@@ -47,7 +47,7 @@ void AGrove::Highlight(Target hover,Target chosen){
         auto family=[&](const TCHAR* prefix){whole(*FString::Printf(TEXT("%s%d"),prefix,i));};
         switch(key.kind){
         case Subject::Resident:
-            if(i>=30) break;
+            if(i<0 || i>=int(Actors.size())) break;
             mark(Actors[i]); mark(Cords[i]);
             for(auto& held:Targets.handheld) if(held.Key==i) piece(held.Value);
             if(!Actors[i] || !Actors[i]->IsVisible()){

@@ -29,7 +29,7 @@ class AGrove : public AActor
     void Daylight(const Clearing::Storm& S);
     void Firelight(double Time);
     UExponentialHeightFogComponent* Mist=nullptr;
-    FVector Last[30]{},From[30]{};
+    std::vector<FVector> Last,From;
     struct AnimalPose {
         FVector Origin=FVector::ZeroVector,Position=FVector::ZeroVector;
         double Yaw=0;
@@ -40,16 +40,17 @@ class AGrove : public AActor
     };
     TArray<AnimalPose> Fauna;
     double Blend=1;
-    Clearing::Outfit Wardrobe[30]{};
+    std::vector<Clearing::Outfit> Wardrobe;
     void Dress(int Index,const Clearing::Person& Resident);
-    UPoseableMeshComponent* Actors[30]{};
-    UPoseableMeshComponent* Cords[30]{};
+    std::vector<UPoseableMeshComponent*> Actors;
+    std::vector<UPoseableMeshComponent*> Cords;
     UPROPERTY(Transient) TMap<FName,TObjectPtr<class UAnimSequence>> Clips;
     TSharedPtr<struct FStreamableHandle> WildlifeLoad;
     void PrepareWildlife(const Clearing::Storm& S);
     TArray<UPoseableMeshComponent*> WildSkins;
     UMaterialInstanceDynamic* MeadowFloor=nullptr;
-    bool WinterMesh[30]{},Alternate[30]{},Natural=false;
+    std::vector<bool> WinterMesh,Alternate;
+    bool Natural=false;
     void LakeOutfit(int Index,const Clearing::Person& Resident);
     bool Shoreline=false,ReviewRelief=false;
     int LastBank=-2,LastLoose=-1;
@@ -75,12 +76,14 @@ class AGrove : public AActor
         if(Detail<2 && !(water && (Effects&Meadow::Reflections))) return TEXT("/Game/Art/Meadow.Meadow");
         return water && (Effects&Meadow::Reflections)?TEXT("/Game/Art/Ripple.Ripple"):TEXT("/Game/Art/Satin.Satin");
     }
-    double Heading[30]{},Stride[30]{},Gait[30]{},Reach[30][2]{};
-    double Flex[30][2]{},Knees[30]{},Seat[30]{};
-    int Stage[30]{},LotState[30]{};
-    Clearing::Point LotOrigin[30]{};
-    bool Prepared[30]{},BayPrepared[30]{};
-    Clearing::Point BayOrigin[30]{};
+    std::vector<double> Heading,Stride,Gait;
+    std::vector<std::array<double,2>> Reach;
+    std::vector<double> Knees,Seat;
+    std::vector<std::array<double,2>> Flex;
+    std::vector<int> Stage,LotState;
+    std::vector<Clearing::Point> LotOrigin;
+    std::vector<bool> Prepared,BayPrepared;
+    std::vector<Clearing::Point> BayOrigin;
     struct ScatterSlot {
         UInstancedStaticMeshComponent* Mesh;
         int Slot,Shrub;
@@ -91,7 +94,7 @@ class AGrove : public AActor
     void IndexScatter(UInstancedStaticMeshComponent* Mesh,int Slot,const FTransform& Pose,int Shrub=INDEX_NONE);
     void ClearLots(const Clearing::Storm& World,const TSet<FIntPoint>& Cells);
     TMap<FName,UInstancedStaticMeshComponent*> Parts;
-    TArray<Picking::Piece> Modules[30];
+    std::vector<TArray<Picking::Piece>> Modules;
     void Architecture(const Clearing::Storm& World,FVector Focus);
     decltype(Clearing::Storm::explored) Chart;
     int LastTime=-1;
@@ -106,7 +109,7 @@ class AGrove : public AActor
     TArray<Canopy> Trees;
     TMap<int,int> StandCanopies;
     FVector PreviousEye=FVector::ZeroVector,PreviousAim=FVector::ZeroVector;
-    Motion::Performance Movement[30];
+    std::vector<Motion::Performance> Movement;
     double MotionDelta=0,JumpPhase=-1;
     int PlaybackRate=1;
     Picking::Target Priority;
@@ -143,6 +146,7 @@ public:
     void Refresh(int i){Stage[i]=-1;}
     FVector Animal(int index) const {return Fauna.IsValidIndex(index)?Fauna[index].Position:FVector::ZeroVector;}
     FVector Character(int index) const {return Last[index]+FVector(0,0,85);}
+    bool FitsRoster(const Clearing::Storm& S) const {return int(Actors.size())==S.size();}
     void Create(const Clearing::Storm& S,Meadow::Scenery Settings,int Features);
     bool Reconfigure(Meadow::Scenery Settings,int Features);
     void SetRange(int metres);

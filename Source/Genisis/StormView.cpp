@@ -286,6 +286,7 @@ void AStormView::DrawHUD(){
     auto& owner=Camp();
     auto& Sim=owner.Sim;
     auto& Minds=owner.Minds;
+    Minds.ensureSlots(Sim.size());
     auto& Setup=owner.Setup;
     auto& Rate=owner.Rate;
     auto& Seconds=owner.Seconds;
@@ -313,7 +314,7 @@ void AStormView::DrawHUD(){
         }else if(FParse::Param(FCommandLine::Get(),TEXT("LakeField"))){
             int population=8;
             FParse::Value(FCommandLine::Get(),TEXT("LakePopulation="),population);
-            Sim=Clearing::Storm(473,false,FMath::Clamp(population,1,30));
+            Sim=Clearing::Storm(473,false,FMath::Clamp(population,1,Clearing::PublicPopulation));
             Clearing::VillageFiles::definitions(Sim);
             Sim.settle();
             if(FParse::Param(FCommandLine::Get(),TEXT("LakeMature"))){
@@ -858,6 +859,12 @@ void AStormView::DrawHUD(){
     const double visualStart=Trial?FPlatformTime::Seconds():0;
     const bool audit=(review && CheckFrame%30==1) || (lake && LakeFrame%30==1);
     auto state=audit?Sim.snapshot():std::string{};
+    // Offline fixtures can replace the simulation outside the setup and
+    // restore handlers. Recreate scene components before the first sync.
+    if(Grove && !Grove->FitsRoster(Sim)){
+        Grove->Destroy();
+        Grove=nullptr;
+    }
     if(!Grove){
         Grove=GetWorld()->SpawnActor<AGrove>();
         Grove->Create(Sim,Graphics,EnvironmentEffects);
@@ -944,7 +951,10 @@ void AStormView::DrawHUD(){
     {
         using namespace CampUI;
         Sheet ui(*this,Canvas);
+        Icons.resize(Sim.size());
+        TrustFlash.resize(Sim.size());
         for(int i=0;i<Sim.size();i++){
+            if(!Sim.member(i)) continue;
             auto& resident=Sim.people[i];
             auto& icon=Icons[i];
             int symbol=resident.task;
@@ -959,7 +969,8 @@ void AStormView::DrawHUD(){
             if(!PC->ProjectWorldLocationToScreen(Grove->Character(i)+FVector(0,0,124),pixel)) continue;
             float cx=pixel.X/ui.scale,cy=pixel.Y/ui.scale;
             auto& flash=TrustFlash[i];
-            for(int j=0;j<Sim.size();j++) if(i!=j){
+            flash.points.resize(Sim.size());
+            for(int j=0;j<Sim.size();j++) if(i!=j && Sim.member(j)){
                 int value=FMath::RoundToInt(resident.ties[j].trust*100.);
                 if(flash.identity==resident.voiceId && value!=flash.points[j]){
                     flash.change=value-flash.points[j];
@@ -1018,6 +1029,7 @@ void AStormView::DrawHUD(){
             overlay.paragraph(left+16,131,468,str(Sim.instinct)+(Rate?TEXT(""):TEXT("   Space to resume")),Paper);
         }
         for(int i=0;i<Sim.size();i++){
+            if(!Sim.member(i)) continue;
             auto& flash=TrustFlash[i];
             float age=float((UIStamp-flash.start)/2.8);
             if(age<0 || age>=1 || flash.other<0 || flash.other>=Sim.size()) continue;

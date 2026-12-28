@@ -1,0 +1,13 @@
+# Roster compatibility
+
+**Player limit**. Setup, command-line admission, presets and the camp reader accept 1–30 adults. A portable test can call `Storm::join()` and `leave(slot)` between ticks outside discussions and encounters. No world event or input binding invokes those methods.
+
+**Identity**. An actor ID is one plus its permanent slot. `size()` counts allocated slots, `population()` counts participating residents, and `member(slot)` checks whether a resident can act. A departure keeps the resident, voice, old relationships, teachers, events, agreements, transcript, usage and reflections. A new arrival appends a blank slot. Work plans use persistent IDs. Pending ballots use a roster-size radix, so growth updates their encoding and the corresponding transcript fields together.
+
+**Scope**. The simulation owns slot growth and relationship rows. Choice menus, scheduling, movement, trips, audiences, wildlife and delegation all index the same slots. The provider keeps separate per-slot settings and queue state. Historical experiment files still have 30 rows per setting. Grove allocates its meshes and movement state at scene creation. Selection and HUD state use the current roster. The public cap is independent of historical field widths.
+
+**Persistence**. Format 24 stores membership and roster-sized fields. Earlier formats include 30 social records per actor, 30 entries per historical usage and injury column, and single-word audiences. The reader consumes this padding and the old writer projects it back for historical tape verification. The ordinary reader rejects enlarged and departed rosters. Only the explicit simulation fixture reader accepts those worlds. It limits allocations to 1,024 lifetime slots because social links currently require a quadratic table. This development limit is a memory guard, separate from player admission.
+
+**Reproduction**. Run `./Tools/Check.ps1`. Its roster fixture starts with a clamped request for 31, grows across the 32-bit boundary, commits actions, starts a shared trip and exercises checkpoint and replay reloads. A second fixture forms a household, replaces a resident, reforms the household and checks that old agreements still identify the original participants. The migration suite reads the historical camps and compares the older writer layouts. Replay 7 writes one decimal word per 32 slots for each control mask. Versions 2–6 use one word. Version 1 requires its original verifier.
+
+Internal growth is a fixture capability. The replay stream records controls and actions from its initial checkpoint. Membership transitions during recording and admission of development rosters in the game UI are outside this fixture.

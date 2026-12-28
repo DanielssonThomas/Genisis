@@ -80,7 +80,7 @@ struct Identity {
     unsigned voiceId=0;
     void assignVoice(unsigned key){
         // Low bits reserve a distinct mix slot for every member of this world.
-        voiceId=(key&0xffffffc0u) | (female?32u:0u) | unsigned(id);
+        voiceId=(key&0xffffffc0u) | (female?32u:0u) | (unsigned(id)&31u);
     }
     std::string name;
     std::string fullName() const {
@@ -133,7 +133,7 @@ struct Identity {
 struct Life : Identity {
     Outfit outfit=Outfit::Summer;
     // Implemented by Person once needs and carried stock are available.
-    std::array<Bond,30> ties{};
+    std::vector<Bond> ties{};
     std::bitset<TechniqueCount> skills{1},clues;
     int trials[TechniqueCount]{},failures[TechniqueCount]{},teacher[TechniqueCount]{};
     int stone=0,fibre=0,sticks=0,injury=0,collapse=0,detours=0,visits=0;
@@ -194,7 +194,7 @@ struct Life : Identity {
         std::ostringstream s;
         s<<name<<" | "<<goal.substr(0,170)<<" | "<<status.substr(0,100)
          <<" | "<<symptom<<" | "<<(localRain?"raining":"no local rain");
-        if(addressed.id!=id && addressed.id>0 && addressed.id<=30){
+        if(addressed.id!=id && addressed.id>0 && addressed.id<=int(ties.size())){
             auto& link=ties[addressed.id-1];
             s<<" | "<<addressed.name<<" / "<<(link.anger>.15?"wary":link.trust>0?"trusted":"uncertain");
         }
