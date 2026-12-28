@@ -147,6 +147,12 @@ void AStormView::Details(float w,float h){
             if(auto* home=s.household(Selected)){
                 field(TEXT("Household #")+number(home->id),resident(home->from==Selected?home->to:home->from),Mint);
                 field(TEXT("Shared food"),TEXT("Gift #")+number(home->care));
+                int peer=home->from==Selected?home->to:home->from;
+                auto dutyNow=s.homeDuty(Selected,peer);
+                field(TEXT("Handovers"),number(home->deliveriesMade),Mint);
+                if(dutyNow.supplier>=0) field(str(dutyNow.label),resident(dutyNow.supplier),Mint);
+                else field(TEXT("Household needs"),str(dutyNow.label),Paper);
+                field(TEXT("Housing"),str(s.homeStatus(Selected,peer)));
             } else if(!s.controlled[Selected] && !s.controlled[Partner] &&
                       s.canOffer(Selected,Partner,"share-home")){
                 note(TEXT("B   Ask both about a household"),Mint);

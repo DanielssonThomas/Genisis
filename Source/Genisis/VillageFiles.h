@@ -219,15 +219,26 @@ public:
         for(int tick=0;tick<2700 && rules.time<1221;tick++) rules.step();
         auto* home=rules.household(1);
         if(rules.time!=1221 || !home || home!=rules.household(2)) return false;
+        for(int tick=0;tick<300 && rules.time<1245;tick++) rules.step();
+        home=rules.household(1);
+        if(!home || home->deliveriesMade!=1) return false;
         auto* gift=rules.fact(home->care);
         if(!gift || !Storm::sharedCare(*gift,1,2) || save(rules)!=TEXT("Camp saved")) return false;
         Storm copy;
         if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=rules.snapshot()) return false;
         auto* restored=copy.household(1);
         if(!restored || restored!=copy.household(2) || restored->id!=home->id || restored->care!=gift->id) return false;
-        UE_LOG(LogTemp,Display,TEXT("Household gate: PASS offline seed 4 time %d / %s and %s / household #%d / gift #%d / disk reload"),
+        int giftId=gift->id;
+        for(int tick=0;tick<1200 && copy.time<1568;tick++){
+            copy.step();
+            rules.step();
+        }
+        restored=copy.household(1);
+        if(!restored || restored->deliveriesMade!=1 || copy.snapshot()!=rules.snapshot() ||
+           copy.place(1)!=2 || copy.place(2)!=2) return false;
+        UE_LOG(LogTemp,Display,TEXT("Household gate: PASS offline seed 4 time %d / %s and %s / household #%d / gift #%d / disk reload / one delivery / shared roof"),
                copy.time,UTF8_TO_TCHAR(copy.people[1].name.c_str()),UTF8_TO_TCHAR(copy.people[2].name.c_str()),
-               restored->id,restored->care);
+               restored->id,giftId);
         return true;
     }
     static bool packCheckpoint(){

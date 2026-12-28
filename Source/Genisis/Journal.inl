@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=26;
+static constexpr int CurrentSchema=27;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -123,6 +123,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     r.list(agreements,[&](Agreement& a){
         r(a.id,a.kind,a.from,a.to,a.started,a.finished,a.outcome);
         if(schema>=22) r(a.care);
+        if(schema>=27 && a.kind==SharedHome) r(a.deliveriesMade);
     });
     // The slot count bounds every actor dimension, including relationship
     // rows. Never allocate a nested row from an independent length.
@@ -419,6 +420,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(!valid(pending.sender) || pending.sender==i ||
            (pending.sender>=0 && (!next.member(i) || !next.member(pending.sender))) || pending.choice.action.size()>64 ||
            (schema<22 && pending.choice.action=="share-home") ||
+           (schema<27 && pending.choice.action.starts_with("home-")) ||
            (pending.sender>=0 && pending.choice.target!=i+1)) return false;
         if(p.departed && (p.partner>=0 || p.bed>=0 || p.guest>=0 || bay.guest>=0 || p.obligation ||
            p.job.type>=0 || p.source>=0 || p.load)) return false;

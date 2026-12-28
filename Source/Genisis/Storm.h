@@ -241,6 +241,7 @@ struct Storm : Watershed {
     #include "Environment/Exposure.inl"
     #include "Households/Membership.inl"
     #include "Inventory/Operations.inl"
+    #include "Households/Duties.inl"
     #include "Furnishings/Services.inl"
     #include "Community.inl"
     #include "Choices.inl"
@@ -483,6 +484,7 @@ struct Storm : Watershed {
         for(int i=0;i<size();i++) recovering[i]=!member(i)||engaged(i)||emergency(i);
         if(fireside) advanceTrips(recovering);
         dispatchPlan();
+        if(!discussion && !replayBeforeDuties) dispatchHouseholds(recovering);
         if(fireside && !discussion){
             wildlifeStep();
             if(tactical()) return;
