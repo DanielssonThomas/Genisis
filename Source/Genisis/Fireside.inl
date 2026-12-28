@@ -266,16 +266,22 @@ void conversationStep(){
     if(i<0 || (controlled[i] && !fallback[i])) return;
     auto& p=people[i];
     if(listener<0){
-        int requested=proposedJob(i);
+        int sponsor=-1;
+        int requested=proposedJob(i,&sponsor);
         int job=!turn?1:requested && p.social>.48?requested:1+int((seed+i*3u)%4);
         const char* lines[]={"","I'll collect wood for shelter.","I'll search for water.","I'll look for food.","I'll scout the area."};
+        // Rules can endorse a concrete offer they heard and freely adopted.
+        // Silent fallback and historical tapes keep their original abstention.
+        int vote=0;
+        if(!replayBeforePlans && !controlled[i] && p.consent && sponsor>=0 && requested==job &&
+           p.social>.48 && p.giving>=.55 && p.ties[sponsor].anger<.15 && p.assist(sponsor)>1.2) vote=sponsor+1;
         if(controlled[i]) delegateWork(i,job,0,0,"",0);
         else if(addressed()==i){
             auto& asker=people[transcript.back().actor];
             auto reply=asker.name+", "+(requested && requested==job?"yes, ":"here's my plan. ")+lines[job];
-            delegateWork(i,job,0,0,reply);
+            delegateWork(i,job,vote,0,reply);
         }
-        else delegateWork(i,job,0,0,turn?lines[job]:"Could we all gather wood for houses?",turn?0:1);
+        else delegateWork(i,job,vote,0,turn?lines[job]:"Could we all gather wood for houses?",turn?0:1);
         decision(i,controlled[i]?"Fallback":"Rules",duty(job));
         return;
     }

@@ -386,6 +386,11 @@ struct Storm : Watershed {
                 for(int n=0;n<8;n++){
                     auto target=waypoint(i,(time/8+i+n)%8);
                     if(!reachable(target) || flooded(target)) continue;
+                    p.task=Think;
+                    if(i==leader && !controlled[i] && !replayBeforePlans && workParty(i).size()>=2){
+                        auto shared=planChoices(i);
+                        if(!shared.empty() && commitPlan(i,shared.front()) && scheduled(i)) return;
+                    }
                     destination[i]=target;p.task=Walk;break;
                 }
             }
@@ -431,6 +436,7 @@ struct Storm : Watershed {
             for(int i=0;i<size();++i) pending|=waiting[i] && boundary(i);
             if(listener<0 || !pending){conversationStep();return;}
         } else if(chanceEncounter()) return;
+        if(!time && fireside && leader>=0) organizeSearch();
         auto engaged=[&](int i){return discussion && (participant(i) || waiting[i] || (approaching&(1u<<i)));};
         while(phaseIndex<5) sense();
         phaseIndex=0;
@@ -616,6 +622,7 @@ struct Storm : Watershed {
             default: break;
             }
         }
+        finishPlan();
     }
 };
 }

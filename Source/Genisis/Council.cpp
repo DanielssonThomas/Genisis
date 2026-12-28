@@ -141,7 +141,7 @@ bool Council::fixtures(){
     walking.people[0].task=Think;
     live.advance(walking,true);
     if(live.Arrivals!=1) return false;
-    if(!schedulingFixtures() || !walkingFixtures()) return false;
+    if(!schedulingFixtures() || !walkingFixtures() || !groupFixture()) return false;
     // A slow decision must not turn into endless emergency trips while the model is queued.
     Storm delayed(731,false,1);
     delayed.settle();delayed.turns=0;
@@ -201,6 +201,125 @@ bool Council::walkingFixtures(){
     }
     return true;
 }
+bool Council::groupFixture(){
+    Storm fresh(5,false,30);
+    fresh.settle();
+    Council rulesOnly;
+    rulesOnly.ForcedOffline=true;
+    for(int tick=0;tick<600 && !fresh.time;++tick) rulesOnly.advance(fresh,true);
+    UE_LOG(LogTemp,Display,TEXT("Timber search offline seed=5 leader=%d assignments=%d calls=%d"),
+        fresh.leader,int(fresh.groupPlan.members.size()),rulesOnly.Calls);
+    if(fresh.leader<0 || fresh.groupPlan.members.size()!=5 || rulesOnly.Calls) return false;
+    Storm world(731,false,5);
+    world.settle();
+    world.turns=0;
+    world.leader=3;
+    for(int i=0;i<5;i++){
+        auto& p=world.people[i];
+        p.pos=i==3?Point{}:Point{1.5,double(i)-2};
+        world.facing[i]=0;
+        p.task=Think;
+        p.thirst=p.hunger=p.tired=0;
+        p.consent=true;p.trust=1;
+        if(i!=3) p.remember("PARTY_PRIVATE_SENTINEL");
+    }
+    Storm unclaimed=world;
+    Council solo;
+    solo.Locked=false;solo.Strict=true;solo.Global=TEXT("fixture");
+    solo.Models.Add(solo.Global);
+    solo.FixtureTransport=[&](int actor,int token){
+        Reply reply;
+        reply.Actor=actor+1;reply.Serial=token;
+        reply.Action={"walk",0};
+        return MakeFulfilledPromise<Reply>(MoveTemp(reply)).GetFuture();
+    };
+    solo.advance(unclaimed,true);
+    solo.Next=0;
+    solo.advance(unclaimed,true);
+    // Completing a local request sets the inter-request throttle. Advance
+    // one eligible frame after the solo choice without a wall-clock sleep.
+    if(solo.Calls==1){
+        solo.Next=0;
+        solo.advance(unclaimed,true);
+    }
+    if(solo.Calls!=2 || solo.PerCalls[3]!=1 || solo.Active<0 || solo.Active==3 || !unclaimed.groupPlan.members.empty()){
+        UE_LOG(LogTemp,Error,TEXT("Solo crew release: %d calls, active %d"),solo.Calls,solo.Active);
+        return false;
+    }
+    Storm prior=world;
+    prior.leader=-1;
+    Council active;
+    active.Locked=false;active.Strict=true;active.Global=TEXT("fixture");
+    active.Models.Add(active.Global);
+    TPromise<Reply> delayed;
+    active.FixtureTransport=[&](int,int){return delayed.GetFuture();};
+    active.advance(prior,true);
+    int serial=active.Serial;
+    prior.leader=3;
+    active.advance(prior,true);
+    bool retained=active.Active==0 && active.Serial==serial && active.Waiting[0] && active.Calls==1;
+    delayed.SetValue(Reply{});
+    if(!retained){
+        UE_LOG(LogTemp,Error,TEXT("Active crew member lost: %d calls, actor %d"),active.Calls,active.Active);
+        return false;
+    }
+
+    Council test;
+    test.Locked=false;test.Strict=true;
+    test.Global=TEXT("ChatGPT / fixture");
+    test.Models.Add(test.Global);
+    test.Parallelism=4;
+    test.FixturePreview=true;
+    test.FixtureTransport=[&](int actor,int token){
+        Reply answer;
+        auto options=world.options(actor);
+        auto choices=world.menu(actor);
+        for(auto& c:choices) if(c.action.starts_with("party-scout-") &&
+            options.find("PARTY_PRIVATE_SENTINEL")==std::string::npos){
+            auto json=FString::Printf(TEXT("{\"actor\":%d,\"decision\":%d,\"choice\":\"%s\",\"reason\":\"I will map our camp.\"}"),
+                actor+1,token,UTF8_TO_TCHAR(c.token().c_str()));
+            answer.Serial=token;
+            answer=decode(MoveTemp(answer),json,actor+1,token,choices);
+            break;
+        }
+        if(answer.Actor!=actor+1 || !answer.Error.IsEmpty()){
+            UE_LOG(LogTemp,Error,TEXT("Party reply rejected: actor %d, menu %d private %d / %s"),actor,int(choices.size()),
+                int(options.find("PARTY_PRIVATE_SENTINEL")!=std::string::npos),*answer.Error);
+        }
+        return MakeFulfilledPromise<Reply>(MoveTemp(answer)).GetFuture();
+    };
+    for(int frame=0;frame<3 && !world.modelDecisions;++frame){
+        test.Next=0;
+        test.advance(world,true);
+    }
+    const int count=int(world.groupPlan.members.size());
+    if(count!=5 || test.Calls!=1 || world.modelDecisions!=1 || test.PerCalls[3]!=1){
+        UE_LOG(LogTemp,Error,TEXT("Party planning failed: %d members, %d calls, actor %d, decisions %d failed %d"),
+            count,test.Calls,test.Active,world.modelDecisions,test.Failed);
+        return false;
+    }
+    Storm offline;
+    if(!offline.restore(world.snapshot())){
+        UE_LOG(LogTemp,Error,TEXT("Party restore failed"));
+        return false;
+    }
+    Council rules;
+    rules.ForcedOffline=true;
+    for(int frame=0;frame<80 && !world.groupPlan.members.empty();++frame){
+        test.Next=0;
+        test.advance(world,true);
+        rules.advance(offline,true);
+        if(test.Calls!=1 || rules.Calls) return false;
+    }
+    UE_LOG(LogTemp,Display,TEXT("Group scouting calls=%d assignments=%d additional=%d reload offline=%d"),
+        test.Calls,count,test.Calls-1,rules.Calls);
+    for(int i=0;i<5;i++){
+        if(world.people[i].pos.distance(offline.people[i].pos)>.001 || world.people[i].task!=Think ||
+           offline.people[i].task!=Think) return false;
+    }
+    return world.groupPlan.members.empty() && offline.groupPlan.members.empty() && world.modelDecisions==offline.modelDecisions;
+}
+
 bool Council::schedulingFixtures(){
     for(int limit:{1,2}){
         Storm camp(731,false,2);
@@ -395,11 +514,21 @@ bool Council::advance(Storm& world,bool running){
     Age=0;
     int next=-1;
     for(int i=0;i<world.size();i++) world.controlled[i]=!effective(i).IsEmpty();
+    // Admit the planner first, even when parallel work or the rotating
+    // scheduler would otherwise dispatch member prompts before its response.
+    std::vector<int> reserved;
+    if(world.leader>=0 && world.controlled[world.leader] && !Fallback[world.leader] && !world.talking() &&
+       !world.tactical() && Correction[world.leader].empty() &&
+       world.boundary(world.leader)) reserved=world.workParty(world.leader);
     for(int offset=0;offset<world.size();offset++){
         int i=(Cursor+offset)%world.size();
         auto& p=world.people[i];
 
         bool preview=FixturePreview && !world.tactical() && world.previewWalk(i);
+        bool held=!Waiting[i] && !busy(i) && !Fallback[i] && Correction[i].empty() &&
+            !world.urgent(p) && !world.reconsider(i) && world.inbox[i].sender<0 &&
+            i!=world.leader && std::find(reserved.begin(),reserved.end(),i)!=reserved.end();
+        if(held) continue;
         if(!world.controlled[i] || (!world.boundary(i) && !preview)){
             Fallback[i]=false;Correction[i].clear();
             if(i==Active && Waiting[i]){

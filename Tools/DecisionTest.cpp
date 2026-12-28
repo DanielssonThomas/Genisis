@@ -153,7 +153,97 @@ static void negotiatedPlan(){
     assert(safe.assignmentFor(2) && safe.people[2].task==Drink);
     assert(safe.assignmentFor(2)->target.distance(safe.resources[0])<.001);
 }
+static void sharedPlanning(){
+    Storm world(731,false,5);
+    world.settle();
+    world.turns=0;
+    world.leader=3;
+    world.controlled.fill(true);
+    for(auto& p:world.people){
+        int i=p.id-1;
+        p.pos=i==3?Point{}:Point{1.5,double(i)-2.};
+        world.facing[i]=0;
+        p.task=Think;
+        p.thirst=p.hunger=p.tired=0;
+        p.consent=true;
+        p.trust=1;
+        p.remember("PARTY_PRIVATE_SENTINEL");
+    }
+
+    world.people[3].story.clear();
+    world.people[1].reason="PARTY_PRIVATE_SENTINEL";
+    world.personalProfile[1]="PARTY_PRIVATE_SENTINEL";
+    world.people[1].known.set(1);
+    world.people[3].known.reset(1);
+    int votes=0,maxCrew=0;
+    for(int count:{5,8,30}){
+        for(int seed=1;seed<=10;++seed){
+            Storm fresh(seed,false,count);
+            fresh.settle();
+            int accepted=0;
+            for(int t=0;t<900;++t){
+                fresh.step();
+                accepted=std::max(accepted,int(fresh.groupPlan.members.size()));
+                if(accepted>=5) break;
+            }
+            if(fresh.leader>=0) ++votes;
+            assert(!fresh.modelDecisions);
+            maxCrew=std::max(maxCrew,accepted);
+            if(accepted) std::cout<<"Crew size "<<accepted<<" seed "<<seed<<" population "<<count<<" second "<<fresh.time<<std::endl;
+        }
+    }
+    std::cout<<"Leaders in 30 camps "<<votes<<", most assignments "<<maxCrew<<std::endl;
+    assert(votes>0 && votes<30 && maxCrew==5);
+    auto prompt=world.options(3);
+    assert(prompt.find("PARTY_PRIVATE_SENTINEL")==std::string::npos);
+    auto choices=world.menu(3);
+    auto selected=std::find_if(choices.begin(),choices.end(),[](auto& c){return c.action.starts_with("party-scout-");});
+    assert(selected!=choices.end());
+    assert(selected->action=="party-scout-4-1-2-3-5");
+    assert(!world.commit(3,{"party-scout-4-1-2-3-999",0},prompt));
+    for(auto& c:choices) if(c.action.starts_with("party-")){
+        assert(prompt.find(c.token())!=std::string::npos);
+        assert(prompt.find("PARTY_PRIVATE_SENTINEL")==std::string::npos);
+    }
+    auto prior=world.people[0].pos;
+    world.people[0].pos={-40,0};
+    assert(!world.commit(3,*selected,world.options(3)));
+    world.people[0].pos=prior;
+    assert(!world.commit(2,*selected,world.options(2)));
+    assert(world.commit(3,*selected,prompt));
+    world.decision(3,"Local",selected->action);
+    assert(world.modelDecisions==1 && world.groupPlan.members.size()==5);
+    for(int k=0;k<4;++k){
+        for(int i=0;i<5;i++) assert(!world.boundary(i) && !world.previewWalk(i));
+        world.step();
+    }
+    Storm offline;
+    assert(offline.restore(world.snapshot()));
+    assert(offline.snapshot()==world.snapshot());
+    std::array<Point,5> goals{};
+    for(int i=0;i<5;++i){
+        auto* a=offline.assignmentFor(i);
+        assert(a && a->running && a->kind==4);
+        goals[i]=a->target;
+    }
+    for(int tick=0;tick<45 && !offline.groupPlan.members.empty();++tick){
+        for(int i=0;i<5;i++){
+            assert(!world.boundary(i) && !world.previewWalk(i));
+            assert(!offline.controlled[i]);
+        }
+        world.step();
+        offline.step();
+        assert(world.modelDecisions==1 && offline.modelDecisions==1);
+    }
+    assert(world.groupPlan.members.empty());
+    for(int i=0;i<5;++i){
+        assert(offline.people[i].pos.distance(world.people[i].pos)<.001);
+        assert(!offline.assignmentFor(i) && offline.people[i].pos.distance(goals[i])<3);
+        assert(offline.modelDecisions==1);
+    }
+}
 int main(){
+    sharedPlanning();
     negotiatedPlan();
     authorizedPlan();
     Storm a(731,false,8);

@@ -55,11 +55,17 @@ static int suggestion(const std::string& verb){
 bool meetingReply(int i) const {
     return listener<0 && talking() && addressed()==i;
 }
-int proposedJob(int i) const {
-    if(meetingReply(i)) return transcript.back().proposal;
+int proposedJob(int i,int* sponsor=nullptr) const {
+    if(meetingReply(i)){
+        if(sponsor) *sponsor=transcript.back().actor;
+        return transcript.back().proposal;
+    }
     for(auto line=transcript.rbegin();line!=transcript.rend() && line->session==session;++line){
         if(!line->proposal || line->actor==i || !(line->audience&(1u<<i))) continue;
-        if(line->words.find('@')==std::string::npos || (&*line==&transcript.back() && addressed()==i)) return line->proposal;
+        if(line->words.find('@')==std::string::npos || (&*line==&transcript.back() && addressed()==i)){
+            if(sponsor) *sponsor=line->actor;
+            return line->proposal;
+        }
     }
     return 0;
 }

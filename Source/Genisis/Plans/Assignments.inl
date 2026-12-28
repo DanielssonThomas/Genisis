@@ -2,7 +2,7 @@
 struct Assignment {
     int actor=0,kind=0,node=-1,start=0,priority=0;
     Point target{};
-    bool running=false,paused=false;
+    bool running=false,paused=false,finished=false;
 };
 struct GroupPlan {
     int planner=0,goal=0;
@@ -26,7 +26,7 @@ bool validPlan(const GroupPlan& proposal) const {
            a.priority<1 || a.priority>3 || a.start<0 || (a.start>time && a.start-time>600) ||
            !std::isfinite(a.target.x) || !std::isfinite(a.target.y) ||
            std::abs(a.target.x)>500 || std::abs(a.target.y)>500) return false;
-        if((a.running && a.paused) || ((a.running || a.paused) && a.start>time)) return false;
+        if((a.finished && (a.paused || a.running)) || (a.running && a.paused) || ((a.running || a.paused) && a.start>time)) return false;
         if(a.kind==1 && (a.node<0 || a.node>=int(trees.size()))) return false;
         if((a.kind==2 || a.kind==3) && a.node!=a.kind-2) return false;
         if(a.kind==4 && (a.node<0 || a.node>=8)) return false;
@@ -60,7 +60,7 @@ enum class Response { Refuse, Accept, Counter };
 Response respondToPlan(int i,Assignment& a) const {
     auto& p=people[i];
     if((a.kind==2 && p.water) || (a.kind==3 && p.provisions)) return Response::Refuse;
-    if(!p.consent || !maySwitch(i) || p.source>=0 || p.obligation || awaitingAnswer(i) ||
+    if(!p.consent || (i!=leader && waiting[i]) || !maySwitch(i) || p.source>=0 || p.obligation || awaitingAnswer(i) ||
        (inbox[i].sender>=0 && inbox[i].expires>=time)) return Response::Refuse;
     bool skilled=a.kind==1?p.skills[StoneAxe]:a.kind==2?p.skills[Bucket]:
         a.kind==3?p.skills[Barrel]:p.skills[Defence];
@@ -81,7 +81,7 @@ bool proposePlan(int i,GroupPlan proposal){
        proposal.planner!=people[i].id || !validPlan(proposal)) return false;
     for(auto& a:proposal.members){
         int j=workerIndex(a.actor);
-        if(a.start<time || a.running || a.paused) return false;
+        if(a.start<time || a.running || a.paused || a.finished) return false;
         a.target=a.kind==4?waypoint(j,a.node):nodePosition(a.kind,a.node);
         if(!validTarget(j,a)) return false;
         if(a.kind==1 && !visibleStock(people[i],a.node)) return false;
@@ -126,8 +126,9 @@ bool dispatchAssignment(int i,Assignment& a){
 // Hold accepted work through emergencies. Reacquire only the original target.
 bool advanceAssignment(int i,Assignment& a){
     auto& p=people[i];
+    if(a.finished) return false;
     if(a.running){
-        if(p.task==Think && !p.collapse) return true;
+        if(p.task==Think && !p.collapse) return false;
         if(!p.collapse && (!urgent(p) || p.task==Drink || p.task==Eat) && continuing(i,a)) return false;
         if(p.task==Gather && p.source==a.node){
             if(trees[a.node].owner==i) release(i);
@@ -148,6 +149,19 @@ bool advanceAssignment(int i,Assignment& a){
     logEvent(i,Refused,"Group plan / unavailable or lost target",leader);
     return true;
 }
+void finishPlan(){
+    if(groupPlan.members.empty()) return;
+    for(auto& a:groupPlan.members){
+        int i=workerIndex(a.actor);
+        if(a.running && i>=0 && people[i].task==Think && !people[i].collapse){
+            a.running=false;
+            a.finished=true;
+            logEvent(i,Cooperation,"Finished / "+std::string(duty(a.kind)),leader);
+        }
+    }
+    if(std::all_of(groupPlan.members.begin(),groupPlan.members.end(),[](auto& a){return a.finished;}))
+        groupPlan={};
+}
 void dispatchPlan(){
     if(groupPlan.members.empty() || talking() || tactical()) return;
     std::erase_if(groupPlan.members,[&](Assignment& a){
@@ -155,5 +169,5 @@ void dispatchPlan(){
         if(i<0 || !authorizedPlanner(leader) || people[leader].id!=groupPlan.planner) return true;
         return advanceAssignment(i,a);
     });
-    if(groupPlan.members.empty()) groupPlan={};
+    finishPlan();
 }

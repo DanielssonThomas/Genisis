@@ -144,6 +144,7 @@ int nearestWood(int i) const {
     }
     return id;
 }
+#include "Plans/Proposals.inl"
 bool previewWalk(int i) const {
     auto& p=people[i];
     return fireside && !scheduled(i) && trips[i].guide<0 && !talking() && p.task==Walk && available(i) && !urgent(p) &&
@@ -203,6 +204,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         return result;
     }
     if(fireside){
+        for(auto& c:planChoices(i)) result.push_back(c);
         for(int j=0;j<size();j++) if(canAid(i,j)) add("first-aid",j+1);
         if(p.pos.distance({})>3) add("return-camp");
         if(!p.project.claimed() && !p.work && !p.wood && survey(i,false,&p.pos).project.claimed()) add("settle-here");
@@ -379,6 +381,8 @@ std::string options(int i,bool preview=false) const {
         s<<" Incoming "<<request.choice.action<<" from #"<<request.sender+1;
     }
     std::bitset<30> included;
+    bool planning=std::any_of(feasible.begin(),feasible.end(),[](auto& c){return c.action.starts_with("party-");});
+    if(planning) s<<" | Choose one party job for the listed nearby IDs. Scout fans out from the given direction. For wood you gather and others scout. Workers decide locally. No speech required.";
     for(auto& c:feasible) s<<((talking() && listener<0)?" / ":" ")<<c.token();
     for(auto& c:feasible){
         if(!purpose(c.action) && c.action!="ask-group" && c.action!="ask" && c.action!="forgive" && c.action!="haul" && c.action!="offer-food" && c.action!="propose-site" && c.action!="invite" &&
@@ -387,7 +391,7 @@ std::string options(int i,bool preview=false) const {
         if(included[j]) continue;
         included.set(j);
         auto& link=p.ties[j];
-        s<<" | nearby #"<<j+1<<" "<<people[j].name.substr(0,24)<<" doing "<<people[j].reason
+        s<<" | nearby #"<<j+1<<" "<<people[j].name.substr(0,24)<<(planning?"":" doing "+people[j].reason)
          <<(link.anger>.15?" wary":link.trust>0?" trusted":" unfamiliar");
     }
     return s.str();
@@ -423,6 +427,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         recordReflection(i,duty(k),thought,feeling?other:-1,delta,feeling?cause:"",feeling?line:parent);
         return true;
     }
+    if(verb.starts_with("party-")) return commitPlan(i,c);
     if(!talking() && purpose(verb)){openExchange(i,c,&speech);return true;}
     if(talking() && exchange){resolveExchange(i,c,&speech);return true;}
     if(talking() && verb=="listen"){standDown(i);return true;}

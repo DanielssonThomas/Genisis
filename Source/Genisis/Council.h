@@ -93,6 +93,7 @@ private:
     bool FixturePreview=false;
     static bool walkingFixtures();
     static bool schedulingFixtures();
+    static bool groupFixture();
 public:
     static Reply invoke(FString model,int actor,int serial,int effort,std::string personal,std::vector<Storm::Choice> menu={},int population=0);
 };
