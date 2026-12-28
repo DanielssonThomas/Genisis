@@ -49,13 +49,14 @@ struct Council : Flight {
     FString Global;
     TMap<FString,ModelCapacity> Capacity;
     TArray<FString> Models;
-    FString Override[30],Status=TEXT("Rules only   /   M to discover local models");
+    std::vector<FString> Override;
+    FString Status=TEXT("Rules only   /   M to discover local models");
     bool ChooseExplicitly=false,ProviderPaused=false;
     bool Locked=true,Strict=false,ForcedOffline=false;
     int Effort=0,Timeout=12,PresetSize=0;
-    int Budget[30];
-    int PerCalls[30]{},PerFailures[30]{},PerTokens[30]{};
-    double ResponseTime[30]{};
+    std::vector<int> Budget;
+    std::vector<int> PerCalls,PerFailures,PerTokens;
+    std::vector<double> ResponseTime;
     int Parallelism=1,Issued=0;
     TArray<Flight> Queue;
     TArray<TFuture<Reply>> Retired;
@@ -63,20 +64,31 @@ struct Council : Flight {
         return Active==i || Queue.ContainsByPredicate([i](const Flight& job){return job.Active==i;});
     }
     void promote();
-    std::string Correction[30];
+    std::vector<std::string> Correction;
     bool StepRequested=false;
-    bool Waiting[30]{},Fallback[30]{};
+    std::vector<uint8> Waiting,Fallback;
     TArray<FString> Diagnostics;
     DecisionSchedule Schedule;
-    int WaitStart[30]{};
+    std::vector<int> WaitStart;
     bool Pacing=false;
     int Arrivals=0,Completed=0;
     int Cursor=0,Calls=0,Failed=0,Tokens=0,Blocked=0;
     double Next=0,Latency=0,Age=0;
-    double Queued[30]{};
-    Council(){
-        for(auto& id:Override) id=TEXT("*");
-        for(int& budget:Budget) budget=-1;
+    std::vector<double> Queued;
+    Council(){ensureSlots(PublicPopulation);}
+    void ensureSlots(int count){
+        if(count<=int(Override.size())) return;
+        Override.resize(count,TEXT("*"));
+        Budget.resize(count,-1);
+        PerCalls.resize(count);
+        PerFailures.resize(count);
+        PerTokens.resize(count);
+        ResponseTime.resize(count);
+        Correction.resize(count);
+        Waiting.resize(count);
+        Fallback.resize(count);
+        WaitStart.resize(count);
+        Queued.resize(count);
     }
     int budgetFor(int i) const {return Budget[i]<0?Effort:Budget[i];}
     FString effective(int i) const {

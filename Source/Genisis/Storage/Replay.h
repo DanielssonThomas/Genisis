@@ -7,17 +7,31 @@ namespace Clearing {
 // during ordinary autosaves. A final checkpoint detects any uncaptured input.
 struct Replay {
     std::ofstream out;
-    static unsigned mask(const std::array<bool,30>& flags){
-        unsigned bits=0;
-        for(int i=0;i<30;i++) if(flags[i]) bits|=1u<<i;
-        return bits;
+    // Versions 2–6 use one decimal word. Version 7 writes exactly one
+    // word per 32 slots, as determined by the verified opening snapshot.
+    static std::string mask(const DecisionFlags& flags){
+        std::string field;
+        for(int base=0;base<std::max(1,int(flags.bits.size()));base+=32){
+            unsigned bits=0;
+            for(int offset=0;offset<32;++offset) if(flags[base+offset]) bits|=1u<<offset;
+            if(base) field+=' ';
+            field+=std::to_string(bits);
+        }
+        return field;
     }
-    static void apply(std::array<bool,30>& flags,unsigned bits){
-        for(int i=0;i<30;i++) flags[i]=(bits>>i)&1;
+    static bool apply(std::istream& in,DecisionFlags& flags,int count){
+        flags.resize(count);
+        for(int base=0;base<count;base+=32){
+            unsigned bits=0;
+            if(!(in>>bits)) return false;
+            for(int offset=0;offset<32 && base+offset<count;++offset)
+                flags[base+offset]=(bits>>offset)&1;
+        }
+        return true;
     }
     void begin(const wchar_t* path,Storm& s){
         out.open(path,std::ios::binary);
-        out<<std::setprecision(17)<<"ClearingReplay 6 "<<std::quoted(s.snapshot())<<'\n';
+        out<<std::setprecision(17)<<"ClearingReplay 7 "<<std::quoted(s.snapshot())<<'\n';
     }
     void input(Storm& s,char kind){
         out<<kind<<' '<<s.time<<' '<<s.start<<' '<<s.end<<' '<<int(s.weather)<<' '<<s.intensity
@@ -41,7 +55,9 @@ struct Replay {
     void step(Storm& s,const Storm::DeferredWitnesses& deferred={}){
         if(!out.is_open()) return;
         input(s,'S');
-        out<<mask(s.waiting)<<' '<<mask(s.fallback)<<' '<<mask(deferred)<<'\n';
+        auto complete=deferred;
+        complete.resize(s.size());
+        out<<mask(s.waiting)<<' '<<mask(s.fallback)<<' '<<mask(complete)<<'\n';
     }
     bool finish(Storm& s){
         if(!out.is_open()) return true;
@@ -50,7 +66,7 @@ struct Replay {
         out.close();
         return out.good();
     }
-    static bool play(std::istream& in,Storm& s){
+    static bool play(std::istream& in,Storm& s,bool internal=false){
         int version=0;
         std::string text;
         if(!(in>>text>>version) || text!="ClearingReplay") return false;
@@ -59,8 +75,8 @@ struct Replay {
             return false;
         }
         int schema=0;
-        if((version<2 || version>6) || !(in>>std::quoted(text)) ||
-           !s.restore(text,&schema)) return false;
+        if((version<2 || version>7) || !(in>>std::quoted(text)) ||
+           !(internal?s.restoreRoster(text,&schema):s.restore(text,&schema)) || (version<7 && !s.publicRoster())) return false;
         // Historical tapes require every byte of their original projection.
         const bool previous=schema==19;
         struct ReplayGuard {
@@ -75,34 +91,29 @@ struct Replay {
         s.replayBeforeHouseholds=schema<22;
         s.replayBeforeSections=schema<23;
         int time,climate,phase;
-        unsigned active,waiting,fallback;
         char kind;
-        while(in>>kind>>time>>s.start>>s.end>>climate>>s.intensity>>phase>>active){
+        while(in>>kind>>time>>s.start>>s.end>>climate>>s.intensity>>phase){
             if(time!=s.time || phase<s.phaseIndex || phase>5 || climate<0 || climate>Frost) return false;
             while(s.phaseIndex<phase) s.sense();
             s.weather=Climate(climate);
-            apply(s.controlled,active);
+            if(!apply(in,s.controlled,s.size())) return false;
             if(kind=='T'){
                 int actor,tokens;bool online;double price;
-                if(!(in>>actor>>tokens>>online>>price) || actor<0 || actor>=s.size() || tokens<0 || !std::isfinite(price)) return false;
+                if(!(in>>actor>>tokens>>online>>price) || !s.member(actor) || tokens<0 || !std::isfinite(price)) return false;
                 s.usage.add(time/720,actor,tokens,online,price);
             } else if(kind=='H'){
                 int i,j;
                 if(schema<22 || !(in>>i>>j) || !s.askHousehold(i,j)) return false;
             } else if(kind=='S'){
-                if(!(in>>waiting>>fallback)) return false;
-                apply(s.waiting,waiting);
-                apply(s.fallback,fallback);
-                unsigned witnesses=0;
-                if(version>=6 && !(in>>witnesses)) return false;
-                Storm::DeferredWitnesses deferred{};
-                apply(deferred,witnesses);
+                Storm::DeferredWitnesses deferred;
+                if(!apply(in,s.waiting,s.size()) || !apply(in,s.fallback,s.size()) ||
+                   (version>=6 && !apply(in,deferred,s.size()))) return false;
                 s.step(deferred);
             } else if(kind=='C'){
                 Storm::Choice action;
                 int actor;
                 if(!(in>>actor>>std::quoted(action.action)>>action.target>>std::quoted(text)) ||
-                   actor<0 || actor>=s.size()) return false;
+                   !s.member(actor)) return false;
                 s.observe(s.people[actor]);
                 std::string speech;
                 bool online=false;

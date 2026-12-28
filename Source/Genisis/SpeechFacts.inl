@@ -63,7 +63,7 @@ std::string speechIssue(int i,const Choice& c,const std::string& words) const {
     int receiver=purpose(c.action)?c.target-1:-1;
     if(receiver>=size()) return "That recipient isn't here.";
     int named=-1;
-    for(int k=0;k<size();k++) if(k!=i && has(foldedSpeech(people[k].name))){
+    for(int k=0;k<size();k++) if(member(k) && k!=i && has(foldedSpeech(people[k].name))){
         if(named<0) named=k;
     }
     for(size_t at=words.find('@');at!=std::string::npos;at=words.find('@',at+1)){
@@ -71,7 +71,7 @@ std::string speechIssue(int i,const Choice& c,const std::string& words) const {
         if(first==std::string::npos) return "Name a present participant.";
         auto tag=foldedSpeech(words.substr(first,words.find_first_of(" },.!?:;-",first)-first));
         int target=-1;
-        for(int k=0;k<size();++k) if(k!=i && foldedSpeech(people[k].name)==tag) target=k;
+        for(int k=0;k<size();++k) if(member(k) && k!=i && foldedSpeech(people[k].name)==tag) target=k;
         if(target<0 || !hears(i,target) || (talking() && !participant(target)) ||
            (receiver>=0 && receiver!=target && (!c.action.starts_with("together-group-") || guestFor(i,receiver)!=target)))
             return "Address the actual recipient by first name.";
@@ -146,7 +146,7 @@ std::string speechIssue(int i,const Choice& c,const std::string& words) const {
         if(!direct && redundant(i,words,0)) return "Someone already said this. Agree by name, add a new point or stay quiet.";
         if(!direct && !suggestion(c.action) && any({"wood","timber","water","food","berries","scout"}) &&
            !any({"near","after","before","while","because","together","join","too","instead","help","same"})){
-            for(int j=0;j<size();++j) if(i!=j && workPlan[j]==c.target && named<0)
+            for(int j=0;j<size();++j) if(member(j) && i!=j && workPlan[j]==c.target && named<0)
                 return "Avoid repeating the same plan. Acknowledge "+people[j].name+" in your own words.";
         }
     }

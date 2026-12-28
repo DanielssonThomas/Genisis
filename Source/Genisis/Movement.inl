@@ -1,13 +1,13 @@
 // Positions are in metres. Sweep the whole visible step, including the relative
 // motion of anyone who has already moved in this tick.
 static constexpr double spacing=.80, trunk=.75, houseRadius=2.32;
-std::array<Point,30> tickStart{};
+std::vector<Point> tickStart{};
 struct CrowdState {
     Point goal{};
     double best=1.e9;
     int blocked=0,pass=0;
 };
-std::array<CrowdState,30> crowds{};
+std::vector<CrowdState> crowds{};
 std::map<std::pair<int,int>,std::vector<Point>> woodland;
 void scatterTrunks(){
     woodland.clear();
@@ -76,7 +76,7 @@ bool travel(Person& p,Point goal,double speed){
         if(remaining<=reach){crowd={};return true;}
         if(passing){
             bool separated=true;
-            for(int j=0;j<size();j++) if(j!=index && people[j].pos.distance(p.pos)<spacing) separated=false;
+            for(int j=0;j<size();j++) if(j!=index && member(j) && people[j].pos.distance(p.pos)<spacing) separated=false;
             if(!--crowd.pass || (separated && remaining+.35<crowd.best)) crowd={};
         } else if(remaining+.15<crowd.best){
             crowd.best=remaining;crowd.blocked=0;
@@ -99,6 +99,7 @@ bool travel(Person& p,Point goal,double speed){
         }
         nearbyTrunks(p.pos,range+trunk+.1,[&](Point spot){obstacle(spot,trunk);});
         for(auto& q:people){
+            if(q.departed && !q.project.claimed() && !q.work && !q.wood) continue;
             if(q.site.distance(goal)<.01) reach=houseRadius+.16;
             if(q.project.claimed() || q.work || q.wood || q.site.distance(goal)<.01) obstacle(q.site,houseRadius);
             if(q.project.extension.side) obstacle(q.project.bay(q.site),houseRadius);
@@ -122,7 +123,7 @@ bool travel(Person& p,Point goal,double speed){
         if(!reachable(endpoint) || (flooded(endpoint) && !flooded(p.pos))) return false;
         for(auto& [center,r]:obstacles) if(!misses(p.pos,endpoint,center,r)) return false;
         for(int j=0;j<size();j++){
-            if(j==index) continue;
+            if(j==index || !member(j)) continue;
             Point from=tickStart[j],to=people[j].pos;
             if(to.distance(p.pos)>speed+spacing+2) continue;
             if(passing){

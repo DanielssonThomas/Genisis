@@ -86,7 +86,7 @@ void AStormView::WorldSetup(FKey& command){
     ui.text(field+26,row+13,38,number(Count),Paper,Body,true,1);
     if(ui.button(field+64,row,26,26,TEXT("+"),false,TEXT("Add settler"))) command=EKeys::Equals;
     const FKey shortcuts[]={EKeys::One,EKeys::Two,EKeys::Three};
-    const int sizes[]={1,8,30};
+    const int sizes[]={1,8,Clearing::PublicPopulation};
     float quick=(span-98)/3;
     for(int i=0;i<3;i++){
         if(ui.button(field+98+i*quick,row,quick-2,26,number(sizes[i]),Count==sizes[i],TEXT("Set settler count to ")+number(sizes[i]))) command=shortcuts[i];

@@ -13,11 +13,13 @@ void AStormView::Recreate(){
     Minds.invalidate(Sim);
     Minds.Pinned.Empty();
     Minds.Calls=Minds.Failed=Minds.Tokens=0;
-    for(int i=0;i<30;i++){
+    for(int i=0;i<Clearing::PublicPopulation;i++){
         Minds.PerCalls[i]=Minds.PerFailures[i]=Minds.PerTokens[i]=0;
         Minds.ResponseTime[i]=0;
     }
     Listed=false;DeleteId.Empty();
+    Icons.resize(Sim.size());
+    TrustFlash.resize(Sim.size());
     for(auto& icon:Icons) icon={};
     for(auto& flash:TrustFlash) flash={};
     DraggingMap=ManualCamera=false;
@@ -222,8 +224,8 @@ void AStormView::Observer(float width,float height,bool gate){
     if(Setup){
         if(key(EKeys::One)) Count=1;
         if(key(EKeys::Two)) Count=8;
-        if(key(EKeys::Three)) Count=30;
-        if(key(EKeys::Add)||key(EKeys::Equals)) Count=FMath::Min(30,Count+1);
+        if(key(EKeys::Three)) Count=Clearing::PublicPopulation;
+        if(key(EKeys::Add)||key(EKeys::Equals)) Count=FMath::Min(Clearing::PublicPopulation,Count+1);
         if(key(EKeys::Subtract)||key(EKeys::Hyphen)) Count=FMath::Max(1,Count-1);
         if(key(EKeys::B)) Region=(Region+1)%4;
         if(key(EKeys::E)) EqualRoster=!EqualRoster;

@@ -9,7 +9,7 @@ Accent Respond(const Storm& s,int i,Motion::Performance& m,double now,int rate,d
     const auto& line=s.transcript.back();
     const auto& p=s.people[i];
     const bool speaking=line.actor==i;
-    if(line.words.empty() || (!speaking && !(line.audience&(1u<<i)))) return out;
+    if(line.words.empty() || (!speaking && !(line.audience.contains(i)))) return out;
     auto& beat=m.line;
     if(beat.session!=s.session || beat.turn!=s.turn){
         beat.mood=feeling(s,i);

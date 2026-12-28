@@ -286,6 +286,7 @@ void AStormView::DrawHUD(){
     auto& owner=Camp();
     auto& Sim=owner.Sim;
     auto& Minds=owner.Minds;
+    Minds.ensureSlots(Sim.size());
     auto& Setup=owner.Setup;
     auto& Rate=owner.Rate;
     auto& Seconds=owner.Seconds;
@@ -313,7 +314,7 @@ void AStormView::DrawHUD(){
         }else if(FParse::Param(FCommandLine::Get(),TEXT("LakeField"))){
             int population=8;
             FParse::Value(FCommandLine::Get(),TEXT("LakePopulation="),population);
-            Sim=Clearing::Storm(473,false,FMath::Clamp(population,1,30));
+            Sim=Clearing::Storm(473,false,FMath::Clamp(population,1,Clearing::PublicPopulation));
             Clearing::VillageFiles::definitions(Sim);
             Sim.settle();
             if(FParse::Param(FCommandLine::Get(),TEXT("LakeMature"))){
@@ -944,6 +945,8 @@ void AStormView::DrawHUD(){
     {
         using namespace CampUI;
         Sheet ui(*this,Canvas);
+        Icons.resize(Sim.size());
+        TrustFlash.resize(Sim.size());
         for(int i=0;i<Sim.size();i++){
             auto& resident=Sim.people[i];
             auto& icon=Icons[i];
@@ -959,6 +962,7 @@ void AStormView::DrawHUD(){
             if(!PC->ProjectWorldLocationToScreen(Grove->Character(i)+FVector(0,0,124),pixel)) continue;
             float cx=pixel.X/ui.scale,cy=pixel.Y/ui.scale;
             auto& flash=TrustFlash[i];
+            flash.points.resize(Sim.size());
             for(int j=0;j<Sim.size();j++) if(i!=j){
                 int value=FMath::RoundToInt(resident.ties[j].trust*100.);
                 if(flash.identity==resident.voiceId && value!=flash.points[j]){

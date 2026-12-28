@@ -148,14 +148,14 @@ class AStormView : public AHUD
     int LastMenu=-1;
     float VillageCursor=-1,DecisionCursor=-1;
     struct Indicator {int intent=-1,need=0;double began=0,warning=0;};
-    Indicator Icons[30]{};
+    std::vector<Indicator> Icons;
     struct ReputationFlash {
-        int points[30]{};
+        std::vector<int> points;
         int change=0,other=-1;
         double start=-10;
         unsigned identity=0;
     };
-    ReputationFlash TrustFlash[30]{};
+    std::vector<ReputationFlash> TrustFlash;
     Meadow::Scenery Graphics;
     int RenderPreset=2;
     int Fidelity=2,EnvironmentEffects=0;
