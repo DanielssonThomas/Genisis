@@ -45,6 +45,10 @@ try {
     if($LASTEXITCODE){throw 'Frame report tests failed'}
     & $Python -B "$PSScriptRoot/Release/ReportTest.py"
     if($LASTEXITCODE){throw 'Route report tests failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/Release/SchedulingTest.cpp /Fo:Intermediate/SchedulingTest.obj /Fe:Intermediate/SchedulingTest.exe
+    if($LASTEXITCODE){throw 'SchedulingTest compile failed'}
+    & ./Intermediate/SchedulingTest.exe
+    if($LASTEXITCODE){throw 'SchedulingTest failed'}
     if($ReleaseFrames){& "$PSScriptRoot/Release/Playback.ps1" -Frames $ReleaseFrames}
     if($DistanceMeshes){
         & $Editor "$root/Genisis.uproject" "-ExecutePythonScript=$PSScriptRoot/Release/Distance.py" -NullRHI -NoLiveCoding -Unattended -NoP4 -NoSound -NoSplash -NoAnalytics -stdout

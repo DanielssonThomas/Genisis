@@ -70,16 +70,16 @@ void AStormView::Route(){
         }
         Samples.Add({elapsed,LastFrame?(now-LastFrame)*1000:0,SimMs,FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()),
             Seconds,Sim.time,Sim.pathRequests,Resident,Minds.Arrivals,Minds.Calls,Minds.Completed,Sim.modelDecisions,
-            Sim.decisions,Minds.Failed,Minds.Blocked,Sim.roofs(),int(leg)});
+            Sim.decisions,Minds.Failed,Minds.Blocked,Sim.roofs(),int(leg),Minds.Age});
         LastFrame=now;
     }
     if(elapsed>=duration && !Finished){
         Finished=owner.Finished=true;
-        FString data=TEXT("seconds,frame,gamems,gpu,backlog,time,paths,rss,arrivals,calls,completed,validated,decisions,failed,queue,roofs,leg\n");
+        FString data=TEXT("seconds,frame,gamems,gpu,backlog,time,paths,rss,arrivals,calls,completed,validated,decisions,failed,queue,roofs,leg,queue_age_s\n");
         for(auto& row:Samples)
-            data.Appendf(TEXT("%.6f,%.4f,%.5f,%.4f,%.4f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d\n"),
+            data.Appendf(TEXT("%.6f,%.4f,%.5f,%.4f,%.4f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.6f\n"),
                 row.Seconds,row.Frame,row.Sim,row.Gpu,row.Backlog,row.Time,row.Paths,row.Memory,row.Arrivals,row.Calls,
-                row.Completed,row.Validated,row.Decisions,row.Failed,row.Queue,row.Roofs,row.Leg);
+                row.Completed,row.Validated,row.Decisions,row.Failed,row.Queue,row.Roofs,row.Leg,row.QueueAge);
         if(!FFileHelper::SaveStringToFile(data,*SamplePath,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)){
             UE_LOG(LogTemp,Error,TEXT("Cannot write route results"));
         }

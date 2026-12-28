@@ -351,9 +351,12 @@ void signalDecision(int i){
     if(fireside && time>=warned[i] && people[i].task!=Think)
         stimulusUntil[i]=time+6;
 }
+bool lowReserves(const Person& p) const {
+    return std::max({p.thirst,p.hunger,p.tired})>=.73;
+}
 bool reconsider(int i) const {
     auto& p=people[i];
     return fireside && time>=warned[i] && !urgent(p) && p.partner<0 && p.job.type<0 &&
         (p.task==Gather || p.task==Deliver || p.task==Walk || p.task==Build || p.task==Study) &&
-        (stimulusUntil[i]>time || std::max({p.thirst,p.hunger,p.tired})>=.73);
+        (stimulusUntil[i]>time || lowReserves(p));
 }
