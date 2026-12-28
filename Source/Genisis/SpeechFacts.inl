@@ -23,6 +23,21 @@ static const char* compassPoint(int direction){
     constexpr const char* names[]={"east","southeast","south","southwest","west","northwest","north","northeast"};
     return names[direction];
 }
+std::string fallbackSpeech(int i,const Choice& c) const {
+    if(c.action=="give-directions" && initiator>=0 && initiator<size()){
+        int node=knownNode(i,subject);
+        if(node>=0){
+            auto origin=people[initiator].pos;
+            auto point=nodePosition(subject,node);
+            if(origin.distance(point)<2) return "It's right here.";
+            return std::string("Head ")+compassPoint(bearing(origin,point))+".";
+        }
+    }
+    std::string words="Sorry, give me a moment.";
+    if((c.action=="delegate" || suggestion(c.action)) && !meetingReply(i) && redundant(i,words,0))
+        return {};
+    return words;
+}
 std::string speechIssue(int i,const Choice& c,const std::string& words) const {
     if(words.find('@')!=words.rfind('@') && !c.action.starts_with("together-group-"))
         return "Use at most one @Name for a direct request. Speak to the group without tags.";

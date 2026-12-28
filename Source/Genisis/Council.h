@@ -30,6 +30,7 @@ struct Reply {
     int Actor=0,Serial=0,Tokens=0,Generated=0;
     double Price=-1;
     double Duration=0,Throughput=0;
+    bool FallbackSpeech=false,RewrittenSpeech=false;
 };
 struct Flight {
     TFuture<Reply> Pending;
@@ -94,6 +95,6 @@ private:
     static bool walkingFixtures();
     static bool schedulingFixtures();
 public:
-    static Reply invoke(FString model,int actor,int serial,int effort,std::string personal,std::vector<Storm::Choice> menu={},int population=0);
+    static Reply invoke(FString model,int actor,int serial,int effort,std::string personal,std::vector<Storm::Choice> menu={},int population=0,double deadline=0);
 };
 }

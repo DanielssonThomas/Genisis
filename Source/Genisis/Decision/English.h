@@ -5,6 +5,7 @@
 namespace Clearing::English {
 struct Lines {
     std::string reason,speech,impression;
+    bool fallback=false,rewritten=false;
 };
 
 // A conservative local screen for common switches in camp conversation.
@@ -63,16 +64,24 @@ inline double combinedPrice(double first,double second){
     return first<0 || second<0?-1:first+second;
 }
 
-template<class Rewrite>
-Lines repair(Lines lines,bool speaking,Rewrite rewrite){
+template<class Rewrite,class Clock>
+Lines repair(Lines lines,bool speaking,Rewrite rewrite,double deadline,Clock now){
     bool thought=!readable(lines.reason);
     bool dialogue=speaking && !readable(lines.speech);
     bool impression=!lines.impression.empty() && (!readable(lines.impression) || lines.impression.size()<8);
     if(!speaking) lines.speech.clear();
     if(thought || dialogue || impression){
-        auto revision=rewrite();
+        Lines revision;
+        if(now()<deadline){
+            revision=rewrite();
+            if(now()>=deadline) revision={};
+        }
         if(thought) lines.reason=readable(revision.reason)?revision.reason:"I need to think this through.";
-        if(dialogue) lines.speech=readable(revision.speech)?revision.speech:"Sorry, give me a moment.";
+        if(dialogue){
+            lines.fallback=!readable(revision.speech);
+            lines.rewritten=!lines.fallback;
+            lines.speech=lines.fallback?"Sorry, give me a moment.":revision.speech;
+        }
         if(impression) lines.impression=readable(revision.impression) && revision.impression.size()>=8?revision.impression:"";
     }
     return lines;
