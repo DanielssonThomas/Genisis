@@ -33,14 +33,60 @@ bool fits(int i,Point at,const Construction::Project& lot) const {
         auto& q=people[j];
         if(q.pos.distance(at)<houseRadius) return false;
         if(!q.project.claimed() && !q.work && !q.wood) continue;
-        if(q.site.distance(at)<2*houseRadius+1) return false;
-        for(auto a:{door,pile,approach}){
-            if(q.site.distance(a)<houseRadius+1) return false;
-            if(!q.project.claimed()) continue;
-            for(auto b:{q.project.entry(q.site),q.project.pile(q.site),q.project.local(q.site,3.8)})
-                if(at.distance(b)<houseRadius+1 || a.distance(b)<2.1) return false;
+        auto overlaps=[&](Point site){
+            if(site.distance(at)<2*houseRadius+1) return true;
+            for(auto a:{door,pile,approach}){
+                if(site.distance(a)<houseRadius+1) return true;
+                if(!q.project.claimed()) continue;
+                for(auto b:{q.project.entry(site),q.project.pile(site),q.project.local(site,3.8)})
+                    if(at.distance(b)<houseRadius+1 || a.distance(b)<2.1) return true;
+            }
+            return false;
+        };
+        if(overlaps(q.site) || (q.project.extension.side && overlaps(q.project.bay(q.site)))) return false;
+    }
+    return true;
+}
+int extensionSide(int i) const {
+    auto& p=people[i];
+    auto& a=p.project;
+    if(replayBeforeBays || !fireside || !a.claimed() || a.extension.side || p.work!=180 || p.house!=Hut || a.design!=Construction::Lodge ||
+       p.guest<0 || p.bed>=0 || !p.consent || !p.skills[Timber] || !p.furniture[Roll] ||
+       p.patching() || !available(i) || urgent(p) || kit[Roll].capacity<1) return 0;
+    auto room=dwellingOccupancy(i);
+    if(room.owner!=i || room.guest<0 || room.occupants()!=room.capacity || nearestWood(i)<0) return 0;
+    bool need=false;
+    for(int j=0;j<size();++j){
+        auto& q=people[j];
+        if(i!=j && q.bed<0 && q.work<180 && p.pos.distance(q.pos)<=6 && sees(p,q.pos) && place(j)<0){
+            need=true;
+            break;
         }
     }
+    if(!need) return 0;
+    for(int side:{-1,1}){
+        auto site=a.local(p.site,0,side*Construction::Extension::offset);
+        auto ground=assessGround(site);
+        // The two doors share the original stockpile. Keep the route between
+        // their approach points clear, including the host's own reserved pile.
+        if(!sees(p,site) || site.distance(p.site)<2*houseRadius || site.distance(a.pile(p.site))<houseRadius+1 ||
+           a.entry(site).distance(a.pile(p.site))<2.1 ||
+           !accessClear(a.local(site,3.8,-side*Construction::Extension::offset/2),.78)) continue;
+        if(ground.supports(a.prepare) && fits(i,site,a)) return side;
+    }
+    return 0;
+}
+bool startExtension(int i){
+    auto& p=people[i];
+    int side=extensionSide(i);
+    if(!side) return false;
+    auto& a=p.project;
+    a.extension.side=side;
+    a.lastChange=time;
+    a.risk=std::max(a.risk,assessGround(a.bay(p.site)).hazard());
+    explore(a.bay(p.site));
+    p.task=Build;
+    logEvent(i,Shelter,"Sleeping bay / footprint reserved");
     return true;
 }
 int preferred(int i,double risk) const {

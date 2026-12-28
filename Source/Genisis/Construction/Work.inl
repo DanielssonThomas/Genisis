@@ -7,8 +7,8 @@ double aptitude(int i,int stageId) const {
     if(course.tool==Tool::Maul) score+=.21*p.skills[Masonry];
     if(course.tool==Tool::Lash) score+=.23*p.skills[Rope];
     int board=boardFor(p,course);
-    if(board>=0 && p.deliveries[board]!=Unsorted){
-        auto type=p.deliveries[board];
+    if(board>=0 && p.boards()[board]!=Unsorted){
+        auto type=p.boards()[board];
         auto& spec=timber(type);
         score+=.16*(spec.quality-.75)-(.08-.05*p.tool)*(spec.hardness-.5);
         score+=type==course.preferred?.04:-.015;
@@ -21,28 +21,29 @@ Construction::Anchor constructionAnchor(int i) const {
     auto& p=people[i];
     auto& a=p.project;
     if(!a.claimed() || p.collapse || tactical() || talking() ||
-       p.load || p.partner>=0 || p.pos.distance(a.entry(p.site))>.38) return {};
+       p.load || p.partner>=0 || p.pos.distance(a.entry(p.workSite()))>.38) return {};
     const bool upgrade=p.job.type>=100 && p.job.type<100+ItemCount;
     if(upgrade){
         if(!a.safe() || p.work!=180) return {};
     }else if(p.job.type>=0 || p.task!=Build || !ready(p)) return {};
-    int k=stage(p.work);
+    int work=(p.patching() || upgrade)?p.work:p.progress();
+    int k=stage(work);
     auto& c=sequence[k];
     int begin=k?sequence[k-1].end:0;
     // Local front faces of the standing posts in Art/Architecture/Workshop.py.
     // A raised lodge has a taller post, the builder still stands on the ground.
     const bool bough=a.design==Bough;
-    Point joint=a.local(p.site,bough?1.09:1.07,bough?1.26:.54);
+    Point joint=a.local(p.workSite(),bough?1.09:1.07,bough?1.26:.54);
     if(upgrade){
         const auto& item=kit[p.job.type-100];
         double effort=12+item.wood*4;
         return {true,joint,a.out(),1.05,unit(1-p.job.remaining/effort),effort,k,item.id.c_str(),Tool::Hands};
     }
     if(k==Occupied) return {true,joint,a.out(),.85,a.mending/24.,24,k,"Brace",Tool::Hands};
-    double done=(p.work-begin+a.fraction)/(c.end-begin);
+    double done=(work-begin+a.fraction)/(c.end-begin);
     // Stakes and cord mark the low work before the upright is present.
-    if(k<Frame) joint=a.local(p.site,a.stakeForward,a.stakeSide);
-    if(k==Frame) joint=a.local(p.site,1.10,.54);
+    if(k<Frame) joint=a.local(p.workSite(),a.stakeForward,a.stakeSide);
+    if(k==Frame) joint=a.local(p.workSite(),1.10,.54);
     auto tool=c.tool;
     if(tool==Tool::Axe && !p.tool && !p.skills[StoneAxe]) tool=Tool::Hands;
     return {true,joint,a.out(),c.height,done,(c.end-begin)*a.plan().effort,k,c.name,tool};
@@ -55,22 +56,23 @@ void advanceBuild(int i){
         p.work=std::min(180,p.work+1+int(!legacy && p.skill>60 && time%4==0));
     }else{
         if(!ready(p)){p.task=Think;return;}
-        if(p.work==180){mend(i);return;}
-        if(!stageKit(p)){retireSite(i,false);return;}
-        auto k=stage(p.work);
+        if(p.patching()){mend(i);return;}
+        int& work=p.extending()?a.extension.work:p.work;
+        if(!p.extending() && !stageKit(p)){retireSite(i,false);return;}
+        auto k=stage(work);
         auto& course=sequence[k];
         int board=boardFor(p,course);
         if(board>=0 && board!=course.timber-1)
-            std::swap(p.deliveries[board],p.deliveries[course.timber-1]);
+            std::swap(p.boards()[board],p.boards()[course.timber-1]);
         double skillScore=aptitude(i,k);
         double speed=(.64+.9*skillScore)/a.plan().effort;
-        if(k==Drain) speed*=a.prepare?.68/(1+assessGround(p.site).preparation):2.4;
+        if(k==Drain) speed*=a.prepare?.68/(1+assessGround(p.workSite()).preparation):2.4;
         a.fraction+=speed;
         int progress=int(a.fraction);
         a.fraction-=progress;
-        p.work=std::min(course.end,p.work+progress);
+        work=std::min(course.end,work+progress);
         a.lastChange=time;
-        if(p.work<course.end) return;
+        if(work<course.end) return;
         a.fraction=0;
         ++a.practice;
         if(k==Drain && a.prepare){
@@ -87,6 +89,13 @@ void advanceBuild(int i){
             }
         }
         if(!ready(p)) p.task=Think;
+        if(a.extension.side){
+            if(work==180){
+                logEvent(i,Shelter,"Sleeping bay / joints checked");
+                p.task=Think;
+            }
+            return;
+        }
         if(p.work==180) p.house=a.plan().room;
     }
     if(p.work==180){

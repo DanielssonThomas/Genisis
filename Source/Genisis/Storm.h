@@ -20,6 +20,14 @@ struct Person : Life {
     Point pos,site;
     Construction::Project project;
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
+    bool extending() const {return project.extension.building();}
+    bool patching() const {return project.claimed() && work==180 && project.condition<.72;}
+    Point workSite() const {return extending() && !patching() && job.type<0?project.bay(site):site;}
+    Point sleepSite(int resident) const {return resident>=0 && project.extension.guest==resident?project.bay(site):site;}
+    int progress() const {return extending()?project.extension.work:work;}
+    int stock() const {return extending()?project.extension.wood:wood;}
+    const auto& boards() const {return extending()?project.extension.deliveries:deliveries;}
+    auto& boards(){return extending()?project.extension.deliveries:deliveries;}
     double wet=0,cold=0;
     Task task=Think;
     int helped=-1,helpedAt=0;
@@ -324,7 +332,7 @@ struct Storm : Watershed {
     }
     bool covered(int i) const {
         int roof=place(i);
-        return roof>=0 && people[i].pos.distance(people[roof].site)<(fireside?houseRadius+.2:1.);
+        return roof>=0 && people[i].pos.distance(people[roof].sleepSite(i))<(fireside?houseRadius+.2:1.);
     }
     bool canHaul(int i,int j,int id) const {
         auto& p=people[i];
@@ -347,6 +355,10 @@ struct Storm : Watershed {
         p.until=time+90;
         note(j,"accepts bed for help");
     }
+    bool replayBeforeBays=false;
+    bool bayPaused(const Person& p) const {
+        return p.extending() && (p.patching() || flooded(p.site) || flooded(p.project.bay(p.site)));
+    }
     void plan(int i){
         auto& p=people[i];
         if(fireside && (!controlled[i] || fallback[i]) && !p.load && (!p.known[0] || !p.known[1] || nearestWood(i)<0)){
@@ -356,11 +368,13 @@ struct Storm : Watershed {
         if(p.load){p.task=Deliver;return;}
         if(seekCover(i)) return;
         if(fireside && p.work<180 && place(i)<0 && !urgent(p)) chooseSite(i);
-        if(p.project.claimed() && p.work==180 && p.project.condition<.72 && !urgent(p)){
+        if(p.patching() && !urgent(p)){
             if(ready(p)){p.task=Build;return;}
             if(study(i,4,nearestWood(i))) return;
         }
-        if(!legacy && p.hunger<.68 && p.thirst<.68 && p.tired<.72 && pursue(i)) return;
+        if(p.work==180 && p.guest>=0 && !p.project.extension.side && (time+i)%45==0 &&
+           (!controlled[i] || fallback[i]) && startExtension(i)) return;
+        if(!p.extending() && !legacy && p.hunger<.68 && p.thirst<.68 && p.tired<.72 && pursue(i)) return;
         double best=-100;
         auto score=[&](Task task,double value){
             if(value>best){best=value;p.task=task;}
@@ -368,8 +382,10 @@ struct Storm : Watershed {
         if((!fireside || p.thirst>=.35) && (p.known[0] || p.water)) score(Drink,p.thirst*2-p.pos.distance(resources[0])*.005);
         if((!fireside || p.hunger>=.35) && (p.known[1] || p.provisions)) score(Eat,p.taste+p.hunger*2-p.pos.distance(resources[1])*.005);
         score(Rest,p.tired*2);
-        if(place(i)>=0) score(Sleep,.35+p.wet+p.tired*2+(!legacy?p.comfort*.22+p.joy-p.crowding:0));
-        else if(p.work==180) score(Rest,.4);
+        const bool housed=place(i)>=0;
+        if(housed) score(Sleep,.35+p.wet+p.tired*2+(!legacy?p.comfort*.22+p.joy-p.crowding:0));
+        if(!p.extending() && housed) return;
+        if(p.progress()==180 || bayPaused(p)) score(Rest,.4);
         else if(ready(p)) score(Build,1.4);
         else {
             int id=nearestWood(i);
@@ -393,7 +409,7 @@ struct Storm : Watershed {
             if(p.task!=Gather || id<0) return;
             auto& tree=trees[id];
             if(!reserveDelivery(i,id)){p.task=Think;return;}
-            if(time<p.retry||p.social<.35||tree.stock<3||p.bed>=0||p.wood>3||p.guest>=0) return;
+            if(p.extending() || time<p.retry || p.social<.35 || tree.stock<3 || p.bed>=0 || p.wood>3 || p.guest>=0) return;
             for(int j=0;j<size();j++){
                 auto& q=people[j];
                 if(controlled[j] || !canHaul(i,j,id)) continue;
@@ -539,7 +555,7 @@ struct Storm : Watershed {
             case Rest: recover(i,speed); break;
             case Sleep:
                 if(place(i)<0){p.task=Think;break;}
-                if(auto& room=people[place(i)]; arrive(room.project.claimed()?room.project.entry(room.site):room.site)){
+                if(auto& room=people[place(i)]; arrive(room.project.claimed()?room.project.entry(room.sleepSite(i)):room.site)){
                     p.tired=std::max(0.,p.tired-.025*(ecology()?exposureAt(i).recovery:1.));
                     if(p.tired<.16) p.sleptWell=true;
                 }
@@ -596,13 +612,14 @@ struct Storm : Watershed {
                     pairs++;
                 }
                 if(done){
-                    for(int n=0;n<p.load;++n) p.deliveries[p.wood+n]=p.cargo;
-                    p.wood+=p.load;
+                    for(int n=0;n<p.load;++n) p.boards()[p.stock()+n]=p.cargo;
+                    if(p.extending()) p.project.extension.wood+=p.load;
+                    else p.wood+=p.load;
                     p.cargo=Unsorted;
                     if(p.project.claimed()){
                         p.project.lastChange=time;
                         ++p.project.trips;
-                        if(p.wood==p.load) logEvent(i,Shelter,"First load stacked beside the entrance");
+                        if(p.stock()==p.load) logEvent(i,Shelter,"First load stacked beside the entrance");
                     }
                     p.clues.set(Timber);
                     p.memory++;
@@ -613,7 +630,7 @@ struct Storm : Watershed {
                 break;
             }
             case Build:
-                if(arrive(p.project.claimed()?p.project.entry(p.site):p.site)) advanceBuild(i);
+                if(arrive(p.project.claimed()?p.project.entry(p.workSite()):p.site)) advanceBuild(i);
                 break;
             default: break;
             }

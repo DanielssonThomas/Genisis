@@ -11,6 +11,21 @@ $started=Get-Date
 $proc=Start-Process $exe -ArgumentList $options -WindowStyle Hidden -PassThru -Wait
 if($proc.ExitCode -or !(Test-Path "$out/log.txt") -or (Select-String 'Fatal error|LogTemp: Error' "$out/log.txt" -Quiet)){throw "view failed: $out"}
 
+if($mode -eq 'ExtensionRun'){
+    foreach($line in 'Bay in-transit restore PASS','Bay live PASS','Bay supply .*delivered=6'){
+        if(!(Select-String $line "$out/log.txt" -Quiet)){throw "Missing offline bay evidence: $line"}
+    }
+}
+if($mode -in 'ExtensionStudy','ExtensionRun'){
+    $prefix=if($mode -eq 'ExtensionRun'){'Run'}else{'Bay'}
+    foreach($index in 0..8){
+        $picture=Get-Item ("$out/$prefix{0:D2}.png" -f $index)
+        if(!$picture.Length -or $picture.LastWriteTime -lt $started){throw "Missing or stale bay panel $index"}
+    }
+}
+if($mode -eq 'ExtensionStudy'){
+    if(!(Select-String 'Sleeping bay restore PASS' "$out/log.txt" -Quiet)){throw 'Missing bay reload'}
+}
 if($mode -eq 'ConstructionTour' -and !(Select-String 'Construction snapshot round trip PASS' "$out/log.txt" -Quiet)){throw 'Missing reload result'}
 if($mode -eq 'ConstructionAtlas' -and !$Reel){
     foreach($panel in 0..15){

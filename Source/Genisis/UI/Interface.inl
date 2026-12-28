@@ -76,8 +76,9 @@ void AStormView::Interface(){
         line(str(person.reason));
         line(FString::Printf(TEXT("Thirst %.0f   Hunger %.0f   Fatigue %.0f"),100*person.thirst,100*person.hunger,100*person.tired));
         line(FString::Printf(TEXT("Wet %.0f   Chill %.0f   Mud %.0f"),100*person.wet,100*person.cold,100*s.mud));
-        line(FString::Printf(TEXT("Wood %d/6    Work left %d    Load %d"),person.wood,180-person.work,person.load));
-        line(FString::Printf(TEXT("Roofs %d   Guest %d   Bed %d   %s"),s.roofs(),s.dwellingOccupancy(Selected).guest+1,s.place(Selected)+1,s.covered(Selected)?TEXT("Dry"):TEXT("Exposed")));
+        line(FString::Printf(TEXT("Wood %d/6    Work left %d    Load %d"),person.stock(),180-person.progress(),person.load));
+        auto assigned=s.dwellingOccupancy(Selected);
+        line(FString::Printf(TEXT("Roofs %d   Guests %d %d   Bed %d   %s"),s.roofs(),assigned.guest+1,assigned.extra+1,s.place(Selected)+1,s.covered(Selected)?TEXT("Dry"):TEXT("Exposed")));
         line(FString::Printf(TEXT("Sources %d    Trust %.2f"),int(person.discovered.size()),person.trust));
         line(TEXT("MEMORY"),Mint);
         line(FString::Printf(TEXT("Deliveries %d    Meal %ds"),person.memory,person.mealAt));
