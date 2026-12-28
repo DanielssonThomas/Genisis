@@ -56,11 +56,13 @@ struct Replay {
         if((version!=2 && version!=3 && version!=4 && version!=5) || !(in>>std::quoted(text)) || !s.restore(text)) return false;
         // Historical tapes require every byte of their original projection.
         const bool previous=text.starts_with("Genisis 2 19 0 0 ");
+        const int schema=previous?19:text.starts_with("Genisis 2 20 0 0 ")?20:Storm::CurrentSchema;
         struct ReplayGuard {
             Storm& world;
-            ~ReplayGuard(){world.replayBeforePlans=false;}
+            ~ReplayGuard(){world.replayBeforePlans=world.replayBeforeBays=false;}
         } guard{s};
         s.replayBeforePlans=previous;
+        s.replayBeforeBays=schema<21;
         int time,climate,phase;
         unsigned active,waiting,fallback;
         char kind;
@@ -98,7 +100,9 @@ struct Replay {
             } else if(kind=='E'){
                 if(!(in>>std::quoted(text))) return false;
                 if(previous && (!s.groupPlan.members.empty() || s.nextParty)) return false;
-                auto actual=s.snapshot(previous?19:Storm::CurrentSchema);
+                if(s.replayBeforeBays && std::any_of(s.people.begin(),s.people.end(),
+                   [](const Person& p){return p.project.extension.side!=0;})) return false;
+                auto actual=s.snapshot(schema);
                 if(actual==text) return true;
                 auto offset=std::mismatch(actual.begin(),actual.end(),text.begin(),text.end()).first-actual.begin();
                 fprintf(stderr,"Difference at %lld: %.100s vs %.100s\n",(long long)offset,actual.c_str()+offset,text.c_str()+offset);

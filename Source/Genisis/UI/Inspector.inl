@@ -146,6 +146,7 @@ void AStormView::Details(float w,float h){
         field(TEXT("Bed with"),resident(home));
         if(p.bed>=0 && home!=p.bed) field(TEXT("Promise from"),resident(p.bed));
         field(TEXT("Guest"),resident(room.guest));
+        if(room.extra>=0) field(TEXT("Bay guest"),resident(room.extra));
         if(p.guest>=0 && room.guest<0) field(TEXT("Promised to"),resident(p.guest));
         field(TEXT("Time inside"),number(p.roomTime)+TEXT(" s"));
         gauge(TEXT("Protection"),p.protection,false);gauge(TEXT("Comfort"),p.comfort,false);

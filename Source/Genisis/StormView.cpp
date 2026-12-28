@@ -1,5 +1,6 @@
 #include "StormView.h"
 #include "Grove.h"
+#include "Construction/ExtensionReview.h"
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
 #include "ShaderCompiler.h"

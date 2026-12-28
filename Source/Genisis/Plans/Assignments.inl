@@ -39,7 +39,7 @@ bool validTarget(int i,const Assignment& a) const {
     if(!usableNode(a.kind,a.node) || nodePosition(a.kind,a.node).distance(a.target)>.001) return false;
     auto& p=people[i];
     if(a.kind==3 && ecology() && !harvest[Berries].units) return false;
-    if(a.kind==1) return a.node<int(p.discoveredMask.size()) && p.wood<6 && p.work<180 && visibleStock(p,a.node);
+    if(a.kind==1) return a.node<int(p.discoveredMask.size()) && needsDelivery(p) && visibleStock(p,a.node);
     return true;
 }
 const Assignment* assignmentFor(int i) const {
