@@ -86,19 +86,52 @@ void AStormView::Details(float w,float h){
         field(p.pack?TEXT("Pack"):TEXT("Pockets"),FString::Printf(TEXT("%.1f / %d L"),p.volume(),p.pack?15:4));
         field(TEXT("Weight"),FString::Printf(TEXT("%.1f kg"),p.mass()));
         field(TEXT("Hands used"),number(p.hands())+TEXT(" / 2"));
-        field(TEXT("Sticks"),number(p.sticks));field(TEXT("Stone"),number(p.stone));field(TEXT("Fibre"),number(p.fibre));
-        field(TEXT("Provisions"),number(p.provisions));
+        using Inventory::Good;
+        const auto& held=p.offer.goods;
+        auto supply=[&](const TCHAR* label,Good kind,const TCHAR* capacity=TEXT("")){
+            int freeUnits=p.availableStock(kind);
+            if(held.units && held.kind==kind)
+                field(label,FString::Printf(TEXT("%d free / %d reserved"),freeUnits,held.units),Gold);
+            else field(label,number(freeUnits)+capacity);
+        };
+        supply(TEXT("Sticks"),Good::Stick);
+        supply(TEXT("Stone"),Good::Stone);
+        supply(TEXT("Fibre"),Good::Fibre);
+        supply(TEXT("Provisions"),Good::Food);
+        if(held.units){
+            if(held.kind==Good::Stick) timberRows(field,TEXT("Reserved"),held.species,held.units);
+            if(held.expiry) field(TEXT("Held food expiry"),number(held.expiry-s.time)+TEXT(" s"));
+            field(TEXT("Offer ends in"),number(p.offer.deadline-s.time)+TEXT(" s"),Gold);
+        }
         field(TEXT("Timber"),p.load?number(p.load)+TEXT(" × ")+str(timber(p.cargo).name):number(0));
         timberRows(field,TEXT("Sticks"),p.packWood,p.sticks);
         if(p.job.type>=100) timberRows(field,TEXT("Set aside"),p.jobWood,s.kit[p.job.type-100].wood);
         if(p.tool) field(TEXT("Tool"),TEXT("Stone axe / cutting"));
         field(TEXT("Defence"),p.skills[StoneAxe]?TEXT("Stone axe"):p.tool?TEXT("Stone tool"):p.stone?TEXT("Loose stone"):TEXT("Fists"));
-        if(p.skills[Bucket] || p.water) field(TEXT("Bucket / drinks"),number(p.water)+TEXT(" / 2"));
-        if(p.skills[Barrel]) field(TEXT("Barrel / servings"),number(FMath::Min(p.provisions,5))+TEXT(" / 5"));
+        if(p.skills[Bucket] || p.carriedStock(Good::Water)) supply(TEXT("Bucket / drinks"),Good::Water,TEXT(" / 2"));
+        if(p.skills[Barrel]) field(TEXT("Barrel / servings"),number(FMath::Min(p.carriedStock(Good::Food),5))+TEXT(" / 5"));
         field(TEXT("At building site"),number(s.materials(Selected).loose)+TEXT(" timber"));
         if(p.partner>=0) field(TEXT("Haul partner"),resident(p.partner));
         if(p.provisions && p.foodExpiry) field(p.stale(s.time)?TEXT("Stale / spoils in"):TEXT("Spoils in"),number(p.foodExpiry-s.time)+TEXT(" s"));
         gauge(TEXT("Solo pole risk"),p.risk(3,0,false));
+        if((CheckFrame==103 || CheckFrame==105 || CheckFrame==109 || CheckFrame==113) &&
+           FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))){
+            auto shown=[&](const TCHAR* label,const TCHAR* value){
+                return rows.ContainsByPredicate([&](const Entry& row){return row.name==label && row.value==value;});
+            };
+            bool correct=false;
+            if(CheckFrame==103) correct=shown(TEXT("Bucket / drinks"),TEXT("1 free / 1 reserved"));
+            if(CheckFrame==105) correct=shown(TEXT("Sticks"),TEXT("0 free / 1 reserved")) &&
+                shown(TEXT("Reserved"),TEXT("1 × Oak"));
+            if(CheckFrame==109) correct=shown(TEXT("Provisions"),TEXT("0 free / 1 reserved")) &&
+                shown(TEXT("Held food expiry"),TEXT("600 s")) && shown(TEXT("Offer ends in"),TEXT("60 s"));
+            if(CheckFrame==113) correct=shown(TEXT("Provisions"),TEXT("1")) && shown(TEXT("Spoils in"),TEXT("600 s")) &&
+                !rows.ContainsByPredicate([](const Entry& row){return row.name==TEXT("Offer ends in");});
+            if(!correct){
+                DesktopPassed=false;
+                UE_LOG(LogTemp,Error,TEXT("Inspection frame %d failed Pack offer counts or timers"),CheckFrame);
+            }
+        }
     } else if(Page==3){
         if(s.size()==1) note(TEXT("No other settlers yet."),Muted);
         else {
