@@ -107,6 +107,13 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr) const {
     double outlook=-1;
     int stand=nearestWood(i);
     if(!preview && (stand<0 || !p.skills[Branches] || p.bed>=0 || urgent(p))) return best;
+    // The observer and neighbouring sites stay fixed while this survey scores lots.
+    std::vector<int> visibleNeighbours;
+    for(int j=0;j<size();++j){
+        auto& q=people[j];
+        if(i!=j && (q.project.claimed() || q.work || q.wood) && sees(p,q.site))
+            visibleNeighbours.push_back(j);
+    }
     // Sample the observer's local disk only. Test the expensive approaches on contenders.
     for(int n=0;n<(exact?1:preview?512:144);++n){
         double angle=n*2.39996323+p.id*.37;
@@ -127,9 +134,8 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr) const {
         double path=fabs(at.y-1.6*sin(.32*at.x));
         double friends=0,nearest=19;
         int neighbour=-1;
-        for(int j=0;j<size();j++){
+        for(int j:visibleNeighbours){
             auto& q=people[j];
-            if(i==j || (!q.project.claimed() && !q.work && !q.wood) || !sees(p,q.site)) continue;
             double distance=at.distance(q.site);
             if(distance<nearest){nearest=distance;neighbour=j;}
             friends+=std::max(0.,14.-distance)*(p.ties[j].trust-p.ties[j].anger+(p.proposal==j));
