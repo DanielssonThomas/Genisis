@@ -29,7 +29,7 @@ bool matchesGiftPrompt(const Person& owner) const {
     int j=workerIndex(a.claimant);
     if(j<0 || !a.awaitingReply) return false;
     auto& msg=inbox[j];
-    return msg.sender==owner.id-1 && msg.choice.action=="offer-food" &&
+    return msg.sender==owner.id-1 && (a.priced?priced(msg.choice.action):msg.choice.action=="offer-food") &&
         msg.choice.target==a.claimant && msg.expires==a.deadline-1;
 }
 bool canClaimStock(int actor,int owner) const {
@@ -37,7 +37,7 @@ bool canClaimStock(int actor,int owner) const {
     if(i<0 || j<0 || i==j) return false;
     auto& p=people[i];
     auto& a=p.offer;
-    return p.consent && people[j].consent && a.permits(actor) && a.fresh(time) &&
+    return !a.priced && p.consent && people[j].consent && a.permits(actor) && a.fresh(time) &&
         (!a.awaitingReply || matchesGiftPrompt(p));
 }
 bool reserveStock(int actor,int owner){
@@ -55,9 +55,26 @@ void clearGiftPrompt(const Person& owner){
     recipients[owner.id-1].remove(j);
     inbox[j]={};
 }
+void cancelWork(const Person& buyer){
+    auto& a=buyer.offer;
+    if(a.priced && !a.awaitingReply){
+        int j=workerIndex(a.claimant);
+        if(j>=0 && people[j].payer==buyer.id){
+            auto& worker=people[j];
+            worker.payer=0;
+            if(worker.task==Study && worker.trip==4 && worker.source>=0){
+                trees[worker.source].owner=-1;
+                worker.source=-1;
+                worker.task=Think;
+            }
+        }
+    }
+}
+
 bool revokeStock(int owner){
     int i=workerIndex(owner);
     if(i<0 || !people[i].offer.goods.units) return false;
+    cancelWork(people[i]);
     clearGiftPrompt(people[i]);
     people[i].returnOffer();
     return true;
@@ -95,6 +112,10 @@ void withdrawPermission(int actor){
     for(auto& p:people){
         auto& a=p.offer;
         if(!a.goods.units) continue;
+        if(a.priced && (p.id==actor || a.claimant==actor)){
+            revokeStock(p.id);
+            continue;
+        }
         std::erase(a.permitted,actor);
         if(p.id==actor || a.permitted.empty()) p.returnOffer();
         else if(a.claimant==actor) a.claimant=0;
@@ -104,6 +125,8 @@ void tendOffer(Person& p){
     auto& a=p.offer;
     if(!a.goods.units) return;
     if(a.goods.expiry && a.goods.expiry<=time){
+        // Discard only the held batch. Returning it first could spoil newer food.
+        cancelWork(p);
         clearGiftPrompt(p);
         a={};
         p.remember("Discarded spoiled food");
@@ -112,7 +135,7 @@ void tendOffer(Person& p){
     }else if(a.claimant){
         int j=workerIndex(a.claimant);
         if(j<0 || !people[j].consent){
-            if(a.awaitingReply) revokeStock(p.id);
+            if(a.awaitingReply || a.priced) revokeStock(p.id);
             else a.claimant=0;
         }
     }
@@ -120,7 +143,13 @@ void tendOffer(Person& p){
 bool validOffers() const {
     for(auto& p:people){
         auto& a=p.offer;
-        if(!a.goods.units) continue;
+        if(p.payer && (workerIndex(p.payer)<0 || !contracted(people[p.payer-1],p))) return false;
+        if(!a.goods.units){
+            if(a.priced) return false;
+            continue;
+        }
+        if(a.priced && (a.claimant==p.id || a.goods.kind!=Good::Food || a.goods.units!=1 || a.permitted.size()!=1 ||
+           workerIndex(a.claimant)<0 || (!a.awaitingReply && !contracted(p,people[a.claimant-1])))) return false;
         if(workerIndex(p.id)<0 || !p.validBatch(a.goods) || !a.fresh(time) ||
            a.deadline-time>offerLifetime || a.permitted.empty() ||
            (a.claimant && !a.permits(a.claimant))) return false;

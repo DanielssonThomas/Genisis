@@ -86,7 +86,7 @@ struct Replay {
                 world.replayBeforeHouseholds=world.replayBeforeSections=false;
                 world.replayBeforeStock=world.replayBeforeFurnishings=world.replayBeforeDuties=false;
                 world.replayBeforeCare=world.replayBeforeNutrition=world.replayBeforeFire=false;
-                world.replayBeforeNames=false;
+                world.replayBeforeNames=world.replayBeforeBarter=false;
                 world.historicalRestoration(false);
             }
         } guard{s};
@@ -101,6 +101,7 @@ struct Replay {
         s.replayBeforeNutrition=schema<30;
         s.replayBeforeFire=schema<31;
         s.replayBeforeNames=schema<32;
+        s.replayBeforeBarter=schema<33;
         s.historicalRestoration(schema<28);
         int time,climate,phase;
         char kind;

@@ -147,6 +147,7 @@ struct Life : Identity, Inventory::Stock {
     int injury=0,collapse=0,detours=0,visits=0;
     TimberBatch jobWood;
     Wood cargo=Unsorted;
+    int payer=0;
     int house=Lean,host=-1,proposal=-1,trip=0,nextTalk=0,finishedMeal=0;
     int obligation=0,roomTime=0,riverTrips=0,styleRoof=0,styleWall=0,styleFloor=0,styleTrim=0;
     bool pack=false,tool=false,consent=true,localRain=false;

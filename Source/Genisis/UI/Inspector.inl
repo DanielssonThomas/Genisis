@@ -117,6 +117,7 @@ void AStormView::Details(float w,float h){
             if(p.known[0] && s.sees(p,s.resources[0])) field(TEXT("Spring drinks"),number(s.spring.units));
         }
         if(held.units){
+            if(p.offer.priced) field(TEXT("One serving for"),p.offer.awaitingReply?TEXT("1 stick / pending"):TEXT("1 stick / working"),Gold);
             if(held.kind==Good::Stick) timberRows(field,TEXT("Reserved"),held.species,held.units);
             if(held.expiry) field(TEXT("Held food expiry"),number(held.expiry-s.time)+TEXT(" s"));
             field(TEXT("Offer ends in"),number(p.offer.deadline-s.time)+TEXT(" s"),Gold);
