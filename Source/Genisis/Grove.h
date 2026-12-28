@@ -5,6 +5,7 @@
 #include "Environment/Quality.h"
 #include "Selection/Scene.h"
 #include "Motion/Performance.h"
+#include "Interiors/Room.h"
 #include "Grove.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -30,6 +31,7 @@ class AGrove : public AActor
     void Firelight(double Time);
     UExponentialHeightFogComponent* Mist=nullptr;
     std::vector<FVector> Last,From;
+    std::vector<bool> IndoorSpeakers;
     struct AnimalPose {
         FVector Origin=FVector::ZeroVector,Position=FVector::ZeroVector;
         double Yaw=0;
@@ -95,7 +97,11 @@ class AGrove : public AActor
     void ClearLots(const Clearing::Storm& World,const TSet<FIntPoint>& Cells);
     TMap<FName,UInstancedStaticMeshComponent*> Parts;
     std::vector<TArray<Picking::Piece>> Modules;
-    void Architecture(const Clearing::Storm& World,FVector Focus);
+    FHomeRoom OpenRoom,PreviousRoom;
+    bool HearthActive=false;
+    UPointLightComponent* RoomFill=nullptr;
+    void Interior(const Clearing::Storm& World,bool RefreshProps);
+    void Architecture(const Clearing::Storm& World);
     decltype(Clearing::Storm::explored) Chart;
     int LastTime=-1;
     double Clock=0,Deferred=0;
@@ -139,6 +145,7 @@ public:
     TArray<Picking::Hit> Query(const Clearing::Storm& S,FVector Origin,FVector Ray,double Focal,double Slop,Clearing::Point* SurfacePoint=nullptr) const;
     void Highlight(Picking::Target Hover,Picking::Target Chosen);
     bool Locate(const Clearing::Storm& S,Picking::Target Key,Clearing::Point& Spot) const;
+    void Reveal(FHomeRoom Room){OpenRoom=Room;}
     void Prioritize(Picking::Target key){Priority=key;}
     void WildlifeStudy(FName action,double phase,double yaw=90){StudyAction=action;StudyPhase=phase;StudyYaw=yaw;}
     void JumpStudy(double phase){JumpPhase=phase;}
@@ -146,6 +153,7 @@ public:
     void Refresh(int i){Stage[i]=-1;}
     FVector Animal(int index) const {return Fauna.IsValidIndex(index)?Fauna[index].Position:FVector::ZeroVector;}
     FVector Character(int index) const {return Last[index]+FVector(0,0,85);}
+    double StepBlend() const {return Blend;}
     bool FitsRoster(const Clearing::Storm& S) const {return int(Actors.size())==S.size();}
     void Create(const Clearing::Storm& S,Meadow::Scenery Settings,int Features);
     bool Reconfigure(Meadow::Scenery Settings,int Features);

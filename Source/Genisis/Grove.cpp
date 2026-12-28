@@ -587,6 +587,7 @@ void AGrove::Dress(int i,const Person& p){
 void AGrove::Create(const Storm& S,Scenery Settings,int Features){
     Last.resize(S.size());
     From.resize(S.size());
+    IndoorSpeakers.resize(S.size());
     Wardrobe.resize(S.size());
     Actors.resize(S.size());
     Cords.resize(S.size());
@@ -813,31 +814,7 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
 }
 
 static constexpr int Bark=0x73432a;
-static void Furnish(Shape& house,const Person& p,bool fine){
-    int trim=p.styleTrim%2?0xd46439:0x398993;
-    if(p.furniture[Screen]) for(int j=0;j<14;j++)
-        house.Beam({-80.+j*17,195,-10},{-89.+j*17,195,99.+j%3*8},10,0xa26838,5);
-    if(p.furniture[Hearth]){
-        for(int j=0;j<9;j++) house.Crown({-216+44*cos(j*.698),44*sin(j*.698),10},{17,15,17},0x665c56);
-        house.Beam({-215,0,9},{-210,0,79},28,0xff6821,6,0);
-        house.Beam({-227,0,9},{-230,0,55},15,0xffc539,5,0);
-    }
-    if(p.furniture[Roll]) house.Beam({-100,-100,59},{-100,-25,59},19,0xc28454);
-    if(p.furniture[Mat]) for(int j=0;j<10;j++)
-        house.Beam({-126.-j*6,-51,9},{-126.-j*6,51,9},4,j%3?0xddb66c:trim);
-    if(p.furniture[Post]){
-        house.Beam({-160,183,-15},{-160,183,161},14,Bark);
-        for(int j=0;j<5;j++) house.Crown({-160,183,82.+j*18},{19,19,11},j%2?trim:0xf3cb8c);
-    }
-    if(p.furniture[Pot]){
-        if(fine) house.Beam({-156,-174,32},{-156,-174,39},28,0xca6940,12);
-        house.Beam({-156,-174,0},{-156,-174,38},19,0xad5132,8,1.35);
-        house.Crown({-156,-174,45},{22,23,17},0x538537);
-        for(int j=-1;j<2;j++) house.Crown({-155.+j*12,-174,63.+j*5},{7,8,7},0xffbd3d);
-    }
-    if(p.furniture[Hanging]) for(int j=0;j<6;j++)
-        house.Beam({-135,32.+j*12,154},{-135,32.+j*12,215},8,j%3?trim:0xfce7af,4);
-}
+#include "Interiors/Floor.inl"
 
 static void BuildShelter(Shape& house,int i,int phase,const Person& p,bool fine){
     int deck=p.house==Cabin?55:0;
@@ -883,18 +860,8 @@ static void BuildShelter(Shape& house,int i,int phase,const Person& p,bool fine)
             house.Beam({-109,y,131},{-109,y,174},14,i%2?0xa9442c:0x317875,6);
             house.Beam({-99,y,9},{89,y,9},9,Bark);
         }
-        for(int j=0;j<2;j++){
-            double y=j*140-70;
-            if(fine){
-                house.Board({-91,y,deck+14.},{70,y,deck+14.},42,6,0xe6b669);
-                house.Oval({-70,y,deck+26.},{18,38,10},0x964732,12);
-                continue;
-            }
-            house.Beam({-91,y,11},{70,y,11},43,0xe6b669,4);
-            house.Beam({-74,y-42,40},{-74,y+42,40},13,0x964732,6);
-        }
+
     }
-    // Each improvement comes from the owner's actual completed inventory.
     int trim=p.styleTrim%2?0xd46439:0x398993;
     int planks=p.styleWall%2?0x996244:0xb28050;
 
@@ -922,7 +889,6 @@ static void BuildShelter(Shape& house,int i,int phase,const Person& p,bool fine)
         for(int s:{-1,1}) for(int t:{-1,1}) house.Crown({s*100.,t*145.,17},{36,36,47},0x796f63);
         for(int j=0;j<3;j++) house.Beam({-190.+j*29,-90,12.+j*18},{-190.+j*29,90,12.+j*18},17,planks);
     }
-    Furnish(house,p,fine);
     if(phase==6) for(int j=0;j<3;j++)
         house.Beam({-135,-191,248.-j*4},{-135,191,248.-j*4},10,0x91512e);
 }
@@ -943,14 +909,6 @@ void AGrove::Shelter(int i,int phase,V origin,const Person& p){
     Shape house,distant;
     if(p.project.claimed()){
         Batches.Remove(key);
-        bool hasProps=false;
-        for(int item=Hearth;item<ItemCount;++item) if(item!=Rack && p.furniture[item]) hasProps=true;
-        if(hasProps){
-            Furnish(house,p,Detail>=2);
-            auto* inside=house.Bake(this,0,Surface());
-            inside->AddInstance(At(origin,90.*p.project.orientation));
-            Batches.Add(key,inside);
-        }
         return;
     }
     if(!phase && ((Shoreline && !i) || !p.wood)){Batches.Remove(key);return;}
@@ -1237,7 +1195,15 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
     auto& axes=held.axes;
     auto& loads=held.timber;
     const double buildings=costs?FPlatformTime::Seconds():0;
-    Architecture(S,target);
+    Architecture(S);
+    bool refreshProps=false;
+    const bool indoorTalk=OpenRoom && FHomeRoom::dialogue(S)==OpenRoom;
+    auto dialogueSpot=[&](int resident){
+        const auto& host=S.people[OpenRoom.Owner];
+        const double side=resident==S.initiator?-56.:resident==S.listener?56.:0.;
+        const V spot(resident==S.third?12.:66.,side,OpenRoom.deck(host));
+        return Ground(OpenRoom.center(S))+FRotator(0,OpenRoom.yaw(host),0).RotateVector(spot);
+    };
     const double characters=costs?FPlatformTime::Seconds():0;
     if(costs) costs->Buildings=(characters-buildings)*1000;
     Targets.handheld.Reset();
@@ -1249,37 +1215,31 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         int phase=(p.work+29)/30+int(p.furniture.to_ulong())*10;
         if(!phase && p.wood && (!Shoreline || i)) phase=10;
         if(phase!=Stage[i]){
+            if(OpenRoom.Owner==i) refreshProps=true;
             Stage[i]=phase;
             Shelter(i,phase%10,site,p);
         }
         if(!p.project.claimed() && (!Shoreline || i!=0)) for(int j=p.work/30;j<p.wood && phase%10<6;j++)
             {loads.Add(At(site+V(-150,0,12+18*j)));Targets.poles.Add({Picking::Subject::Site,i});}
         auto* building=Batches.FindRef(*FString::Printf(TEXT("Hut%d"),i));
-        if(building){
-            V relative=GetWorld()->GetFirstPlayerController()->PlayerCameraManager->GetCameraLocation();
-            // Hide a roof only to reveal an occupant. A manual pan during
-            // dialogue must not erase the very building under the cursor.
-            bool occupied=false;
-            if((target-site).Size2D()<185 && (Tracking || (relative-target).Size()<1550))
-                for(auto& occupant:S.people) if(!occupant.departed && occupant.pos.distance(p.site)<1.55){occupied=true;break;}
-            building->SetVisibility(p.work?!occupied:p.wood>0);
-        }
+        if(building) building->SetVisibility(p.work?OpenRoom.Owner!=i:p.wood>0);
         if(p.departed){
             if(Actors[i]) Actors[i]->SetVisibility(false);
             if(Cords[i]) Cords[i]->SetVisibility(false);
             continue;
         }
         V pos=Ground(p.pos);
-        if(p.task==Sleep && S.covered(i) && S.people[S.place(i)].project.claimed()){
-            auto& host=S.people[S.place(i)];
-            auto room=host.sleepSite(i);
-            if(p.pos.distance(host.project.entry(room))<.32){
-                pos=Ground(room)+FRotator(0,90.*host.project.orientation,0).RotateVector(
-                    V(-40,host.id==p.id?-58:58,host.house==Cabin?73:27));
-            }
-        }else if(!S.fireside && p.task==Sleep && S.covered(i)){
-            int home=S.place(i);
-            pos=Ground(S.people[home].site)+FRotator(0,(home%3-1)*11.+(home<4?18:158),0).RotateVector(V(-68,home==i?-70:70,15));
+        auto bed=FHomeRoom::sleeping(S,i);
+        const bool atHearth=!bed && indoorTalk && S.participant(i);
+        double bedYaw=0;
+        if(bed){
+            const auto& host=S.people[bed.Owner];
+            bedYaw=bed.yaw(host);
+            int slot=!bed.Bay && i!=bed.Owner && S.plannedBeds(bed.Owner)>1?1:0;
+            const V anchor(-30,bed.bedSide(S,slot),bed.deck(host)+20.);
+            pos=Ground(bed.center(S))+FRotator(0,bedYaw,0).RotateVector(anchor);
+        }else if(atHearth){
+            pos=dialogueSpot(i);
         }
         double workYaw=(i%3-1)*11.+(i<4?18:158);
         const auto work=S.constructionAnchor(i);
@@ -1313,7 +1273,12 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         double previousYaw=Heading[i];
         if(Last[i].IsZero()) Heading[i]=atan2(p.pos.y,-p.pos.x)*180/PI;
         if(work.active || (!p.project.claimed() && (p.task==Build || p.job.type>=100))) Heading[i]=workYaw;
-        if(Last[i].IsZero() || (Last[i]-pos).Size()>450) From[i]=Last[i]=pos;
+        // A cutaway switches between two staging positions, even mid-step
+        // while paused. Rebase only the speakers crossing that boundary.
+        const bool changedStage=IndoorSpeakers[i]!=atHearth;
+        if(changedStage || Last[i].IsZero() || (Last[i]-pos).Size()>450)
+            From[i]=Last[i]=pos;
+        IndoorSpeakers[i]=atHearth;
         V offset=pos-From[i];
         bool walking=rate && offset.Size2D()>3 && !Last[i].Equals(pos,.01);
         if(!walking && S.fireside && p.task!=Build && p.job.type<100) Heading[i]=90+S.facing[i]*180/PI;
@@ -1351,7 +1316,11 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             if(Movement[i].starting) u=Blend*Blend*(2-Blend);
         }
         Last[i]=FMath::Lerp(From[i],pos,u);
-        if(walking && Actors[i]) Last[i].Z=Height(Last[i].Y*.01,-Last[i].X*.01);
+        // A step can cross the entrance between samples. Test the displayed
+        // position against the footprint and keep the exterior approach on soil.
+        if(!bed && OpenRoom && OpenRoom.encloses(S,{Last[i].Y*.01,-Last[i].X*.01}))
+            Last[i].Z=Ground(OpenRoom.center(S)).Z+OpenRoom.deck(S.people[OpenRoom.Owner]);
+        else if(!bed && walking && Actors[i]) Last[i].Z=Height(Last[i].Y*.01,-Last[i].X*.01);
         if(MeadowFloor && i<2) MeadowFloor->SetVectorParameterValue(i?TEXT("ResidentB"):TEXT("ResidentA"),
             FLinearColor(Last[i].X,Last[i].Y,0,1));
         bool speaking=S.hold && S.transcript.back().actor==i;
@@ -1386,7 +1355,12 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         double ease=rate && delta>0?1-exp(-9*delta):1;
         if(Actors[i] && rate && S.hold && !speaking && !walking && !alert && S.participant(i))
             ease=1-exp(-(3.4+3.1*p.social)*delta);
-        if(!rate && !tickChanged && !previous.IsZero()) ease=0;
+        if(!rate && !tickChanged && !previous.IsZero() && !changedStage) ease=0;
+        if(changedStage && atHearth){
+            // The partner may still have the exterior pose in this frame.
+            int partner=i==S.initiator?S.listener:S.initiator;
+            Heading[i]=(dialogueSpot(partner)-Last[i]).Rotation().Yaw;
+        }
         if(!previous.IsZero()) Heading[i]=previousYaw+ease*FMath::FindDeltaAngleDegrees(previousYaw,Heading[i]);
         bool running=walking && offset.Size2D()>220;
         double length=Actors[i]?(p.female?96.8:103.5):(running?225.:155.);
@@ -1399,6 +1373,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             motion.turn=FMath::FindDeltaAngleDegrees(previousYaw,Heading[i])/delta;
             motion.gait.advance(FVector::Dist2D(previous,Last[i]),(speed>142?139.:speed<78?73.:96.)*length*.01,delta,rate);
         }
+        if(bed && !walking && !alert) Heading[i]=bedYaw;
         if(LakePerson(i,S,walking)){
             Props(i,p,held,work);
             continue;
@@ -1508,6 +1483,8 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         pole.AddToTranslation(span*.5);
         pole.SetRotation(FRotationMatrix::MakeFromY(span).ToQuat());
     }
+    Interior(S,refreshProps);
+    PreviousRoom=OpenRoom;
     auto update=[&](FName key,TArray<FTransform>& transforms){
         auto* batch=Batches[key];
         if(batch->GetInstanceCount()==transforms.Num()){
