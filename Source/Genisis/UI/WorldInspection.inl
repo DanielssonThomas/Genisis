@@ -149,6 +149,11 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         title=TEXT("Storage rack");
         field(TEXT("Resident"),name(id));
         field(TEXT("Installed at"),str(s.kit[s.people[id].house].id));
+        field(TEXT("Stone"),number(s.people[id].rack.stone));
+        field(TEXT("Fibre"),number(s.people[id].rack.fibre));
+        field(TEXT("Sticks"),number(s.people[id].rack.sticks));
+        field(TEXT("Access"),!s.installed(s.people[id],Clearing::Rack)?TEXT("Closed"):
+            s.atFitting(s.people[id])?TEXT("Resident nearby"):TEXT("Resident away"));
         break;
     case Subject::Site:{
         if(id>=s.size()){Inspect=false;return;}

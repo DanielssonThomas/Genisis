@@ -71,8 +71,11 @@ void retireSite(int i,bool failed){
     }
     // Keep every loose delivery, then recover the first sound installed
     // boards in construction order. The existing salvage fraction owns quantity.
-    int returned=0;
-    TimberBatch salvaged;
+    p.stone+=p.rack.stone;
+    p.fibre+=p.rack.fibre;
+    int returned=p.rack.sticks;
+    TimberBatch salvaged=p.rack.packWood;
+    p.rack={};
     auto recover=[&](int work,int wood,auto& boards){
         int installed=Construction::used(work);
         int sound=int(installed*a.plan().salvage);

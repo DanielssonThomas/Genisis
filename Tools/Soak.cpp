@@ -12,7 +12,12 @@ static uint64_t hashState(const std::string& data){
 static int wood(const Storm& s){
     int total=0;
     for(auto& tree:s.trees) total+=tree.stock;
-    for(auto& p:s.people) total+=p.load+p.wood+p.sticks;
+    for(auto& p:s.people){
+        total+=p.load+p.wood+p.sticks+p.rack.sticks;
+        // A fitting reserves its materials until installation. Cancellation
+        // puts those same boards back in the pack.
+        if(p.job.type>=100) total+=s.kit[p.job.type-100].wood;
+    }
     return total;
 }
 static bool run(unsigned seed,int count,Biome region,double giving=-1){
@@ -57,7 +62,8 @@ static bool run(unsigned seed,int count,Biome region,double giving=-1){
             for(int k=Rope;k<Footings;k++) accounted-=(current.trials[k]-prev.trials[k])*recipes[k].sticks;
             if(current.job.type!=prev.job.type){
                 if(current.job.type==80) --accounted;
-                if(current.job.type>=100) accounted-=sim.kit[current.job.type-100].wood;
+                if(prev.job.type>=100 && current.furniture[prev.job.type-100])
+                    accounted-=sim.kit[prev.job.type-100].wood;
             }
             bool active=current.task==Gather || current.task==Lift || current.task==Carry ||
                 current.task==Deliver || current.task==Study || current.task==Build || current.job.type>=0;

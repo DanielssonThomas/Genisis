@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=25;
+static constexpr int CurrentSchema=26;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -82,6 +82,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
       p.roomTime,p.riverTrips,p.styleRoof,p.styleWall,p.styleFloor,p.styleTrim,p.pack,p.tool,
       p.consent,p.localRain,p.mood,p.comfort,p.protection,p.crowding,p.joy,p.furniture,
       p.job.type,p.job.other,p.job.skill,p.job.remaining,p.story,p.status,p.goal,p.symptom);
+    if(schema>=26) r(p.rack.stone,p.rack.fibre,p.rack.sticks,p.rack.packWood.count);
     if(schema>=25){
         auto& a=p.offer;
         auto& batch=a.goods;
@@ -457,6 +458,6 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(owner>=0 && next.people[owner].source!=k) return false;
     }
     if(!next.validOffers()) return false;
-    for(int i=0;i<next.size();i++) if(!next.validWork(i)) return false;
+    for(int i=0;i<next.size();i++) if(!next.validWork(i) || !validRack(next.people[i])) return false;
     return true;
 }

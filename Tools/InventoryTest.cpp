@@ -195,7 +195,7 @@ static void sharedPack(){
     owner.project.fittings.add(Willow,1);
     auto before=s.snapshot();
     Storm previous;
-    assert(previous.restore(s.snapshot(Storm::CurrentSchema-1)) && previous.snapshot()==before);
+    assert(previous.restore(s.snapshot(24)) && previous.snapshot()==before);
 
     auto mass=owner.mass(),space=owner.spaceLeft();
     assert(!s.offerStock(1,{2,3},Good::Stick,2));
@@ -208,7 +208,8 @@ static void sharedPack(){
     assert(s.snapshot()==protectedStock);
     assert(s.reserveStock(2,1));
     auto held=s.snapshot();
-    assert(previous.restore(s.snapshot(Storm::CurrentSchema-1)) && previous.snapshot()==before);
+    assert(previous.restore(s.snapshot(24)) && previous.snapshot()==before);
+    assert(previous.restore(s.snapshot(25)) && previous.snapshot()==held);
     assert(!s.offerStock(1,{2},Good::Stick,1));
     assert(!s.reserveStock(3,1) && !s.collectStock(3,1));
     assert(!s.reserveStock(4,1) && !s.collectStock(4,1));
