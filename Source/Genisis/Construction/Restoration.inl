@@ -16,21 +16,25 @@ void historicalRestoration(bool historical){
     for(auto& resident:people) resident.project.historicalRepairs=historical;
     if(exiting) migrateRepairs();
 }
-// Keep the invitation. A displaced sleeper walks through the door before
-// taking a new task, and can use the same bed again after inspection.
+// A retained invitation and an owner's bed can coexist. The sleeper's
+// position decides which doorway to use before seeking another bed.
 bool evacuate(int i,double speed){
     auto& p=people[i];
-    auto& host=people[p.bed>=0?p.bed:i];
-    auto& a=host.project;
-    if(!a.claimed() || host.work!=180) return false;
-    bool bay=a.extension.guest==i;
-    if(a.safe() && (!bay || a.bayOpen())) return false;
-    auto lot=host.sleepSite(i);
-    if(p.pos.distance(lot)>=houseRadius+.2) return false;
-    destination[i]=a.local(lot,a.plan().door+1.);
-    p.task=Walk;
-    p.reason="Evacuating unsafe room";
-    return !navigate(p,destination[i],speed);
+    for(int owner:{i,p.bed}){
+        if(owner<0) continue;
+        const auto& host=people[owner];
+        const auto& a=host.project;
+        if(!a.claimed() || host.work!=180) continue;
+        const auto lot=host.sleepSite(i);
+        if(p.pos.distance(lot)>=houseRadius+.2) continue;
+        const bool bay=a.extension.guest==i;
+        if(bay?a.bayOpen():a.safe()) continue;
+        destination[i]=a.local(lot,a.plan().door+1.);
+        p.reason="Evacuating unsafe room";
+        p.task=navigate(p,destination[i],speed)?Think:Walk;
+        return true;
+    }
+    return false;
 }
 void mend(int i){
     if(replayBeforeRestoration){historicalMend(i);return;}

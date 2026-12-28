@@ -179,6 +179,41 @@ static void sectionWeather(){
              <<"Dry vs poor footing moisture "<<drained.moisture<<" / "<<poor.moisture
              <<" rot "<<drained.rot<<" / "<<poor.rot<<"\n";
 }
+static void evacuationWithInvitation(Storm world){
+    auto& host=world.people[0];
+    auto& resident=world.people[2];
+    resident.project=host.project;
+    resident.project.extension={};
+    resident.site=host.project.local(host.site,10);
+    resident.house=host.house;
+    resident.work=180;
+    resident.wood=6;
+    resident.tired=.5;
+    auto& bay=host.project.extension;
+    bay.supports.condition=.20;
+    resident.pos=resident.site;
+    assert(resident.bed==0 && world.place(2)==2);
+    world.step();
+    assert(resident.task==Sleep && world.covered(2));
+
+    // Either bed can fail while the other is available or closed.
+    for(bool atHome:{true,false}) for(bool alternative:{false,true}){
+        auto failure=world;
+        auto& sleeper=failure.people[2];
+        auto& invitation=failure.people[0].project.extension;
+        if(!atHome) invitation.supports.condition=1.;
+        auto lot=atHome?sleeper.site:host.sleepSite(2);
+        sleeper.pos=lot;
+        assert(failure.place(2)==(atHome?2:0));
+        sleeper.project.supports.condition=(!atHome && alternative)?1.:.20;
+        invitation.supports.condition=(atHome && alternative)?1.:.20;
+        int fallback=atHome?0:2;
+        assert(failure.place(2)==(alternative?fallback:-1));
+        for(int tick=0;tick<15 && sleeper.pos.distance(lot)<Storm::houseRadius+.2;++tick) failure.step();
+        assert(sleeper.pos.distance(lot)>=Storm::houseRadius+.2);
+        assert(sleeper.bed==0 && invitation.guest==2);
+    }
+}
 static void restoration(){
     using namespace Construction;
     Storm world;
@@ -197,6 +232,7 @@ static void restoration(){
     }
     const auto intact=world.shelter(0,2);
     assert(intact.occupants==3 && intact.capacity==3);
+    evacuationWithInvitation(world);
     auto mainFailure=world;
     mainFailure.people[0].project.supports.condition=.20;
     assert(mainFailure.place(0)<0 && mainFailure.place(1)<0 && mainFailure.place(2)==0);
