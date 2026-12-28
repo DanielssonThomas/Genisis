@@ -51,6 +51,24 @@ static void guestSleep(){
     assert(camp.sleepRecovery(1,0)==basic);
 }
 
+static void returnFittings(){
+    Storm camp(731,false,1);
+    furnish(camp);
+    auto& p=camp.people[0];
+    p.skills.set(Fire);
+    p.sticks=camp.kit[Hearth].wood;
+    p.stone=camp.kit[Hearth].stone;
+    p.packWood.add(Oak,p.sticks);
+    assert(camp.upgrade(0,Hearth) && !p.sticks && !p.stone);
+    p.project.condition=.1;
+    camp.advanceJob(0);
+    assert(!p.furniture[Hearth] && p.job.type<0);
+    assert(p.sticks==camp.kit[Hearth].wood && p.packWood.count[Oak]==p.sticks);
+    assert(p.stone==camp.kit[Hearth].stone);
+    camp.cancelJob(0);
+    assert(p.sticks==camp.kit[Hearth].wood && p.stone==camp.kit[Hearth].stone);
+}
+
 static void interruptMeal(){
     Storm camp(731,false,1);
     furnish(camp);
@@ -160,6 +178,7 @@ static void reservedStick(){
 int main(){
     compareSleep();
     guestSleep();
+    returnFittings();
     interruptMeal();
     rackTransfers();
     rackCapacity();
