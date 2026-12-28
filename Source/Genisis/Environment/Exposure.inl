@@ -16,7 +16,7 @@ Exposure exposureAt(int i) const {
         p.task==Sleep || p.task==Rest?0.:.43;
     double clothing=p.outfit==Outfit::Winter?1.:p.outfit==Outfit::Summer?.48:0;
     return climateBalance.sample(ambient(p.pos),rain()?intensity:0,breeze(),p.wet,clothing,effort,
-        p.task==Sleep && admitted && inside,warmth,inside?shelter(owner):ShelterSample{});
+        p.task==Sleep && admitted && inside,warmth,inside?shelter(owner,i):ShelterSample{});
 }
 void exposureStep(int i){
     auto& p=people[i];
