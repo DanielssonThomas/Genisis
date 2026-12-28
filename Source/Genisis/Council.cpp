@@ -413,13 +413,13 @@ bool Council::schedulingFixtures(){
         routine.Actor=actor+1;routine.Serial=token;routine.Action={"look",0};
         return MakeFulfilledPromise<Reply>(MoveTemp(routine)).GetFuture();
     };
-    double before=village.people[3].pos.x;
+    double witnessStartX=village.people[3].pos.x;
     double observer=village.people[2].pos.x;
     continuous.Next=0;
     continuous.advance(village,true);
     bool prioritized=continuous.Active==2 && continuous.Waiting[0] && continuous.Calls==1 &&
         !continuous.Waiting[3] && continuous.Arrivals==3;
-    bool witnessed=village.time==2 && !village.tactical() && village.people[3].pos.x>before &&
+    bool witnessed=village.time==2 && !village.tactical() && village.people[3].pos.x>witnessStartX &&
         village.people[2].pos.x==observer && village.seesThreat(village.people[3],village.beasts.front());
     village.beasts.clear();
     double start=village.people[3].pos.x;
