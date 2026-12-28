@@ -27,6 +27,7 @@ void AStormView::PointAtWorld(CampUI::Sheet& ui,bool blocked){
         else Cycled={};
     }
     if(!cycle && !ui.click) return;
+    if(EnteredRoom && (UnderCursor.kind!=Subject::Site || UnderCursor.index!=EnteredRoom.Owner)) ChooseRoom({});
     auto& world=Camp().Sim;
     if(ui.click && world.ecology() && (!UnderCursor || pc->IsInputKeyDown(EKeys::LeftShift)) &&
         fabs(ground.x)<500 && fabs(ground.y)<500 && (!world.fireside || world.revealed(ground))){
@@ -261,12 +262,26 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
     InspectorHeight=60+22*count+(pages>1?34:0);
     ui.panel(x,y,308,InspectorHeight);
     icon(ui,Inspected==Subject::Wildlife?Symbol::Heart:Symbol::World,x+22,y+21,Mint);
-    ui.text(x+42,y+21,Inspected==Subject::Wildlife?154:223,title,Paper,Section,true);
+    FHomeRoom mainRoom{id},extraRoom{id,true};
+    bool enter=Inspected==Subject::Site && mainRoom.complete(s);
+    bool hasBay=enter && extraRoom.complete(s);
+    ui.text(x+42,y+21,hasBay?89:enter || Inspected==Subject::Wildlife?154:223,title,Paper,Section,true);
+    if(enter){
+        auto roomButton=[&](FHomeRoom room,float left,const TCHAR* label,const TCHAR* tip){
+            const bool inside=EnteredRoom==room;
+            if(ui.button(x+left,y+9,66,Control,inside?TEXT("Exit"):label,inside,tip)) ChooseRoom(room);
+        };
+        roomButton(mainRoom,hasBay?134:204,TEXT("Enter"),TEXT("Enter or leave home   ·   Enter"));
+        if(hasBay) roomButton(extraRoom,204,TEXT("Bay"),TEXT("Visit the sleeping bay"));
+    }
     if(Inspected==Subject::Wildlife && ui.button(x+201,y+9,70,Control,Following?TEXT("Following"):TEXT("Follow"),Following,TEXT("Follow animal   ·   F"))){
         Following=!Following;
         if(Following) ManualCamera=true;
     }
-    if(ui.close(x+274,y+7)) Inspect=Following=false;
+    if(ui.close(x+274,y+7)){
+        if(EnteredRoom) ChooseRoom({});
+        Inspect=Following=false;
+    }
     ui.box(x+10,y+42,288,1,Rule);
     float cy=y+57;
     for(int j=0;j<count;++j){

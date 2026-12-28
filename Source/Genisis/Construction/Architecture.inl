@@ -74,24 +74,14 @@ void AGrove::ClearLots(const Storm& s,const TSet<FIntPoint>& cells){
 
 // Shared batches, updated only at visible state changes. Instance slots belong
 // to the same selection target as the lot, even when the owner leaves.
-void AGrove::Architecture(const Storm& s,V focus){
-    std::vector<bool> cutaway(s.size());
-    if(Tracking) for(auto& guest:s.people){
-        if(guest.task!=Sleep) continue;
-        int home=s.place(guest.id-1);
-        if(home<0) continue;
-        auto& host=s.people[home];
-        auto room=host.sleepSite(guest.id-1);
-        if(guest.pos.distance(host.project.entry(room))<.32 && (Ground(room)-focus).Size2D()<300)
-            cutaway[home]=true;
-    }
+void AGrove::Architecture(const Storm& s){
     using namespace Clearing::Construction;
     // Cache the same two visible thresholds for each room that assembly uses.
     auto roomState=[](const RoomStructure& room){
         double condition=room.weakest();
         return int(condition<Project::braceAt)+int(condition<Project::evacuation);
     };
-    bool changed=false;
+    bool changed=OpenRoom!=PreviousRoom;
     TSet<FIntPoint> affected;
     auto touch=[&](Point site){
         auto center=ScatterCell(site);
@@ -102,7 +92,6 @@ void AGrove::Architecture(const Storm& s,V focus){
         auto& a=p.project;
         int key=a.claimed()?1+int(stage(p.work))+16*(a.design+4*a.orientation)+256*p.wood+
             2048*s.materials(i).loose+16384*(roomState(a)+4*a.repaired+8*a.reinforced+16*(a.fitted>0)):0;
-        if(cutaway[i]) key+=1048576;
         auto& bay=a.extension;
         bool cleared=bay.side && stage(bay.work)>=Drain;
         Point origin=a.bay(p.site);
@@ -159,7 +148,7 @@ void AGrove::Architecture(const Storm& s,V focus){
             int slot=mesh->AddInstance(At(position,yaw));
             Modules[i].Add({mesh,slot});
         };
-        auto assemble=[&](Point site,int work,const RoomStructure& room){
+        auto assemble=[&](Point site,int work,const RoomStructure& room,bool extension){
             int damage=roomState(room);
             V base=Ground(site);
             auto k=stage(work);
@@ -172,14 +161,15 @@ void AGrove::Architecture(const Storm& s,V focus){
             if(k>=Frame) add(TEXT("Boards"),floor);
             if(k>=Deck && a.reinforced && !raised) for(int x:{-1,1}) for(int y:{-1,1})
                 add(TEXT("Rock"),base+FRotator(0,yaw,0).RotateVector(V(98*x,128*y,4)));
-            if(k>=Walls) add(family+TEXT("Frame"),floor);
-            if(k>=Roof) add(family+TEXT("Wall"),floor);
-            if(k>=Inspect && !cutaway[i] && damage<2) add(family+TEXT("Roof"),floor);
+            const bool revealed=OpenRoom==FHomeRoom{i,extension};
+            if(k>=Walls && !revealed) add(family+TEXT("Frame"),floor);
+            if(k>=Roof && !revealed) add(family+TEXT("Wall"),floor);
+            if(k>=Inspect && !revealed && damage<2) add(family+TEXT("Roof"),floor);
             if(damage) add(TEXT("Damage"),floor);
             if(a.repaired) add(TEXT("Brace"),floor);
         };
-        assemble(p.site,p.work,a);
-        if(a.extension.side) assemble(a.bay(p.site),a.extension.work,a.extension);
+        assemble(p.site,p.work,a,false);
+        if(a.extension.side) assemble(a.bay(p.site),a.extension.work,a.extension,true);
         auto k=stage(p.work);
         V pile=Ground(a.pile(p.site));
         for(int j=0;j<s.materials(i).loose;++j)
