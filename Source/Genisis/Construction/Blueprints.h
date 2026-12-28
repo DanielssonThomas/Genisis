@@ -65,6 +65,8 @@ struct Section {
 // The load-bearing footing carries the historical condition field.
 struct RoomStructure : Section {
     Section supports,walls,roof;
+    bool shored=false; // emergency cover, no beds until permanent repair
+    int braces=0; // reusable fittings on this room
     bool validSections() const {return valid() && supports.valid() && walls.valid() && roof.valid();}
     double weakest() const {return std::min({condition,supports.condition,walls.condition,roof.condition});}
     void damageJoint(Stage course){
@@ -100,10 +102,44 @@ struct Project : RoomStructure {
     double fraction=0, risk=0;
     bool prepare=false, reinforced=false, repaired=false;
     std::string choice;
+    // Bind labour to the room and the stage at which work began.
+    enum Repair { Idle, ShoreMain, ShoreBay, RestoreMain, RestoreBay };
+    int repairJob=Idle;
+    bool historicalRepairs=false; // transient, only while playing pre-28 tapes
     static constexpr double evacuation=.25;
     static constexpr double braceAt=.72,leakingAt=.42;
-    bool safe() const {return weakest()>=evacuation;}
+    static constexpr int shoreTicks=12,restoreTicks=24;
+    bool safe() const {return !shored && weakest()>=evacuation;}
+    bool bayOpen() const {
+        return extension.work==180 && !extension.shored && condition>=braceAt && extension.weakest()>=braceAt;
+    }
+    Repair repair() const {
+        if(weakest()<evacuation) return ShoreMain;
+        if(extension.work==180 && extension.weakest()<evacuation) return ShoreBay;
+        if(shored || weakest()<braceAt) return RestoreMain;
+        if(extension.work==180 && (extension.shored || extension.weakest()<braceAt)) return RestoreBay;
+        return Idle;
+    }
+    bool needsShore() const {
+        auto job=repair();
+        return !historicalRepairs && (job==ShoreMain || job==ShoreBay);
+    }
+    bool atBay() const {
+        auto job=repair();
+        return !historicalRepairs && (job==ShoreBay || job==RestoreBay);
+    }
+    int effort() const {
+        return needsShore()?shoreTicks:restoreTicks;
+    }
     double repairCondition() const {return extension.work==180?std::min(weakest(),extension.weakest()):weakest();}
+    bool validRepair(int work) const {
+        if(braces<0 || braces>2 || extension.braces<0 || extension.braces>2 ||
+           (shored && (!braces || weakest()>=braceAt)) || (extension.shored && (!extension.braces || extension.weakest()>=braceAt)) ||
+           (extension.braces && extension.work!=180)) return false;
+        if(design>=Designs || (braces+extension.braces)*plan().patch>fitted) return false;
+        if((braces || extension.braces || mending) && (!claimed() || work!=180)) return false;
+        return mending?repairJob==repair() && repairJob!=Idle && mending<effort():repairJob==Idle;
+    }
     bool claimed() const {return design>=0;}
     const Blueprint& plan() const {return plans[claimed()?design:Bough];}
     Point out() const {

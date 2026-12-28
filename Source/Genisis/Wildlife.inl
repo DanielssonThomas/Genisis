@@ -92,7 +92,10 @@ void wildRecord(Record& r,int schema,int width){
 }
 bool canAid(int j,int i) const {
     auto& q=people[j];
-    return member(i) && member(j) && i!=j && wound[i] && people[i].collapse>=5 && q.pos.distance(people[i].pos)<=3 &&
+    if(!member(i) || !member(j) || i==j) return false;
+    if(!replayBeforeCare && household(i) && household(i)==household(j)) return mayOfferCare(j,i);
+    if(!replayBeforeCare && people[i].careSeconds) return false;
+    return wound[i] && people[i].collapse>=5 && q.pos.distance(people[i].pos)<=3 &&
         q.partner<0 && !q.load && !q.collapse && q.job.other<0 && trips[j].guide<0 &&
         !urgent(q) && q.task!=Sleep;
 }

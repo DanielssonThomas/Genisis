@@ -1,6 +1,7 @@
 struct DwellingOccupancy {
     int capacity=0,owner=-1,guest=-1,extra=-1;
-    bool flooded=false;
+    int mainBeds=0;
+    bool flooded=false,bayUsable=false;
     int occupants() const {return int(owner>=0)+int(guest>=0)+int(extra>=0);}
 };
 int plannedBeds(int i) const {
@@ -12,18 +13,19 @@ DwellingOccupancy assignedBeds(int i) const {
     auto& host=people[i];
     DwellingOccupancy room;
     room.flooded=flooded(host.site);
-    if(!member(i) || host.work!=180 || !host.project.safe() || room.flooded) return room;
-    room.capacity=plannedBeds(i);
+    if(!member(i) || host.work!=180 || room.flooded || (replayBeforeRestoration && !host.project.safe())) return room;
+    if(host.project.safe()) room.mainBeds=plannedBeds(i);
+    room.capacity=room.mainBeds;
     // Old single-bed promises give the guest first use, then the owner returns.
     if(room.capacity>0 && time>=host.priorityUntil) room.owner=i;
     if(room.capacity>room.occupants() && host.guest>=0 && people[host.guest].bed==i)
         room.guest=host.guest;
     auto& bay=host.project.extension;
     // The foundation carries both rooms. A local roof leak only affects its own sleepers.
-    bool bayReady=replayBeforeSections?!host.patching():
-        host.project.condition>=Construction::Project::braceAt && bay.weakest()>=Construction::Project::braceAt;
+    bool bayReady=replayBeforeSections?!host.patching():host.project.bayOpen();
     if(bay.side && bay.work==180 && bayReady &&
        !flooded(host.project.bay(host.site)) && kit[Roll].capacity>0){
+        room.bayUsable=true;
         ++room.capacity;
         if(bay.guest>=0 && people[bay.guest].bed==i) room.extra=bay.guest;
     }
@@ -52,18 +54,24 @@ DwellingOccupancy dwellingOccupancy(int i) const {
     return room;
 }
 Construction::Shelter shelter(int i,int resident=-1) const {
+    return roomShelter(i,resident>=0 && people[i].project.extension.guest==resident);
+}
+Construction::Shelter roomShelter(int i,bool bayGuest) const {
     auto& p=people[i];
     auto& a=p.project;
     auto& def=kit[p.house];
     auto room=dwellingOccupancy(i);
-    if(!a.safe() || !p.work || room.flooded) return {0,0,0,0,a.weakest()};
+    const bool bayRoom=bayGuest && (!replayBeforeRestoration || room.extra>=0);
+    const auto& shell=bayRoom?static_cast<const Construction::RoomStructure&>(a.extension):a;
+    if(replayBeforeRestoration && (!a.safe() || !p.work || room.flooded)) return {0,0,0,0,a.weakest()};
+    if(!p.work || room.flooded ||
+       (bayRoom && (a.condition<Construction::Project::evacuation || flooded(a.bay(p.site)))) ||
+       (shell.weakest()<Construction::Project::evacuation && !shell.shored))
+        return {0,0,0,0,shell.weakest(),room.occupants(),room.capacity};
     double roof=std::clamp((p.work-137)/31.,0.,1.);
     double enclosure=std::clamp((p.work-112)/25.,0.,1.)*a.plan().enclosure;
     double protection=roof*def.protection*(a.claimed()?.7+.3*enclosure:1.);
-    if(room.capacity) for(int k=Hearth;k<ItemCount;++k) if(p.furniture[k]) protection+=kit[k].protection;
-    using namespace Construction;
-    const RoomStructure& mainRoom=a;
-    const RoomStructure& shell=resident>=0 && room.extra==resident?a.extension:mainRoom;
+    if(room.capacity && (bayRoom || a.safe())) for(int k=Hearth;k<ItemCount;++k) if(p.furniture[k]) protection+=kit[k].protection;
     double insulation=a.plan().insulation*(p.work>=78)*(1-.4*shell.walls.moisture*shell.walls.mold-.25*shell.moldLevel());
     return {enclosure,roof,std::min(1.,protection),insulation,
             shell.weakest(),room.occupants(),room.capacity};
@@ -72,9 +80,8 @@ bool spareBed(int owner) const {
     auto& p=people[owner];
     auto room=assignedBeds(owner);
     // Keep the owner's place reserved during guest priority and stays elsewhere.
-    int base=plannedBeds(owner);
-    return (p.guest<0 && base>=2 && room.capacity>=2) ||
-        (p.project.extension.guest<0 && room.capacity>base);
+    return (p.guest<0 && room.mainBeds>=2) ||
+        (p.project.extension.guest<0 && room.bayUsable);
 }
 bool replayBeforeSections=false;
 static double sectionWear(const Construction::Project& a,bool wet,bool flood,double life,double risk,int defects){
@@ -107,6 +114,11 @@ static void ageRoom(const Construction::Project& a,Construction::RoomStructure& 
 }
 const char* warning(const Person& p) const {
     auto& a=p.project;
+    if(!replayBeforeRestoration){
+        if(a.repair()==Construction::Project::ShoreMain) return "Main unsafe / evacuate";
+        if(a.repair()==Construction::Project::ShoreBay) return "Bay unsafe / evacuate";
+    }
+    if(a.shored || a.extension.shored) return "Temporary cover / restore";
     if(!a.safe()) return "Unsafe / evacuate";
     if(a.extension.work==180 && a.extension.weakest()<a.weakest()){
         if(a.extension.weakest()<Construction::Project::evacuation) return "Bay unsafe / evacuate";
@@ -143,12 +155,13 @@ void inspectStructure(int i){
             ageRoom(a,bay,bay.deliveries,soil,water,flooded(lot),soil.hazard(),bay.defects,life/std::size(bay.deliveries));
         }
     }
-    if(a.weakest()<=0){retireSite(i,true);return;}
+    if(a.condition<=0 || (replayBeforeRestoration && a.weakest()<=0)){retireSite(i,true);return;}
+    if(!replayBeforeRestoration && a.repairJob!=a.repair()) a.mending=a.repairJob=0;
     using Construction::Project;
     for(double limit:{Project::braceAt,Project::leakingAt,Project::evacuation}) if(old>=limit && a.repairCondition()<limit)
         logEvent(i,Shelter,std::string(warning(p))+" / repair with "+std::to_string(a.plan().patch)+" sticks");
 }
-void mend(int i){
+void historicalMend(int i){
     auto& p=people[i];
     auto& a=p.project;
     if(!ready(p)){p.task=Think;return;}

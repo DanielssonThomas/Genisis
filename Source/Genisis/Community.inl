@@ -64,7 +64,7 @@ bool interact(int i,int j,int kind){
             }
             if(accepts && kind==Invite){
                 p.bed=j;
-                if(q.guest<0) q.guest=i;
+                if(q.guest<0 && assignedBeds(j).mainBeds>=2) q.guest=i;
                 else q.project.extension.guest=i;
                 note(i,"moves in by invitation");
             } else note(i,accepts?"endorses camp":"declines camp");
@@ -252,7 +252,7 @@ bool navigate(Person& p,Point goal,double speed){
 }
 bool canUpgrade(int i,int item) const {
     auto& p=people[i];
-    if(!available(i)||!shelter(i).capacity||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
+    if(!available(i)||!p.project.safe()||!shelter(i).capacity||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
     if(item<=Cabin && p.extending()) return false;
     if(item<=Cabin && item<=p.house) return false;
     if(item==Cabin && !p.skills[Footings]) return false;
@@ -543,7 +543,8 @@ bool emergency(int i){
         p.tired=std::max(0.,p.tired-.025);
         if(p.collapse==0){
             p.task=Think;
-            p.injury=wound[i]?12:0;
+            p.injury=wound[i]?12-p.careSeconds:0;
+            p.careSeconds=0;
             wound[i]=0;
         }
         return true;

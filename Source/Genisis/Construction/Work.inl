@@ -39,7 +39,10 @@ Construction::Anchor constructionAnchor(int i) const {
         double effort=12+item.wood*4;
         return {true,joint,a.out(),1.05,unit(1-p.job.remaining/effort),effort,k,item.id.c_str(),Tool::Hands};
     }
-    if(k==Occupied) return {true,joint,a.out(),.85,a.mending/24.,24,k,"Brace",Tool::Hands};
+    if(k==Occupied){
+        double ticks=a.effort();
+        return {true,joint,a.out(),.85,a.mending/ticks,ticks,k,a.needsShore()?"Shore":"Brace",Tool::Hands};
+    }
     double done=(work-begin+a.fraction)/(c.end-begin);
     // Stakes and cord mark the low work before the upright is present.
     if(k<Frame) joint=a.local(p.workSite(),a.stakeForward,a.stakeSide);

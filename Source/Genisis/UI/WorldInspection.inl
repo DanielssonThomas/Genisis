@@ -179,7 +179,12 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
             if(p.partner>=0) field(TEXT("Helper"),name(p.partner));
             field(TEXT("Condition"),percent(a.weakest()));
             field(TEXT("Structure"),str(s.warning(p)));
-            if(p.patching()) field(TEXT("Repair"),a.plan().patch==1?TEXT("1 stick"):TEXT("2 sticks"));
+            if(p.patching()){
+                field(a.needsShore()?TEXT("Shore"):TEXT("Restore"),FString::Printf(TEXT("%s / %d stick%s"),
+                    a.atBay()?TEXT("Bay"):TEXT("Main"),
+                    a.plan().patch,a.plan().patch==1?TEXT(""):TEXT("s")));
+                field(TEXT("Work"),FString::Printf(TEXT("%d / %d s"),a.mending,a.effort()));
+            }
             int sectionStart=facts.Num();
             auto sectionRows=[&](const TCHAR* label,const Construction::RoomStructure& shell){
                 field(label,TEXT("Condition"));
@@ -227,7 +232,7 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         }
         field(TEXT("Beds"),number(room.occupants())+TEXT(" / ")+number(room.capacity));
         if(a.extension.side && !p.extending())
-            field(TEXT("Sleeping bay"),room.capacity>s.plannedBeds(id)?TEXT("Open"):TEXT("Closed"));
+            field(TEXT("Sleeping bay"),room.bayUsable?TEXT("Open"):TEXT("Closed"));
         if(room.extra>=0) field(TEXT("Bay guest"),name(room.extra));
         else if(a.extension.guest>=0) field(TEXT("Bay reserved"),name(a.extension.guest));
         if(room.flooded) field(TEXT("Status"),TEXT("Flooded"));

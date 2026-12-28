@@ -25,7 +25,7 @@ struct Person : Life {
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
     bool extending() const {return project.extension.building();}
     bool patching() const {return project.claimed() && work==180 && project.repairCondition()<Construction::Project::braceAt;}
-    Point workSite() const {return extending() && !patching() && job.type<0?project.bay(site):site;}
+    Point workSite() const {return job.type<0 && (patching()?project.atBay():extending())?project.bay(site):site;}
     Point sleepSite(int resident) const {return resident>=0 && project.extension.guest==resident?project.bay(site):site;}
     int progress() const {return extending()?project.extension.work:work;}
     int stock() const {return extending()?project.extension.wood:wood;}
@@ -255,6 +255,7 @@ struct Storm : Watershed {
     #include "Construction/Sites.inl"
     #include "Construction/Inventory.inl"
     #include "Construction/Integrity.inl"
+    #include "Construction/Restoration.inl"
     #include "Construction/Work.inl"
     #include "Roster/Membership.inl"
     #include "Journal.inl"
@@ -573,7 +574,10 @@ struct Storm : Watershed {
                 break;
             case Rest: recover(i,speed); break;
             case Sleep:
-                if(place(i)<0){p.task=Think;break;}
+                if(place(i)<0){
+                    if(replayBeforeRestoration || !evacuate(i,speed)) p.task=Think;
+                    break;
+                }
                 if(auto& room=people[place(i)]; arrive(room.project.claimed()?room.project.entry(room.sleepSite(i)):room.site)){
                     p.tired=std::max(0.,p.tired-sleepRecovery(i,place(i)));
                     if(p.tired<.16) p.sleptWell=true;

@@ -386,7 +386,7 @@ std::string options(int i,bool preview=false) const {
         } else if(reconsider(i)) s<<(stimulusUntil[i]>time?" New observation. Continue ":" Low reserves. Continue ")<<p.reason<<" or stop?";
         else s<<" Wood "<<p.wood<<", supplies "<<p.provisions<<". Walk or look in 45 degree steps: 0 east, 2 south, 4 west, 6 north. Visit 0 water, 1 berries, 2 stone, 3 reeds. Visit-wood walks to the closest known available wood. Meet targets a visible person by number. Query asks a person for a location or guide. Together invites them to follow you to a known place. Together-group invites a second nearby person. Order asks them to change their task. Choose the subject and person number only for a specific need. They can refuse.";
         if(!talking()) for(int j=0;j<size();j++) if(canAid(i,j))
-            s<<" Nearby #"<<j+1<<" needs first-aid for "<<wounds[wound[j]]<<".";
+            s<<" Nearby #"<<j+1<<" needs first-aid for "<<(wound[j]?wounds[wound[j]]:"collapse")<<".";
         s<<" Cold "<<int(p.cold*10)<<" wet clothes "<<int(p.wet*10);
         s<<" Thirst "<<int(p.thirst*10)<<" hunger "<<int(p.hunger*10)<<" fatigue "<<int(p.tired*10)<<" out of 10.";
     } else s<<p.brief(p,"Choose a feasible action")<<" | "<<(p.thirst>.45?"thirsty ":"")
@@ -481,7 +481,10 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         note(i,verb+" / low reserves");
         return true;
     }
-    if(verb=="first-aid") giveAid(i,k-1);
+    if(verb=="first-aid"){
+        if(mayOfferCare(i,k-1)) startCare(i,k-1);
+        else giveAid(i,k-1);
+    }
     else if(verb=="look"){facing[i]=k*.7853981633974483;observe(p);}
     else if(verb=="return-camp"){
         destination[i]=p.pos;

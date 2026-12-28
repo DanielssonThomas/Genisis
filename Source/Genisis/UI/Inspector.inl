@@ -75,6 +75,10 @@ void AStormView::Details(float w,float h){
             gauge(TEXT("Recovery"),e.recovery,false);
         }
         field(TEXT("Strength"),FString::Printf(TEXT("%d base   /   %.0f now"),p.strength,p.effective()));
+        if(p.collapse){
+            field(TEXT("Unable to work"),number(p.collapse)+TEXT(" s"));
+            field(TEXT("Household care"),number(p.careSeconds)+TEXT(" s"));
+        }
         field(TEXT("Injury penalty"),number(p.injury));
         field(TEXT("Dexterity"),number(p.dexterity));
         field(TEXT("Endurance"),number(p.stamina));
@@ -150,7 +154,8 @@ void AStormView::Details(float w,float h){
                 int peer=home->from==Selected?home->to:home->from;
                 auto dutyNow=s.homeDuty(Selected,peer);
                 field(TEXT("Handovers"),number(home->deliveriesMade),Mint);
-                if(dutyNow.supplier>=0) field(str(dutyNow.label),resident(dutyNow.supplier),Mint);
+                if(p.collapse && p.careSeconds<s.CareLimit) field(TEXT("Household needs"),TEXT("Recovery care"),Gold);
+                else if(dutyNow.supplier>=0) field(str(dutyNow.label),resident(dutyNow.supplier),Mint);
                 else field(TEXT("Household needs"),str(dutyNow.label),Paper);
                 field(TEXT("Housing"),str(s.homeStatus(Selected,peer)));
             } else if(!s.controlled[Selected] && !s.controlled[Partner] &&

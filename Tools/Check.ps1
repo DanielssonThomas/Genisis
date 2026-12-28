@@ -17,7 +17,7 @@ try {
         & $blender -b --factory-startup --python-exit-code 1 --python "$PSScriptRoot/Motion/Verify.py"
         if($LASTEXITCODE){throw 'Animation variant integrity failed'}
     } else {Write-Warning 'Blender unavailable. Run Tools/Motion/Verify.py before visual sign-off.'}
-    foreach($test in 'SelectionTest','SilhouetteTest','WatershedTest','WildlifeTest','FiresideTest','StormTest','VillageTest','HouseholdTest','DecisionTest','CampTrial','StorageTest','FurnishingTest','Contracts','Soak','Replay','MotionTest','EnglishTest'){
+    foreach($test in 'SelectionTest','SilhouetteTest','WatershedTest','WildlifeTest','FiresideTest','StormTest','VillageTest','HouseholdTest','DecisionTest','CampTrial','StorageTest','FurnishingTest','Contracts','Soak','CareTest','Replay','MotionTest','EnglishTest'){
         cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise "Tools/$test.cpp" "/Fo:Intermediate/$test.obj" "/Fe:Intermediate/$test.exe"
         if ($LASTEXITCODE){throw "$test compile failed"}
         if ($test -eq 'Replay'){

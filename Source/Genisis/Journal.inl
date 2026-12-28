@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=27;
+static constexpr int CurrentSchema=29;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -38,6 +38,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
             for(auto* part:{&room.supports,&room.walls,&room.roof})
                 r(part->condition,part->moisture,part->mold,part->rot);
         };
+        if(schema>=28) r(a.repairJob,a.shored,a.braces,bay.shored,bay.braces);
         recordRoom(a);
         if(bay.side){
             r(bay.condition,bay.defects);
@@ -77,6 +78,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         if(r.reading) for(int k=StoneAxe;k<Footings;k++)
             p.clues[k]=p.skills[recipes[k].prerequisite];
     }
+    if(schema>=29) r(p.careSeconds);
     r(p.stone,p.fibre,p.sticks,p.injury,p.collapse,
       p.detours,p.visits,p.house,p.host,p.proposal,p.trip,p.nextTalk,p.nextStudy,p.obligation,
       p.roomTime,p.riverTrips,p.styleRoof,p.styleWall,p.styleFloor,p.styleTrim,p.pack,p.tool,
@@ -226,6 +228,7 @@ bool validWork(int i) {
     auto& job=p.job;
     if(p.partner==i || p.guest==i || p.bed==i || job.other==i) return false;
     if(p.collapse<0 || p.collapse>18 || (p.collapse>0 && p.task!=Rest)) return false;
+    if(p.careSeconds<0 || p.careSeconds>CareLimit || p.careSeconds+p.collapse>18 || (!p.collapse && p.careSeconds)) return false;
     if(p.project.claimed()){
         if(p.wood<Construction::used(p.work) || (p.task==Build && !ready(p))) return false;
     }else{
@@ -286,7 +289,7 @@ bool restore(const std::string& raw,int* savedSchema=nullptr){
 bool restoreRoster(const std::string& raw,int* savedSchema=nullptr){
     return loadRoster(raw,savedSchema,RosterReadLimit);
 }
-bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit){
+bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=false){
     Record in(raw);
     std::string title;
     int version=0;
@@ -312,6 +315,8 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit){
         if(first==second) return false;
         if(second) next=std::move(other);
     }else if(!first) return false;
+    // Tape playback needs the original 24-tick counter until its final frame.
+    if(schema<28 && !tape) next.migrateRepairs();
     next.rebuildIndices();
     *this=std::move(next);
     if(savedSchema) *savedSchema=schema;
@@ -409,11 +414,12 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         auto& bay=a.extension;
         if(!valid(bay.guest) || bay.side< -1 || bay.side>1 || bay.work<0 || bay.work>180 ||
            bay.wood<0 || bay.wood>6) return false;
+        if(schema>=28 && !a.validRepair(p.work)) return false;
         if(!a.validSections() || !bay.validSections() || bay.defects<0 || bay.defects>3 ||
-           bay.defects>a.defects || (a.claimed() && p.work==180 && a.weakest()<=0)) return false;
+           bay.defects>a.defects || (a.claimed() && p.work==180 && (schema<28?a.weakest():a.condition)<=0)) return false;
         if(a.design< -1 || a.design>=Construction::Designs || a.orientation<0 || a.orientation>3 ||
            a.condition<=0 || a.condition>1 || a.risk<0 || a.risk>1 || a.fraction<0 || a.fraction>=1 ||
-           a.defects<0 || a.defects>(bay.side?6:3) || a.practice<0 || a.trips<0 || a.mending<0 || a.mending>=24 ||
+           a.defects<0 || a.defects>(bay.side?6:3) || a.practice<0 || a.trips<0 || a.mending<0 || a.mending>=Construction::Project::restoreTicks ||
            a.fitted<0 || a.fitted>64 || a.cord<0 || a.cord>64 || a.stone<0 || a.stone>64 || a.choice.size()>256 ||
            !std::isfinite(p.site.x) || !std::isfinite(p.site.y) || p.site.distance({})>800) return false;
         auto& pending=next.inbox[i];
