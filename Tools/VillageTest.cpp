@@ -2,6 +2,59 @@
 #include <cassert>
 #include <cstdio>
 using namespace Clearing;
+static void checkAspirations(){
+    Storm camp(731,true,2);
+    auto& scout=camp.people[0];
+    auto& resident=camp.people[1];
+    for(auto& p:camp.people){
+        p.known.reset();
+        p.water=0;
+        p.thirst=p.hunger=.1;
+    }
+    scout.pos=camp.resources[0];
+    resident.pos={scout.pos.x<0?30.:-30.,0};
+    assert(!camp.sees(resident,scout.pos));
+    const auto prior=resident.known;
+    const auto skills=resident.skills;
+    const std::string need="Secure reliable water for everyone";
+    assert(camp.aspiration()==need);
+    camp.observe(scout);
+    assert(scout.known[0] && camp.aspiration()==need);
+    assert(resident.known==prior && resident.skills==skills);
+    Storm resumed;
+    assert(resumed.restore(camp.snapshot()));
+    assert(resumed.aspiration()==need && resumed.people[0].known[0]);
+    assert(resumed.people[1].known==prior && resumed.people[1].skills==skills);
+
+    resident.water=1;
+    assert(camp.aspiration()==need);
+    resident.known.set(0);
+    assert(camp.aspiration()=="Secure food for everyone");
+    resident.thirst=.96;
+    assert(camp.aspiration()==need);
+    resident.thirst=.1;
+    for(auto& p:camp.people) p.gatherFood(camp.time);
+    assert(camp.aspiration()=="Secure food for everyone");
+    for(auto& p:camp.people) p.known.set(1);
+    assert(camp.aspiration()=="Provide a dry bed for everyone");
+    for(auto& p:camp.people) p.work=180;
+    assert(camp.aspiration()=="Maintain food and water supplies");
+    scout.hunger=.96;
+    assert(camp.aspiration()=="Secure food for everyone");
+    scout.hunger=.1;
+    camp.resources[0]={510,0};
+    assert(camp.aspiration()==need);
+
+    Storm garden(731,false,1);
+    auto& farmer=garden.people[0];
+    farmer.known.set();
+    farmer.pos={40,40};
+    assert(!garden.sees(farmer,garden.resources[1]));
+    garden.harvest[Berries].units=0;
+    assert(garden.aspiration()=="Provide a dry bed for everyone");
+    farmer.pos=garden.resources[1];
+    assert(garden.aspiration()=="Secure food for everyone");
+}
 int main(){
     for(int seed=1;seed<100;seed++){
         Storm carry(seed,false,1);
@@ -255,5 +308,6 @@ int main(){
     assert(!h.collapse && h.tired<.9);
     printf("Solo skills %zu, first hot meal %d, roofs %d, furnishings %zu\n",survivor.skills.count(),survivor.mealAt,solo.roofs(),survivor.furniture.count());
     assert(survivor.story.size()<=12 && survivor.mass()>=0 && survivor.spaceLeft()>=0);
-    puts("PASS: conflicting room ratings, help, teaching, design, checkpoint, flooding, solo, recovery, conservation");
+    checkAspirations();
+    puts("PASS: conflicting room ratings, help, teaching, design, checkpoint, flooding, solo, recovery, conservation, aspirations");
 }
