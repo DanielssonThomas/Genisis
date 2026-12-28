@@ -52,7 +52,7 @@ bool canOffer(int i,int j,const std::string& verb) const {
         int id=nearestWood(i);
         return canHaul(i,j,id) && (controlled[j] || q.assist(i)>=.55);
     }
-    if(verb.starts_with("home-")) return homeOffer(i,j,verb);
+    if(verb.starts_with("home-")) return homeOffer(i,j,verb)!=nullptr;
     if(verb=="share-home") return willingToShare(i,j) && careTogether(i,j);
     if(verb=="invite") return spareBed(i) && q.bed<0;
     if(verb=="propose-site") return !q.wood && !q.work && q.proposal<0;
