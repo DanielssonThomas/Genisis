@@ -101,7 +101,7 @@ public:
         std::string title,id;
         int version=0,count=0;
         input(title,version,id,count);
-        if(!input.data || version!=1 || count<1 || count>30 || id.size()!=32 ||
+        if(!input.data || version!=1 || count<1 || count>Clearing::PublicPopulation || id.size()!=32 ||
            id.find_first_not_of("0123456789ABCDEFabcdef")!=std::string::npos) return false;
         baseline.resize(count);
         for(auto& p:baseline) traits(input,p);
@@ -495,7 +495,7 @@ public:
             bool same=false;
             double power=1;
             in(title,schema,compact,graph,seed,region,same,count,power);
-            if(!in.data||title!="Roster"||(schema<1||schema>2)||compact||graph||count<1||count>30||region<Forest||region>Marsh||power<0||power>1||!std::isfinite(power)) return false;
+            if(!in.data||title!="Roster"||(schema<1||schema>2)||compact||graph||count<1||count>Clearing::PublicPopulation||region<Forest||region>Marsh||power<0||power>1||!std::isfinite(power)) return false;
             Storm draft(seed,false,count,region,same);
             draft.intensity=power;
             if(schema>=2){

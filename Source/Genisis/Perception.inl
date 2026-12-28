@@ -1,6 +1,6 @@
 // Positions are in world metres. Line of sight and earshot are independent.
-std::array<double,30> facing{};
-unsigned visitors=0,approaching=0,noticed=0;
+std::vector<double> facing{};
+ActorSet visitors,approaching,noticed;
 bool sees(const Person& p,Point point) const {
     double d=p.pos.distance(point);
     if(d>sightRange) return false;
@@ -20,7 +20,7 @@ bool sees(const Person& p,Point point) const {
 std::vector<std::pair<double,int>> visiblePeople(int i) const {
     std::vector<std::pair<double,int>> seen;
     auto& p=people[i];
-    for(int j=0;j<size();++j) if(i!=j && sees(p,people[j].pos))
+    for(int j=0;j<size();++j) if(member(j) && i!=j && sees(p,people[j].pos))
         seen.emplace_back(p.pos.distance(people[j].pos),j);
     std::sort(seen.begin(),seen.end());
     return seen;
@@ -56,6 +56,7 @@ std::string viewData(int i) const {
     }
     data<<" | Objects dx,dy:";
     for(int j=0;j<size();j++){
+        if(!member(j)) continue;
         auto& q=people[j];
         if((q.project.claimed()||q.work||q.wood) && sees(p,q.site)){
             data<<(q.work==180?" shelter":" build site");at(q.site);
@@ -74,7 +75,8 @@ std::string viewData(int i) const {
     return data.str();
 }
 bool canNotice(int i) const {
-    if(trips[i].guide>=0 || !hold || !turns || turn>=chatBudget || listener<0 || participant(i) || (noticed&(1u<<i))) return false;
+    if(!member(i)) return false;
+    if(trips[i].guide>=0 || !hold || !turns || turn>=chatBudget || listener<0 || participant(i) || (noticed.contains(i))) return false;
     auto& p=people[i];
     return p.consent && !urgent(p) && !p.collapse && p.task!=Sleep && p.partner<0 &&
         p.job.type<0 && p.source<0 && !p.load && p.pos.distance(people[initiator].pos)<=12 &&
@@ -83,12 +85,12 @@ bool canNotice(int i) const {
 void approachDiscussion(){
     for(int i=0;i<size();i++) tickStart[i]=people[i].pos;
     for(int i=0;i<size();i++){
-        auto bit=1u<<i;
+        if(!member(i)) continue;
         if(canNotice(i) && (!controlled[i] || fallback[i])){
-            noticed|=bit;
-            if(people[i].social>.56) approaching|=bit;
+            noticed.add(i);
+            if(people[i].social>.56) approaching.add(i);
         }
-        if(!(approaching&bit) || !turns) continue;
+        if(!approaching.contains(i) || !turns) continue;
         auto& p=people[i];
         Point center;
         int n=0;
@@ -98,7 +100,7 @@ void approachDiscussion(){
             close&=hears(i,j);
         }
         if(!close){travel(p,{center.x/n,center.y/n},1.15);continue;}
-        visitors|=bit;approaching&=~bit;++turns;cooldown[i]=time+55;
+        visitors.add(i);approaching.remove(i);++turns;cooldown[i]=time+55;
         logEvent(i,Cooperation,"joined nearby discussion",initiator);
     }
 }
@@ -119,7 +121,7 @@ static std::set<std::string> terms(const std::string& value){
 bool redundant(int i,const std::string& words,int parent) const {
     auto keys=terms(words);
     for(auto it=transcript.rbegin();it!=transcript.rend() && it->session==session;++it){
-        if(!(it->audience&(1u<<i))) continue;
+        if(!(it->audience.contains(i))) continue;
         if(it->words==words) return true;
         auto prior=terms(it->words);
         int common=0;

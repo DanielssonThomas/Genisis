@@ -21,7 +21,7 @@ void beginEncounter(int i,int beastIndex,int aggressor){
         for(int j=0;j<size();++j){
             auto& q=people[j];
             double d=q.pos.distance(b.pos);
-            if(i==j || q.collapse || q.partner>=0 || q.load || q.job.other>=0 ||
+            if(!member(j) || i==j || q.collapse || q.partner>=0 || q.load || q.job.other>=0 ||
                trips[j].guide>=0 || d>=distance || (d>2 && !sees(q,b.pos))) continue;
             helper=j;
             distance=d;

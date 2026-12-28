@@ -201,7 +201,7 @@ void AStormView::Experiment(float w,float h){
             }
             if(!m.Models.Contains(chosen)) m.Status=TEXT("Exact ID unavailable / scan first");
             else {
-                Count=key(EKeys::Six)?6:30;
+                Count=key(EKeys::Six)?6:Clearing::PublicPopulation;
                 m.Global=chosen;
                 for(auto& id:m.Override) id=TEXT("*");
                 for(auto& budget:m.Budget) budget=-1;

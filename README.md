@@ -11,7 +11,7 @@ For the 30-adult population comparison, build GenisisEditor and start the cloud-
 
 Each editor process runs one policy in order, offline rules, continuous local decisions and strict local waits. The harness checks the first eligible installed model against the game log. Keep the files together in `Saved/Routes/M6`. The report separates dispatches, decoded replies, validated model decisions and all decisions. `queue_age_s` is the peak sampled wall age in seconds of the oldest waiting choice, including time in flight. `NA` marks unavailable counters, including age in older captures. See [population evidence and growth gates](Evidence/Population.md) for units, sampling windows and stop conditions.
 
-The current simulation supports 1–30 adults. Run `./Tools/Release/Population.ps1` for the portable cap probes, step timings and deterministic reload checks. Add `-Calls 86400` for longer histories. Larger requests are reported as unsupported.
+The current simulation supports 1–30 adults. Run `./Tools/Release/Population.ps1` for the portable cap probes, step timings and deterministic reload checks. Add `-Calls 86400` for longer histories. Larger requests are reported as unsupported. The portable roster fixture checks stable membership, guide assignments, decisions and replay past slot 32. Run it through `./Tools/Check.ps1`. See [roster compatibility](Evidence/Roster.md).
 
 Build GenisisEditor and run `./Tools/Release/Capture.ps1 -Label Town1 -Scene Town -Rate 1 -Tier 2 -Board` from the project root. Add `-Game "$pwd/Saved/Package/Windows/Genisis/Binaries/Win64/Genisis.exe"` to measure a fresh Development package. Use a new label for each run. **Early**, **Building** and **Town** start from 260, 929 and 6,400 natural rule steps. The first uses eight adults on seed 473. The others use thirty on seed 44. Choose **Close**, **Village**, **Overview** or **Travel** with `-Camera` and 1, 5 or 25 with `-Rate`. Tiers 0–3 run from Low to Ultra. Omit `-Board` without NVIDIA tools.
 
@@ -27,9 +27,11 @@ Click a dwelling to see **Beds** and the names of residents assigned there. Open
 
 A full gabled hut with an installed roll can add one sleeping bay. A willing timber builder needs visible wood, a nearby unhoused neighbour in sight and clear, stable ground beside the hut. Offline builders decide when to start. Local decision makers can choose **extend**. Follow the builder from the shared pile to the second doorway. Click the site for the bay phase and loose boards. The original beds stay in use while six boards are fitted. After inspection a new guest can accept an invitation. Flooding or cracks close the bay until the water recedes or the builder repairs the hut.
 
+Click a completed home to compare the foundation, frame, walls and roof in each room. **Weathering** shows the highest damp, mold and rot levels in that room. Poor drainage keeps the foundations wet after rain, and prolonged damp encourages mold and decay. A leaking roof soaks the people sleeping beneath it. Watch their **Body** tab as they dry out. Builders brace damaged sections and seal leaks with the sticks listed under **Repair**.
+
 Run `./Tools/Construction/Capture.ps1 -label Bay14Live -mode ExtensionRun -n 4` after building the Editor to watch a surveyed, occupied hut expand offline. The fixture starts with a household and an accepted plan. The simulation owns gathering, carrying and building. It reloads during the first delivery. For the staged visual check, run `./Tools/Construction/Capture.ps1 -label Bay14 -mode ExtensionStudy -n 1` from the project root after building the Editor. This fixture supplies boards at each shortage and checks save reload at the wall stage. The portable construction fixture covers actual cutting, carriage, delivery and invitations.
 
-The current camp format is **21**. Keep an original copy before saving a migrated world. The reader distinguishes both historical versions of format 18 and preserves terrain generation, construction progress and recorded resources. Older huts start with their original beds and no sleeping bay. Timber carried before species were recorded is shown as unsorted. See [integration and migration checks](Evidence/Integration.md).
+The current camp format is **24**. Each settler keeps a permanent place in the camp’s history. The reader migrates earlier rosters in their original order. Format 22 added voluntary households. Format 23 saves each room’s condition, moisture, mold and rot. Earlier homes retain their recorded condition at the foundation and start with dry sections. Keep an original copy before saving a migrated world. The reader distinguishes both historical versions of format 18 and preserves terrain generation, construction progress and recorded resources. Huts built before format 21 start with their original beds and no sleeping bay. Timber carried before species were recorded is shown as unsorted. See [integration and migration checks](Evidence/Integration.md).
 
 ## Ecology and survival
 
@@ -375,7 +377,7 @@ The two short profile runs use identical driver options and the same camera scri
 
 Use `-RecordRun` for one uninterrupted session and exit normally. The private export includes a starting snapshot, recorded control masks, weather, accepted actions, public explanations and a final checkpoint. Player edits, loading another world and restarting are outside the format. Normal autosaves omit replay data.
 
-Replay version 6 records which settlers continued their tasks during a shared sighting on each tick. The verifier also reads versions 2 through 5. Keep the verifier from commit `a16b0e8` for earlier version 1 recordings. Existing game saves and roster presets have separate compatibility paths.
+Replay version 7 stores control, waiting, fallback and witness flags in groups of 32. The verifier also reads versions 2 through 6. Keep the verifier from commit `a16b0e8` for earlier version 1 recordings. Existing game saves and roster presets have separate compatibility paths.
 
 ```powershell
 & ./Tools/Route.ps1 localtest

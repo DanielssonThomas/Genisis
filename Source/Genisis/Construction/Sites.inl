@@ -31,7 +31,7 @@ bool fits(int i,Point at,const Construction::Project& lot) const {
     for(int j=0;j<size();++j){
         if(i==j) continue;
         auto& q=people[j];
-        if(q.pos.distance(at)<houseRadius) return false;
+        if(member(j) && q.pos.distance(at)<houseRadius) return false;
         if(!q.project.claimed() && !q.work && !q.wood) continue;
         auto overlaps=[&](Point site){
             if(site.distance(at)<2*houseRadius+1) return true;
@@ -58,7 +58,7 @@ int extensionSide(int i) const {
     bool need=false;
     for(int j=0;j<size();++j){
         auto& q=people[j];
-        if(i!=j && q.bed<0 && q.work<180 && p.pos.distance(q.pos)<=6 && sees(p,q.pos) && place(j)<0){
+        if(member(j) && i!=j && q.bed<0 && q.work<180 && p.pos.distance(q.pos)<=6 && sees(p,q.pos) && place(j)<0){
             need=true;
             break;
         }
@@ -83,7 +83,7 @@ bool startExtension(int i){
     auto& a=p.project;
     a.extension.side=side;
     a.lastChange=time;
-    a.risk=std::max(a.risk,assessGround(a.bay(p.site)).hazard());
+    if(replayBeforeSections) a.risk=std::max(a.risk,assessGround(a.bay(p.site)).hazard());
     explore(a.bay(p.site));
     p.task=Build;
     logEvent(i,Shelter,"Sleeping bay / footprint reserved");

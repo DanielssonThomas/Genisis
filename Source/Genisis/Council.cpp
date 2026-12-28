@@ -13,6 +13,7 @@ void Council::promote(){
     Queue.RemoveAt(0);
 }
 void Council::invalidate(Storm& world){
+    ensureSlots(world.size());
     for(auto& job:Queue) Retired.Add(MoveTemp(job.Pending));
     Queue.Reset();
     Issued=FMath::Max(Issued,Serial);
@@ -25,8 +26,9 @@ void Council::invalidate(Storm& world){
     Active=-1;
     Blocked=0;
     Schedule={};
-    for(int i=0;i<30;i++){
-        world.controlled[i]=Waiting[i]=Fallback[i]=false;
+    for(int i=0;i<int(Override.size());i++){
+        if(i<world.size()) world.controlled[i]=false;
+        Waiting[i]=Fallback[i]=false;
         Queued[i]=0;Correction[i].clear();
     }
 }
@@ -34,25 +36,26 @@ void Council::settings(bool save,bool setup){
     FString path=FPaths::ProjectSavedDir()/TEXT("Experiment.txt");
     TArray<FString> rows;
     if(save){
+        // Experiment files retain the legacy number of override and budget rows.
         rows={Global,Strict?TEXT("strict"):TEXT("continuous"),FString::FromInt(Effort),FString::FromInt(PresetSize)};
-        for(auto& id:Override) rows.Add(id);
-        for(int budget:Budget) rows.Add(FString::FromInt(budget));
+        for(int i=0;i<LegacySlots;i++) rows.Add(Override[i]);
+        for(int i=0;i<LegacySlots;i++) rows.Add(FString::FromInt(Budget[i]));
         rows.Add(FString::FromInt(Parallelism));
         Status=FFileHelper::SaveStringArrayToFile(rows,*path)?TEXT("Experiment saved"):TEXT("Save failed");
         return;
     }
     PresetSize=0;
-    if(!FFileHelper::LoadFileToStringArray(rows,*path) || (rows.Num()!=64 && rows.Num()!=65)) return;
-    for(int j=0;j<34;j++){
+    if(!FFileHelper::LoadFileToStringArray(rows,*path) || (rows.Num()!=4+2*LegacySlots && rows.Num()!=5+2*LegacySlots)) return;
+    for(int j=0;j<4+LegacySlots;j++){
         if(j==1 || j==2 || j==3 || rows[j].IsEmpty() || (j>=4 && rows[j]==TEXT("*"))) continue;
         if(!Models.Contains(rows[j])){Status=TEXT("Preset requires installed ID: ")+rows[j];return;}
     }
-    if(setup) Parallelism=rows.Num()==65?FMath::Clamp(FCString::Atoi(*rows[64]),1,4):1;
+    if(setup) Parallelism=rows.Num()==5+2*LegacySlots?FMath::Clamp(FCString::Atoi(*rows[4+2*LegacySlots]),1,4):1;
     Global=rows[0];Strict=rows[1]==TEXT("strict");Effort=rows[2]==TEXT("1");
-    PresetSize=FMath::Clamp(FCString::Atoi(*rows[3]),1,30);
-    for(int i=0;i<30;i++){
+    PresetSize=FMath::Clamp(FCString::Atoi(*rows[3]),1,PublicPopulation);
+    for(int i=0;i<LegacySlots;i++){
         Override[i]=rows[4+i];
-        Budget[i]=FMath::Clamp(FCString::Atoi(*rows[34+i]),-1,1);
+        Budget[i]=FMath::Clamp(FCString::Atoi(*rows[4+LegacySlots+i]),-1,1);
     }
     Status=TEXT("Experiment loaded / check offline lock");
 }
@@ -472,6 +475,7 @@ bool Council::schedulingFixtures(){
     return recovered;
 }
 bool Council::advance(Storm& world,bool running){
+    ensureSlots(world.size());
     double now=FPlatformTime::Seconds();
     Retired.RemoveAll([](const TFuture<Reply>& future){return future.IsReady();});
     promote();
@@ -485,6 +489,7 @@ bool Council::advance(Storm& world,bool running){
         UE_LOG(LogTemp,Display,TEXT("Model diagnostic: %s"),*line);
     };
     auto relevant=[&](int i){
+        if(!world.member(i)) return false;
         if(ContextSession<0) return true;
         if(Round!=(world.tactical()?world.turnRound:-1)) return false;
         return world.session==ContextSession && world.talking()==Social &&
@@ -501,7 +506,7 @@ bool Council::advance(Storm& world,bool running){
     bool travelling=Active>=0 && Preview && world.previewWalk(Active);
     if(Pending.IsValid() && Pending.IsReady() && !travelling && (running || Active<0)){
         auto answer=Pending.Get();
-        if(TrackUsage && RequestActor<world.size()){
+        if(TrackUsage && world.member(RequestActor)){
             world.usage.add(world.time/720,RequestActor,answer.Tokens,OnlineRequest,answer.Price);
             Tape.usage(world,RequestActor,answer.Tokens,OnlineRequest,answer.Price);
         }
@@ -589,7 +594,7 @@ bool Council::advance(Storm& world,bool running){
     Age=0;
     Storm::DeferredWitnesses deferred{};
     int next=-1;
-    for(int i=0;i<world.size();i++) world.controlled[i]=!effective(i).IsEmpty();
+    for(int i=0;i<world.size();i++) world.controlled[i]=world.member(i) && !effective(i).IsEmpty();
     if(!Locked && !ForcedOffline) Schedule.refresh(world,Strict);
     // Admit the planner first, even when parallel work or the rotating
     // scheduler would otherwise dispatch member prompts before its response.
@@ -692,7 +697,7 @@ bool Council::advance(Storm& world,bool running){
         }
     }
     // Pace only when everyone is waiting. Unrelated work still gets a tick.
-    Pacing=Pacing && Blocked==world.size();
+    Pacing=Pacing && Blocked==world.population();
     if(Pacing || (world.tactical() && Blocked)) return false;
     if((Strict || (world.talking() && world.listener<0)) && Blocked) return false;
     for(int i=0;i<world.size();i++){

@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=22;
+static constexpr int CurrentSchema=24;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -21,6 +21,21 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
     if(schema>=21){
         auto& bay=p.project.extension;
         r(bay.side,bay.work,bay.wood,bay.deliveries,bay.guest);
+    }
+    if(schema>=23 && p.project.claimed()){
+        auto& a=p.project;
+        auto& bay=a.extension;
+        auto recordRoom=[&](Construction::RoomStructure& room){
+            // The footing condition is already in the corresponding room header.
+            r(room.moisture,room.mold,room.rot);
+            for(auto* part:{&room.supports,&room.walls,&room.roof})
+                r(part->condition,part->moisture,part->mold,part->rot);
+        };
+        recordRoom(a);
+        if(bay.side){
+            r(bay.condition,bay.defects);
+            recordRoom(bay);
+        }
     }
     if(schema>=19) r(p.cargo,p.deliveries,p.packWood.count,p.jobWood.count,p.project.fittings.count);
     r(p.pos.x,p.pos.y,p.site.x,p.site.y,p.wet,p.cold,p.task,p.helped,p.helpedAt,p.wood,
@@ -64,9 +79,10 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         if(p.job.type==Design) p.job.skill=Footings;
         p.tool=false;
     }
+    if(schema>=24) r(p.departed);
     for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
 }
-void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology){
+void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology,int slotLimit=PublicPopulation){
     r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
     for(auto& def:kit) r(def.id,def.wood,def.stone,def.fibre,def.capacity,def.footprint,def.protection,def.comfort,def.tag);
     for(auto& site:resources) r(site.x,site.y);
@@ -91,9 +107,24 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         r(a.id,a.kind,a.from,a.to,a.started,a.finished,a.outcome);
         if(schema>=22) r(a.care);
     });
-    // Check the roster length before indexing any per-resident storage.
-    r.list(people,[&](Person& p){individual(r,p,schema,layout);},30);
-    if(!r.data) return;
+    // The slot count bounds every actor dimension, including relationship
+    // rows. Never allocate a nested row from an independent length.
+    int count=size();
+    r(count);
+    if(!r.data || count<1 || count>(schema<24?LegacySlots:slotLimit) ||
+       (!r.reading && schema<24 && !publicRoster())){
+        r.data.setstate(std::ios::failbit);
+        return;
+    }
+    int width=schema<24?LegacySlots:count;
+    if(r.reading) resizeRoster(count);
+    r.actorSlots=schema<24?0:count;
+    for(auto& p:people){
+        if(schema<24) p.ties.resize(width);
+        individual(r,p,schema,layout);
+        p.ties.resize(count);
+        if(!r.data) return;
+    }
     if(schema<12 && r.reading) for(auto& p:people) if(p.provisions) p.foodExpiry=time+600;
     if(schema>=2){
         r(decisions,modelDecisions);
@@ -104,11 +135,11 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         r.list(events,[&](Event& e){r(e.at,e.actor,e.other,e.topic,e.count,e.location.x,e.location.y,e.text);});
     }
     if(schema>=13){
-        usage.archive(r);
+        usage.archive(r,width);
         for(auto& p:people) r(p.sleptWell);
     }
-    if(schema>=12) wildRecord(r,schema);
-    if(schema>=14) for(auto& deadline:stimulusUntil) r(deadline);
+    if(schema>=12) wildRecord(r,schema,width);
+    if(schema>=14) r.slots(stimulusUntil,width);
     if(schema>=15) for(auto& p:people){
         r(p.outfit);
         if(p.outfit<Outfit::Summer || p.outfit>Outfit::Unclothed) r.data.setstate(std::ios::failbit);
@@ -146,7 +177,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
             if(schema>=8) r(line.proposal,line.ballot);
             if(schema>=7) r(line.audience);
             else if(r.reading && line.session==session)
-                for(int i=0;i<size();i++) if(participant(i)) line.audience|=1u<<i;});
+                for(int i=0;i<size();i++) if(participant(i)) line.audience.add(i);});
     }
     if(schema>=3){
         r(lastAgreement,phaseIndex);
@@ -167,7 +198,8 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
 std::string snapshot(int schema=CurrentSchema){
     Record out;
     out.data<<"Genisis 2 "<<schema<<" 0 0 ";
-    archive(out,schema);
+    archive(out,schema,Layout18::Ecology,RosterReadLimit);
+    if(!out.data) return {};
     return out.data.str()+" EndOfCamp";
 }
 // Check cross-references only after all indices are known to be safe.
@@ -231,6 +263,12 @@ bool validWork(int i) {
     return job.type>100 && job.type<100+ItemCount && job.skill==0;
 }
 bool restore(const std::string& raw,int* savedSchema=nullptr){
+    return loadRoster(raw,savedSchema,PublicPopulation);
+}
+bool restoreRoster(const std::string& raw,int* savedSchema=nullptr){
+    return loadRoster(raw,savedSchema,RosterReadLimit);
+}
+bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit){
     Record in(raw);
     std::string title;
     int version=0;
@@ -245,14 +283,14 @@ bool restore(const std::string& raw,int* savedSchema=nullptr){
     if(!in.data || !raw.ends_with(" EndOfCamp")) return false;
     const auto body=in.data.tellg();
     Storm next;
-    const bool first=readCamp(in,next,schema,Layout18::Ecology);
+    const bool first=readCamp(in,next,schema,Layout18::Ecology,slotLimit);
     if(schema==18){
         // Both writers can encode generation one. Only a unique, complete,
         // validated interpretation is allowed to replace a running world.
         in.data.clear();
         in.data.seekg(body);
         Storm other;
-        const bool second=readCamp(in,other,schema,Layout18::Construction);
+        const bool second=readCamp(in,other,schema,Layout18::Construction,slotLimit);
         if(first==second) return false;
         if(second) next=std::move(other);
     }else if(!first) return false;
@@ -261,8 +299,8 @@ bool restore(const std::string& raw,int* savedSchema=nullptr){
     if(savedSchema) *savedSchema=schema;
     return true;
 }
-static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout){
-    next.archive(in,schema,layout);
+static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotLimit){
+    next.archive(in,schema,layout,slotLimit);
     std::string trailer;
     if(!(in.data>>trailer) || trailer!="EndOfCamp" || !in.data.eof()) return false;
     if(next.ecology()){
@@ -277,7 +315,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout){
     }
     if(next.bankStone < -1 || next.bankStone > Shelves*ShelfUnits+Loose) return false;
     if(schema<12 && next.fireside) next.stockWilds();
-    if(!in.data || next.size()<1 || next.size()>30 || next.trees.size()<90 ||
+    if(!in.data || !next.population() || (slotLimit==PublicPopulation && !next.publicRoster()) || next.trees.size()<90 ||
        next.biome>Marsh || next.weather>Frost) return false;
     auto valid=[&](int j){return j>=-1 && j<next.size();};
     if(next.time<0 || next.phaseIndex<0 || next.phaseIndex>5 || next.events.size()>960) return false;
@@ -285,16 +323,18 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout){
         if(!valid(entry.other) || entry.line<0 || entry.line>int(next.transcript.size()) ||
            entry.at<0 || entry.at>next.time || entry.delta < -200 || entry.delta>200 ||
            (entry.delta && entry.other<0) || entry.thought.size()>1440 || entry.cause.size()>1440) return false;
-        if(entry.line && !(next.transcript[entry.line-1].audience&(1u<<i))) return false;
+        if(entry.line && !(next.transcript[entry.line-1].audience.contains(i))) return false;
     }
     if(next.nextParty<0 || (next.nextParty>next.time && next.nextParty-next.time>60) ||
        !next.validPlan(next.groupPlan)) return false;
-    if(!valid(next.leader)||next.extraReplies<0||next.extraReplies>2) return false;
+    if(!valid(next.leader)||(next.leader>=0 && !next.member(next.leader))||next.extraReplies<0||next.extraReplies>2) return false;
     for(int k=0;k<next.size();k++) if(next.workPlan[k]<0 || next.workPlan[k]>4 ||
         next.ballots[k]<0 || next.ballots[k]>3*next.size()) return false;
     if(schema<8 && next.listener<0 && next.turns) next.finishedSpeaking=0;
+    if(next.talking() && ((next.initiator>=0 && !next.member(next.initiator)) ||
+       (next.listener>=0 && !next.member(next.listener)) || (next.third>=0 && !next.member(next.third)))) return false;
     if(!valid(next.third)||!valid(next.initiator)||!valid(next.listener)||next.hold<0||next.hold>24||
-       next.turn<0||next.turn>int(next.transcript.size())||next.turns<0||next.turns>60 ||
+       next.turn<0||next.turn>int(next.transcript.size())||next.turns<0||next.turns>std::max(60,2*next.size()) ||
        (next.talking() && next.third>=0 && (next.listener<0 || next.initiator<0 ||
          !next.hears(next.initiator,next.third) || !next.hears(next.listener,next.third))) ||
        (next.talking() && next.turn>0 && next.transcript.empty()) ||
@@ -316,7 +356,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout){
         if(!std::isfinite(crowd.goal.x) || !std::isfinite(crowd.goal.y) || !std::isfinite(crowd.best) ||
             crowd.pass<0 || crowd.pass>6 || crowd.blocked<0 || crowd.blocked>=4) return false;
         auto trip=next.trips[k];
-        if(!valid(trip.guide)) return false;
+        if(!valid(trip.guide) || (trip.guide>=0 && (!next.member(k) || !next.member(trip.guide)))) return false;
         if(trip.guide>=0 && (next.trips[trip.guide].guide!=trip.guide || trip.kind<1 || trip.kind>3 ||
             trip.node<0 || trip.node>=int(next.trees.size()) || (trip.kind!=1 && trip.node!=trip.kind-2))) return false;
     }
@@ -350,15 +390,20 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout){
         auto& bay=a.extension;
         if(!valid(bay.guest) || bay.side< -1 || bay.side>1 || bay.work<0 || bay.work>180 ||
            bay.wood<0 || bay.wood>6) return false;
+        if(!a.validSections() || !bay.validSections() || bay.defects<0 || bay.defects>3 ||
+           bay.defects>a.defects || (a.claimed() && p.work==180 && a.weakest()<=0)) return false;
         if(a.design< -1 || a.design>=Construction::Designs || a.orientation<0 || a.orientation>3 ||
            a.condition<=0 || a.condition>1 || a.risk<0 || a.risk>1 || a.fraction<0 || a.fraction>=1 ||
            a.defects<0 || a.defects>(bay.side?6:3) || a.practice<0 || a.trips<0 || a.mending<0 || a.mending>=24 ||
            a.fitted<0 || a.fitted>64 || a.cord<0 || a.cord>64 || a.stone<0 || a.stone>64 || a.choice.size()>256 ||
            !std::isfinite(p.site.x) || !std::isfinite(p.site.y) || p.site.distance({})>800) return false;
         auto& pending=next.inbox[i];
-        if(!valid(pending.sender) || pending.sender==i || pending.choice.action.size()>64 ||
+        if(!valid(pending.sender) || pending.sender==i ||
+           (pending.sender>=0 && (!next.member(i) || !next.member(pending.sender))) || pending.choice.action.size()>64 ||
            (schema<22 && pending.choice.action=="share-home") ||
            (pending.sender>=0 && pending.choice.target!=i+1)) return false;
+        if(p.departed && (p.partner>=0 || p.bed>=0 || p.guest>=0 || bay.guest>=0 || p.obligation ||
+           p.job.type>=0 || p.source>=0 || p.load)) return false;
         if(p.id!=i+1 || p.style<0 || p.style>7 || p.task<Think || p.task>Walk || p.work<0 || p.work>180 || p.house<Lean || p.house>Cabin ||
            !valid(p.partner)||!valid(p.guest)||!valid(p.bed)||!valid(p.job.other)||
            p.source< -1 || p.source>=int(next.trees.size()) || p.obligation<0 ||

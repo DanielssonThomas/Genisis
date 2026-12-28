@@ -10,7 +10,7 @@ void organizeSearch(){
     GroupPlan proposal{people[leader].id,1,{}};
     for(int k=0;k<size() && proposal.members.size()<5;++k){
         int j=(leader+k)%size();
-        if(workPlan[j]!=1 || people[j].task!=Walk || controlled[j] ||
+        if(!member(j) || workPlan[j]!=1 || people[j].task!=Walk || controlled[j] ||
             (j!=leader && !hears(leader,j) && !sees(people[leader],people[j].pos))) continue;
         for(int n=0;n<8;n++){
             if(waypoint(j,n).distance(destination[j])>.001) continue;
@@ -25,14 +25,14 @@ void organizeSearch(){
         dispatchPlan();
     }
 }
-// Bind every choice to the public roster. A stale response must never
+// Bind every choice to stable resident IDs. A stale response must never
 // substitute a new neighbour for somebody who has moved away.
 std::vector<int> workParty(int i) const {
     if(replayBeforePlans || time<nextParty || !authorizedPlanner(i) || !groupPlan.members.empty() || people[i].task!=Think ||
        !available(i) || urgent(people[i]) || awaitingAnswer(i) || inbox[i].sender>=0) return {};
     std::vector<int> crew{i};
     for(int j=0;j<size() && crew.size()<5;++j){
-        if(i==j || people[i].pos.distance(people[j].pos)>6 || !sees(people[i],people[j].pos)) continue;
+        if(!member(j) || i==j || people[i].pos.distance(people[j].pos)>6 || !sees(people[i],people[j].pos)) continue;
         crew.push_back(j);
     }
     if(crew.size()<2) crew.clear();

@@ -10,7 +10,7 @@ struct Usage {
     Counts lifetime;
     struct Day {int index=-1;Counts counts;};
     Day history[days];
-    long long bySettler[30]{};
+    std::vector<long long> bySettler;
     bool usedSubscription=false,missingPrice=false;
     double dollars=0;
     void add(int day,int actor,int tokens,bool online,double price){
@@ -32,8 +32,10 @@ struct Usage {
         if(day<0 || history[day%days].index!=day) return {};
         return history[day%days].counts;
     }
-    void archive(Record& r){
-        r(lifetime.local,lifetime.subscription,bySettler,usedSubscription,missingPrice,dollars);
+    void archive(Record& r,int width){
+        r(lifetime.local,lifetime.subscription);
+        r.slots(bySettler,width);
+        r(usedSubscription,missingPrice,dollars);
         auto valid=[](long long value){return value>=0 && value<1000000000000000LL;};
         bool ok=valid(lifetime.local) && valid(lifetime.subscription) && std::isfinite(dollars) && dollars>=0;
         for(auto n:bySettler) ok&=valid(n);
@@ -52,6 +54,6 @@ bool satisfied(int i) const {
 }
 std::bitset<TechniqueCount> knowledge() const {
     std::bitset<TechniqueCount> result;
-    for(auto& p:people) result|=p.skills;
+    for(auto& p:people) if(!p.departed) result|=p.skills;
     return result;
 }

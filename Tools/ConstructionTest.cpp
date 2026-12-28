@@ -1,5 +1,6 @@
 #include "../Source/Genisis/Storm.h"
 #include "../Source/Genisis/Construction/ExtensionReview.h"
+#include "../Source/Genisis/Storage/Replay.h"
 #include <iostream>
 #include <cassert>
 using namespace Clearing;
@@ -66,6 +67,112 @@ static void reservations(){
     auto barren=cleared(1);
     barren.trees[0].stock=0;
     assert(!barren.chooseSite(0) && !barren.people[0].project.claimed());
+}
+static void sectionTape(Storm camp,int schema){
+    // Include a full inspection on both sides of the format change.
+    auto input=camp.snapshot(schema);
+    auto controls=camp.controlled;
+    assert(camp.restore(input));
+    camp.controlled=controls;
+    std::stringstream tape;
+    tape<<"ClearingReplay 6 "<<std::quoted(input)<<'\n'<<std::setprecision(17);
+    camp.replayBeforeSections=schema<23;
+    auto command=[&](char kind){
+        tape<<kind<<' '<<camp.time<<' '<<camp.start<<' '<<camp.end<<' '<<int(camp.weather)<<' '
+            <<camp.intensity<<' '<<camp.phaseIndex<<' '<<Replay::mask(camp.controlled)<<' ';
+    };
+    for(int tick=0;tick<35;++tick){
+        command('S');
+        tape<<Replay::mask(camp.waiting)<<' '<<Replay::mask(camp.fallback)<<" 0\n";
+        camp.step();
+    }
+    command('E');
+    tape<<std::quoted(camp.snapshot(schema))<<'\n';
+    Storm played;
+    assert(Replay::play(tape,played) && !played.replayBeforeSections);
+}
+static void sectionWeather(){
+    using namespace Construction;
+    Storm world;
+    assert(Construction::fullHousehold(world));
+    auto& p=world.people[0];
+    auto& a=p.project;
+    auto& bay=a.extension;
+    bay.work=180;
+    bay.wood=6;
+    p.task=Think;
+    GroundAssessment soil=world.assessGround(p.site);
+    auto poor=a,drained=a;
+    for(int tick=0;tick<18;++tick){
+        soil.drainage=.12;
+        Storm::ageRoom(a,poor,p.deliveries,soil,1,false,.1,0);
+        soil.drainage=.9;
+        Storm::ageRoom(a,drained,p.deliveries,soil,1,false,.1,0);
+        assert(poor.moisture>drained.moisture);
+        if(!tick) assert(poor.condition==drained.condition);
+    }
+    assert(poor.mold>drained.mold && poor.rot>drained.rot && poor.condition<drained.condition);
+    assert(poor.supports.moisture>drained.supports.moisture && poor.roof.condition==drained.roof.condition);
+    double water=poor.moisture,decay=poor.rot;
+    Storm::ageRoom(a,poor,p.deliveries,soil,0,false,.1,0);
+    assert(poor.moisture<water && poor.rot>=decay);
+    for(auto& q:world.people) q.pos=p.pos;
+    world.controlled.fill(true);
+    assert(world.executeOffer(0,2,"invite"));
+    p.pos=p.site;
+    world.people[2].pos=a.bay(p.site);
+    world.intensity=.6;
+    world.stormNow();
+    assert(world.place(2)==0 && world.place(0)==0);
+    auto intact=world.exposureAt(0);
+    auto guest=world.exposureAt(2);
+    bay.roof.condition=.79;
+    assert(world.exposureAt(2).soaking>guest.soaking && world.exposureAt(0).cover==intact.cover);
+    world.scoreRoom(2,0);
+    assert(world.people[2].protection<world.shelter(0).protectionNow());
+    bay.roof.condition=.40;
+    assert(world.place(2)<0 && world.place(0)==0 && world.exposureAt(0).cover==intact.cover);
+    bay.roof.condition=.21;
+    assert(world.place(2)<0 && world.place(0)==0);
+    assert(p.patching() && p.workSite().distance(p.site)==0);
+    auto repair=world;
+    auto& owner=repair.people[0];
+    owner.task=Build;
+    owner.sticks=owner.project.plan().patch;
+    for(int tick=0;tick<24;++tick) repair.advanceBuild(0);
+    assert(!owner.patching() && repair.place(2)==0 && !owner.sticks);
+    assert(owner.project.extension.roof.condition>.9 && owner.project.condition==a.condition);
+    bay.roof.condition=1;
+    a.roof.condition=.79;
+    assert(world.exposureAt(0).soaking>intact.soaking && world.exposureAt(2).cover==guest.cover);
+
+    a.roof.condition=.40;
+    assert(world.exposureAt(0).soaking>intact.soaking && world.place(2)==0 && world.exposureAt(2).cover==guest.cover);
+    a.roof.condition=.79;
+    sectionTape(world,22);
+    static_cast<RoomStructure&>(a)=poor;
+    static_cast<RoomStructure&>(bay)=drained;
+    bay.roof.condition=.8;
+    bay.roof.moisture=.65;
+    sectionTape(world,23);
+    auto wetHome=world.snapshot();
+    Storm twin;
+    assert(twin.restore(wetHome) && twin.snapshot()==wetHome);
+    auto& restored=twin.people[0].project;
+    assert(restored.rot==a.rot && restored.mold==a.mold && restored.supports.moisture==a.supports.moisture);
+    assert(restored.extension.roof.moisture==bay.roof.moisture && restored.extension.roof.condition==.8);
+    assert(twin.exposureAt(2).soaking==world.exposureAt(2).soaking);
+    twin.controlled=world.controlled;
+    for(int tick=0;tick<90;++tick){world.step();twin.step();}
+    assert(world.snapshot()==twin.snapshot());
+    for(double invalid:{-.1,1.1}){
+        auto bad=world;
+        bad.people[0].project.extension.roof.moisture=invalid;
+        assert(!twin.restore(bad.snapshot()) && world.snapshot()==twin.snapshot());
+    }
+    std::cout<<"Sections PASS: matched drainage, isolated leaks, repair, historical replay and wet reload. "
+             <<"Dry vs poor footing moisture "<<drained.moisture<<" / "<<poor.moisture
+             <<" rot "<<drained.rot<<" / "<<poor.rot<<"\n";
 }
 static void integrity(){
     using namespace Construction;
@@ -398,6 +505,15 @@ static void extension(){
     unsafe.stormNow();
     assert(unsafe.flooded(host.project.bay(host.site)) && !unsafe.flooded(host.site));
     assert(unsafe.place(2)<0 && unsafe.place(3)==0 && !unsafe.spareBed(0));
+    // Standing water in the bay must not rot the dry room's foundation.
+    unsafe.time=30;
+    auto dryRoom=unsafe;
+    dryRoom.people[0].project.defects-=host.project.extension.defects;
+    dryRoom.people[0].project.extension={};
+    dryRoom.inspectStructure(0);
+    unsafe.inspectStructure(0);
+    assert(host.project.condition==dryRoom.people[0].project.condition);
+    assert(host.project.extension.moisture>host.project.moisture);
     saved.people[0].project.condition=.65;
     assert(saved.shelter(0).capacity==2 && saved.place(2)<0 && saved.place(3)==0);
     saved.people[0].project.condition=.2;
@@ -476,6 +592,7 @@ static void blockedEntrance(){
 }
 
 int main(){
+    sectionWeather();
     sleepingPlaces();
     extension();
     offlineExtension();

@@ -13,7 +13,7 @@ struct DecisionSchedule {
     std::vector<int> threats;
 
     static int threat(const Storm& world,int actor){
-        if(!world.reconsider(actor) || world.stimulusUntil[actor]<=world.time) return -1;
+        if(!world.member(actor) || !world.reconsider(actor) || world.stimulusUntil[actor]<=world.time) return -1;
         auto& person=world.people[actor];
         for(int k=0;k<int(world.beasts.size());++k)
             if(world.seesThreat(person,world.beasts[k])) return k;
@@ -26,11 +26,11 @@ struct DecisionSchedule {
         // Before dispatch, elect from current witnesses every tick. After
         // dispatch, freeze this observation window so new signals can re-open it.
         for(auto& event:sightings){
-            if(!event.admitted || event.until<=world.time || event.observer<0 ||
-               event.observer>=world.size() || !world.controlled[event.observer]) event={};
+            if(!event.admitted || event.until<=world.time || !world.member(event.observer) ||
+               !world.controlled[event.observer]) event={};
         }
         for(int i=0;i<world.size();++i){
-            if(!world.controlled[i]) continue;
+            if(!world.controlled[i] || !world.member(i)) continue;
             int k=threats[i]=threat(world,i);
             if(k<0 || world.lowReserves(world.people[i]) || world.inbox[i].sender>=0) continue;
             auto& event=sightings[k];
@@ -44,12 +44,14 @@ struct DecisionSchedule {
         if(k>=0 && sightings[k].observer==i) sightings[k].admitted=true;
     }
     bool deferred(const Storm& world,int i) const {
+        if(!world.member(i) || i>=int(threats.size())) return false;
         int k=threats[i];
         return k>=0 && sightings[k].observer!=i && !world.lowReserves(world.people[i]) && world.inbox[i].sender<0;
     }
     int priority(const Storm& world,int i) const {
+        if(!world.member(i)) return 0;
         if(world.tactical() && world.turnActor()==i) return 5;
-        if(threats[i]>=0) return 4;
+        if(i<int(threats.size()) && threats[i]>=0) return 4;
         if(world.talking() || world.inbox[i].sender>=0) return 3;
         if(world.reconsider(i)) return 2;
         return 1;

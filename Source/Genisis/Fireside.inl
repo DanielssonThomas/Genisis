@@ -3,28 +3,28 @@
 struct Line {
     int at=0,session=0,actor=0,other=-1,tone=0;
     std::string choice,words;
-    unsigned audience=0;
+    ActorSet audience;
     int proposal=0,ballot=0;
     int replyTo=0; // one-based transcript ID, zero for a new topic
 };
 std::vector<Line> transcript;
 bool fireside=false;
-unsigned finishedSpeaking=0;
-bool finishedTurn(int i) const {return (finishedSpeaking & (1u<<i))!=0;}
+ActorSet finishedSpeaking;
+bool finishedTurn(int i) const {return finishedSpeaking.contains(i);}
 int session=0,turn=0,turns=0,initiator=-1,listener=-1,third=-1,hold=0;
-std::array<int,30> stimulusUntil{};
-std::array<int,30> warned{},cooldown{},intentUntil{};
-std::array<Point,30> destination{};
+std::vector<int> stimulusUntil{};
+std::vector<int> warned{},cooldown{},intentUntil{};
+std::vector<Point> destination{};
 bool talking() const {return turns>0 || hold>0;}
 bool participant(int i) const {
-    return listener<0 || i==initiator || i==listener || i==third || (visitors&(1u<<i));
+    return member(i) && (listener<0 || i==initiator || i==listener || i==third || visitors.contains(i));
 }
 #include "Delegation.inl"
 int addressed() const {
     if(transcript.empty() || transcript.back().session!=session) return -1;
     auto& line=transcript.back();
     auto eligible=[&](int k){
-        return k!=line.actor && (line.audience&(1u<<k)) && participant(k) && hears(line.actor,k)
+        return k!=line.actor && (line.audience.contains(k)) && participant(k) && hears(line.actor,k)
             && (listener>=0 || !workPlan[k] || (extraReplies<2 && contributions(k)<2));
     };
     // A one-to-one invitation already has a target, even without an @ tag.
@@ -83,7 +83,7 @@ int speaker() const {
     if(int direct=addressed();direct>=0 && !finishedTurn(direct)) return direct;
     if(listener>=0 && turn==1 && !finishedTurn(listener)) return listener;
     // Draw once per floor change, independently of polling frequency and other RNGs.
-    std::array<int,30> pool{};
+    std::vector<int> pool(size());
     int count=0,best=2147483647;
     for(int k=0;k<size();k++){
         if(!participant(k) || finishedTurn(k)) continue;
@@ -143,7 +143,7 @@ Point waypoint(int i,int k) const {
 }
 bool canChat(int i,int j) const {
     auto& q=people[j];
-    return fireside && trips[i].guide<0 && trips[j].guide<0 && i!=j && time>=cooldown[i] && time>=cooldown[j] &&
+    return member(i) && member(j) && fireside && trips[i].guide<0 && trips[j].guide<0 && i!=j && time>=cooldown[i] && time>=cooldown[j] &&
         people[i].consent && q.consent && !q.collapse && q.partner<0 && q.job.type<0 &&
         q.task!=Sleep && !urgent(q) && !awaitingAnswer(j) && inbox[j].sender<0 &&
         people[i].pos.distance(q.pos)<=3;
@@ -157,7 +157,7 @@ static constexpr int chatBudget=6;
 void closeChat(const std::string& reason){
     if(listener<0) return;
     for(int k=0;k<size();++k) if(participant(k)){
-        finishedSpeaking|=1u<<k;
+        finishedSpeaking.add(k);
         cooldown[k]=std::max(cooldown[k],time+90);
     }
     approaching=0;
@@ -214,12 +214,12 @@ void speak(int i,const Choice& c,std::string words,int proposal=0){
     int j=listener<0?-1:i==initiator?listener:initiator;
     int tone=(c.action=="join" || c.action=="trust")?1:(c.action=="disagree" || c.action=="dislike")?-1:0;
     int reply=!exchange && addressed()==i?int(transcript.size()):c.action.starts_with("ask")?0:c.target;
-    unsigned heard=0;
-    for(int k=0;k<size();k++) if(participant(k) && hears(i,k)) heard|=1u<<k;
+    ActorSet heard;
+    for(int k=0;k<size();k++) if(participant(k) && hears(i,k)) heard.add(k);
     transcript.push_back({time,session,i,j,tone,c.action,words,heard,proposal,listener<0?ballots[i]:0,reply});
     auto text=people[i].name+" ("+c.action+"): "+words;
     if(listener<0 && ballots[i]) text+=" / "+endorsement(ballots[i]);
-    for(int k=0;k<size();k++) if(heard&(1u<<k)){
+    for(int k=0;k<size();k++) if(heard.contains(k)){
         people[k].remember(text);
         if(k!=i){
             auto& tie=people[k].ties[i];
@@ -234,7 +234,7 @@ void speak(int i,const Choice& c,std::string words,int proposal=0){
     ++turn;
     hold=std::clamp(2+int(words.size()/25),3,6);
     if(exchange) return;
-    if(c.action=="finish") finishedSpeaking|=1u<<i;
+    if(c.action=="finish") finishedSpeaking.add(i);
     int direct=addressed();
     if(listener>=0 && turn>=chatBudget){
         if(turn>chatBudget || direct<0){
@@ -242,10 +242,10 @@ void speak(int i,const Choice& c,std::string words,int proposal=0){
             return;
         }
         // Only the requested answer remains. Visitors cannot extend the exchange.
-        for(int k=0;k<size();++k) if(participant(k)) finishedSpeaking|=1u<<k;
+        for(int k=0;k<size();++k) if(participant(k)) finishedSpeaking.add(k);
         approaching=0;
     }
-    if(direct>=0) finishedSpeaking&=~(1u<<direct);
+    if(direct>=0) finishedSpeaking.remove(direct);
     turns=0;
     for(int k=0;k<size();k++) if(participant(k) && !finishedTurn(k)) ++turns;
     if(!turns){
@@ -254,7 +254,7 @@ void speak(int i,const Choice& c,std::string words,int proposal=0){
     }
 }
 void standDown(int i){
-    finishedSpeaking|=1u<<i;
+    finishedSpeaking.add(i);
     turns=0;
     for(int k=0;k<size();k++) if(participant(k) && !finishedTurn(k)) ++turns;
     if(!turns && listener>=0) closeChat("Discussion ended");

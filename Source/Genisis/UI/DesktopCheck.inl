@@ -1,3 +1,6 @@
+#include "Engine/StaticMesh.h"
+#include "Components/InstancedStaticMeshComponent.h"
+
 // A paused disposable clearing keeps screen targets stable between input frames.
 void AStormView::InspectionCheck(){
     using namespace Clearing;
@@ -56,6 +59,21 @@ void AStormView::InspectionCheck(){
     if(CheckFrame==36) expect(ObjectSpot.x==4,TEXT("moving wildlife"));
     pick(40,Grove->Ground(s.resources[1])+FVector(0,0,35),Subject::Supply);
     pick(58,Grove->Ground(s.people[0].site)+FVector(0,0,80),Subject::Site);
+    if(CheckFrame==65){
+        auto& p=s.people[0];
+        p.house=Hut;
+        p.project.design=Construction::Lodge;
+        p.project.extension.side=1;
+        p.project.extension.work=180;
+        p.project.extension.wood=6;
+        // Exercise all three-digit readouts in the paused, disposable inspector.
+        p.project.moisture=p.project.mold=p.project.rot=1;
+        p.project.extension.moisture=p.project.extension.mold=p.project.extension.rot=1;
+    }
+    if(CheckFrame==73){
+        expect(Inspect && Inspected==Subject::Site && InspectorSlide==1,TEXT("completed home and bay"));
+        FScreenshotRequest::RequestScreenshot(TEXT("RoomInspection.png"),false,false);
+    }
     pick(76,Grove->Ground(s.trees.back().pos)+FVector(0,0,20),Subject::Timber);
     if(CheckFrame==84) expect(ObjectIndex==int(s.trees.size())-1,TEXT("dropped stock"));
     pick(94,Grove->Character(0),Subject::Resident);
@@ -81,6 +99,43 @@ void AStormView::InspectionCheck(){
     control(150,57,196);
     if(CheckFrame==158){
         expect(s.people[0].outfit==Outfit::Summer && !owner.Minds.Calls,TEXT("summer clothing"));
+        Inspect=false;
+        auto& p=s.people[0];
+        Focus=p.project.local(p.site,0,Construction::Extension::offset/2);
+        Zoom=Desired=27;
+        Tilt=46;
+        Angle=-24;
+    }
+    if(CheckFrame==175 || CheckFrame==183 || CheckFrame==191){
+        auto& p=s.people[0];
+        auto& bay=p.project.extension;
+        const FVector mainFloor=Grove->Ground(p.site);
+        const FVector bayFloor=Grove->Ground(p.project.bay(p.site));
+        TInlineComponentArray<UInstancedStaticMeshComponent*> batches(Grove);
+        auto present=[&](const TCHAR* module,FVector floor){
+            for(auto* batch:batches){
+                if(!batch->GetStaticMesh() || batch->GetStaticMesh()->GetName()!=module) continue;
+                for(int slot=0;slot<batch->GetInstanceCount();++slot){
+                    FTransform pose;
+                    if(batch->GetInstanceTransform(slot,pose) && pose.GetLocation().Equals(floor,1.)) return true;
+                }
+            }
+            return false;
+        };
+        bool damaged=CheckFrame==183;
+        expect(present(TEXT("LodgeRoof"),mainFloor) && !present(TEXT("Damage"),mainFloor),TEXT("intact main room"));
+        expect(present(TEXT("LodgeRoof"),bayFloor)==!damaged && present(TEXT("Damage"),bayFloor)==damaged,
+            TEXT("bay roof and damage after bay-only change"));
+        if(CheckFrame==175){
+            FScreenshotRequest::RequestScreenshot(TEXT("BothRoofs.png"),false,false);
+            bay.roof.condition=.20;
+        }
+        if(CheckFrame==183){
+            FScreenshotRequest::RequestScreenshot(TEXT("BayDamage.png"),false,false);
+            bay.roof.condition=1;
+        }
+    }
+    if(CheckFrame==192){
         UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
         UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
     }
