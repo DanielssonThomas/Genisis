@@ -230,6 +230,33 @@ public:
                restored->id,restored->care);
         return true;
     }
+    static bool packCheckpoint(){
+        Storm world(731,false,3,Forest);
+        for(int i=0;i<world.size();++i){
+            auto& p=world.people[i];
+            p.pos={};
+            p.consent=true;
+            world.controlled[i]=true;
+            world.observe(p);
+        }
+        world.people[0].gatherFood(world.time);
+        if(!world.commit(0,{"offer-food",2},world.options(0)) ||
+           world.people[0].provisions || world.people[0].offer.claimant!=2 ||
+           save(world)!=TEXT("Camp saved")) return false;
+        Storm copy;
+        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=world.snapshot()) return false;
+        auto held=copy.snapshot();
+        if(copy.collectStock(3,1) || copy.snapshot()!=held ||
+           !copy.commit(1,{"accept",1},copy.options(1)) || copy.collectStock(2,1) ||
+           save(copy)!=TEXT("Camp saved") || load(world)!=TEXT("Camp restored") ||
+           world.snapshot()!=copy.snapshot()) return false;
+        int owner=world.ownedStock(1,Storm::Good::Food),recipient=world.ownedStock(2,Storm::Good::Food);
+        if(owner || recipient!=1 || world.people[1].foodExpiry!=world.people[0].foodExpiry) return false;
+        world.people[1].eatStored(world.time);
+        if(world.ownedStock(2,Storm::Good::Food)) return false;
+        UE_LOG(LogTemp,Display,TEXT("Inventory gate: PASS rules seed 731 food owner #1 %d recipient #2 %d / #3 refused / consumed 1 / two disk reloads"),owner,recipient);
+        return true;
+    }
     static bool exercise(){
         if(!FParse::Param(FCommandLine::Get(),TEXT("VillageCheck"))) return false;
         Storm original(882,false,3,Forest);
@@ -258,7 +285,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && packCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);
