@@ -183,7 +183,7 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
                 field(TEXT("Fire source"),a.fire.source==Storm::Blaze::Boiling?TEXT("Boiling water"):TEXT("Cooking"));
                 field(TEXT("Burning"),a.fire.phase==Storm::Blaze::RackFlame?TEXT("Rack / evacuate"):
                     a.fire.phase==Storm::Blaze::RoofFlame?TEXT("Main roof"):TEXT("Roof and bay"));
-            }else if(s.hearthHazard(p)) field(TEXT("Hearth risk"),TEXT("Empty wood rack"));
+            }else if(s.hearthHazard(p)) field(TEXT("Hearth risk"),TEXT("Wood beside hearth"));
             field(TEXT("Structure"),str(s.warning(p)));
             if(p.patching()){
                 field(a.needsShore()?TEXT("Shore"):TEXT("Restore"),FString::Printf(TEXT("%s / %d stick%s"),

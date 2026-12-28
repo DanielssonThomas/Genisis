@@ -79,7 +79,7 @@ void mend(int i){
     a.mending=a.repairJob=0;
     p.task=Think;
     bool& burned=bay?a.fire.bayDamage:a.fire.mainDamage;
-    std::string incident=burned?" / "+a.fire.label():"";
+    std::string incident=burned?" / "+a.fire.label(p.id):"";
     if(!temporary) burned=false;
     logEvent(i,Shelter,std::string(bay?"Bay":"Main room")+(temporary?" shored / no beds":" restored")+
              " / "+std::to_string(ticks)+" work / "+std::to_string(bill)+" sticks"+incident);

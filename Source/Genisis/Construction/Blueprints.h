@@ -98,7 +98,9 @@ struct HearthFire {
     bool mainDamage=false,bayDamage=false;
     static constexpr int roofAt=10,bayAt=18,burnout=26;
     bool active() const {return phase!=Out;}
-    std::string label() const {return "Fire #"+std::to_string(number);}
+    std::string label(int owner) const {
+        return "Fire #"+std::to_string(number)+" / home "+std::to_string(owner);
+    }
 };
 struct Project : RoomStructure {
     HearthFire fire;

@@ -272,6 +272,7 @@ void AStormView::InteriorCheck(){
     }
     if(frame==451) for(auto* world:{&s,InteriorControl.Get()}){
         auto& host=world->people[0];
+        world->start=world->time+180;
         host.project.walls.condition=.55;
         host.project.walls.moisture=0;
         host.rack.sticks=1;

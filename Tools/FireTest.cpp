@@ -14,6 +14,7 @@ static Storm household(){
     a.extension.wood=6;
     world.start=world.time+180; // Keep dry controls independent of the scheduled shower.
     world.controlled.fill(true);
+    world.beasts.clear();
     for(auto& q:world.people){
         q.pos=p.pos;
         q.task=Think;
@@ -136,8 +137,13 @@ static void neighbours(){
     world.step();
     assert(helper.water && host.project.fire.active());
     helper.pos=host.project.local(host.site,3.);
+    assert(world.hears(0,3));
     world.step();
     assert(!helper.water && !host.project.fire.active());
+    bool credited=false;
+    for(auto& e:world.events) if(e.actor==0 && e.other==3 && e.text.find("suppressed")!=std::string::npos) credited=true;
+    assert(credited);
+    assert(reported(world,"Fire #1 / home 1 / suppressed"));
     assert(!world.hearthHazard(host)); // unresolved damage retains its original incident
 
     auto team=cooking(false);
@@ -161,13 +167,13 @@ static void historical(){
     auto& p=world.people[0];
     assert(world.startMeal(p));
     std::stringstream tape;
-    tape<<std::setprecision(17)<<"ClearingReplay 7 "<<std::quoted(world.snapshot(30))<<"\\n";
+    tape<<std::setprecision(17)<<"ClearingReplay 7 "<<std::quoted(world.snapshot(30))<<"\n";
     auto input=[&](char verb){
         tape<<verb<<" "<<world.time<<" "<<world.start<<" "<<world.end<<" "<<int(world.weather)
-            <<" "<<world.intensity<<" "<<world.phaseIndex<<" 0 ";
+            <<" "<<world.intensity<<" "<<world.phaseIndex<<" "<<Replay::mask(world.controlled)<<" ";
     };
     input('S');
-    tape<<"0 0 0\\n";
+    tape<<"0 0 0\n";
     world.replayBeforeFire=true;
     world.step();
     input('E');
@@ -181,6 +187,16 @@ static void response(){
     auto attended=cooking(true);
     auto unattended=cooking(false);
     Storm loaded;
+    auto& incident=unattended.people[0].project.fire;
+    incident.seconds=Storm::Blaze::roofAt;
+    incident.phase=Storm::Blaze::Out;
+    assert(!loaded.restore(unattended.snapshot()));
+    incident.phase=Storm::Blaze::RoofFlame;
+    incident.bayDamage=true;
+    assert(!loaded.restore(unattended.snapshot()));
+    incident.bayDamage=false;
+    incident.seconds=0;
+    incident.phase=Storm::Blaze::RackFlame;
     assert(loaded.restore(unattended.snapshot()));
     loaded.controlled=unattended.controlled;
     for(int tick=0;tick<40;++tick){
@@ -198,7 +214,8 @@ static void response(){
     assert(reported(unattended,"warn") && reported(unattended,"evacuat"));
     for(int i:{0,1,2}){
         auto& resident=unattended.people[i];
-        assert(resident.pos.distance(owner.sleepSite(i))>=Storm::houseRadius+.2);
+        assert(resident.pos.distance(owner.site)>=Storm::houseRadius+.2);
+        assert(resident.pos.distance(a.bay(owner.site))>=Storm::houseRadius+.2);
         if(i) assert(resident.bed==0);
     }
     assert(unattended.place(0)<0 && unattended.place(2)<0);

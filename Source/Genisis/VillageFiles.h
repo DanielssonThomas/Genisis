@@ -350,12 +350,14 @@ public:
         if(!Construction::fullHousehold(world)) return false;
         world.controlled.fill(true);
         world.start=world.time+180;
+        world.beasts.clear();
+        for(auto& q:world.people) q.task=Think;
         auto& host=world.people[0];
-        host.task=Think;
         host.pos=host.site;
         host.project.extension.work=180;
         host.project.extension.wood=6;
         host.project.walls.condition=.55;
+        host.project.walls.moisture=0;
         host.furniture[Hearth]=host.furniture[Rack]=true;
         host.rack.sticks=1;
         host.rack.packWood.add(Oak,1);
