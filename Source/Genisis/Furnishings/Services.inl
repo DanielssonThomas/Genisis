@@ -23,7 +23,7 @@ bool canCook(const Person& p) const {
 }
 bool startMeal(Person& p){
     if(p.job.type>=0 || !canCook(p)) return false;
-    p.takeStock(Good::Food,1);
+    p.cooking=p.takeStock(Good::Food,1).food.first();
     p.spendSticks(1);
     p.job={80,-1,Meal,9};
     return true;

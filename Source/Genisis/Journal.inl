@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=29;
+static constexpr int CurrentSchema=30;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -79,6 +79,12 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
             p.clues[k]=p.skills[recipes[k].prerequisite];
     }
     if(schema>=29) r(p.careSeconds);
+    if(schema>=30){
+        auto& today=p.intake;
+        auto& day=p.supplies;
+        r(p.food.count,p.drinks.count,p.cooking,today.consumed.count,today.safeDrinks,today.firstDay,today.missed,
+          day.work,day.surplusDays,day.grown,day.collected,day.eaten,day.drunk);
+    }
     r(p.stone,p.fibre,p.sticks,p.injury,p.collapse,
       p.detours,p.visits,p.house,p.host,p.proposal,p.trip,p.nextTalk,p.nextStudy,p.obligation,
       p.roomTime,p.riverTrips,p.styleRoof,p.styleWall,p.styleFloor,p.styleTrim,p.pack,p.tool,
@@ -90,6 +96,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         auto& batch=a.goods;
         r(batch.units);
         if(batch.units){
+            if(schema>=30) r(batch.food.count,batch.drinks.count);
             r(batch.kind,batch.expiry,batch.species.count,a.claimant,a.deadline,a.awaitingReply);
             r.list(a.permitted,[&](int& actor){r(actor);},r.reading?unsigned(r.actorSlots):RosterReadLimit);
         }
@@ -105,6 +112,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
     for(auto& def:kit) r(def.id,def.wood,def.stone,def.fibre,def.capacity,def.footprint,def.protection,def.comfort,def.tag);
     for(auto& site:resources) r(site.x,site.y);
+    if(schema>=30) r(spring.units,spring.ready,springWaste,coverage.eligible,coverage.covered,coverage.streak,coverage.repeatedMiss);
     if(schema>=16) r(bankStone);
     if(schema>=17) r(terrainVersion);
     else if(r.reading) terrainVersion=0;
@@ -317,6 +325,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     }else if(!first) return false;
     // Tape playback needs the original 24-tick counter until its final frame.
     if(schema<28 && !tape) next.migrateRepairs();
+    if(schema<30) for(auto& p:next.people) p.intake.firstDay=next.time/720+(next.time%720!=0);
     next.rebuildIndices();
     *this=std::move(next);
     if(savedSchema) *savedSchema=schema;
@@ -326,6 +335,11 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     next.archive(in,schema,layout,slotLimit);
     std::string trailer;
     if(!(in.data>>trailer) || trailer!="EndOfCamp" || !in.data.eof()) return false;
+    auto& evidence=next.coverage;
+    if(next.spring.units<0 || next.spring.units>36 || next.spring.ready<0 ||
+       (next.spring.units<36 && !next.spring.ready) ||
+       evidence.eligible<0 || evidence.eligible>next.size() || evidence.covered<0 ||
+       evidence.covered>evidence.eligible || evidence.streak<0 || evidence.streak>next.time/720) return false;
     if(next.ecology()){
         if(next.scree<0 || next.scree>Loose || next.scree>next.bankStone ||
             next.bankStone-next.scree>Shelves*ShelfUnits) return false;
@@ -430,6 +444,13 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
            (pending.sender>=0 && pending.choice.target!=i+1)) return false;
         if(p.departed && (p.partner>=0 || p.bed>=0 || p.guest>=0 || bay.guest>=0 || p.obligation ||
            p.job.type>=0 || p.source>=0 || p.load)) return false;
+        auto& day=p.supplies;
+        if(!p.food.valid(p.provisions) || !p.drinks.valid(p.water) ||
+           p.cooking<Inventory::FoodGroup::Fruit || p.cooking>Inventory::FoodGroup::Unknown ||
+           (p.cooking!=Inventory::FoodGroup::Unknown && p.job.type!=80) ||
+           p.intake.firstDay<0 || p.intake.firstDay>next.time/720+1 ||
+           !p.intake.consumed.valid(10000) || p.intake.safeDrinks<0 || p.intake.safeDrinks>10000 ||
+           day.work<0 || day.surplusDays<0 || day.grown<0 || day.collected<0 || day.eaten<0 || day.drunk<0) return false;
         if(p.id!=i+1 || p.style<0 || p.style>7 || p.task<Think || p.task>Walk || p.work<0 || p.work>180 || p.house<Lean || p.house>Cabin ||
            !valid(p.partner)||!valid(p.guest)||!valid(p.bed)||!valid(p.job.other)||
            p.source< -1 || p.source>=int(next.trees.size()) || p.obligation<0 ||

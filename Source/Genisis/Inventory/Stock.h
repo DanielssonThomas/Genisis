@@ -7,13 +7,62 @@
 namespace Clearing::Inventory {
 enum class Good { Food, Water, Stone, Fibre, Stick };
 
+// Count only positively identified servings. The difference between the
+// physical total and tracked batches is unidentified (including old saves).
+enum class FoodGroup { Fruit, Fungi, Roots, Pulses, Unknown };
+enum class WaterSource { Treated, Rain, Protected, Contaminated, Unknown };
+inline constexpr int proteinGrams[]={1,2,2,13,0};
+
+template<class Kind> struct Portions {
+    int count[int(Kind::Unknown)]{};
+    void add(Kind kind,int units=1){
+        if(kind!=Kind::Unknown) count[int(kind)]+=units;
+    }
+    void merge(const Portions& other){
+        for(int i=0;i<int(Kind::Unknown);++i) count[i]+=other.count[i];
+    }
+    bool valid(int total) const {
+        for(int n:count){
+            if(n<0 || n>total) return false;
+            total-=n;
+        }
+        return total>=0;
+    }
+    Portions take(int units){
+        Portions result;
+        for(int i=0;i<int(Kind::Unknown) && units;++i){
+            int n=std::min(count[i],units);
+            count[i]-=n;
+            result.count[i]=n;
+            units-=n;
+        }
+        return result;
+    }
+    Kind first() const {
+        for(int i=0;i<int(Kind::Unknown);++i) if(count[i]) return Kind(i);
+        return Kind::Unknown;
+    }
+};
+
 // An offer is one physical batch still carried by its contributor. The free
 // pack counters exclude it, even while no recipient has claimed it.
 struct Batch {
     Good kind=Good::Food;
     int units=0,expiry=0;
     TimberBatch species;
+    Portions<FoodGroup> food;
+    Portions<WaterSource> drinks;
 };
+inline Batch serving(FoodGroup group,int expiry,int count=1){
+    Batch batch{Good::Food,count,expiry};
+    batch.food.add(group,count);
+    return batch;
+}
+inline Batch drink(WaterSource source,int count=1){
+    Batch batch{Good::Water,count};
+    batch.drinks.add(source,count);
+    return batch;
+}
 struct Offer {
     Batch goods;
     std::vector<int> permitted;
@@ -25,9 +74,46 @@ struct Offer {
     bool fresh(int now) const {return deadline>now && (!goods.expiry || goods.expiry>now);}
 };
 
+struct Intake {
+    Portions<FoodGroup> consumed;
+    int safeDrinks=0,firstDay=0;
+    bool missed=false;
+    void eat(FoodGroup group){consumed.add(group);}
+    void drink(WaterSource source){
+        if(source!=WaterSource::Contaminated && source!=WaterSource::Unknown) ++safeDrinks;
+    }
+    int grams(FoodGroup group) const {
+        return group==FoodGroup::Unknown?0:consumed.count[int(group)]*proteinGrams[int(group)];
+    }
+    int protein() const {
+        int total=0;
+        for(int i=0;i<int(FoodGroup::Unknown);++i) total+=grams(FoodGroup(i));
+        return total;
+    }
+    bool varied() const {
+        int groups=0;
+        bool substantial=false;
+        for(int i=0;i<int(FoodGroup::Unknown);++i){
+            if(consumed.count[i]) ++groups;
+            if(grams(FoodGroup(i))>=8) substantial=true;
+        }
+        return groups>=2 && substantial;
+    }
+};
+struct Supplies {
+    int work=0,surplusDays=0;
+    int grown=0,collected=0,eaten=0,drunk=0;
+};
+struct DailyCoverage {
+    int eligible=0,covered=0,streak=0;
+    bool repeatedMiss=false;
+};
+
 struct Stock {
     int stone=0,fibre=0,sticks=0,water=0,provisions=0,foodExpiry=0;
     TimberBatch packWood;
+    Portions<FoodGroup> food;
+    Portions<WaterSource> drinks;
     Offer offer;
 
     int availableStock(Good kind) const {
@@ -47,6 +133,8 @@ struct Stock {
         if(batch.kind<Good::Food || batch.kind>Good::Stick || batch.units<=0) return false;
         if(batch.expiry<0 || (batch.kind!=Good::Food && batch.expiry)) return false;
         if(!batch.species.valid(batch.kind==Good::Stick?batch.units:0)) return false;
+        if(!batch.food.valid(batch.kind==Good::Food?batch.units:0) ||
+           !batch.drinks.valid(batch.kind==Good::Water?batch.units:0)) return false;
         int freeUnits=availableStock(batch.kind);
         int limit=batch.kind==Good::Water?2:std::numeric_limits<int>::max();
         return freeUnits>=0 && batch.units<=limit-freeUnits;
@@ -79,9 +167,13 @@ struct Stock {
         switch(kind){
             case Good::Food:
                 batch.expiry=foodExpiry;
+                batch.food=food.take(units);
                 provisions-=units;
                 break;
-            case Good::Water: water-=units;break;
+            case Good::Water:
+                batch.drinks=drinks.take(units);
+                water-=units;
+                break;
             case Good::Stone: stone-=units;break;
             case Good::Fibre: fibre-=units;break;
             case Good::Stick: batch.species=spendSticks(units);break;
@@ -92,9 +184,13 @@ struct Stock {
         switch(batch.kind){
             case Good::Food:
                 if(!provisions || (batch.expiry && batch.expiry<foodExpiry)) foodExpiry=batch.expiry;
+                food.merge(batch.food);
                 provisions+=batch.units;
                 break;
-            case Good::Water: water+=batch.units;break;
+            case Good::Water:
+                drinks.merge(batch.drinks);
+                water+=batch.units;
+                break;
             case Good::Stone: stone+=batch.units;break;
             case Good::Fibre: fibre+=batch.units;break;
             case Good::Stick:

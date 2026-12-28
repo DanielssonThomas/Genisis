@@ -1,0 +1,88 @@
+// Included by Storm. Only the current ecology uses finite drinking water
+// and portion-aware harvesting. Historic recordings keep their original draws.
+bool replayBeforeNutrition=false;
+bool springWaste=false;
+Growth spring{36,0};
+Inventory::DailyCoverage coverage;
+bool trackSupplies() const {return ecology() && !replayBeforeNutrition;}
+Inventory::WaterSource springSource() const {
+    return springWaste || flooded(resources[0])?
+        Inventory::WaterSource::Contaminated:Inventory::WaterSource::Protected;
+}
+bool treatWater(int i){
+    auto& p=people[i];
+    if(!p.water || !p.sticks || !p.skills[Fire] || !installed(p,Hearth) || !atFitting(p)) return false;
+    auto& dirty=p.drinks.count[int(Inventory::WaterSource::Contaminated)];
+    if(!dirty) return false;
+    p.spendSticks(1);
+    --dirty;
+    p.drinks.add(Inventory::WaterSource::Treated);
+    note(i,"boiled one drink");
+    return true;
+}
+void closeSupplyDay(){
+    int streak=coverage.streak;
+    coverage={};
+    for(int i=0;i<size();++i){
+        auto& p=people[i];
+        auto& today=p.intake;
+        bool eligible=member(i) && today.firstDay<time/720;
+        bool covered=eligible && today.safeDrinks && today.varied() && p.hunger<.96 && p.thirst<.96;
+        coverage.eligible+=eligible;
+        coverage.covered+=covered;
+        coverage.repeatedMiss|=eligible && !covered && today.missed;
+        today.missed=eligible && !covered;
+        today.consumed={};
+        today.safeDrinks=0;
+        auto& day=p.supplies;
+        if(covered && day.grown>day.eaten && day.collected>day.drunk &&
+           p.provisions && p.water && p.drinks.first()!=Inventory::WaterSource::Contaminated) ++day.surplusDays;
+        else day.surplusDays=0;
+        day.grown=day.eaten=day.collected=day.drunk=0;
+    }
+    if(coverage.eligible && !coverage.repeatedMiss && 10*coverage.covered>=9*coverage.eligible)
+        coverage.streak=streak+1;
+}
+
+void supplyHome(int i,bool home){
+    auto& p=people[i];
+    // Bucket owners at home collect one drink per minute in clean rain.
+    if(home && rain() && time%60==0 && p.skills[Bucket] && p.canCarry(Good::Water,1)){
+        p.receiveStock(Inventory::drink(Inventory::WaterSource::Rain));
+        ++p.supplies.collected;
+        ++p.supplies.work;
+    }
+    if(home && p.drinks.count[int(Inventory::WaterSource::Contaminated)]) treatWater(i);
+    p.tendStores(time,home,true);
+}
+
+void drinkAtSource(int i){
+    auto& p=people[i];
+    auto source=springSource();
+    if(!spring.take(time,10)) return;
+    ++p.riverTrips;
+    ++p.supplies.collected;
+    p.consumeWater(source);
+    if(p.skills[Bucket]){
+        int extra=std::min(spring.units,2-p.carriedStock(Good::Water));
+        if(extra>0){
+            spring.take(time,10,extra);
+            p.receiveStock(Inventory::drink(source,extra));
+            p.supplies.collected+=extra;
+        }
+    }
+    ++stockRevision;
+    p.task=Think;
+    note(i,source==Inventory::WaterSource::Contaminated?"drank unsafe spring water":"drank");
+}
+
+void pickBerries(Person& p,Growth& crop){
+    using Inventory::FoodGroup;
+    p.consumeFood(FoodGroup::Fruit);
+    int room=p.skills[Barrel]?5-p.carriedStock(Good::Food):!p.carriedStock(Good::Food) && p.canStoreFood();
+    int stored=std::min(room,crop.units);
+    if(stored>0){
+        crop.take(time,crops[Berries].interval,stored);
+        p.receiveStock(Inventory::serving(FoodGroup::Fruit,time+(p.skills[Barrel]?1800:600),stored));
+    }
+}

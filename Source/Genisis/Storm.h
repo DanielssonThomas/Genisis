@@ -93,6 +93,7 @@ struct Storm : Watershed {
     // Append-only stand IDs. Dropped stock is indexed as soon as it lands.
     std::map<std::pair<int,int>,std::vector<int>> cells;
     int stockRevision=0;
+    #include "Civilization/Supplies.inl"
     static int cell(double value){return int(std::floor(value/26.));}
     void indexStand(int k){
         auto pos=trees[k].pos;
@@ -469,12 +470,16 @@ struct Storm : Watershed {
         phaseIndex=0;
         for(int k=0;k<size();k++) tickStart[k]=people[k].pos;
         advanceWeather();
+        if(trackSupplies() && time%720==0) closeSupplyDay();
+        if(trackSupplies() && spring.grow(time,36,10,rain()?6:3)) ++stockRevision;
         if(fireside) for(int i=0;i<size();++i) if(member(i)) inspectStructure(i);
         growPlants();
         for(int i=0;i<size();i++) {
             if(!member(i)) continue;
             tendOffer(people[i]);
-            people[i].tendStores(time,shelter(i).capacity && people[i].pos.distance(people[i].site)<3);
+            bool home=shelter(i).capacity && people[i].pos.distance(people[i].site)<3;
+            if(trackSupplies()) supplyHome(i,home);
+            else people[i].tendStores(time,home);
             if(!engaged(i)){
                 metabolism(i);
                 if(ecology() && !people[i].collapse && time%2==0) gatherNearby(i);
@@ -536,6 +541,15 @@ struct Storm : Watershed {
                 if(flooded(destination[i]) || arrive(destination[i])) p.task=Think;
                 break;
             case Drink:
+                if(trackSupplies()){
+                    ++p.supplies.work;
+                    if(p.water){
+                        p.consumeWater(p.takeStock(Good::Water,1).drinks.first());
+                        p.task=Think;
+                        note(i,"drank from bucket");
+                    }else if(arrive(resources[0])) drinkAtSource(i);
+                    break;
+                }
                 if(p.water){
                     p.takeStock(Good::Water,1);
                     p.thirst=0;
@@ -550,6 +564,7 @@ struct Storm : Watershed {
                 }
                 break;
             case Eat:
+                if(trackSupplies()) ++p.supplies.work;
                 if(p.provisions){
                     p.eatStored(time);
                     p.task=Think;
@@ -562,10 +577,13 @@ struct Storm : Watershed {
                             break;
                         }
                         ++stockRevision;
-                        int stored=p.provisions;
-                        p.gatherFood(time);
-                        p.provisions=stored+std::min(crop.units,p.provisions-stored);
-                        crop.units-=p.provisions-stored;
+                        if(trackSupplies()) pickBerries(p,crop);
+                        else {
+                            int stored=p.provisions;
+                            p.gatherFood(time);
+                            p.provisions=stored+std::min(crop.units,p.provisions-stored);
+                            crop.units-=p.provisions-stored;
+                        }
                     }else p.gatherFood(time);
                     p.hunger=0;
                     p.task=Think;
