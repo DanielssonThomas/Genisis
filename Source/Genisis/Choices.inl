@@ -391,7 +391,7 @@ std::string options(int i,bool preview=false) const {
         if(included[j]) continue;
         included.set(j);
         auto& link=p.ties[j];
-        s<<" | nearby #"<<j+1<<" "<<people[j].name.substr(0,24)<<(planning?"":" doing "+people[j].reason)
+        s<<" | nearby #"<<j+1<<" "<<people[j].name.substr(0,24)
          <<(link.anger>.15?" wary":link.trust>0?" trusted":" unfamiliar");
     }
     return s.str();
