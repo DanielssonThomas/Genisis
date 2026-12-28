@@ -13,8 +13,49 @@ The [route](../Source/Genisis/Route.inl) starts seed 731 in woodland, takes rule
 - Each cumulative count is the last sample minus the first. Rates divide by the exact sampled wall interval in seconds. Speed divides advancing world seconds by that same interval. A dialogue or a strict wait can hold time. Count decisions even if the clock stalls. Exclude the zero first frame. Frame, game-thread simulation and GPU timings are milliseconds with nearest-rank tails. Hitches exceed 100 ms. Simulation and GPU measurements can overlap.
 - RSS is peak game working set sampled about once per capture second. VRAM is peak NVIDIA device 0 used MiB, sampled approximately once a second throughout launch across all processes. Short spikes can escape sampling. Metadata includes visible system RAM in MiB, CPU, GPU name, driver, board capacity in MiB, OS version, Git revision, launch UTC and installed model identity.
 - Arrivals count new waits. Requests count provider dispatches. Decoded counts completed replies with a positive actor ID. Applied counts model decisions committed after validation. Decisions includes the simulation's other choices. Errors count scheduling or validation failures. Replies can cross a sample boundary. Subtracting these columns does not measure fallbacks. Queue peak counts simultaneous waiting actors including active work. Backlog is accumulated simulation time in seconds.
-- Participants count distinct actors with an accepted decision in the sample. Latency p95 is dispatch to application in wall seconds for those accepted replies, rounded by the game to hundredths. The report slices the ordered validation log by the initial and final validated counters and requires matching totals. Queue age, rejected response latency and unique actors offered work lack timestamps or IDs in the route. Missing counters appear as `NA`.
+- Participants count distinct actors with an accepted decision in the sample. Latency p95 is dispatch to application in wall seconds for those accepted replies, rounded by the game to hundredths. The report slices the ordered validation log by the initial and final validated counters and requires matching totals. Queue age is the oldest pending wait in wall seconds, including active work, sampled each frame since #29. Older traces lack this field. Rejected response latency and distinct eligible actor IDs remain unavailable. Missing counters appear as `NA`.
 - Tokens sum combined prompt and generation usage from replay T records **including warmup**. A missing tape, no usage or an entry without a positive total yields `NA`. The replay lacks wall timestamps, token splits and in-flight work at exit. Keep this count separate from the sampled rates. Offline dispatch and acceptance counts are observable zeros. An idle local run or an offline run with provider traffic is invalid.
+
+## First growth decision • #45
+
+**Stop at 30 adults.** No roster passed the combined growth requirements. The highest portable pass was 30. The first rendered failure was continuous at 30, where the oldest pending decision exceeded 8 seconds. Strict also failed queue age and world speed. The player limit remains 30. No growth trial from 40 through 100 ran. One full sample per policy sufficed to rule out promotion. Three passing repetitions per policy are required to advance.
+
+### Portable results
+
+Run `./Tools/Release/Population.ps1 -Calls 86400` on an idle machine. `Intermediate/Population-86400.csv` records 54 windows of 1,600 calls for each row below. Every window advanced time, retained its residents, reproduced the forward simulation and restored a byte-identical save. The table shows the largest window p95 and the single slowest step. No step reached 16,667 µs. Snapshot and restore columns give the median and maximum of 54 in-memory measurements each. They exclude step timing, comparison, file I/O and editor loading.
+
+| Adults | Seed | World s advanced | Minimum s per window | Worst p95 / max step µs | Peak save bytes | Snapshot median / max ms | Restore median / max ms |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 8 | 44 | 85,861 | 1,529 | 160.6 / 1,759.5 | 146,586 | 2.88 / 4.33 | 16.11 / 23.77 |
+| 8 | 473 | 85,344 | 1,539 | 226.2 / 2,017.8 | 160,011 | 3.00 / 6.01 | 16.39 / 31.84 |
+| 30 | 44 | 82,167 | 1,281 | 702.1 / 9,997.5 | 307,271 | 7.06 / 10.45 | 20.09 / 22.84 |
+| 30 | 473 | 82,524 | 1,380 | 696.6 / 6,105.7 | 302,181 | 6.81 / 9.83 | 19.83 / 29.33 |
+
+The [admission fixture](../Tools/Release/RosterTest.cpp) round-tripped a 30-adult save, joined a real 31st resident through the fixture API and verified that the internal reader round-tripped the larger save. The public reader rejected it and preserved the active snapshot byte for byte. The original save reloaded and advanced identically to that active world. The public replay reader also rejected an oversized tape without changing its destination. The internal reader replayed the same tape exactly. Constructor probes above 30 checked clamping only.
+
+### Rendered results at 30 adults
+
+Capture label `Tier45` on 28 December 2026. Fresh Development editor and portable measurements at `43df0a7` (same tree as `cd11c16`, game from `363da75`). Use the [route and report commands](../README.md#measuring-a-settlement) with the three policy names under that label. Windows 10.0.26300, UE 5.7, Core i7-14700K, 32,451 MiB visible RAM, GeForce RTX 4070 SUPER 12,282 MiB, driver 610.88. Local runs used Ollama 0.40.5, cloud disabled, one loopback worker, `qwen3-vl:4b-instruct` digest prefix `ee4b975b58c1`, Q4_K_M, 8,192 context.
+
+| Policy at 1× | Wall s | World s | Speed × | FPS | Frame p50 / p95 / p99 ms | Worst ms | Sim p95 ms | GPU p95 ms | RSS / board peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Offline | 180.003 | 180 | 0.99998 | 238.82 | 4.06 / 5.70 / 6.45 | 30.80 | 0.0028 | 5.22 | 2,753 / 4,514 |
+| Continuous | 180.003 | 180 | 0.99998 | 119.53 | 8.55 / 9.00 / 9.72 | 45.42 | 0.0054 | 8.13 | 2,672 / 9,753 |
+| Strict | 180.004 | 17 | 0.09444 | 119.13 | 8.58 / 9.02 / 10.92 | 40.52 | 0.0164 | 8.47 | 2,616 / 9,562 |
+
+All three met frame and simulation budgets with zero hitches. Minimum sampled board reserve was 2,529 MiB. The companion `Saved/M4/Tier45-RAM.csv` recorded 732 system samples across the launches, with at least 6,481 MiB available. Both sampled reserves cleared the budgets.
+
+| Policy | Arrivals | Queue peak | Age peak s | Requests | Decoded | Applied | All decisions | Errors | Requests / s | Applied / s | Participants / roster | Accepted p95 s | Launch tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Offline | 0 | 0 | 0 | 0 | 0 | 0 | 403 | 0 | 0 | 0 | NA | NA | NA |
+| Continuous | 133 | 12 | 11.996 | 31 | 31 | 13 | 154 | 118 | 0.172 | 0.072 | 9 / 30 | 5.00 | 14,964 |
+| Strict | 39 | 5 | 29.299 | 39 | 39 | 39 | 39 | 0 | 0.217 | 0.217 | 16 / 30 | 4.92 | 18,270 |
+
+- **Continuous** advanced at the requested rate while pending work exceeded the age limit. The sample log recorded 18 stale or infeasible decisions. The error counter includes queue expiry and other failures. Rules can take over while local work waits. The accepted latency excludes time awaiting dispatch.
+- **Strict** held the clock while choices were pending. The queue was nonempty for approximately 163.13 wall seconds, summing each frame interval whose starting sample had a positive queue and one second of simulation backlog. The oldest pending choice exceeded 8 seconds even as other replies arrived. The longest observed pending interval without a decoded reply was 5.10 seconds. Queue age measures the wait of an individual choice, including time across replies to other actors.
+- Both local tapes contained usage for every decoded reply including warmup, 40 continuous and 52 strict. Each launch ended with one more request than decoded reply. Full token budgets, distinct eligible actor coverage, duplicate pending identities and timed pause, follow, inspector and resume responses remain unverified. Separate offline editor checks exercised disk reloads without measuring their duration.
+
+The full portable suite including historical migration passed. All three live recordings replayed exactly through world seconds 402, 402 and 183 in policy order. The decision applies to this 1× configuration. Keep growth blocked pending a passing 30-adult recheck.
 
 ## 30-adult reference • 28 December 2026
 

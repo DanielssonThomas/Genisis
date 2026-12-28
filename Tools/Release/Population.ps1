@@ -16,6 +16,8 @@ try {
     & ./Intermediate/Population.exe $Calls $report
     if($LASTEXITCODE){throw 'Population diagnostic failed'}
     $rows=Import-Csv $report
+    $highest=$null
+    $firstFailure=$null
     foreach($count in 8,30,50,100,200,500){
         $probe=@($rows | Where-Object requested -eq $count)
         if($count -gt 30){
@@ -28,17 +30,26 @@ try {
             $trace=@($probe | Where-Object seed -eq $seed)
             $last=0
             foreach($row in $trace){
-                if($row.accepted -ne $count -or $row.status -ne 'verified' -or [int]$row.calls -le $last -or
+                if($row.accepted -ne $count -or [int]$row.residents -ne $count -or $row.status -ne 'verified' -or
+                   [int]$row.calls -le $last -or [int]$row.delta_s -le 0 -or
                    [int]$row.samples -ne ([int]$row.calls-$last) -or [int]$row.bytes -le 0 -or
+                   [double]$row.snapshot_us -le 0 -or [double]$row.restore_us -le 0 -or
                    [double]$row.steps_per_s -le 0 -or [double]$row.p50_us -le 0 -or
                    [double]$row.p95_us -lt [double]$row.p50_us -or [double]$row.p99_us -lt [double]$row.p95_us){
                     throw "Invalid population interval for $seed/$count at $last"
+                }
+                if(!$firstFailure -and ([double]$row.p95_us -gt 2000 -or [int]$row.ge16667_us -gt 0)){
+                    $firstFailure="$count adults, seed $seed, calls $($last+1)-$($row.calls), p95 $($row.p95_us) us, max $($row.max_us) us"
                 }
                 $last=[int]$row.calls
             }
             if($last -ne $Calls -or [int]$trace[-1].world_s -le 0){throw "Incomplete trace for $seed/$count"}
         }
+        if(!$firstFailure){$highest=$count}
     }
+    if(!$highest){$highest='none'}
+    if(!$firstFailure){$firstFailure='none'}
+    Write-Output "Portable timing over $Calls calls per seed. Highest passing roster = $highest. First miss = $firstFailure."
     Write-Output "Portable population results in $root/$report"
 } finally {
     Pop-Location

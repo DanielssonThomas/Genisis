@@ -6,6 +6,29 @@
 
 using namespace Clearing;
 
+static void publicAdmission(){
+    Storm fixture(731,false,PublicPopulation);
+    fixture.settle();
+    fixture.turns=0;
+    assert(fixture.size()==30 && fixture.population()==30 && fixture.publicRoster());
+    const auto saved=fixture.snapshot();
+    Storm active;
+    assert(active.restore(saved) && active.snapshot()==saved);
+
+    // Build an actual oversized checkpoint. A constructor request would clamp to 30.
+    assert(fixture.join()==PublicPopulation && fixture.population()==31);
+    assert(!fixture.publicRoster());
+    const auto oversized=fixture.snapshot();
+    Storm internal;
+    assert(internal.restoreRoster(oversized) && internal.snapshot()==oversized);
+    assert(!active.restore(oversized) && active.snapshot()==saved);
+    Storm reopened;
+    assert(reopened.restore(saved) && reopened.snapshot()==saved);
+    active.step();
+    reopened.step();
+    assert(active.snapshot()==reopened.snapshot());
+}
+
 static void departureDuringRecovery(){
     Storm camp(473,false,3);
     camp.people[0].tired=1;
@@ -78,6 +101,10 @@ static void witnessTape(Storm& camp){
     assert(tape.finish(camp));
     Storm resumed;
     std::ifstream input(path,std::ios::binary);
+    const auto original=resumed.snapshot();
+    assert(!Replay::play(input,resumed) && resumed.snapshot()==original);
+    input.clear();
+    input.seekg(0);
     assert(Replay::play(input,resumed,true));
     assert(resumed.controlled[32] && !resumed.controlled[0]);
     assert(resumed.waiting[29] && !resumed.waiting[32] && resumed.fallback[31]);
@@ -85,6 +112,7 @@ static void witnessTape(Storm& camp){
 }
 
 int main(){
+    publicAdmission();
     departureDuringRecovery();
     history();
     ActorSet audience;
