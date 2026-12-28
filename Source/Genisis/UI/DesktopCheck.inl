@@ -13,7 +13,8 @@ void AStormView::InspectionCheck(){
     if(CheckFrame==1){
         owner.Setup=false;
         owner.Rate=0;
-        s=Storm(731,false,1);
+        s=Storm(731,false,2);
+        s.people[1].pos={-9,6};
         s.fireside=true;
         s.explored.set();
         s.beasts={{Point{3,0},Storm::Boar}};
@@ -78,7 +79,26 @@ void AStormView::InspectionCheck(){
     if(CheckFrame==84) expect(ObjectIndex==int(s.trees.size())-1,TEXT("dropped stock"));
     pick(94,Grove->Character(0),Subject::Resident);
     if(CheckFrame==101) Page=2;
+    if(CheckFrame==103 || CheckFrame==105 || CheckFrame==109 || CheckFrame==113)
+        expect(Inspect && Inspected==Subject::Resident && Selected==0 && Page==2,TEXT("donor Pack open"));
+    if(CheckFrame==102){
+        s.people[0].skills.set(Bucket);
+        s.people[0].water=2;
+        expect(s.offerStock(1,{2},Storm::Good::Water,1),TEXT("offer one drink"));
+    }
+    if(CheckFrame==104){
+        expect(s.revokeStock(1),TEXT("return drink"));
+        s.people[0].sticks=1;
+        s.people[0].packWood.add(Oak,1);
+        expect(s.offerStock(1,{2},Storm::Good::Stick,1),TEXT("offer oak stick"));
+    }
+    if(CheckFrame==106){
+        expect(s.revokeStock(1),TEXT("return stick"));
+        expect(s.offerStock(1,{2},Storm::Good::Food,1) && s.reserveStock(2,1),TEXT("reserve last serving"));
+    }
+    if(CheckFrame==109) FScreenshotRequest::RequestScreenshot(TEXT("PackOffer.png"),false,false);
     if(CheckFrame==112){
+        expect(s.revokeStock(1),TEXT("release last serving"));
         expect(Inspect && Page==2 && s.people[Selected].provisions==1 && !owner.Minds.Calls,TEXT("offline pack"));
     }
     auto control=[&](int frame,float left,float top){

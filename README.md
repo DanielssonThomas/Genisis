@@ -182,7 +182,7 @@ Press Alt+P in Clearing. Check Saved/Logs/Genisis.log for UEDPIE_0_Clearing and 
 
 For the desktop regression run, add `-game -windowed -ResX=1920 -ResY=1080 -ForceRes -OfflineLock -NoSound -DesktopCheck` to the editor command. Look for `Desktop gate: PASS` in the log. This exercises controller input, preset and world restore, pause restoration, native text editing, dirty draft decisions, a synthetic model inventory and chart navigation. Replace `-DesktopCheck` with `-UIReview` for the 21-screen tour. Both runs use disposable data under `Saved/Worlds/UIReview`. The tour writes PNGs to `Saved/Screenshots/WindowsEditor` and includes Slate in the roster and document captures.
 
-Replace `-DesktopCheck` with `-InspectionCheck` to click a boar, follow its changing position in the panel, inspect a berry patch, a home and dropped timber, then open a settler’s Pack and click all three clothing choices under Body. Keep the game focused for controller input. Look for `Inspection gate: PASS` in the log.
+Replace `-DesktopCheck` with `-InspectionCheck` to click a boar, follow its changing position in the panel, inspect a berry patch, a home and dropped timber, then open a settler’s Pack and click all three clothing choices under Body. The Pack check offers water, an oak stick and the last serving in turn. It captures the reserved serving in `Saved/Screenshots/WindowsEditor/PackOffer.png` before releasing it. Keep the game focused for controller input. Look for `Inspection gate: PASS` in the log.
 
 ## Setup record
 
@@ -290,7 +290,7 @@ Axiom Core v2 d15781e31eddd539d9e4401082613640931a6444. Windows editor and stand
 
 For an offline example, start eight adults in the forest with seed 4 and standard varied profiles. After 1,221 simulation seconds, inspect the second settler on **Bonds** to see household #12 and food gift #11.
 
-Watch **Pack** during a food offer. When a settler needs time to reply, the giver sets aside one serving. It still weighs the same and keeps its original expiry. The giver can eat or give away the remaining servings. Acceptance moves the food once. A refusal or unanswered offer returns the serving if it is still edible. Saving while the recipient decides preserves the claim.
+Watch **Pack** during an offer. The offered item shows free and reserved counts. **Offer ends in** shows how long the recipient has to collect it. **Held food expiry** tracks the reserved food’s original shelf life, even for the last serving. When a settler needs time to reply, the giver sets aside one serving. It still weighs the same. The giver can eat or give away the remaining servings. Acceptance moves the food once. A refusal or unanswered offer returns the serving if it is still edible. Saving while the recipient decides preserves the claim.
 
 After a food gift, open **Bonds**, choose the other settler with **Y** and press **B** to ask two nearby offline adults to form a household. Each weighs sociability, trust, generosity, gratitude, anger and fatigue and can refuse. Offline adults can also propose after sharing food on their own. Model settlers can choose `share-home`, then the recipient can accept or decline. Bonds shows the other member and the original gift number after both agree. A household gives no automatic bed, family tie or access to private knowledge.
 
