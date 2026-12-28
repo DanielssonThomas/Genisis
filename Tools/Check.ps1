@@ -69,6 +69,10 @@ try {
     if($ReceiptGame){
         & "$PSScriptRoot/Release/Receipts.ps1" -Game $ReceiptGame -Label ("Receipts_"+[DateTime]::UtcNow.ToString('yyyyMMdd_HHmmss'))
     }
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/NamesTest.cpp /Fo:Intermediate/NamesTest.obj /Fe:Intermediate/NamesTest.exe
+    if($LASTEXITCODE){throw 'NamesTest compile failed'}
+    & ./Intermediate/NamesTest.exe
+    if($LASTEXITCODE){throw 'NamesTest failed'}
 } finally {
     Pop-Location
 }

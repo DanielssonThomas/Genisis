@@ -55,13 +55,13 @@ int addressed() const {
             if(!eligible(k)) continue;
             auto& candidate=people[k].name;
             if(directed(startName+name.size()) && std::equal(name.begin(),name.end(),candidate.begin(),candidate.end(),
-                [&](char a,char b){return lower(a)==lower(b);})) return k;
+                [&](char a,char b){return lower(a)==lower(b);})) return ambiguousName(k)?-1:k;
         }
     }
     for(int k=0;k<size();k++) if(eligible(k)){
         auto& name=people[k].name;
         if(((line.words.starts_with(name+",") || line.words.starts_with(name+"!") ||
-            line.words.starts_with(name+":")) && directed(name.size())) || line.words.ends_with(", "+name+"?")) return k;
+            line.words.starts_with(name+":")) && directed(name.size())) || line.words.ends_with(", "+name+"?")) return ambiguousName(k)?-1:k;
     }
     if(listener>=0 && line.words.find('?')!=std::string::npos){
         if(line.replyTo && eligible(transcript[line.replyTo-1].actor)) return transcript[line.replyTo-1].actor;

@@ -166,6 +166,29 @@ void AStormView::Details(float w,float h){
                 field(TEXT("Household #")+number(home->id),resident(home->from==Selected?home->to:home->from),Mint);
                 field(TEXT("Shared food"),TEXT("Gift #")+number(home->care));
                 int peer=home->from==Selected?home->to:home->from;
+                auto& talk=s.nameTalk(home->id);
+                field(TEXT("Family name"),str(talk.label()),talk.agreed()?Mint:Gold);
+                field(TEXT("Your name"),str(p.fullName())+TEXT(" #")+number(p.id));
+                if(!p.formerName.empty()) field(TEXT("Previously"),str(p.formerName));
+                if(!talk.agreed() && talk.turns){
+                    for(int side=0;side<2;++side){
+                        int actor=side?home->to:home->from;
+                        auto& offer=talk.offers[side];
+                        if(!offer.empty()) field(TEXT("Offer #")+number(s.people[actor].id),str(offer.first+" / "+offer.second));
+                    }
+                    if(talk.declined) note(TEXT("One partner declined"),Gold);
+                }
+                if(CheckFrame==211 && FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))){
+                    auto shown=[&](FString key,FString value){
+                        return rows.ContainsByPredicate([&](const Entry& row){return row.name==key && row.value==value;});
+                    };
+                    if(!shown(TEXT("Family name"),TEXT("Alder")) ||
+                       !shown(TEXT("Your name"),str(p.fullName())+TEXT(" #1")) ||
+                       !shown(TEXT("Previously"),str(s.previousName(1)))){
+                        DesktopPassed=false;
+                        UE_LOG(LogTemp,Error,TEXT("Inspection failed household name, ID or previous name"));
+                    }
+                }
                 auto dutyNow=s.homeDuty(Selected,peer);
                 field(TEXT("Handovers"),number(home->deliveriesMade),Mint);
                 if(p.collapse && p.careSeconds<s.CareLimit) field(TEXT("Household needs"),TEXT("Recovery care"),Gold);

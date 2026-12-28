@@ -214,6 +214,29 @@ public:
            restored.personalProfile[0]!=b.personalProfile[0]) return false;
         return eraseWorld(y);
     }
+    static bool namesCheckpoint(){
+        Storm rules;
+        if(!Households::careOpening(rules) || !rules.household(0)) return false;
+        int home=rules.household(0)->id;
+        auto before=rules.people[0].fullName();
+        constexpr int childId=RosterReadLimit+1;
+        if(!rules.startChildName(home,childId,1,3) ||
+           !rules.proposeName(home,1,{"Ari","Sky"},childId) ||
+           !rules.proposeName(home,3,{"Kit","Oak"},childId) ||
+           save(rules)!=TEXT("Camp saved")) return false;
+        Storm copy;
+        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=rules.snapshot()) return false;
+        for(int tick=0;tick<8;++tick) copy.step();
+        const auto& talk=copy.nameTalk(home);
+        if(talk.turns<2 || talk.turns>4 || copy.modelDecisions ||
+           copy.nameTalk(home,childId).label()!="Pending" ||
+           !copy.proposeName(home,1,{"Kit","Oak"},childId) || save(copy)!=TEXT("Camp saved")) return false;
+        if(load(rules)!=TEXT("Camp restored") || rules.snapshot()!=copy.snapshot() ||
+           rules.nameTalk(home,childId).label()!="Kit Oak" || rules.size()!=4 ||
+           (rules.people[0].fullName()!=before && rules.previousName(1)!=before)) return false;
+        UE_LOG(LogTemp,Display,TEXT("Names gate: PASS offline household #%d / %d turns / pending and agreed child record / two disk reloads"),home,talk.turns);
+        return true;
+    }
     static bool careCheckpoint(){
         Storm rules;
         if(!Households::careOpening(rules)) return false;
@@ -441,7 +464,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);

@@ -156,6 +156,23 @@ void AStormView::InspectionCheck(){
         }
     }
     if(CheckFrame==192){
+        expect(Households::careOpening(s),TEXT("naming household"));
+        if(auto* home=s.household(0)){
+            NameOffer proposed{"Alder","Alder"};
+            expect(s.proposeName(home->id,1,proposed) && s.proposeName(home->id,3,proposed),TEXT("two surname votes"));
+        } else expect(false,TEXT("missing naming household"));
+        Recreate();
+        Inspect=true;
+        Inspected=Subject::Resident;
+        Selected=0;
+        Page=3;
+        DetailOffset=0;
+    }
+    if(CheckFrame==211){
+        expect(Inspect && Page==3 && !s.previousName(1).empty(),TEXT("household name history"));
+        FScreenshotRequest::RequestScreenshot(TEXT("HouseholdNames.png"),false,false);
+    }
+    if(CheckFrame==217){
         UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
         UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
     }

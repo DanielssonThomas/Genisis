@@ -3,6 +3,7 @@
 #include "Environment/Climate.h"
 #include "Roster.h"
 #include "Record.h"
+#include "Households/Names.h"
 #include "Construction/Blueprints.h"
 #include <array>
 #include <cstdlib>
@@ -238,9 +239,16 @@ struct Storm : Watershed {
         }
     }
     int size() const {return int(people.size());}
+    bool ambiguousName(int resident) const {
+        auto key=foldedSpeech(people[resident].name);
+        for(int i=0;i<size();++i)
+            if(i!=resident && member(i) && foldedSpeech(people[i].name)==key) return true;
+        return false;
+    }
     #include "Reflections.inl"
     #include "Environment/Exposure.inl"
     #include "Households/Membership.inl"
+    #include "Households/Names.inl"
     #include "Inventory/Operations.inl"
     #include "Households/Duties.inl"
     #include "Furnishings/Services.inl"
@@ -496,6 +504,10 @@ struct Storm : Watershed {
         if(fireside) advanceTrips(recovering);
         dispatchPlan();
         if(!discussion && !replayBeforeDuties) dispatchHouseholds(recovering);
+        if(!discussion && !replayBeforeNames){
+            for(auto& home:agreements) if(home.kind==SharedHome) discussNames(home);
+            for(auto& talk:nameTalks) if(talk.child) discussNames(*fact(talk.home),talk.child);
+        }
         if(fireside && !discussion){
             wildlifeStep();
             if(tactical()) return;
