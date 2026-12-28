@@ -28,7 +28,7 @@ Click revealed open ground or **Left Shift + click** below an object to inspect 
 
 ## Collective plans
 
-After the meeting, the elected leader can propose a shared goal. A plan records one assignment per member, its priority, start second and target. Workers check the target again when work starts. A lost tree or flooded destination cancels that assignment. Reloading a camp restores the remaining schedule.
+After the meeting, the elected leader can propose a shared goal. A plan records one assignment per member, its priority, start second and target. Workers check the target again when work starts. A lost tree or flooded destination cancels that assignment. Reloading a camp restores the remaining schedule. Members consider consent, reserves, trust, skills and prior commitments. A refusal preserves current work. A routine counteroffer can delay a start by ten seconds. An emergency takes precedence and the worker checks the same target before resuming.
 
 ## Campfire worlds
 

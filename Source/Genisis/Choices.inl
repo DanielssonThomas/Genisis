@@ -105,6 +105,7 @@ bool urgent(const Person& p) const {
 }
 bool boundary(int i) const {
     if(tactical()) return i>=0 && turnActor()==i;
+    if(scheduled(i)) return false;
     if(talking()) return speaker()==i || canNotice(i);
     if(trips[i].guide>=0) return false;
     if(reconsider(i)) return true;
@@ -145,7 +146,7 @@ int nearestWood(int i) const {
 }
 bool previewWalk(int i) const {
     auto& p=people[i];
-    return fireside && trips[i].guide<0 && !talking() && p.task==Walk && available(i) && !urgent(p) &&
+    return fireside && !scheduled(i) && trips[i].guide<0 && !talking() && p.task==Walk && available(i) && !urgent(p) &&
         !reconsider(i) && !awaitingAnswer(i) && inbox[i].sender<0 && p.pos.distance(destination[i])<6;
 }
 std::vector<Choice> menu(int i,bool preview=false) const {

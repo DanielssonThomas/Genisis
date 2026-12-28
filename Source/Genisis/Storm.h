@@ -457,7 +457,9 @@ struct Storm : Watershed {
         for(int i=0;i<size();i++){
             auto& p=people[i];
             if(recovering[i] || p.collapse) continue;
-            if(reconsider(i)){
+            bool assigned=scheduled(i);
+            if(assigned && p.task==Think && !urgent(p)) continue;
+            if(!assigned && reconsider(i)){
                 if(controlled[i] && !fallback[i]) continue;
                 warned[i]=time+30;
                 note(i,"low reserves / stopping work");

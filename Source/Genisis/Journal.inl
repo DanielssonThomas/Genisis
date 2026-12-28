@@ -153,7 +153,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=20){
         r(groupPlan.planner,groupPlan.goal);
         r.list(groupPlan.members,[&](Assignment& a){
-            r(a.actor,a.kind,a.node,a.start,a.priority,a.target.x,a.target.y,a.running);
+            r(a.actor,a.kind,a.node,a.start,a.priority,a.target.x,a.target.y,a.running,a.paused);
         },unsigned(size()));
     }
 }
