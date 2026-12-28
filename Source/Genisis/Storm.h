@@ -592,8 +592,9 @@ struct Storm : Watershed {
                 break;
             case Rest: recover(i,speed); break;
             case Sleep:
+                if(!replayBeforeRestoration && evacuate(i,speed)) break;
                 if(place(i)<0){
-                    if(replayBeforeRestoration || !evacuate(i,speed)) p.task=Think;
+                    p.task=Think;
                     break;
                 }
                 if(auto& room=people[place(i)]; arrive(room.project.claimed()?room.project.entry(room.sleepSite(i)):room.site)){

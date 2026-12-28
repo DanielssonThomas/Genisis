@@ -128,46 +128,46 @@ bool arrangeHousing(int host,int guest){
     logEvent(host,Shelter,"Household agreed to build a sleeping bay",guest);
     return true;
 }
-bool nearPatient(int helper,int patient) const {
+bool nearPatient(int caregiver,int patient) const {
     auto& p=people[patient];
-    auto& q=people[helper];
+    auto& q=people[caregiver];
     return p.collapse>=2 && p.careSeconds<CareLimit && q.pos.distance(p.pos)<=3 && sees(q,p.pos);
 }
-bool mayOfferCare(int helper,int patient) const {
-    return !replayBeforeCare && member(helper) && member(patient) && helper!=patient &&
-        controlled[helper] && household(helper) && household(helper)==household(patient) &&
-        readyForHome(helper) && nearPatient(helper,patient);
+bool mayOfferCare(int caregiver,int patient) const {
+    return !replayBeforeCare && member(caregiver) && member(patient) && caregiver!=patient &&
+        controlled[caregiver] && household(caregiver) && household(caregiver)==household(patient) &&
+        readyForHome(caregiver) && nearPatient(caregiver,patient);
 }
-void startCare(int helper,int patient){
-    auto& q=people[helper];
+void startCare(int caregiver,int patient){
+    auto& q=people[caregiver];
     q.task=Rest;
     q.helped=patient;
     q.helpedAt=time;
-    note(helper,"volunteered for household care");
+    note(caregiver,"volunteered for household care");
 }
 
 // A volunteer gives up one work second per second of assisted rest.
 // Leave the final tick to emergency() so recovery has one completion path.
-bool provideCare(int helper,int patient,DecisionFlags& recovering){
+bool provideCare(int caregiver,int patient,DecisionFlags& recovering){
     auto& p=people[patient];
-    auto& q=people[helper];
-    if(!p.collapse || recovering[helper]) return false;
+    auto& q=people[caregiver];
+    if(!p.collapse || recovering[caregiver]) return false;
     bool volunteered=q.task==Rest && q.helped==patient && q.helpedAt<=time && time-q.helpedAt<=CareLimit;
-    bool fit=nearPatient(helper,patient) &&
-        q.consent && available(helper) && maySwitch(helper) && !scheduled(helper) && !q.obligation;
+    bool fit=nearPatient(caregiver,patient) &&
+        q.consent && available(caregiver) && maySwitch(caregiver) && !scheduled(caregiver) && !q.obligation;
     if(!fit){
         if(volunteered) q.task=Think;
         return false;
     }
-    if(!volunteered && (!freeForHome(helper) || q.assist(patient)<=.9)) return false;
-    recovering[helper]=true;
+    if(!volunteered && (!freeForHome(caregiver) || q.assist(patient)<=.9)) return false;
+    recovering[caregiver]=true;
     ++p.careSeconds;
     --p.collapse;
     p.tired=std::max(0.,p.tired-.025);
     q.reason="Household care / "+p.name;
     if(volunteered && (p.careSeconds==CareLimit || p.collapse==1)) q.task=Think;
     if(p.careSeconds==1 || p.careSeconds==CareLimit)
-        logEvent(helper,Cooperation,"Household care / "+std::to_string(p.careSeconds)+" seconds",patient);
+        logEvent(caregiver,Cooperation,"Household care / "+std::to_string(p.careSeconds)+" seconds",patient);
     return true;
 }
 
