@@ -543,7 +543,8 @@ bool emergency(int i){
         p.tired=std::max(0.,p.tired-.025);
         if(p.collapse==0){
             p.task=Think;
-            p.injury=wound[i]?12:0;
+            p.injury=wound[i]?12-p.careSeconds:0;
+            p.careSeconds=0;
             wound[i]=0;
         }
         return true;

@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=28;
+static constexpr int CurrentSchema=29;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -78,6 +78,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         if(r.reading) for(int k=StoneAxe;k<Footings;k++)
             p.clues[k]=p.skills[recipes[k].prerequisite];
     }
+    if(schema>=29) r(p.careSeconds);
     r(p.stone,p.fibre,p.sticks,p.injury,p.collapse,
       p.detours,p.visits,p.house,p.host,p.proposal,p.trip,p.nextTalk,p.nextStudy,p.obligation,
       p.roomTime,p.riverTrips,p.styleRoof,p.styleWall,p.styleFloor,p.styleTrim,p.pack,p.tool,
@@ -227,6 +228,7 @@ bool validWork(int i) {
     auto& job=p.job;
     if(p.partner==i || p.guest==i || p.bed==i || job.other==i) return false;
     if(p.collapse<0 || p.collapse>18 || (p.collapse>0 && p.task!=Rest)) return false;
+    if(p.careSeconds<0 || p.careSeconds>CareLimit || p.careSeconds+p.collapse>18 || (!p.collapse && p.careSeconds)) return false;
     if(p.project.claimed()){
         if(p.wood<Construction::used(p.work) || (p.task==Build && !ready(p))) return false;
     }else{

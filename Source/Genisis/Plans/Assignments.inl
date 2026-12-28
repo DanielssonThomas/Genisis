@@ -43,6 +43,7 @@ bool validTarget(int i,const Assignment& a) const {
     return true;
 }
 const Assignment* assignmentFor(int i) const {
+    if(!replayBeforeCare && people[i].collapse) return nullptr;
     for(auto& a:groupPlan.members) if(a.actor==people[i].id) return &a;
     return nullptr;
 }
@@ -76,8 +77,14 @@ Response respondToPlan(int i,Assignment& a) const {
     }
     return Response::Accept;
 }
+bool planCovered() const {
+    return std::any_of(groupPlan.members.begin(),groupPlan.members.end(),[&](const Assignment& a){
+        int j=workerIndex(a.actor);
+        return replayBeforeCare || j<0 || (!a.finished && !people[j].collapse);
+    });
+}
 bool proposePlan(int i,GroupPlan proposal){
-    if(!authorizedPlanner(i) || !groupPlan.members.empty() || proposal.members.empty() ||
+    if(!authorizedPlanner(i) || planCovered() || proposal.members.empty() ||
        proposal.planner!=people[i].id || !validPlan(proposal)) return false;
     for(auto& a:proposal.members){
         int j=workerIndex(a.actor);

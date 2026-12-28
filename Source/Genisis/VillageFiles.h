@@ -1,7 +1,7 @@
 #pragma once
 #include "Misc/CommandLine.h"
 #include "Storm.h"
-#include "Construction/ExtensionReview.h"
+#include "Households/CareReview.h"
 #include "Storage/Slots.h"
 #include "Async/Async.h"
 #include "HAL/FileManager.h"
@@ -214,6 +214,23 @@ public:
            restored.personalProfile[0]!=b.personalProfile[0]) return false;
         return eraseWorld(y);
     }
+    static bool careCheckpoint(){
+        Storm rules;
+        if(!Households::careOpening(rules)) return false;
+        rules.injureParticipant(0);
+        rules.step();
+        if(rules.people[0].careSeconds!=1 || save(rules)!=TEXT("Camp saved")) return false;
+        Storm copy;
+        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=rules.snapshot()) return false;
+        for(int tick=0;tick<13;++tick){
+            copy.step();
+            rules.step();
+            if(copy.snapshot()!=rules.snapshot()) return false;
+        }
+        if(copy.people[0].collapse || copy.people[0].injury!=8) return false;
+        UE_LOG(LogTemp,Display,TEXT("Care gate: PASS offline household / disk reload after one second / recovered with injury 8"));
+        return true;
+    }
     static bool householdCheckpoint(){
         Storm rules(4,false,8,Forest,false,2);
         rules.settle();
@@ -362,7 +379,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && packCheckpoint() && furnishingCheckpoint() && restorationCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && careCheckpoint() && packCheckpoint() && furnishingCheckpoint() && restorationCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);

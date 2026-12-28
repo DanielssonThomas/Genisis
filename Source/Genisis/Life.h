@@ -138,6 +138,7 @@ struct Life : Identity, Inventory::Stock {
     std::vector<Bond> ties{};
     std::bitset<TechniqueCount> skills{1},clues;
     int trials[TechniqueCount]{},failures[TechniqueCount]{},teacher[TechniqueCount]{};
+    int careSeconds=0;
     int injury=0,collapse=0,detours=0,visits=0;
     TimberBatch jobWood;
     Wood cargo=Unsorted;
