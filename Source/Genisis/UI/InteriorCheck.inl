@@ -121,6 +121,10 @@ void AStormView::InteriorCheck(){
         auto replay=MakeUnique<Storm>();
         expect(Replay::play(input,*replay) && replay->snapshot()==visible,TEXT("offline replay"));
     }
+    // Animate the scripted fixtures at 1x. Only the paired steps above advance time.
+    if(frame==120 || frame==249) owner.Rate=1;
+    if(frame==389) owner.Rate=0;
+    if(owner.Rate) owner.Seconds=0;
     if(frame==120){
         // Put both awake residents outside the collision circle, in the
         // assigned home's shelter band. Let the previous rest pose finish.
@@ -135,7 +139,12 @@ void AStormView::InteriorCheck(){
             expect(resident.pos.distance(p.site)>Storm::houseRadius,TEXT("standing outside the collision circle"));
         }
     }
+    // Start a fresh interpolation at 1x, then pause before the camera opens.
+    if(frame==160){
+        for(auto* world:{&s,InteriorControl.Get()}) ++world->stockRevision;
+    }
     if(frame==164){
+        owner.Rate=0;
         for(auto* world:{&s,InteriorControl.Get()}){
             world->people[0].guest=1;
             world->people[1].bed=0;
@@ -148,6 +157,8 @@ void AStormView::InteriorCheck(){
         visitor->people[0].guest=visitor->people[1].bed=-1;
         expect(!FHomeRoom::dialogue(*visitor),TEXT("outside visitor without a bed"));
     }
+    if(frame==210 || frame==248)
+        expect(!owner.Rate && Grove->StepBlend()>0 && Grove->StepBlend()<1,TEXT("paused mid-step"));
     if(frame==210){
         survey(true,false,TEXT("InteriorDialogue"));
         FHomeRoom main{0};
@@ -161,7 +172,11 @@ void AStormView::InteriorCheck(){
         world->closeChat("Discussion ended");
         world->hold=0;
     }
-    if(frame==254){
+    if(frame==248) for(int i:{0,1}){
+        auto feet=Grove->Character(i)-FVector(0,0,85);
+        expect(feet.Equals(Grove->Ground(s.people[i].pos),1.),TEXT("speaker returned to the entrance"));
+    }
+    if(frame==249){
         Inspect=true;
         Inspected=Subject::Resident;
         Selected=0;
@@ -173,6 +188,7 @@ void AStormView::InteriorCheck(){
             world->people[1].bed=0;
             world->people[1].task=Clearing::Sleep;
             world->people[1].pos=p.project.entry(bay);
+            ++world->stockRevision; // New fixture with both residents asleep.
         }
         expect(s.covered(0) && s.covered(1),TEXT("sleeping residents have beds"));
     }
@@ -189,6 +205,7 @@ void AStormView::InteriorCheck(){
                 TEXT("resident placed on assigned bed"));
         }
     }
+    if(frame==297) FScreenshotRequest::RequestScreenshot(TEXT("InteriorHost.png"),false,false);
     press(298,EKeys::Escape);
     if(frame==334) survey(false,false,TEXT("InteriorAway"));
     if(frame==340){

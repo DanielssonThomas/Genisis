@@ -953,8 +953,8 @@ void AStormView::DrawHUD(){
     else if(lake && StoryRate)
         Grove->Sync(Sim,1./30,target,StoryRate);
     else {
-        const double frameDelta=interiorGate?dt:foxStudy?1./24:(environment || strideReview || poses)?1./30:Rate || mixed?dt:0;
-        Grove->Sync(Sim,frameDelta,target,strideReview || poses || mixed || interiorGate?1:Rate,Trial?&Trial->Costs:nullptr);
+        const double frameDelta=foxStudy?1./24:(environment || strideReview || poses)?1./30:Rate || mixed?dt:0;
+        Grove->Sync(Sim,frameDelta,target,strideReview || poses || mixed?1:Rate,Trial?&Trial->Costs:nullptr);
     }
     if(Trial) Trial->Visual=1000*(FPlatformTime::Seconds()-visualStart);
     if(audit){
