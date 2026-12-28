@@ -4,7 +4,41 @@
 
 using namespace Clearing;
 
+static void stalledWitness(){
+    Storm world(731,false,2);
+    world.settle();
+    world.turns=0;
+    world.leader=-1;
+    world.beasts={{{107,0},Storm::Boar}};
+    for(int i=0;i<2;++i){
+        auto& p=world.people[i];
+        p.pos={100.,double(i)};
+        world.destination[i]={190.,double(i)};
+        p.hunger=p.thirst=p.tired=.1;
+        p.task=Walk;
+        world.facing[i]=0;
+        world.controlled[i]=true;
+        world.observe(p);
+        assert(world.boundary(i));
+    }
+    DecisionSchedule schedule;
+    schedule.refresh(world,true);
+    assert(!schedule.deferred(world,1));
+    schedule.refresh(world);
+    schedule.dispatched(0);
+    world.waiting[0]=true;
+    assert(schedule.deferred(world,1));
+    world.step();
+    assert(!world.tactical() && world.time==1 && world.seesThreat(world.people[1],world.beasts.front()));
+    assert(world.people[0].pos.x==100.);
+    assert(world.people[1].pos.x>100.);
+    world.people[1].tired=.8;
+    schedule.refresh(world);
+    assert(!schedule.deferred(world,1) && world.boundary(1));
+}
+
 int main(){
+    stalledWitness();
     Storm world(731,false,4);
     world.settle();
     world.turns=0;

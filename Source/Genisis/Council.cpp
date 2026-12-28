@@ -382,7 +382,7 @@ bool Council::schedulingFixtures(){
     continuous.Models.Add(continuous.Global);
     continuous.Next=FPlatformTime::Seconds()+100;
     continuous.advance(village,true);
-    village.beasts={{{106,2},Storm::Bear}};
+    village.beasts={{{107,2},Storm::Boar}};
     for(int actor:{2,3}) village.observe(village.people[actor]);
     TPromise<Reply> stall;
     continuous.FixtureTransport=[&](int actor,int token){
@@ -391,10 +391,14 @@ bool Council::schedulingFixtures(){
         routine.Actor=actor+1;routine.Serial=token;routine.Action={"look",0};
         return MakeFulfilledPromise<Reply>(MoveTemp(routine)).GetFuture();
     };
+    double before=village.people[3].pos.x;
+    double observer=village.people[2].pos.x;
     continuous.Next=0;
     continuous.advance(village,true);
     bool prioritized=continuous.Active==2 && continuous.Waiting[0] && continuous.Calls==1 &&
         !continuous.Waiting[3] && continuous.Arrivals==3;
+    bool witnessed=village.time==2 && !village.tactical() && village.people[3].pos.x>before &&
+        village.people[2].pos.x==observer && village.seesThreat(village.people[3],village.beasts.front());
     village.beasts.clear();
     double start=village.people[3].pos.x;
     for(int tick=0;tick<30;++tick) continuous.advance(village,true);
@@ -403,7 +407,7 @@ bool Council::schedulingFixtures(){
     continuous.Next=0;
     continuous.advance(village,true);
     bool resumed=continuous.Calls==2 && (continuous.Active==0 || continuous.Active==1);
-    if(!prioritized || !progressed || !resumed){
+    if(!prioritized || !witnessed || !progressed || !resumed){
         UE_LOG(LogTemp,Error,TEXT("Continuous priority=%d time=%d calls=%d"),int(prioritized),village.time,continuous.Calls);
         return false;
     }
