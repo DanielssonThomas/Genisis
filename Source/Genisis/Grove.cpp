@@ -1243,8 +1243,9 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         V pos=Ground(p.pos);
         if(p.task==Sleep && S.covered(i) && S.people[S.place(i)].project.claimed()){
             auto& host=S.people[S.place(i)];
-            if(p.pos.distance(host.project.entry(host.site))<.32){
-                pos=Ground(host.site)+FRotator(0,90.*host.project.orientation,0).RotateVector(
+            auto room=host.sleepSite(i);
+            if(p.pos.distance(host.project.entry(room))<.32){
+                pos=Ground(room)+FRotator(0,90.*host.project.orientation,0).RotateVector(
                     V(-40,host.id==p.id?-58:58,host.house==Cabin?73:27));
             }
         }else if(!S.fireside && p.task==Sleep && S.covered(i)){

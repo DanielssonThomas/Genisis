@@ -18,6 +18,10 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
           a.practice,a.trips,a.defects,a.mending,a.fraction,a.condition,a.risk,
           a.prepare,a.reinforced,a.repaired,a.choice);
     }
+    if(schema>=21){
+        auto& bay=p.project.extension;
+        r(bay.side,bay.work,bay.wood,bay.deliveries,bay.guest);
+    }
     if(schema>=19) r(p.cargo,p.deliveries,p.packWood.count,p.jobWood.count,p.project.fittings.count);
     r(p.pos.x,p.pos.y,p.site.x,p.site.y,p.wet,p.cold,p.task,p.helped,p.helpedAt,p.wood,
       p.source,p.partner,p.bed,p.until,p.retry,p.memory,p.work,p.seen,p.known,p.discovered,
@@ -179,10 +183,16 @@ bool validWork(int i) {
         if(p.task==Build && (p.wood!=6 || p.work>=180)) return false;
     }
     if(p.wood<0 || p.wood>6 || p.sticks<0 || p.fibre<0 || p.stone<0 || p.provisions<0) return false;
-    if(p.task==Gather && (p.wood>=6 || p.work==180)) return false;
-    if(p.task==Deliver && p.wood>=6) return false;
+    auto& bay=p.project.extension;
+    if(bay.side && (p.work!=180 || !p.project.claimed() || (p.house!=Hut && p.house!=Cabin) ||
+       p.project.plan().room!=p.house || !p.furniture[Roll] ||
+       bay.wood<Construction::used(bay.work) || p.load>6-bay.wood)) return false;
+    if(!bay.side && (bay.work || bay.wood || bay.guest>=0)) return false;
+    if(bay.guest>=0 && (bay.guest==i || p.guest==bay.guest || bay.work!=180 || people[bay.guest].bed!=i)) return false;
+    if(p.task==Gather && (p.stock()>=6 || p.progress()==180)) return false;
+    if(p.task==Deliver && p.stock()>=6) return false;
     if(p.guest>=0 && people[p.guest].bed!=i) return false;
-    if(p.bed>=0 && people[p.bed].guest!=i) return false;
+    if(p.bed>=0 && !hosts(p.bed,i)) return false;
     if(p.task==Study && (p.trip<2 || p.trip>4)) return false;
     bool joint=p.task==Lift || p.task==Carry;
     if(joint!=(p.partner>=0)) return false;
@@ -196,7 +206,7 @@ bool validWork(int i) {
     if((p.source>=0)!=(solo || (joint && p.guest==p.partner))) return false;
     if(solo && trees[p.source].stock<=0) return false;
     int expected=p.task==Deliver?1:p.task==Carry && p.source>=0?3:0;
-    if(p.task==Deliver && (p.skills[StoneAxe] || (p.project.claimed() && p.project.trips>=3)) && p.wood<=4 && p.load==2) expected=2;
+    if(p.task==Deliver && (p.skills[StoneAxe] || (p.project.claimed() && p.project.trips>=3)) && p.stock()<=4 && p.load==2) expected=2;
     if(p.load!=expected) return false;
     if(p.obligation){
         auto* a=fact(p.obligation);
@@ -337,9 +347,12 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout){
     for(int i=0;i<next.size();i++){
         auto& p=next.people[i];
         auto& a=p.project;
+        auto& bay=a.extension;
+        if(!valid(bay.guest) || bay.side< -1 || bay.side>1 || bay.work<0 || bay.work>180 ||
+           bay.wood<0 || bay.wood>6) return false;
         if(a.design< -1 || a.design>=Construction::Designs || a.orientation<0 || a.orientation>3 ||
            a.condition<=0 || a.condition>1 || a.risk<0 || a.risk>1 || a.fraction<0 || a.fraction>=1 ||
-           a.defects<0 || a.defects>3 || a.practice<0 || a.trips<0 || a.mending<0 || a.mending>=24 ||
+           a.defects<0 || a.defects>(bay.side?6:3) || a.practice<0 || a.trips<0 || a.mending<0 || a.mending>=24 ||
            a.fitted<0 || a.fitted>64 || a.cord<0 || a.cord>64 || a.stone<0 || a.stone>64 || a.choice.size()>256 ||
            !std::isfinite(p.site.x) || !std::isfinite(p.site.y) || p.site.distance({})>800) return false;
         auto& pending=next.inbox[i];
@@ -362,6 +375,8 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout){
         if(p.cargo<Oak || p.cargo>Unsorted || (!p.load && p.cargo!=Unsorted) ||
            !p.packWood.valid(p.sticks) || !p.jobWood.valid(committed) || !a.fittings.valid(a.fitted)) return false;
         for(int j=0;j<6;++j){
+            Wood board=bay.deliveries[j];
+            if(board<Oak || board>Unsorted || (j>=bay.wood && board!=Unsorted)) return false;
             Wood type=p.deliveries[j];
             if(type<Oak || type>Unsorted || (j>=p.wood && type!=Unsorted)) return false;
         }

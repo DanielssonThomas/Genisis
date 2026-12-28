@@ -49,7 +49,15 @@ inline Stage stage(int work){
 inline int used(int work){
     return work?sequence[stage(work-1)].timber:0;
 }
+struct Extension {
+    // A single sleeping bay shares the host's kit, repairs and stockpile.
+    static constexpr double offset=5;
+    int side=0, work=0, wood=0, guest=-1;
+    Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
+    bool building() const {return side && work<180;}
+};
 struct Project {
+    Extension extension;
     // Metres from the Survey module origin, in its door frame.
     static constexpr double stakeForward=1.17,stakeSide=1.50,cordHeight=.34;
     int design=-1, orientation=0, revisit=0, lastChange=0;
@@ -71,6 +79,7 @@ struct Project {
         Point d=out();
         return {site.x+d.x*forward+d.y*right,site.y+d.y*forward-d.x*right};
     }
+    Point bay(Point site) const {return local(site,0,Extension::offset*extension.side);}
     Point entry(Point site) const {return local(site,plan().door);}
     Point pile(Point site) const {return local(site,plan().staging,plan().side);}
 };

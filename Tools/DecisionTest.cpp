@@ -1,5 +1,6 @@
 #include "../Source/Genisis/Storage/Replay.h"
 #include <cassert>
+#include <future>
 #include <iostream>
 using namespace Clearing;
 static void authorizedPlan(){
@@ -269,7 +270,42 @@ static void sharedPlanning(){
         assert(offline.modelDecisions==1);
     }
 }
+static void isolatedPrompts(){
+    Storm camp(731,false,2);
+    for(int i=0;i<2;++i){
+        auto& person=camp.people[i];
+        person.pos={0,0};
+        person.consent=true;
+        person.provisions=1;
+        person.foodExpiry=500;
+        person.remember("MEMORY_"+std::to_string(i));
+        person.reason="PRIVATE_REASON_"+std::to_string(i);
+    }
+    auto check=[&](int actor){
+        auto prompt=camp.options(actor);
+        auto other=std::to_string(1-actor);
+        assert(prompt.find("nearby #"+std::to_string(2-actor))!=std::string::npos);
+        assert(prompt.find("MEMORY_"+std::to_string(actor))!=std::string::npos);
+        assert(prompt.find("MEMORY_"+other)==std::string::npos);
+        assert(prompt.find("PRIVATE_REASON_"+other)==std::string::npos);
+    };
+    for(int actor:{0,1,0,1}) check(actor);
+    auto first=std::async(std::launch::async,[&]{for(int n=0;n<16;++n) check(0);});
+    auto second=std::async(std::launch::async,[&]{for(int n=0;n<16;++n) check(1);});
+    first.get();
+    second.get();
+
+    camp.settle();
+    camp.transcript.push_back({0,camp.session,1,-1,0,"say","HEARD_ONLY_BY_FIRST",1u});
+    camp.transcript.push_back({0,camp.session,0,-1,0,"say","HEARD_ONLY_BY_SECOND",2u});
+    for(int actor:{0,1}){
+        auto prompt=camp.options(actor);
+        assert((prompt.find("HEARD_ONLY_BY_FIRST")!=std::string::npos)==(actor==0));
+        assert((prompt.find("HEARD_ONLY_BY_SECOND")!=std::string::npos)==(actor==1));
+    }
+}
 int main(){
+    isolatedPrompts();
     sharedPlanning();
     negotiatedPlan();
     authorizedPlan();

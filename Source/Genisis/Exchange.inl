@@ -78,7 +78,7 @@ bool canAssign(int i,int kind) const {
         for(int n=0;n<8;n++) if(reachable(waypoint(i,n)) && !flooded(waypoint(i,n))) return true;
         return false;
     }
-    return kind==1?p.wood<6 && p.work<180 && nearestWood(i)>=0:knownNode(i,kind)>=0;
+    return kind==1?needsDelivery(p) && nearestWood(i)>=0:knownNode(i,kind)>=0;
 }
 void assignOrder(int i){
     auto& p=people[i];

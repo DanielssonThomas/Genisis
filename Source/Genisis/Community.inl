@@ -69,7 +69,9 @@ bool interact(int i,int j,int kind){
                 }
             }
             if(accepts && kind==Invite){
-                p.bed=j; q.guest=i;
+                p.bed=j;
+                if(q.guest<0) q.guest=i;
+                else q.project.extension.guest=i;
                 note(i,"moves in by invitation");
             } else note(i,accepts?"endorses camp":"declines camp");
             break;
@@ -256,6 +258,7 @@ bool navigate(Person& p,Point goal,double speed){
 bool canUpgrade(int i,int item) const {
     auto& p=people[i];
     if(!available(i)||!shelter(i).capacity||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
+    if(item<=Cabin && p.extending()) return false;
     if(item<=Cabin && item<=p.house) return false;
     if(item==Cabin && !p.skills[Footings]) return false;
     if(item==Hearth && !p.skills[Fire]) return false;
@@ -433,8 +436,7 @@ bool pursue(int i){
         }
         if(p.nextStudy>time || p.thirst>.48 || p.hunger>.48) return false;
         if(p.bed>=0 && p.roomTime>120 && p.joy<0 && p.mood<.38){
-            people[p.bed].guest=-1;
-            p.bed=-1;
+            leaveBed(i);
             note(i,"left an uncomfortable home");
         }
     }
@@ -591,10 +593,8 @@ bool live(int i){
     }
     if(legacy && p.task!=Study) return false;
     if(p.task==Sleep && covered(i) && p.mood<.35 && p.roomTime>120 && p.bed>=0){
-        auto& owner=people[p.bed];
-        owner.guest=-1;
         interact(i,p.bed,Depart);
-        p.bed=-1;
+        leaveBed(i);
         p.task=Think;
         note(i,"left crowded room");
     }

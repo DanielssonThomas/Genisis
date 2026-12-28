@@ -101,6 +101,7 @@ bool travel(Person& p,Point goal,double speed){
         for(auto& q:people){
             if(q.site.distance(goal)<.01) reach=houseRadius+.16;
             if(q.project.claimed() || q.work || q.wood || q.site.distance(goal)<.01) obstacle(q.site,houseRadius);
+            if(q.project.extension.side) obstacle(q.project.bay(q.site),houseRadius);
         }
     };
     // A reclaimed pole has no standing trunk. Its two carriers need the

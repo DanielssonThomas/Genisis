@@ -65,9 +65,10 @@ struct Replay {
         const bool previous=schema==19;
         struct ReplayGuard {
             Storm& world;
-            ~ReplayGuard(){world.replayBeforePlans=false;world.replayBeforeHouseholds=false;}
+            ~ReplayGuard(){world.replayBeforePlans=world.replayBeforeBays=world.replayBeforeHouseholds=false;}
         } guard{s};
         s.replayBeforePlans=previous;
+        s.replayBeforeBays=schema<21;
         s.replayBeforeHouseholds=schema<22;
         int time,climate,phase;
         unsigned active,waiting,fallback;
@@ -109,6 +110,8 @@ struct Replay {
             } else if(kind=='E'){
                 if(!(in>>std::quoted(text))) return false;
                 if(previous && (!s.groupPlan.members.empty() || s.nextParty)) return false;
+                if(s.replayBeforeBays && std::any_of(s.people.begin(),s.people.end(),
+                   [](const Person& p){return p.project.extension.side!=0;})) return false;
                 auto actual=s.snapshot(schema);
                 if(actual==text) return true;
                 auto offset=std::mismatch(actual.begin(),actual.end(),text.begin(),text.end()).first-actual.begin();
