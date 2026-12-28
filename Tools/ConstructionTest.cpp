@@ -298,6 +298,10 @@ static void restoration(){
     assert(twin.snapshot()==world.snapshot() && world.place(2)==0 && world.shelter(0).capacity==3);
     assert(!p.sticks && a.fitted==kit+2*bill && a.fittings.count[Oak]==oak+2*bill);
     assert(!p.patching() && !a.mending && world.shelter(0,2).protectionNow()>temporary);
+    assert(!a.braces && !a.shored && bay.braces==2 && !bay.shored && bay.roof.condition>.9);
+    std::cout<<"Restoration PASS: sleepers evacuated, promised bay returned, two paid stages, "<<2*bill
+             <<" sticks and "<<Project::shoreTicks+Project::restoreTicks<<" ticks, temporary cover "<<temporary
+             <<" restored "<<world.shelter(0,2).protectionNow()<<"\n";
     auto finished=world.snapshot();
     world.advanceBuild(0);
     assert(finished==world.snapshot());

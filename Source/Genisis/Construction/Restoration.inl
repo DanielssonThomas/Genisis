@@ -23,6 +23,8 @@ bool evacuate(int i,double speed){
     auto& host=people[p.bed>=0?p.bed:i];
     auto& a=host.project;
     if(!a.claimed() || host.work!=180) return false;
+    bool bay=a.extension.guest==i;
+    if(a.safe() && (!bay || a.bayOpen())) return false;
     auto lot=host.sleepSite(i);
     if(p.pos.distance(lot)>=houseRadius+.2) return false;
     destination[i]=a.local(lot,a.plan().door+1.);
@@ -43,14 +45,14 @@ void mend(int i){
     }
     const int ticks=a.effort();
     if(++a.mending<ticks) return;
-    bool bay=a.atBay();
+    const bool bay=a.atBay();
     Construction::RoomStructure& room=bay?static_cast<Construction::RoomStructure&>(a.extension):a;
     const int bill=a.plan().patch;
     auto timberUsed=p.spendSticks(bill,Oak);
     // Each stage installs a brace once. Later replacements consume lashings
     // without increasing the amount of timber recoverable at demolition.
-    bool temporary=a.needsShore();
-    int required=temporary?1:room.shored?2:1;
+    const bool temporary=a.needsShore();
+    const int required=!temporary && room.shored?2:1;
     if(room.braces<required){
         ++room.braces;
         a.fitted+=bill;
@@ -65,7 +67,9 @@ void mend(int i){
             a.defects-=a.extension.defects;
             a.extension.defects=0;
         }else a.defects=a.extension.defects;
-        a.reinforced=a.repaired=true;
+        // A bay fitting cannot improve drainage or wear at the main footing.
+        if(!bay) a.reinforced=true;
+        a.repaired=true;
     }
     room.shored=temporary;
     a.mending=a.repairJob=0;
