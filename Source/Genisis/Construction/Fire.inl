@@ -57,7 +57,7 @@ void fireResponse(int i,DecisionFlags& busy){
             q.reason="Evacuating "+f.label(p.id);
             q.task=navigate(q,destination[j],1.2)?Think:Walk;
             busy[j]=true;
-        }else if(responder<0 && f.phase==Blaze::RackFlame && mainRange<4 && q.water && q.skills[Bucket] &&
+        }else if(adult(j) && responder<0 && f.phase==Blaze::RackFlame && mainRange<4 && q.water && q.skills[Bucket] &&
                  q.consent && q.partner<0 && !busy[j] && !q.obligation &&
                  (sees(q,p.site) || (!p.collapse && hears(i,j))) &&
                  q.job.type<0 && q.thirst<.96 && !flooded(q.pos) &&

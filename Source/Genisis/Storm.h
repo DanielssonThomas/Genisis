@@ -180,6 +180,7 @@ struct Storm : Watershed {
             p.pos={double(i%4)*2-3,double(i/4)*3};
             p.site={double(i%4)*7-11,i<4?-6.:9.};
             p.randomize(seed,i,equal);
+            founder(p,0);
             if(i>=8){
                 p.pos={double(i%6)-3,double(i/6)-2};
                 p.site={double(i%6)*7-18,((i/6)%2?-1.:1.)*(15+6*((i-6)/12))};
@@ -270,6 +271,7 @@ struct Storm : Watershed {
     #include "Construction/Restoration.inl"
     #include "Construction/Work.inl"
     #include "Roster/Membership.inl"
+    #include "Households/Dependents.inl"
     #include "Journal.inl"
     int roofs() const {
         int n=0;
@@ -324,6 +326,7 @@ struct Storm : Watershed {
         return !beast.prey() && beast.awayUntil<=time && p.pos.distance(beast.pos)<=8 && sees(p,beast.pos);
     }
     void observe(Person& p){
+        if(!adult(p.id-1)) return;
         auto knownBefore=p.known;
         constexpr double sight=sightRange;
         for(int k=0;k<4;k++) if(sees(p,resources[k])) p.known.set(k);
@@ -362,7 +365,7 @@ struct Storm : Watershed {
     bool canHaul(int i,int j,int id) const {
         auto& p=people[i];
         auto& q=people[j];
-        return i!=j && id>=0 && trees[id].stock>=3 && !flooded(trees[id].pos) && !flooded(p.site) &&
+        return adult(i) && adult(j) && i!=j && id>=0 && trees[id].stock>=3 && !flooded(trees[id].pos) && !flooded(p.site) &&
             p.work<180 && p.project.safe() && plannedBeds(i)>=2 &&
             p.wood<=3 && p.guest<0 && p.bed<0 && q.bed<0 && q.work<180 &&
             available(j) && q.task==Think && p.consent && p.pos.distance(q.pos)<=(fireside?3:12);
@@ -385,6 +388,7 @@ struct Storm : Watershed {
         return p.extending() && (p.patching() || flooded(p.site) || flooded(p.project.bay(p.site)));
     }
     void plan(int i){
+        if(!adult(i)) return;
         auto& p=people[i];
         if(fireside && (!controlled[i] || fallback[i]) && !p.load && (!p.known[0] || !p.known[1] || nearestWood(i)<0)){
             facing[i]=std::remainder(facing[i]+2.0943951,6.2831853);
@@ -493,11 +497,12 @@ struct Storm : Watershed {
             if(!member(i)) continue;
             tendOffer(people[i]);
             bool home=shelter(i).capacity && people[i].pos.distance(people[i].site)<3;
-            if(trackSupplies()) supplyHome(i,home);
+            if(!adult(i)) people[i].tendStores(time,false);
+            else if(trackSupplies()) supplyHome(i,home);
             else people[i].tendStores(time,home);
             if(!engaged(i)){
                 metabolism(i);
-                if(ecology() && !people[i].collapse && time%2==0) gatherNearby(i);
+                if(ecology() && adult(i) && !people[i].collapse && time%2==0) gatherNearby(i);
             }
         }
         // Both partners must clear emergencies before either advances shared work.
@@ -505,6 +510,10 @@ struct Storm : Watershed {
         for(int i=0;i<size();i++) recovering[i]=!member(i)||engaged(i)||emergency(i);
         if(!replayBeforeFire) for(int i=0;i<size();++i)
             if(member(i) && people[i].project.fire.active()) fireResponse(i,recovering);
+        for(int i=0;i<size();++i){
+            if(!member(i) || adult(i) || (recovering[i] && !people[i].collapse)) continue;
+            reviewDependent(i,recovering);
+        }
         if(fireside) advanceTrips(recovering);
         dispatchPlan();
         if(!discussion && !replayBeforeDuties) dispatchHouseholds(recovering);
@@ -518,7 +527,7 @@ struct Storm : Watershed {
         }
         for(int i=0;i<size();i++){
             auto& p=people[i];
-            if(recovering[i] || p.collapse) continue;
+            if(!adult(i) || recovering[i] || p.collapse) continue;
             bool assigned=scheduled(i);
             if(assigned && p.task==Think && !urgent(p)) continue;
             // Metabolism can lower reserves after the scheduler selected the witness.

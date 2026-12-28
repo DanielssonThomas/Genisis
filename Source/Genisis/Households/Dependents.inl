@@ -1,0 +1,176 @@
+static constexpr int yearSeconds=12*720;
+static constexpr int careInterval=180;
+long long ageSeconds(int i) const {
+    return static_cast<long long>(time)-people[i].bornAt;
+}
+bool adult(int i) const {
+    return member(i) && ageSeconds(i)>=18*yearSeconds;
+}
+void founder(Person& p,int anchor){
+    // Isolate birthdays from all simulation and replay draws.
+    std::mt19937 birthday(seed+unsigned(p.id)*2957u);
+    p.bornAt=anchor-(18*yearSeconds+int(birthday()%(28*yearSeconds)));
+}
+bool willingCarer(int i) const {
+    return adult(i) && people[i].consent && !people[i].collapse && !urgent(people[i]);
+}
+bool supervised(int i,int mentor) const {
+    return willingCarer(mentor) && people[i].pos.distance(people[mentor].pos)<=3 &&
+        !flooded(people[i].pos) && !people[mentor].project.fire.active() && sees(people[mentor],people[i].pos);
+}
+bool canWork(int i,Task task,int mentor=-1) const {
+    if(!member(i)) return false;
+    if(adult(i)) return true;
+    if(!supervised(i,mentor) || people[i].collapse || urgent(people[i])) return false;
+    if(task==Study) return ageSeconds(i)>=6*yearSeconds;
+    return task==Deliver && ageSeconds(i)>=13*yearSeconds;
+}
+
+// Controlled admission only. No ordinary action schedules a pregnancy or birth.
+int admitDependent(int a,int b){
+    if(!adult(a) || !adult(b) || a==b || size()>=PublicPopulation || !publicRoster()) return -1;
+    int i=appendResident(false);
+    if(i<0) return -1;
+    auto& p=people[i];
+    p.parents={people[a].id,people[b].id};
+    p.generation=1+std::max(people[a].generation,people[b].generation);
+    p.bornAt=time;
+    p.pos=tickStart[i]=people[a].pos;
+    p.skills.reset();
+    p.clues.reset();
+    p.last.clear();
+    p.story.clear();
+    p.reason="Awaiting care";
+    return i;
+}
+
+bool demonstrate(int mentor,int child,int technique){
+    if(!member(child) || adult(child) || !canWork(child,Study,mentor) || !readyForHome(mentor) ||
+       (technique!=Rope && technique!=Farming) || !people[mentor].skills[technique]) return false;
+    auto& pupil=people[child];
+    if(pupil.skills[technique]) return false;
+    note(mentor,std::string("Demonstrated ")+recipes[technique].name+" for "+pupil.name);
+    pupil.discover(technique,mentor);
+    return true;
+}
+
+struct Support {
+    int caregiver=0;
+    bool needsHome=false,needsCare=false,needsFood=false,needsWater=false;
+};
+Support support(int i) const {
+    if(!member(i) || adult(i)) return {};
+    auto& p=people[i];
+    int volunteer=p.carer-1;
+    bool present=supervised(i,volunteer);
+    return {present?p.carer:0,guestPlace(i)<0,!present,p.hunger>=.35,p.thirst>=.35};
+}
+
+void findBed(int child){
+    auto& p=people[child];
+    if(guestPlace(child)>=0) return;
+    if(p.bed>=0) leaveBed(child);
+    for(int i=0;i<size();++i){
+        if(!willingCarer(i) || !spareBed(i)) continue;
+        auto& host=people[i];
+        if(host.guest<0 && assignedBeds(i).mainBeds>=2) host.guest=child;
+        else host.project.extension.guest=child;
+        p.bed=i;
+        logEvent(i,Shelter,"Offered a safe bed",child);
+        return;
+    }
+}
+
+bool canAttend(int i,const DecisionFlags& busy) const {
+    return willingCarer(i) && !busy[i] && readyForHome(i) &&
+        !waiting[i] && !awaitingAnswer(i) && trips[i].guide<0;
+}
+
+// A review spends one adult action, including a witnessed lesson or a
+// single light handoff. No free inventory or unsupervised gathering.
+void careVisit(int volunteer,int child,const Support& needs){
+    auto& p=people[child];
+    auto& q=people[volunteer];
+    p.lastCare=time;
+    p.lastHelper=q.id;
+    if(needs.needsFood && canContribute(volunteer,child,Good::Food)){
+        const bool stale=q.stale(time);
+        p.consumeFood(q.takeStock(Good::Food,1).food.first());
+        p.hunger=stale?p.hunger*.5:0;
+        ++stockRevision;
+    }
+    if(needs.needsWater && q.availableStock(Good::Water)>int(q.thirst>=.35)){
+        p.consumeWater(q.takeStock(Good::Water,1).drinks.first());
+        ++stockRevision;
+    }
+    if(p.collapse || urgent(p) || needs.needsFood || needs.needsWater) return;
+    if(demonstrate(volunteer,child,Rope) || demonstrate(volunteer,child,Farming)) return;
+    if(canWork(child,Deliver,volunteer) && !p.fibre && q.availableStock(Good::Fibre) && p.canCarry(Good::Fibre,1)){
+        p.receiveStock(q.takeStock(Good::Fibre,1));
+        note(child,"Carried one bundle of fibre with "+q.name);
+        ++stockRevision;
+    }
+}
+
+void reviewDependent(int i,DecisionFlags& busy){
+    auto& p=people[i];
+    busy[i]=true;
+    p.task=p.collapse?Rest:Think;
+    auto needs=support(i);
+    // A missed visit stays due until someone can reach the child.
+    int interval=(time-p.bornAt)/careInterval;
+    bool due=p.lastCare<p.bornAt+interval*careInterval || urgent(p);
+    if(needs.needsHome) findBed(i);
+    int volunteer=p.carer-1;
+    // Keep a willing caregiver between reviews, but retry a failed visit
+    // immediately with another volunteer when the first is incapacitated.
+    if(!canAttend(volunteer,busy) || (due && (needs.needsFood || needs.needsWater))){
+        // Prefer nearby volunteers who can supply the missing items.
+        auto rank=[&](int j){
+            auto& q=people[j];
+            int stock=int(needs.needsFood && canContribute(j,i,Good::Food))+
+                int(needs.needsWater && q.availableStock(Good::Water)>int(q.thirst>=.35));
+            return std::pair{stock,-p.pos.distance(q.pos)};
+        };
+        volunteer=-1;
+        for(int j=0;j<size();++j){
+            if(!canAttend(j,busy)) continue;
+            if(volunteer<0 || rank(j)>rank(volunteer)) volunteer=j;
+        }
+        p.carer=volunteer+1;
+    }
+    if(volunteer>=0){
+        auto& q=people[volunteer];
+        if(!supervised(i,volunteer)){
+            busy[volunteer]=true;
+            navigate(q,p.pos,1.);
+        }else {
+            p.tired=std::max(0.,p.tired-.01);
+            if(due || p.lastHelper!=p.carer){
+                careVisit(volunteer,i,needs);
+                busy[volunteer]=true;
+            }
+            if(!p.collapse && !busy[volunteer] && guestPlace(i)>=0 && !covered(i)){
+                auto bed=people[p.bed].sleepSite(i);
+                navigate(p,bed,1.);
+                busy[volunteer]=true;
+                navigate(q,bed,1.);
+            }else if(!p.collapse && guestPlace(i)>=0 && covered(i)){
+                p.task=Sleep;
+            }else if(!busy[volunteer] && needs.needsHome && freeForHome(volunteer) && q.work==180 && !q.extending()){
+                startExtension(volunteer);
+            }
+        }
+    }
+    auto after=support(i);
+    int missing=after.needsHome+2*after.needsCare+4*after.needsFood+8*after.needsWater;
+    if(missing!=p.unmet){
+        p.unmet=missing;
+        p.reason=missing?"Seeking support":"In care";
+        if(after.needsHome) p.reason+=" / bed";
+        if(after.needsCare) p.reason+=" / caregiver";
+        if(after.needsFood) p.reason+=" / meal";
+        if(after.needsWater) p.reason+=" / drink";
+        note(i,p.reason);
+    }
+}

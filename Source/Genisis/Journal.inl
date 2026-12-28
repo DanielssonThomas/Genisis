@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=34;
+static constexpr int CurrentSchema=35;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -112,6 +112,8 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         p.tool=false;
     }
     if(schema>=24) r(p.departed);
+    if(schema>=35)
+        r(p.bornAt,p.parents[0],p.parents[1],p.generation,p.carer,p.lastHelper,p.lastCare,p.unmet);
     for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
 }
 void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology,int slotLimit=PublicPopulation){
@@ -160,6 +162,8 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     for(auto& p:people){
         if(schema<24) p.ties.resize(width);
         individual(r,p,schema,layout);
+        // The opening roster already exists at tick one, matching intake.
+        if(schema<35 && r.reading) founder(p,time>1?time:0);
         p.ties.resize(count);
         if(!r.data) return;
     }
@@ -378,13 +382,13 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     }
     if(next.nextParty<0 || (next.nextParty>next.time && next.nextParty-next.time>60) ||
        !next.validPlan(next.groupPlan)) return false;
-    if(!valid(next.leader)||(next.leader>=0 && !next.member(next.leader))||next.extraReplies<0||next.extraReplies>2) return false;
-    for(int k=0;k<next.size();k++) if(next.workPlan[k]<0 || next.workPlan[k]>4 ||
+    if(!valid(next.leader)||(next.leader>=0 && !next.adult(next.leader))||next.extraReplies<0||next.extraReplies>2) return false;
+    for(int k=0;k<next.size();k++) if((next.workPlan[k] && !next.adult(k)) || next.workPlan[k]<0 || next.workPlan[k]>4 ||
         next.ballots[k]<0 || next.ballots[k]>3*next.size() ||
-        (next.ballots[k] && (!next.member(k) || !next.member((next.ballots[k]-1)%next.size())))) return false;
+        (next.ballots[k] && (!next.adult(k) || !next.adult((next.ballots[k]-1)%next.size())))) return false;
     if(schema<8 && next.listener<0 && next.turns) next.finishedSpeaking=0;
-    if(next.talking() && ((next.initiator>=0 && !next.member(next.initiator)) ||
-       (next.listener>=0 && !next.member(next.listener)) || (next.third>=0 && !next.member(next.third)))) return false;
+    if(next.talking() && ((next.initiator>=0 && !next.adult(next.initiator)) ||
+       (next.listener>=0 && !next.adult(next.listener)) || (next.third>=0 && !next.adult(next.third)))) return false;
     if(!valid(next.third)||!valid(next.initiator)||!valid(next.listener)||next.hold<0||next.hold>24||
        next.turn<0||next.turn>int(next.transcript.size())||next.turns<0||next.turns>std::max(60,2*next.size()) ||
        (next.talking() && next.third>=0 && (next.listener<0 || next.initiator<0 ||
@@ -408,7 +412,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(!std::isfinite(crowd.goal.x) || !std::isfinite(crowd.goal.y) || !std::isfinite(crowd.best) ||
             crowd.pass<0 || crowd.pass>6 || crowd.blocked<0 || crowd.blocked>=4) return false;
         auto trip=next.trips[k];
-        if(!valid(trip.guide) || (trip.guide>=0 && (!next.member(k) || !next.member(trip.guide)))) return false;
+        if(!valid(trip.guide) || (trip.guide>=0 && (!next.adult(k) || !next.adult(trip.guide)))) return false;
         if(trip.guide>=0 && (next.trips[trip.guide].guide!=trip.guide || trip.kind<1 || trip.kind>3 ||
             trip.node<0 || trip.node>=int(next.trees.size()) || (trip.kind!=1 && trip.node!=trip.kind-2))) return false;
     }
@@ -454,7 +458,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
            !std::isfinite(p.site.x) || !std::isfinite(p.site.y) || p.site.distance({})>800) return false;
         auto& pending=next.inbox[i];
         if(!valid(pending.sender) || pending.sender==i ||
-           (pending.sender>=0 && (!next.member(i) || !next.member(pending.sender))) || pending.choice.action.size()>64 ||
+           (pending.sender>=0 && (!next.adult(i) || !next.adult(pending.sender))) || pending.choice.action.size()>64 ||
            (schema<22 && pending.choice.action=="share-home") ||
            (schema<27 && pending.choice.action.starts_with("home-")) ||
            (pending.sender>=0 && pending.choice.target!=i+1)) return false;
@@ -467,6 +471,21 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
            p.intake.firstDay<0 || p.intake.firstDay>next.time/720+1 ||
            !p.intake.consumed.valid(10000) || p.intake.safeDrinks<0 || p.intake.safeDrinks>10000 ||
            day.work<0 || day.surplusDays<0 || day.grown<0 || day.collected<0 || day.eaten<0 || day.drunk<0) return false;
+        if(p.bornAt>next.time || p.bornAt< -46*yearSeconds || p.lastCare< -1 || p.lastCare>next.time ||
+           p.carer<0 || p.carer>next.size() || p.lastHelper<0 || p.lastHelper>next.size() || p.unmet< -1 || p.unmet>15) return false;
+        for(int volunteer:{p.carer,p.lastHelper})
+            if(volunteer && (volunteer==p.id || next.ageSeconds(volunteer-1)<18*yearSeconds)) return false;
+        int parentA=p.parents[0],parentB=p.parents[1];
+        if(parentA || parentB){
+            if(parentA<=0 || parentB<=0 || parentA==parentB || parentA>i || parentB>i) return false;
+            auto& first=next.people[parentA-1];
+            auto& second=next.people[parentB-1];
+            if(p.bornAt<0 || (p.lastCare>=0 && p.lastCare<p.bornAt) ||
+               p.generation!=1+std::max(first.generation,second.generation) ||
+               1LL*p.bornAt-std::max(first.bornAt,second.bornAt)<18*yearSeconds) return false;
+        }else if(p.generation || (!next.adult(i) && !p.departed)) return false;
+        if(!p.departed && !next.adult(i) && (p.job.type>=0 || p.partner>=0 || p.source>=0 ||
+           p.load || p.obligation || (p.task!=Think && p.task!=Rest && p.task!=Sleep && p.task!=Walk))) return false;
         if(p.id!=i+1 || p.style<0 || p.style>7 || p.task<Think || p.task>Walk || p.work<0 || p.work>180 || p.house<Lean || p.house>Cabin ||
            !valid(p.partner)||!valid(p.guest)||!valid(p.bed)||!valid(p.job.other)||
            p.source< -1 || p.source>=int(next.trees.size()) || p.obligation<0 ||
@@ -502,6 +521,8 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         int owner=next.trees[k].owner;
         if(owner>=0 && next.people[owner].source!=k) return false;
     }
+    if(next.tactical() && (!next.adult(next.combatant) || (next.helper>=0 && !next.adult(next.helper)) ||
+       (next.rival>=0 && !next.adult(next.rival)))) return false;
     if(!next.validOffers()) return false;
     for(int i=0;i<next.size();i++) if(!next.validWork(i) || !validRack(next.people[i])) return false;
     return true;

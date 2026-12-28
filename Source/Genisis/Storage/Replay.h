@@ -7,7 +7,7 @@ namespace Clearing {
 // during ordinary autosaves. A final checkpoint detects any uncaptured input.
 struct Replay {
     std::ofstream out;
-    // Versions 2–6 use one decimal word. Version 7 writes exactly one
+    // Versions 2â€“6 use one decimal word. Version 7 writes exactly one
     // word per 32 slots, as determined by the verified opening snapshot.
     static std::string mask(const DecisionFlags& flags){
         std::string field;
@@ -127,7 +127,7 @@ struct Replay {
                 Storm::Choice action;
                 int actor;
                 if(!(in>>actor>>std::quoted(action.action)>>action.target>>std::quoted(text)) ||
-                   !s.member(actor)) return false;
+                   !s.adult(actor)) return false;
                 s.observe(s.people[actor]);
                 std::string speech;
                 bool online=false;

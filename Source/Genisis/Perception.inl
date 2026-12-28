@@ -75,7 +75,7 @@ std::string viewData(int i) const {
     return data.str();
 }
 bool canNotice(int i) const {
-    if(!member(i)) return false;
+    if(!adult(i)) return false;
     if(trips[i].guide>=0 || !hold || !turns || turn>=chatBudget || listener<0 || participant(i) || (noticed.contains(i))) return false;
     auto& p=people[i];
     return p.consent && !urgent(p) && !p.collapse && p.task!=Sleep && p.partner<0 &&
@@ -85,7 +85,7 @@ bool canNotice(int i) const {
 void approachDiscussion(){
     for(int i=0;i<size();i++) tickStart[i]=people[i].pos;
     for(int i=0;i<size();i++){
-        if(!member(i)) continue;
+        if(!adult(i)) continue;
         if(canNotice(i) && (!controlled[i] || fallback[i])){
             noticed.add(i);
             if(people[i].social>.56) approaching.add(i);

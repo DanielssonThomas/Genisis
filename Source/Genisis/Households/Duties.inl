@@ -6,7 +6,7 @@ static constexpr int CareLimit=4;
 // Re-evaluate the volunteer when work, health, proximity or stock changes.
 bool readyForHome(int i) const {
     auto& p=people[i];
-    return member(i) && !p.offer.goods.units && p.task==Think && !scheduled(i) && !p.obligation &&
+    return adult(i) && !p.offer.goods.units && p.task==Think && !scheduled(i) && !p.obligation &&
         p.consent && available(i) && maySwitch(i);
 }
 bool freeForHome(int i) const {
@@ -151,7 +151,7 @@ void startCare(int caregiver,int patient){
 bool provideCare(int caregiver,int patient,DecisionFlags& recovering){
     auto& p=people[patient];
     auto& q=people[caregiver];
-    if(!p.collapse || recovering[caregiver]) return false;
+    if(!adult(caregiver) || !p.collapse || recovering[caregiver]) return false;
     bool volunteered=q.task==Rest && q.helped==patient && q.helpedAt<=time && time-q.helpedAt<=CareLimit;
     bool fit=nearPatient(caregiver,patient) &&
         q.consent && available(caregiver) && maySwitch(caregiver) && !scheduled(caregiver) && !q.obligation;

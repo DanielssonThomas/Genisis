@@ -34,7 +34,7 @@ bool awaitingAnswer(int i) const {
     return false;
 }
 bool nearby(int i,int j) const {
-    return member(i) && member(j) && i!=j && people[i].pos.distance(people[j].pos)<=3 && available(j) &&
+    return adult(i) && adult(j) && i!=j && people[i].pos.distance(people[j].pos)<=3 && available(j) &&
         people[j].task==Think && people[j].consent;
 }
 bool canOffer(int i,int j,const std::string& verb) const {
@@ -118,7 +118,7 @@ bool urgent(const Person& p) const {
     return std::max(p.hunger,p.thirst)>=.96 || p.tired>=.86;
 }
 bool boundary(int i) const {
-    if(!member(i)) return false;
+    if(!adult(i)) return false;
     if(tactical()) return i>=0 && turnActor()==i;
     if(talking()) return speaker()==i || canNotice(i);
     if(scheduled(i)) return false;
@@ -135,11 +135,11 @@ bool visibleStock(const Person& p,int k) const {
         reachable(stand.pos) && !flooded(stand.pos);
 }
 bool reserveDelivery(int i,int k){
-    return k>=0 && chooseSite(i) && reserveWood(i,k);
+    return adult(i) && k>=0 && chooseSite(i) && reserveWood(i,k);
 }
 bool reserveWood(int i,int k){
     auto& p=people[i];
-    if(k<0 || k>=int(trees.size()) || p.source>=0 || k>=int(p.discoveredMask.size()) ||
+    if(!adult(i) || k<0 || k>=int(trees.size()) || p.source>=0 || k>=int(p.discoveredMask.size()) ||
        !p.discoveredMask[k] || !visibleStock(p,k)) return false;
     p.source=k;
     trees[k].owner=i;
@@ -167,6 +167,7 @@ bool previewWalk(int i) const {
         !reconsider(i) && !awaitingAnswer(i) && inbox[i].sender<0 && p.pos.distance(destination[i])<6;
 }
 std::vector<Choice> menu(int i,bool preview=false) const {
+    if(!adult(i)) return {};
     auto& p=people[i];
     if(tactical()) return tacticalMenu(i);
     std::vector<Choice> result;
@@ -244,7 +245,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         int remembered=knownNode(i,1);
         if(remembered>=0 && p.pos.distance(trees[remembered].pos)>1.5) add("visit-wood",remembered);
         for(int k=0;k<4;k++) if(p.known[k] || sees(p,resources[k])) add("visit",k);
-        for(int j=0;j<size();j++) if(member(j) && i!=j && sees(p,people[j].pos)) add("meet",j+1);
+        for(int j=0;j<size();j++) if(adult(j) && i!=j && sees(p,people[j].pos)) add("meet",j+1);
     }
     add("decline");
     add("rest");
@@ -457,7 +458,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     }
     if(!speechIssue(i,c,speech).empty()) return false;
     if(verb=="delegate" || suggestion(verb)){
-        if(vote<0 || vote>3*size() || (vote && !member((vote-1)%size())) || (vote>2*size() && vote!=2*size()+i+1) || vote==size()+i+1 ||
+        if(vote<0 || vote>3*size() || (vote && !adult((vote-1)%size())) || (vote>2*size() && vote!=2*size()+i+1) || vote==size()+i+1 ||
            feeling < -size() || feeling>size() || std::abs(feeling)==i+1 || speech.size()>1440) return false;
         int other=std::abs(feeling)-1;
         int line=feeling?evidenceFor(i,other):0;

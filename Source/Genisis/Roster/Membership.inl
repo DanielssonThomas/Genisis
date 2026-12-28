@@ -48,7 +48,8 @@ void widenBallots(){
 
 // Simulation fixtures use these transitions at tick boundaries. No new
 // world settings, game events or provider actions create a resident.
-int join(){
+int join(){return appendResident(true);}
+int appendResident(bool surveyNow){
     int i=size();
     if(i>=RosterReadLimit || talking() || tactical()) return -1;
     widenBallots();
@@ -70,7 +71,8 @@ int join(){
     p.styleWall=p.style/3;
     p.styleFloor=i%2;
     tickStart[i]=p.pos;
-    observe(p);
+    founder(p,time);
+    if(surveyNow) observe(p);
     return i;
 }
 
@@ -115,6 +117,7 @@ bool leave(int i){
     p.cooking=Inventory::FoodGroup::Unknown;
     withdrawPermission(p.id);
     p.departed=true;
+    for(auto& child:people) if(child.carer==p.id) child.carer=0;
     rebuildRecipients();
     return true;
 }

@@ -65,6 +65,19 @@ void AStormView::Details(float w,float h){
         if(p.obligation) field(TEXT("Agreement"),TEXT("#")+number(p.obligation));
         if(!p.last.empty()) note(str(p.last),Muted);
     } else if(Page==1){
+        field(TEXT("Age"),FString::Printf(TEXT("%lld y / %lld s"),s.ageSeconds(Selected)/s.yearSeconds,s.ageSeconds(Selected)%s.yearSeconds));
+        if(p.generation){
+            field(TEXT("Generation"),number(p.generation));
+            field(TEXT("Birth parents"),number(p.parents[0])+TEXT(" / ")+number(p.parents[1]));
+        }
+        if(!s.adult(Selected)){
+            auto needs=s.support(Selected);
+            field(TEXT("Caregiver"),resident(needs.caregiver-1));
+            if(needs.needsCare) note(TEXT("Seeking supervision"),Gold);
+            if(needs.needsHome) note(TEXT("Needs a safe bed"),Gold);
+            if(needs.needsFood) note(TEXT("Waiting for a meal"),Gold);
+            if(needs.needsWater) note(TEXT("Waiting for a drink"),Gold);
+        }
         gauge(TEXT("Thirst"),p.thirst);gauge(TEXT("Hunger"),p.hunger);gauge(TEXT("Fatigue"),p.tired);
         gauge(TEXT("Wetness"),p.wet);gauge(TEXT("Cold"),p.cold);gauge(TEXT("Mood"),p.mood,false);
         if(s.ecology()){

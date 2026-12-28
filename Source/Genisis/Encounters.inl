@@ -3,6 +3,7 @@ std::string threatName() const {
     return rival>=0?people[rival].name:beasts[adversary].species();
 }
 void beginEncounter(int i,int beastIndex,int aggressor){
+    if(!adult(i) || (aggressor>=0 && !adult(aggressor))) return;
     combatant=i;
     rival=aggressor;
     adversary=beastIndex;
@@ -21,7 +22,7 @@ void beginEncounter(int i,int beastIndex,int aggressor){
         for(int j=0;j<size();++j){
             auto& q=people[j];
             double d=q.pos.distance(b.pos);
-            if(!member(j) || i==j || q.collapse || q.partner>=0 || q.load || q.job.other>=0 ||
+            if(!adult(j) || i==j || q.collapse || q.partner>=0 || q.load || q.job.other>=0 ||
                trips[j].guide>=0 || d>=distance || (d>2 && !sees(q,b.pos))) continue;
             helper=j;
             distance=d;
