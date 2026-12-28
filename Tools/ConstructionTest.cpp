@@ -132,6 +132,71 @@ static void teamwork(){
     assert(p.wood==3 && !p.load && q.helped==0 && p.guest==1 && q.bed==0);
     assert(s.materials(0).loose+s.materials(0).used+s.trees[0].stock==6);
 }
+static void sleepingPlaces(){
+    Storm s(731,false,3,Marsh);
+    auto& host=s.people[0];
+    host.site={0,4};
+    host.wood=6;
+    host.work=179;
+    for(auto& p:s.people){
+        p.pos={1,double(p.id)};
+        p.task=Think;
+        s.controlled[p.id-1]=true;
+    }
+    assert(!s.spareBed(0) && !s.shelter(0).capacity && s.place(0)<0);
+    host.work=180;
+    auto& beds=s.kit[host.house].capacity;
+    beds=1;
+    host.priorityUntil=s.time+30;
+    assert(!s.spareBed(0)); // The owner will return after guest priority expires.
+    host.work=0;
+    host.wood=0;
+    s.people[1].pos=host.pos;
+    assert(!s.canHaul(0,1,0)); // A haul pledge also needs room for two.
+    beds=2;
+    assert(s.canHaul(0,1,0));
+    host.work=180;
+    host.wood=6;
+    auto flooded=s;
+    flooded.stormNow();
+    assert(!flooded.spareBed(0) && !flooded.canOffer(0,1,"invite"));
+    assert(s.canOffer(0,1,"invite") && s.canOffer(0,2,"invite"));
+    assert(s.executeOffer(0,1,"invite") && !s.executeOffer(0,2,"invite"));
+    // A delayed response may reach the simulation after the offer list changed.
+    assert(s.interact(2,0,Invite));
+    assert(s.agreements.back().outcome==-1);
+    assert(host.guest==1 && s.people[1].bed==0 && s.people[2].bed<0);
+    assert(s.place(0)<0 && s.place(1)==0 && s.shelter(0).occupants==1);
+    s.time=host.priorityUntil;
+    Storm loaded;
+    assert(loaded.restore(s.snapshot()) && loaded.snapshot()==s.snapshot());
+    assert(loaded.place(0)==0 && loaded.place(1)==0 && loaded.place(2)<0);
+    auto room=loaded.dwellingOccupancy(0);
+    assert(room.owner==0 && room.guest==1 && room.capacity==2 && room.occupants()==2);
+    assert(loaded.shelter(0).occupants==2 && !loaded.spareBed(0));
+    loaded.stormNow();
+    assert(loaded.flooded(host.site));
+    auto closed=loaded.dwellingOccupancy(0);
+    assert(closed.flooded && closed.owner<0 && closed.guest<0 && !closed.capacity);
+    assert(!loaded.shelter(0).capacity && !loaded.shelter(0).occupants);
+    assert(loaded.place(0)<0 && loaded.place(1)<0);
+    loaded.time=loaded.end;
+    assert(loaded.place(0)==0 && loaded.place(1)==0);
+    // A guest with their own roof counts in exactly one home.
+    auto& guest=loaded.people[1];
+    guest.wood=6;
+    guest.work=180;
+    assert(loaded.dwellingOccupancy(1).owner<0 && loaded.shelter(1).occupants==0);
+    loaded.people[0].project.condition=.22;
+    assert(!loaded.shelter(0).capacity && loaded.place(0)<0 && loaded.place(1)==1);
+    assert(loaded.dwellingOccupancy(1).owner==1 && loaded.shelter(1).occupants==1);
+    // A one-place save with an old priority promise must never admit both.
+    beds=1;
+    s.time=host.priorityUntil-1;
+    assert(s.place(0)<0 && s.place(1)==0 && s.shelter(0).occupants==1);
+    ++s.time;
+    assert(s.place(0)==0 && s.place(1)<0 && s.shelter(0).occupants==1);
+}
 static void legacy(){
     Storm old(731,false,1,Forest,false,1); // schema 17 only had generators 0 and 1
     old.settle();
@@ -200,6 +265,7 @@ static void blockedEntrance(){
 }
 
 int main(){
+    sleepingPlaces();
     blockedEntrance();
     recoverTogether();
     teamwork();

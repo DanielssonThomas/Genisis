@@ -319,13 +319,8 @@ struct Storm : Watershed {
         p.seen=true;
     }
     int place(int i) const {
-        auto& p=people[i];
-        if(p.bed>=0){
-            auto& host=people[p.bed];
-            int reserved=host.bed<0 && time>=host.priorityUntil;
-            if(host.guest==i && shelter(p.bed).capacity>reserved) return p.bed;
-        }
-        return p.work==180 && shelter(i).capacity && time>=p.priorityUntil?i:-1;
+        int host=guestPlace(i);
+        return host>=0?host:assignedBeds(i).owner;
     }
     bool covered(int i) const {
         int roof=place(i);
@@ -335,7 +330,8 @@ struct Storm : Watershed {
         auto& p=people[i];
         auto& q=people[j];
         return i!=j && id>=0 && trees[id].stock>=3 && !flooded(trees[id].pos) && !flooded(p.site) &&
-            p.work<180 && p.wood<=3 && p.guest<0 && p.bed<0 && q.bed<0 && q.work<180 &&
+            p.work<180 && p.project.safe() && plannedBeds(i)>=2 &&
+            p.wood<=3 && p.guest<0 && p.bed<0 && q.bed<0 && q.work<180 &&
             available(j) && q.task==Think && p.consent && p.pos.distance(q.pos)<=(fireside?3:12);
     }
     void startHaul(int i,int j,bool firstUse){

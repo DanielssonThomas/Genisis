@@ -1,21 +1,51 @@
+struct DwellingOccupancy {
+    int capacity=0,owner=-1,guest=-1;
+    bool flooded=false;
+    int occupants() const {return int(owner>=0)+int(guest>=0);}
+};
+int plannedBeds(int i) const {
+    auto& p=people[i];
+    int house=p.work<180 && p.project.claimed()?p.project.plan().room:p.house;
+    return kit[house].capacity;
+}
+DwellingOccupancy assignedBeds(int i) const {
+    auto& host=people[i];
+    DwellingOccupancy room;
+    room.flooded=flooded(host.site);
+    if(host.work!=180 || !host.project.safe() || room.flooded) return room;
+    room.capacity=plannedBeds(i);
+    // Old single-bed promises give the guest first use, then the owner returns.
+    if(room.capacity>0 && time>=host.priorityUntil) room.owner=i;
+    if(room.capacity>room.occupants() && host.guest>=0 && people[host.guest].bed==i)
+        room.guest=host.guest;
+    return room;
+}
+int guestPlace(int i) const {
+    int host=people[i].bed;
+    return host>=0 && assignedBeds(host).guest==i?host:-1;
+}
+DwellingOccupancy dwellingOccupancy(int i) const {
+    auto room=assignedBeds(i);
+    if(room.owner>=0 && guestPlace(i)>=0) room.owner=-1;
+    return room;
+}
 Construction::Shelter shelter(int i) const {
     auto& p=people[i];
     auto& a=p.project;
     auto& def=kit[p.house];
-    if(!a.safe() || !p.work) return {0,0,0,0,a.condition};
+    auto room=dwellingOccupancy(i);
+    if(!a.safe() || !p.work || room.flooded) return {0,0,0,0,a.condition};
     double roof=std::clamp((p.work-137)/31.,0.,1.);
     double enclosure=std::clamp((p.work-112)/25.,0.,1.)*a.plan().enclosure;
-    int capacity=p.work==180?def.capacity:0;
-    int occupants=int(p.bed<0 && time>=p.priorityUntil)+int(p.guest>=0);
     double protection=roof*def.protection*(a.claimed()?.7+.3*enclosure:1.);
-    if(capacity) for(int k=Hearth;k<ItemCount;++k) if(p.furniture[k]) protection+=kit[k].protection;
+    if(room.capacity) for(int k=Hearth;k<ItemCount;++k) if(p.furniture[k]) protection+=kit[k].protection;
     return {enclosure,roof,std::min(1.,protection),a.plan().insulation*(p.work>=78),
-            a.condition,std::min(capacity,occupants),capacity};
+            a.condition,room.occupants(),room.capacity};
 }
 bool spareBed(int owner) const {
-    auto& host=people[owner];
-    auto room=shelter(owner);
-    return host.guest<0 && room.capacity>room.occupants && !flooded(host.site);
+    // Schema 19 records one guest per home. Keep the owner's bed reserved
+    // even during guest priority or a temporary stay elsewhere.
+    return people[owner].guest<0 && dwellingOccupancy(owner).capacity>=2;
 }
 static double wear(const Construction::Project& a,bool wet,bool flood,double life=timber(Unsorted).durability){
     double load=a.risk*(a.reinforced?.19:1.)+.04*a.defects;

@@ -142,7 +142,11 @@ void AStormView::Details(float w,float h){
             field(TEXT("Phase"),str(Construction::sequence[Construction::stage(p.work)].name));
             field(TEXT("Status"),str(s.warning(p)));
         }
-        field(TEXT("Bed with"),resident(p.bed));field(TEXT("Guest"),resident(p.guest));
+        auto room=s.dwellingOccupancy(Selected);
+        field(TEXT("Bed with"),resident(home));
+        if(p.bed>=0 && home!=p.bed) field(TEXT("Promise from"),resident(p.bed));
+        field(TEXT("Guest"),resident(room.guest));
+        if(p.guest>=0 && room.guest<0) field(TEXT("Promised to"),resident(p.guest));
         field(TEXT("Time inside"),number(p.roomTime)+TEXT(" s"));
         gauge(TEXT("Protection"),p.protection,false);gauge(TEXT("Comfort"),p.comfort,false);
         field(TEXT("Crowding"),number(bond(p.crowding)));field(TEXT("Beauty"),number(bond(p.joy)));

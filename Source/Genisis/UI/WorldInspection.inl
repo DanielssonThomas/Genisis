@@ -157,9 +157,10 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         auto& a=p.project;
         auto stock=s.materials(id);
         auto cover=s.shelter(id);
+        auto room=s.dwellingOccupancy(id);
         auto k=Construction::stage(p.work);
         title=a.claimed()?str(a.plan().label):p.work==180?str(s.kit[p.house].id):FString(TEXT("Building site"));
-        field(TEXT("Resident"),name(id));
+        field(TEXT("Owner"),name(id));
         if(a.claimed()){
             field(TEXT("Site choice"),str(a.choice));
             auto land=s.assessGround(p.site);
@@ -189,11 +190,14 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
             timberRows(field,TEXT("Fittings"),a.fittings,a.fitted);
             if(stock.used || a.fitted) field(TEXT("Durability"),percent(s.durability(p)));
             if(a.fitted || a.stone || a.cord) field(TEXT("Extra kit"),FString::Printf(TEXT("%d boards %d rock %d ties"),a.fitted,a.stone,a.cord));
-            field(TEXT("Beds"),number(cover.occupants)+TEXT(" / ")+number(cover.capacity));
         }
+        field(TEXT("Beds"),number(room.occupants())+TEXT(" / ")+number(room.capacity));
+        if(room.flooded) field(TEXT("Status"),TEXT("Flooded"));
+        if(room.owner>=0) field(TEXT("Resident"),name(room.owner));
         field(TEXT("Construction"),percent(p.work/180.));
         field(TEXT("Timber in"),number(p.wood)+TEXT(" / 6"));
-        if(p.guest>=0) field(TEXT("Guest"),name(p.guest));
+        if(room.guest>=0) field(TEXT("Guest"),name(room.guest));
+        else if(p.guest>=0) field(TEXT("Promised to"),name(p.guest));
         field(TEXT("Protection"),percent(cover.protectionNow()));
         field(TEXT("Insulation"),percent(cover.insulationNow()));
         for(int j=Hearth;j<ItemCount;++j) if(p.furniture[j]) field(TEXT("Installed"),str(s.kit[j].id));
