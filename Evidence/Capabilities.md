@@ -31,7 +31,7 @@ Use Chronicle's 720-second days. Include each resident from their first full day
 
 ## Food portions
 
-A serving is a game unit. The [implementation interpretation of #22](https://github.com/DanielssonThomas/Genisis/issues/22#issuecomment-8155175235) use Health Canada nutrient tables. The 8 g benchmark measures one substantial contribution in the game. For this implementation, add up the portions in each group during the day. Four servings of mushrooms and one of fruit qualify. Three servings of mushrooms plus two of fruit split 8 g across two groups and fall short.
+A serving is a game unit. The [implementation interpretation of #22](https://github.com/DanielssonThomas/Genisis/issues/22#issuecomment-8155175235) uses Health Canada nutrient tables. The 8 g benchmark measures one substantial contribution in the game. For this implementation, add up the portions in each group during the day. Four servings of mushrooms and one of fruit qualify. Three servings of mushrooms plus two of fruit split 8 g across two groups and fall short.
 
 | Source | Group | Representative serving | Protein |
 | --- | --- | --- | --- |

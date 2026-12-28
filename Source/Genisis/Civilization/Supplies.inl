@@ -64,7 +64,15 @@ void drinkAtSource(int i){
     ++p.supplies.collected;
     p.consumeWater(source);
     if(p.skills[Bucket]){
-        int extra=std::min(spring.units,2-p.carriedStock(Good::Water));
+        // Give each neighbour already waiting at the source a drink before
+        // using spare units to fill a bucket. No second stock ledger.
+        int spare=spring.units;
+        if(spare<size()+2) for(int j=0;j<size();++j){
+            auto& neighbour=people[j];
+            if(j!=i && member(j) && neighbour.task==Drink && !neighbour.water &&
+               neighbour.pos.distance(resources[0])<2) --spare;
+        }
+        int extra=std::min(spare,2-p.carriedStock(Good::Water));
         if(extra>0){
             spring.take(time,10,extra);
             p.receiveStock(Inventory::drink(source,extra));

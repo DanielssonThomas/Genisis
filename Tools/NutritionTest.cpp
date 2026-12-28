@@ -47,6 +47,25 @@ static void limitedSupplies(){
     assert(world.spring.units>0 && world.harvest[Berries].units>0);
 }
 
+static void crowdedSpring(){
+    Storm world(882,false,30);
+    world.turns=0;
+    world.spring={0,10};
+    for(auto& p:world.people){
+        p.pos=world.resources[0];
+        p.skills.set(Bucket);
+        p.task=Drink;
+        p.thirst=.8;
+        p.hunger=p.tired=.1;
+    }
+    for(int tick=0;tick<60 && world.time<50;++tick){
+        world.step();
+        for(auto& p:world.people) assert(!p.collapse);
+    }
+    for(auto& p:world.people) assert(p.riverTrips==1 && p.intake.safeDrinks==1);
+    assert(!world.spring.units);
+}
+
 static void waterSafety(){
     Storm world(731,false,2);
     auto& owner=world.people[0];
@@ -268,6 +287,7 @@ static void offlineSurplus(){
 
 int main(){
     limitedSupplies();
+    crowdedSpring();
     waterSafety();
     diet();
     sharedMeal();
