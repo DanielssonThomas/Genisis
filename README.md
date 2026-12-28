@@ -16,6 +16,8 @@ Start a new clearing with **Offline rules**. Use **F** to follow a settler and *
 
 The site inspector names the preferred wood for each course and any substitute. Builders use what they can gather. Draining and compacting marginal ground takes extra work. A partially covered structure can shed some rain before it offers a bed. An unsafe dwelling loses its shelter and hearth benefits until repaired. Open **Body** to see how cover, wet clothing and temperature affect the resident.
 
+Click a dwelling to see **Beds** and the names of residents assigned there. Open a settler’s **Home** tab to see where they can sleep. Each finished, safe, dry home reserves one place for its owner and can host one guest if the shelter has a second bed. A helper can earn first use for 30 seconds. Flooding suspends access until the water recedes. The panels show outstanding promises separately while a bed is unavailable.
+
 The current camp format is **19**. Keep an original copy before saving a migrated world. The reader distinguishes both historical versions of format 18 and preserves terrain generation, construction progress and recorded resources. Timber carried before species were recorded is shown as unsorted. See [integration and migration checks](Evidence/Integration.md).
 
 ## Ecology and survival
