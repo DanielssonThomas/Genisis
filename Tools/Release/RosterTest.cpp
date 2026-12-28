@@ -6,6 +6,19 @@
 
 using namespace Clearing;
 
+static void departureDuringRecovery(){
+    Storm camp(473,false,3);
+    camp.people[0].tired=1;
+    assert(camp.emergency(0));
+    int remaining=camp.people[0].collapse;
+    Storm resumed;
+    assert(remaining>0 && resumed.restoreRoster(camp.snapshot()));
+    assert(camp.leave(0));
+    auto saved=camp.snapshot();
+    assert(resumed.restoreRoster(saved) && resumed.snapshot()==saved);
+    assert(!resumed.member(0) && resumed.people[0].task==Rest && resumed.people[0].collapse==remaining);
+}
+
 static void history(){
     Storm camp(473,false,3);
     int care=camp.promise(0,1,Gift);
@@ -72,6 +85,7 @@ static void witnessTape(Storm& camp){
 }
 
 int main(){
+    departureDuringRecovery();
     history();
     ActorSet audience;
     for(int actor:{-1,0,29,30,31,32,63,64,127,128}) audience.add(actor);
