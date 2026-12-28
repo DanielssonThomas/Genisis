@@ -304,7 +304,11 @@ bool advanceJob(int i){
         q.job.remaining--;
     }
     if(job.type>=100 && !p.project.safe()){cancelJob(i);return true;}
-    if(job.type==80 && !workAtHearth(i)) return true;
+    if(job.type==80){
+        if(!workAtHearth(i)) return true;
+        if(job.remaining==9) igniteRack(i,Blaze::Cooking);
+        if(p.project.fire.active()){cancelJob(i);return true;}
+    }
     if(job.type>=100 && !navigate(p,fittingSite(p),1.1)) return true;
     if(--p.job.remaining>0) return true;
     p.job={};

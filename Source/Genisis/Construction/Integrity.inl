@@ -13,7 +13,7 @@ DwellingOccupancy assignedBeds(int i) const {
     auto& host=people[i];
     DwellingOccupancy room;
     room.flooded=flooded(host.site);
-    if(!member(i) || host.work!=180 || room.flooded || (replayBeforeRestoration && !host.project.safe())) return room;
+    if(!member(i) || host.project.fire.active() || host.work!=180 || room.flooded || (replayBeforeRestoration && !host.project.safe())) return room;
     if(host.project.safe()) room.mainBeds=plannedBeds(i);
     room.capacity=room.mainBeds;
     // Old single-bed promises give the guest first use, then the owner returns.

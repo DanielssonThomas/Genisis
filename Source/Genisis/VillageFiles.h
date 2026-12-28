@@ -345,6 +345,40 @@ public:
         UE_LOG(LogTemp,Display,TEXT("Restoration gate: PASS offline seed 166 / bay evacuated / temporary cover / disk reload / %d sticks / three beds"),2*bill);
         return true;
     }
+    static bool fireCheckpoint(){
+        Storm world;
+        if(!Construction::fullHousehold(world)) return false;
+        world.controlled.fill(true);
+        world.start=world.time+180;
+        auto& host=world.people[0];
+        host.task=Think;
+        host.pos=host.site;
+        host.project.extension.work=180;
+        host.project.extension.wood=6;
+        host.project.walls.condition=.55;
+        host.furniture[Hearth]=host.furniture[Rack]=true;
+        host.rack.sticks=1;
+        host.rack.packWood.add(Oak,1);
+        host.skills.set(Meal);
+        host.sticks=host.provisions=1;
+        host.foodExpiry=world.time+120;
+        host.packWood.add(Oak,1);
+        if(!world.startMeal(host)) return false;
+        world.step();
+        if(!host.project.fire.active() || host.rack.sticks || save(world)!=TEXT("Camp saved")) return false;
+        Storm loaded;
+        if(load(loaded)!=TEXT("Camp restored") || loaded.snapshot()!=world.snapshot()) return false;
+        loaded.controlled=world.controlled;
+        for(int tick=0;tick<35;++tick){
+            world.step();
+            loaded.step();
+        }
+        if(world.snapshot()!=loaded.snapshot() || host.project.fire.active() ||
+           host.project.extension.walls.condition>=Construction::Project::evacuation ||
+           host.pos.distance(host.site)<Storm::houseRadius+.2) return false;
+        UE_LOG(LogTemp,Display,TEXT("Fire gate: PASS seed 166 / paid meal / active disk reload / escape / sleeping bay damaged"));
+        return true;
+    }
     static bool furnishingCheckpoint(){
         Storm world(731,false,1,Forest);
         auto& p=world.people[0];
@@ -405,7 +439,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && furnishingCheckpoint() && restorationCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);

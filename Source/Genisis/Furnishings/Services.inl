@@ -2,7 +2,7 @@
 // with their builder even when someone else has first use of a bed.
 bool replayBeforeFurnishings=false;
 bool installed(const Person& owner,Item fixture) const {
-    return owner.work==180 && owner.project.safe() && !flooded(owner.site) && owner.furniture[fixture];
+    return owner.work==180 && !owner.project.fire.active() && owner.project.safe() && !flooded(owner.site) && owner.furniture[fixture];
 }
 Point fittingSite(const Person& owner) const {
     return owner.project.claimed()?owner.project.entry(owner.site):owner.site;

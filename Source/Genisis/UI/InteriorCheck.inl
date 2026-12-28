@@ -270,7 +270,31 @@ void AStormView::InteriorCheck(){
         checkSupport(1,0,1);
         expect(!p.project.extension.shored && s.place(1)==0 && !p.sticks,TEXT("restored guest bed after paid labour"));
     }
+    if(frame==451) for(auto* world:{&s,InteriorControl.Get()}){
+        auto& host=world->people[0];
+        host.project.walls.condition=.55;
+        host.project.walls.moisture=0;
+        host.rack.sticks=1;
+        host.rack.packWood.add(Oak,1);
+        host.pos=host.site;
+        host.sticks=1;
+        host.packWood.add(Oak,1);
+        host.skills.set(Fire);
+        host.skills.set(Bucket);
+        host.receiveStock(Inventory::drink(Inventory::WaterSource::Contaminated));
+        expect(world->treatWater(0) && host.project.fire.active(),TEXT("paid treatment ignited the rack"));
+    }
     if(frame==452){
+        int instances=0;
+        TInlineComponentArray<UInstancedStaticMeshComponent*> batches(Grove);
+        for(auto* mesh:batches)
+            if(mesh->IsRegistered() && mesh->ComponentHasTag(TEXT("HouseFire")) && mesh->IsVisible())
+                instances+=mesh->GetInstanceCount();
+        expect(instances==1,TEXT("visible rack fire"));
+        UE_LOG(LogTemp,Display,TEXT("Rack fire instances=%d"),instances);
+        FScreenshotRequest::RequestScreenshot(TEXT("RackFire.png"),false,false);
+    }
+    if(frame==456){
         expect(!owner.Minds.Calls && s.time==6,TEXT("offline progression"));
         UE_LOG(LogTemp,Display,TEXT("Interior gate: %s seconds=%d calls=%d snapshot=%08x"),
             DesktopPassed?TEXT("PASS"):TEXT("FAIL"),s.time,owner.Minds.Calls,FCrc::MemCrc32(visible.data(),int32(visible.size())));

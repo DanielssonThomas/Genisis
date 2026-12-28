@@ -91,7 +91,17 @@ struct Extension : RoomStructure {
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
     bool building() const {return side && work<180;}
 };
+struct HearthFire {
+    enum Source { None, Cooking, Boiling };
+    enum Phase { Out, RackFlame, RoofFlame, BayFlame };
+    int number=0,source=None,phase=Out,seconds=0;
+    bool mainDamage=false,bayDamage=false;
+    static constexpr int roofAt=10,bayAt=18,burnout=26;
+    bool active() const {return phase!=Out;}
+    std::string label() const {return "Fire #"+std::to_string(number);}
+};
 struct Project : RoomStructure {
+    HearthFire fire;
     Extension extension;
     // Metres from the Survey module origin, in its door frame.
     static constexpr double stakeForward=1.17,stakeSide=1.50,cordHeight=.34;

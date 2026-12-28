@@ -11,13 +11,14 @@ Inventory::WaterSource springSource() const {
 }
 bool treatWater(int i){
     auto& p=people[i];
-    if(!p.water || !p.sticks || !p.skills[Fire] || !installed(p,Hearth) || !atFitting(p)) return false;
+    if((!replayBeforeFire && p.collapse) || !p.water || !p.sticks || !p.skills[Fire] || !installed(p,Hearth) || !atFitting(p)) return false;
     auto& dirty=p.drinks.count[int(Inventory::WaterSource::Contaminated)];
     if(!dirty) return false;
     p.spendSticks(1);
     --dirty;
     p.drinks.add(Inventory::WaterSource::Treated);
     note(i,"boiled one drink");
+    igniteRack(i,Blaze::Boiling);
     return true;
 }
 void closeSupplyDay(){

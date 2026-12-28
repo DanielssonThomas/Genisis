@@ -153,6 +153,7 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         field(TEXT("Stone"),number(s.people[id].rack.stone));
         field(TEXT("Fibre"),number(s.people[id].rack.fibre));
         field(TEXT("Sticks"),number(s.people[id].rack.sticks));
+        if(s.hearthHazard(s.people[id])) field(TEXT("Hearth risk"),TEXT("Remove sticks"));
         field(TEXT("Access"),!s.installed(s.people[id],Clearing::Rack)?TEXT("Closed"):
             s.atFitting(s.people[id])?TEXT("Resident nearby"):TEXT("Resident away"));
         break;
@@ -178,6 +179,11 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
             if(k!=Construction::Occupied) field(TEXT("Technique"),s.aptitude(id,k)>.7?TEXT("Practised"):TEXT("Needs help"));
             if(p.partner>=0) field(TEXT("Helper"),name(p.partner));
             field(TEXT("Condition"),percent(a.weakest()));
+            if(a.fire.active()){
+                field(TEXT("Fire source"),a.fire.source==Storm::Blaze::Boiling?TEXT("Boiling water"):TEXT("Cooking"));
+                field(TEXT("Burning"),a.fire.phase==Storm::Blaze::RackFlame?TEXT("Rack / evacuate"):
+                    a.fire.phase==Storm::Blaze::RoofFlame?TEXT("Main roof"):TEXT("Roof and bay"));
+            }else if(s.hearthHazard(p)) field(TEXT("Hearth risk"),TEXT("Empty wood rack"));
             field(TEXT("Structure"),str(s.warning(p)));
             if(p.patching()){
                 field(a.needsShore()?TEXT("Shore"):TEXT("Restore"),FString::Printf(TEXT("%s / %d stick%s"),
