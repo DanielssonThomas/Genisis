@@ -1,7 +1,7 @@
 #pragma once
 #include "CoreMinimal.h"
 #include "Async/Future.h"
-#include "Storm.h"
+#include "Decision/Scheduling.h"
 #include "Storage/Replay.h"
 
 namespace Clearing {
@@ -67,6 +67,7 @@ struct Council : Flight {
     bool StepRequested=false;
     bool Waiting[30]{},Fallback[30]{};
     TArray<FString> Diagnostics;
+    DecisionSchedule Schedule;
     int WaitStart[30]{};
     bool Pacing=false;
     int Arrivals=0,Completed=0;

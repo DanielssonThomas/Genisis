@@ -32,7 +32,7 @@ def provider_metrics(path, log, data):
             usage = [int(line.split()[9]) for line in stream if line.startswith(b'T ')]
         if usage and min(usage) > 0:
             tokens = sum(usage)
-    return dict(participants=actors, latency95_s=latency, tokens=tokens, queue_age_s='NA')
+    return dict(participants=actors, latency95_s=latency, tokens=tokens, queue_age_s=max(data.get('queue_age_s', ()), default='NA'))
 
 
 def measure(name):

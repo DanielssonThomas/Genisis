@@ -296,6 +296,9 @@ struct Storm : Watershed {
         note(i,"promise abandoned");
     }
     static constexpr double sightRange=26;
+    bool seesThreat(const Person& p,const Beast& beast) const {
+        return !beast.prey() && beast.awayUntil<=time && p.pos.distance(beast.pos)<=8 && sees(p,beast.pos);
+    }
     void observe(Person& p){
         auto knownBefore=p.known;
         constexpr double sight=sightRange;
@@ -320,10 +323,7 @@ struct Storm : Watershed {
                (!knownBefore[1] && p.known[1] && p.hunger>.5) ||
                (!first && !p.discovered.empty() && p.task==Walk && !p.wood))
                 signalDecision(actor);
-            for(auto& beast:beasts){
-                if(beast.prey() || beast.awayUntil>time || p.pos.distance(beast.pos)>8) continue;
-                if(sees(p,beast.pos)) signalDecision(actor);
-            }
+            for(auto& beast:beasts) if(seesThreat(p,beast)) signalDecision(actor);
         }
         p.seen=true;
     }
@@ -440,7 +440,9 @@ struct Storm : Watershed {
         for(int i=phaseIndex;i<size();i+=5) observe(people[i]);
         ++phaseIndex;
     }
-    void step(){
+    // The scheduler supplies only witnesses spared a duplicate call this tick.
+    using DeferredWitnesses=std::array<bool,30>;
+    void step(const DeferredWitnesses& deferred={}){
         if(tactical()){tacticalStep();return;}
         bool discussion=talking();
         if(discussion){
@@ -478,7 +480,9 @@ struct Storm : Watershed {
             if(recovering[i] || p.collapse) continue;
             bool assigned=scheduled(i);
             if(assigned && p.task==Think && !urgent(p)) continue;
-            if(!assigned && reconsider(i)){
+            // Metabolism can lower reserves after the scheduler selected the witness.
+            bool continuing=deferred[i] && controlled[i] && !waiting[i] && !fallback[i] && !lowReserves(p);
+            if(!assigned && !continuing && reconsider(i)){
                 if(controlled[i] && !fallback[i]) continue;
                 warned[i]=time+30;
                 note(i,"low reserves / stopping work");
