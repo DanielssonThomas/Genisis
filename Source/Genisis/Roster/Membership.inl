@@ -107,7 +107,7 @@ bool leave(int i){
     noticed.remove(i);
     finishedSpeaking.remove(i);
     accepted.remove(i);
-    workPlan[i]=0;
+    workPlan[i]=ballots[i]=0;
     p.job={};
     withdrawPermission(p.id);
     p.departed=true;

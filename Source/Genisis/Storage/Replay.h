@@ -25,7 +25,7 @@ struct Replay {
             unsigned bits=0;
             if(!(in>>bits)) return false;
             for(int offset=0;offset<32 && base+offset<count;++offset)
-                flags[base+offset]=(bits>>offset)&1;
+                flags[base+offset]=((bits>>offset)&1)!=0;
         }
         return true;
     }

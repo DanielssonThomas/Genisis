@@ -340,13 +340,14 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(!valid(entry.other) || entry.line<0 || entry.line>int(next.transcript.size()) ||
            entry.at<0 || entry.at>next.time || entry.delta < -200 || entry.delta>200 ||
            (entry.delta && entry.other<0) || entry.thought.size()>1440 || entry.cause.size()>1440) return false;
-        if(entry.line && !(next.transcript[entry.line-1].audience.contains(i))) return false;
+        if(entry.line && !next.transcript[entry.line-1].audience.contains(i)) return false;
     }
     if(next.nextParty<0 || (next.nextParty>next.time && next.nextParty-next.time>60) ||
        !next.validPlan(next.groupPlan)) return false;
     if(!valid(next.leader)||(next.leader>=0 && !next.member(next.leader))||next.extraReplies<0||next.extraReplies>2) return false;
     for(int k=0;k<next.size();k++) if(next.workPlan[k]<0 || next.workPlan[k]>4 ||
-        next.ballots[k]<0 || next.ballots[k]>3*next.size()) return false;
+        next.ballots[k]<0 || next.ballots[k]>3*next.size() ||
+        (next.ballots[k] && (!next.member(k) || !next.member((next.ballots[k]-1)%next.size())))) return false;
     if(schema<8 && next.listener<0 && next.turns) next.finishedSpeaking=0;
     if(next.talking() && ((next.initiator>=0 && !next.member(next.initiator)) ||
        (next.listener>=0 && !next.member(next.listener)) || (next.third>=0 && !next.member(next.third)))) return false;

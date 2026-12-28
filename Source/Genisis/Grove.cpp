@@ -1071,7 +1071,7 @@ void AGrove::ClearSight(V eye,V aim,bool follow){
 }
 
 void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCosts* costs){
-    if(!ensure(int(Actors.size())==S.size())) return;
+    if(!ensure(FitsRoster(S))) return;
     if(costs) *costs={};
     const bool tickChanged=S.time!=LastTime;
     Deferred+=delta;
@@ -1165,6 +1165,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 if(opponent<0){
                     double range=2;
                     for(int i=0;i<S.size();++i){
+                        if(!S.member(i)) continue;
                         double distance=beast.pos.distance(S.people[i].pos);
                         if(distance<range){opponent=i;range=distance;}
                     }
@@ -1260,8 +1261,13 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             // dialogue must not erase the very building under the cursor.
             bool occupied=false;
             if((target-site).Size2D()<185 && (Tracking || (relative-target).Size()<1550))
-                for(auto& occupant:S.people) if(occupant.pos.distance(p.site)<1.55){occupied=true;break;}
+                for(auto& occupant:S.people) if(!occupant.departed && occupant.pos.distance(p.site)<1.55){occupied=true;break;}
             building->SetVisibility(p.work?!occupied:p.wood>0);
+        }
+        if(p.departed){
+            if(Actors[i]) Actors[i]->SetVisibility(false);
+            if(Cords[i]) Cords[i]->SetVisibility(false);
+            continue;
         }
         V pos=Ground(p.pos);
         if(p.task==Sleep && S.covered(i) && S.people[S.place(i)].project.claimed()){
