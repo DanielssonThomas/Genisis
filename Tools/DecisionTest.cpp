@@ -1,8 +1,76 @@
-#include "../Source/Genisis/Storm.h"
+#include "../Source/Genisis/Storage/Replay.h"
 #include <cassert>
 #include <iostream>
 using namespace Clearing;
+static void authorizedPlan(){
+    Storm camp(731,false,5);
+    camp.settle();
+    camp.turns=0;
+    camp.leader=0;
+    camp.controlled.fill(true);
+    Storm::GroupPlan proposal;
+    proposal.planner=camp.people[0].id;
+    proposal.goal=4;
+    for(int i=4;i>=0;--i){
+        auto& p=camp.people[i];
+        p.task=Think;
+        int direction=0;
+        while(direction<8 && (!camp.reachable(camp.waypoint(i,direction)) || camp.flooded(camp.waypoint(i,direction)))) ++direction;
+        assert(direction<8);
+        proposal.members.push_back({p.id,4,direction,10+i,1});
+    }
+    auto before=camp.snapshot();
+    // A prior release writes schema 19 in both checkpoints. Verify even one
+    // altered field in its final checkpoint is still caught.
+    auto tape=[&](Storm& end){
+        std::stringstream data;
+        data<<"ClearingReplay 5 "<<std::quoted(camp.snapshot(19))
+            <<"\nE "<<camp.time<<" "<<camp.start<<" "<<camp.end<<" "<<int(camp.weather)<<" "
+            <<std::setprecision(17)<<camp.intensity<<" "<<camp.phaseIndex<<" 0 "<<std::quoted(end.snapshot(19))<<"\n";
+        Storm copy;
+        return Replay::play(data,copy);
+    };
+    assert(tape(camp));
+    Storm tampered=camp;
+    tampered.people[3].reason="Other assignment";
+    assert(!tape(tampered));
+    assert(!camp.proposePlan(1,proposal));
+    auto forged=proposal;
+    forged.planner=camp.people[1].id;
+    assert(!camp.proposePlan(1,forged));
+    assert(!camp.proposePlan(0,forged));
+    auto duplicate=proposal;
+    duplicate.members.back().actor=duplicate.members.front().actor;
+    assert(!camp.proposePlan(0,duplicate));
+    auto outOfBounds=proposal;
+    outOfBounds.members[1].node=8;
+    assert(!camp.proposePlan(0,outOfBounds));
+    assert(camp.snapshot()==before);
+    assert(camp.proposePlan(0,proposal));
+    Storm restored;
+    assert(restored.restore(camp.snapshot()) && restored.snapshot()==camp.snapshot());
+    for(int now=9;now<15;++now){
+        camp.time=now;
+        camp.dispatchPlan();
+        for(int i=0;i<5;++i){
+            assert(camp.people[i].task==(now>=10+i?Walk:Think));
+            if(now>=10+i) assert(camp.destination[i].distance(camp.waypoint(i,proposal.members[4-i].node))<.001);
+        }
+    }
+    Storm lost(731,false,5);
+    lost.settle();
+    lost.turns=0;
+    lost.leader=0;
+    lost.people[0].known.set(0);
+    proposal.members={{lost.people[1].id,2,0,1,1}};
+    assert(lost.proposePlan(0,proposal));
+    lost.resources[0]={1.e6,1.e6};
+    lost.time=1;
+    lost.dispatchPlan();
+    assert(lost.people[1].task==Think);
+}
 int main(){
+    authorizedPlan();
     Storm a(731,false,8);
     a.observe(a.people[0]);
     a.people[1].remember("PRIVATE_SENTINEL");

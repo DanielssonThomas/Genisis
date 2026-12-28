@@ -449,6 +449,7 @@ struct Storm : Watershed {
         std::array<bool,30> recovering{};
         for(int i=0;i<size();i++) recovering[i]=engaged(i)||emergency(i);
         if(fireside) advanceTrips(recovering);
+        dispatchPlan();
         if(fireside && !discussion){
             wildlifeStep();
             if(tactical()) return;

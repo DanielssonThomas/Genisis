@@ -2,6 +2,7 @@
 std::array<int,30> workPlan{},ballots{};
 int leader=-1,extraReplies=0;
 std::string government;
+#include "Plans/Assignments.inl"
 static const char* duty(int job){
     constexpr const char* labels[]={"undecided","wood for houses","water","food","scouting"};
     return labels[job];

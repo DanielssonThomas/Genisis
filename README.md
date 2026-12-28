@@ -26,6 +26,10 @@ Click revealed open ground or **Left Shift + click** below an object to inspect 
 
 [Ecology notes and checks](Evidence/Ecology.md) · [Local interactive review](Saved/Ecology/Review.html) · [Craft 3D handover](Evidence/Craft/Ecology.md)
 
+## Collective plans
+
+After the meeting, the elected leader can propose a shared goal. A plan records one assignment per member, its priority, start second and target. Workers check the target again when work starts. A lost tree or flooded destination cancels that assignment. Reloading a camp restores the remaining schedule.
+
 ## Campfire worlds
 
 Run `.\Play.cmd -FromSource` to use these changes when an older Windows package is installed. See the [expansion plan](PLAN.md) and [development contract](AGENTS.md).

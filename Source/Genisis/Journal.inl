@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=19;
+static constexpr int CurrentSchema=20;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -150,11 +150,17 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         for(auto& e:events) if(e.at>=0 && e.topic>=0 && e.topic<8) countReport(e.at,e.topic,e.count);
         trimReports();
     }
+    if(schema>=20){
+        r(groupPlan.planner,groupPlan.goal);
+        r.list(groupPlan.members,[&](Assignment& a){
+            r(a.actor,a.kind,a.node,a.start,a.priority,a.target.x,a.target.y,a.running);
+        },unsigned(size()));
+    }
 }
-std::string snapshot(){
+std::string snapshot(int schema=CurrentSchema){
     Record out;
-    out.data<<"Genisis 2 "<<CurrentSchema<<" 0 0 ";
-    archive(out);
+    out.data<<"Genisis 2 "<<schema<<" 0 0 ";
+    archive(out,schema);
     return out.data.str()+" EndOfCamp";
 }
 // Check cross-references only after all indices are known to be safe.
@@ -267,6 +273,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout){
            (entry.delta && entry.other<0) || entry.thought.size()>1440 || entry.cause.size()>1440) return false;
         if(entry.line && !(next.transcript[entry.line-1].audience&(1u<<i))) return false;
     }
+    if(!next.validPlan(next.groupPlan)) return false;
     if(!valid(next.leader)||next.extraReplies<0||next.extraReplies>2) return false;
     for(int k=0;k<next.size();k++) if(next.workPlan[k]<0 || next.workPlan[k]>4 ||
         next.ballots[k]<0 || next.ballots[k]>3*next.size()) return false;
