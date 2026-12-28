@@ -1,0 +1,36 @@
+# Settlement authority
+
+[Owner decision for #27](https://github.com/DanielssonThomas/Genisis/issues/27#issuecomment-8147378447) in [epic #5](https://github.com/DanielssonThomas/Genisis/issues/5). This record defines future civic rules. The examples illustrate possible charters.
+
+## Owner decisions
+
+Complexity alone determines readiness. There is no minimum population. Recurring shared responsibilities can prompt a proposal. Formation is optional. Even after a settlement adopts a charter, households and informal work groups keep their voluntary arrangements.
+
+For example, three adults who agree to gather wood for their own homes can simply choose jobs. If they repeatedly have to coordinate repairs and divide pooled timber between sites, they can propose an institution. They can also decline and keep cooperating. If the charter fails, the group gains no civic powers. Thirty adults living independently qualify for no new powers by headcount alone.
+
+A binding decision requires **a majority of all enrolled adults**. More than half must vote yes to adopt a charter, grant each named power over shared work or pooled goods, elect or appoint officeholders, revoke authority or confirm a successor. With six enrolled adults, four yes votes pass. Three yes votes fail even if the other three abstain. A tie fails. With three enrolled adults, two yes votes suffice.
+
+Any member may challenge an action or appointment. The enrolled adults decide revocation by the same majority. A successor needs a fresh vote, including for a crown. Every worker may refuse an assignment. Private goods remain protected even if everyone votes to use them.
+
+## Examples of approval and revocation
+
+Suppose a settlement needs volunteers to repair a shared shelter and has pooled wood. In every row, the adult majority first approves the charter, each appointment and two separate powers. One covers coordinating volunteers and the other covers releasing up to four units of pooled wood for that repair. The examples show who can then approve each action and who can withdraw permission.
+
+| Form | Who approves shared work | Who approves pooled goods | Who can revoke |
+| --- | --- | --- | --- |
+| Assembly | A majority of all enrolled adults approves the volunteer schedule directly. | The same majority approves the wood release directly. | A majority of all enrolled adults can revoke either approval. |
+| Elected council | The elected council approves the volunteer schedule under its charter. | The council authorizes the wood release within its grant. | A majority of all enrolled adults can revoke either power or recall a councillor. |
+| Nominated leader | The leader appointed by adult vote approves the volunteer schedule. | The appointed leader authorizes the wood release within the grant. | A majority of all enrolled adults can revoke either power or remove the leader. |
+| Crown | The confirmed monarch approves the volunteer schedule. | The monarch authorizes the wood release within the grant. | A majority of all enrolled adults can revoke either power or remove the monarch. |
+
+A member can challenge the wood release alone. If four of six enrolled adults revoke the stock power before release, the coordinator can still invite volunteers. The coordinator cannot draw the wood. Even with both powers intact, a fifth unit needs further approval and a worker can decline.
+
+## Recommendations for implementation
+
+Have each charter specify how its council makes routine decisions. Recheck the grant and available pool before spending. The owner decision leaves council procedure, the handling of pending challenges and the treatment of goods already spent open.
+
+## Current camp rules
+
+The [opening meeting](../Source/Genisis/Delegation.inl) records each settler's own job. A unique top endorsement count wins. A tie leaves the camp without a leader. Crown endorsements need a majority among the winner's supporters. For example, two crown votes and four abstentions can produce a monarch today. Those votes alone grant no civic power under this decision.
+
+[Order recipients](../Source/Genisis/Choices.inl) can decline. [Food gifts](../Source/Genisis/Community.inl) check both participants' consent and the recipient's capacity. These checks illustrate the limits on what a title can authorize.
