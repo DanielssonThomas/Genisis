@@ -72,11 +72,12 @@ static void sectionTape(Storm camp,int schema){
     // Include a full inspection on both sides of the format change.
     auto input=camp.snapshot(schema);
     auto controls=camp.controlled;
-    assert(camp.restore(input));
+    assert(camp.loadRoster(input,nullptr,PublicPopulation,true));
     camp.controlled=controls;
     std::stringstream tape;
     tape<<"ClearingReplay 6 "<<std::quoted(input)<<'\n'<<std::setprecision(17);
     camp.replayBeforeSections=schema<23;
+    camp.historicalRestoration(schema<28);
     auto command=[&](char kind){
         tape<<kind<<' '<<camp.time<<' '<<camp.start<<' '<<camp.end<<' '<<int(camp.weather)<<' '
             <<camp.intensity<<' '<<camp.phaseIndex<<' '<<Replay::mask(camp.controlled)<<' ';
@@ -134,11 +135,15 @@ static void sectionWeather(){
     assert(world.place(2)<0 && world.place(0)==0 && world.exposureAt(0).cover==intact.cover);
     bay.roof.condition=.21;
     assert(world.place(2)<0 && world.place(0)==0);
-    assert(p.patching() && p.workSite().distance(p.site)==0);
+    assert(p.patching() && p.workSite().distance(a.bay(p.site))==0);
     auto repair=world;
     auto& owner=repair.people[0];
     owner.task=Build;
-    owner.sticks=owner.project.plan().patch;
+    owner.pos=owner.project.entry(owner.workSite());
+    owner.sticks=2*owner.project.plan().patch;
+    for(int tick=0;tick<12;++tick) repair.advanceBuild(0);
+    assert(owner.patching() && repair.place(2)<0 && owner.sticks==owner.project.plan().patch);
+    owner.task=Build;
     for(int tick=0;tick<24;++tick) repair.advanceBuild(0);
     assert(!owner.patching() && repair.place(2)==0 && !owner.sticks);
     assert(owner.project.extension.roof.condition>.9 && owner.project.condition==a.condition);
@@ -173,6 +178,134 @@ static void sectionWeather(){
     std::cout<<"Sections PASS: matched drainage, isolated leaks, repair, historical replay and wet reload. "
              <<"Dry vs poor footing moisture "<<drained.moisture<<" / "<<poor.moisture
              <<" rot "<<drained.rot<<" / "<<poor.rot<<"\n";
+}
+static void restoration(){
+    using namespace Construction;
+    Storm world;
+    assert(fullHousehold(world));
+    auto& p=world.people[0];
+    auto& a=p.project;
+    auto& bay=a.extension;
+    bay.work=180;
+    bay.wood=6;
+    world.controlled.fill(true);
+    for(auto& q:world.people){q.pos=p.pos;q.task=Think;}
+    assert(world.executeOffer(0,2,"invite"));
+    for(int i:{0,1,2}){
+        world.people[i].task=Sleep;
+        world.people[i].pos=p.sleepSite(i);
+    }
+    const auto intact=world.shelter(0,2);
+    assert(intact.occupants==3 && intact.capacity==3);
+    auto mainFailure=world;
+    mainFailure.people[0].project.supports.condition=.20;
+    assert(mainFailure.place(0)<0 && mainFailure.place(1)<0 && mainFailure.place(2)==0);
+    assert(mainFailure.shelter(0).capacity==1 && mainFailure.shelter(0,2).protectionNow()==intact.protectionNow());
+    // An invite must use an open room even when the other promise has lapsed.
+    auto openBay=mainFailure;
+    openBay.people[0].task=Think;
+    openBay.people[3].pos=openBay.people[0].pos;
+    openBay.leaveBed(1);
+    openBay.leaveBed(2);
+    assert(openBay.spareBed(0) && openBay.executeOffer(0,3,"invite"));
+    assert(openBay.people[0].guest<0 && openBay.people[0].project.extension.guest==3);
+    assert(openBay.place(3)==0 && openBay.place(0)<0 && !openBay.spareBed(0));
+    openBay.people[3].pos=openBay.people[0].sleepSite(3);
+    assert(openBay.covered(3) && openBay.sleepRecovery(3,0)>0);
+    auto openMain=world;
+    openMain.people[0].task=Think;
+    openMain.people[3].pos=openMain.people[0].pos;
+    openMain.leaveBed(1);
+    openMain.leaveBed(2);
+    openMain.people[0].project.extension.roof.condition=.1;
+    assert(openMain.spareBed(0) && openMain.executeOffer(0,3,"invite"));
+    assert(openMain.people[0].guest==3 && openMain.people[0].project.extension.guest<0);
+    assert(openMain.place(3)==0 && openMain.place(0)==0 && !openMain.spareBed(0));
+    mainFailure.people[0].project.condition=.20;
+    assert(!mainFailure.shelter(0).capacity && mainFailure.place(2)<0);
+
+    auto zero=world;
+    zero.people[0].project.supports.condition=0;
+    zero.time=330;
+    zero.inspectStructure(0);
+    assert(zero.people[0].project.claimed() && zero.place(2)==0 && zero.place(0)<0);
+    Storm loadedZero;
+    assert(loadedZero.restore(zero.snapshot()) && loadedZero.place(2)==0);
+    auto& resident=world.people[2];
+    auto lot=a.bay(p.site);
+    bay.supports.condition=.20;
+    assert(world.place(2)<0 && world.place(0)==0 && world.place(1)==0);
+    assert(world.shelter(0).capacity==2 && !world.shelter(0,2).protectionNow());
+    for(int tick=0;tick<15 && resident.pos.distance(lot)<Storm::houseRadius+.2;++tick) world.step();
+    assert(resident.task!=Sleep && resident.pos.distance(lot)>=Storm::houseRadius+.2 && resident.bed==0);
+    assert(!world.covered(2) && bay.guest==2);
+
+    const int bill=a.plan().patch;
+    const int kit=a.fitted,oak=a.fittings.count[Oak];
+    p.sticks=bill;
+    p.packWood.add(Oak,bill);
+    p.task=Build;
+    p.pos=a.entry(p.site);
+    for(int t=0;t<24;++t) world.advanceBuild(0);
+    assert(!a.mending && p.sticks==bill && a.fitted==kit);
+    p.pos=a.entry(lot);
+    p.task=Build;
+    for(int t=0;t<11;++t) world.advanceBuild(0);
+    assert(a.mending==11 && p.sticks==bill && a.fitted==kit);
+    p.pos=a.entry(p.site);
+    world.advanceBuild(0);
+    assert(a.mending==11 && p.sticks==bill);
+    p.pos=a.entry(lot);
+    p.task=Build;
+    Storm twin;
+    auto previous=world;
+    previous.people[0].project.mending=19;
+    assert(twin.restore(previous.snapshot(27)) && twin.people[0].project.mending==11);
+    assert(twin.restore(twin.snapshot()));
+    sectionTape(previous,27);
+    auto switched=world;
+    switched.people[0].project.supports.condition=.1;
+    switched.people[0].pos=a.entry(p.site);
+    switched.advanceBuild(0);
+    assert(switched.people[0].project.mending==1 && switched.people[0].sticks==bill);
+    assert(twin.restore(world.snapshot(27)) && twin.people[0].project.mending==11);
+    assert(twin.restore(world.snapshot()));
+    twin.advanceBuild(0);
+    world.advanceBuild(0);
+    assert(twin.snapshot()==world.snapshot());
+    const double temporary=world.shelter(0,2).protectionNow();
+    assert(temporary>0 && temporary<intact.protectionNow() && world.place(2)<0);
+    assert(!p.sticks && a.fitted==kit+bill && a.fittings.count[Oak]==oak+bill);
+    assert(!world.ready(p) && p.patching() && world.shelter(0).capacity==2);
+    assert(world.exposureAt(0).cover>0 && !world.covered(0));
+    auto invalid=world;
+    invalid.people[0].project.extension.braces=0;
+    assert(!twin.restore(invalid.snapshot()) && twin.snapshot()==world.snapshot());
+    invalid=world;
+    invalid.people[0].project.mending=11;
+    invalid.people[0].project.repairJob=Project::RestoreMain;
+    assert(!twin.restore(invalid.snapshot()) && twin.snapshot()==world.snapshot());
+    for(int t=0;t<30;++t) world.advanceBuild(0);
+    assert(!a.mending && world.place(2)<0);
+    p.sticks=bill;
+    p.packWood.add(Oak,bill);
+    p.task=Build;
+    for(int t=0;t<23;++t) world.advanceBuild(0);
+    assert(world.place(2)<0 && p.sticks==bill && a.mending==23);
+    assert(twin.restore(world.snapshot()));
+    twin.advanceBuild(0);
+    world.advanceBuild(0);
+    assert(twin.snapshot()==world.snapshot() && world.place(2)==0 && world.shelter(0).capacity==3);
+    assert(!p.sticks && a.fitted==kit+2*bill && a.fittings.count[Oak]==oak+2*bill);
+    assert(!p.patching() && !a.mending && world.shelter(0,2).protectionNow()>temporary);
+    auto finished=world.snapshot();
+    world.advanceBuild(0);
+    assert(finished==world.snapshot());
+    p.pos=a.pile(p.site); // Clear the bay entrance for the returning resident.
+    resident.task=Sleep;
+    resident.tired=.5;
+    for(int tick=0;tick<30 && resident.tired>=.5;++tick) world.step();
+    assert(world.covered(2) && resident.task==Sleep && resident.tired<.5);
 }
 static void integrity(){
     using namespace Construction;
@@ -592,6 +725,7 @@ static void blockedEntrance(){
 }
 
 int main(){
+    restoration();
     sectionWeather();
     sleepingPlaces();
     extension();

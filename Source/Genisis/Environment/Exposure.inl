@@ -9,14 +9,18 @@ Exposure exposureAt(int i) const {
     int owner=place(i);
     bool admitted=owner>=0;
     if(!admitted) owner=i;
-    bool inside=(admitted || p.work<180) && p.pos.distance(people[owner].sleepSite(i))<(fireside?houseRadius+.2:1.);
+    // A worker can stand under a temporary prop without taking a bed.
+    bool bayWork=p.work==180 && p.project.extension.shored &&
+        p.pos.distance(p.project.bay(p.site))<houseRadius+.2;
+    bool inside=bayWork || ((admitted || p.project.shored || p.work<180) &&
+        p.pos.distance(people[owner].sleepSite(i))<(fireside?houseRadius+.2:1.));
     double warmth=fireside?unit((4.5-p.pos.distance({}))/3.):0;
-    if(admitted && inside && people[owner].furniture[Hearth]) warmth=std::max(warmth,.7);
+    if(admitted && !bayWork && inside && people[owner].furniture[Hearth]) warmth=std::max(warmth,.7);
     double effort=p.load || p.task==Build || p.task==Lift || p.task==Gather?1.:
         p.task==Sleep || p.task==Rest?0.:.43;
     double clothing=p.outfit==Outfit::Winter?1.:p.outfit==Outfit::Summer?.48:0;
     return climateBalance.sample(ambient(p.pos),rain()?intensity:0,breeze(),p.wet,clothing,effort,
-        p.task==Sleep && admitted && inside,warmth,inside?shelter(owner,i):ShelterSample{});
+        p.task==Sleep && admitted && !bayWork && inside,warmth,inside?(bayWork?roomShelter(i,true):shelter(owner,i)):ShelterSample{});
 }
 void exposureStep(int i){
     auto& p=people[i];

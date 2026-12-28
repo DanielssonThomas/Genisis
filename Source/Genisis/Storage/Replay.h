@@ -76,7 +76,7 @@ struct Replay {
         }
         int schema=0;
         if((version<2 || version>7) || !(in>>std::quoted(text)) ||
-           !(internal?s.restoreRoster(text,&schema):s.restore(text,&schema)) || (version<7 && !s.publicRoster())) return false;
+           !s.loadRoster(text,&schema,internal?RosterReadLimit:PublicPopulation,true) || (version<7 && !s.publicRoster())) return false;
         // Historical tapes require every byte of their original projection.
         const bool previous=schema==19;
         struct ReplayGuard {
@@ -85,6 +85,7 @@ struct Replay {
                 world.replayBeforePlans=world.replayBeforeBays=false;
                 world.replayBeforeHouseholds=world.replayBeforeSections=false;
                 world.replayBeforeStock=world.replayBeforeFurnishings=world.replayBeforeDuties=false;
+                world.historicalRestoration(false);
             }
         } guard{s};
         s.replayBeforePlans=previous;
@@ -94,6 +95,7 @@ struct Replay {
         s.replayBeforeStock=schema<25;
         s.replayBeforeFurnishings=schema<26;
         s.replayBeforeDuties=schema<27;
+        s.historicalRestoration(schema<28);
         int time,climate,phase;
         char kind;
         while(in>>kind>>time>>s.start>>s.end>>climate>>s.intensity>>phase){
