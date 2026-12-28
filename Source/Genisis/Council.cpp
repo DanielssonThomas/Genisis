@@ -74,6 +74,15 @@ bool Council::fixtures(){
     auto data=a.options(0);
     if(data.find("PRIVATE_SENTINEL")!=std::string::npos) return false;
     auto menu=a.menu(0);
+    // Smuggle an access request alongside an otherwise feasible action.
+    for(auto payload:{
+        TEXT(R"({"actor":1,"decision":9,"choice":"eat:1","reason":"Hunger","web":"https://example.invalid"})"),
+        TEXT(R"({"actor":1,"decision":9,"choice":"eat:1","reason":"Hunger","file":"PRIVATE_FILE"})"),
+        TEXT(R"({"actor":1,"decision":9,"choice":"eat:1","reason":"Hunger","ide":{"command":"open"}})"),
+        TEXT(R"({"actor":1,"decision":9,"choice":"unknown:1","reason":"PRIVATE_COMMAND"})")}){
+        auto denied=decode({},payload,1,9,menu);
+        if(denied.Error.IsEmpty() || denied.Actor || !denied.Action.action.empty()) return false;
+    }
     auto valid=decode({},TEXT(R"({"actor":1,"decision":9,"choice":"eat:1","reason":"Hunger"})"),1,9,menu);
     if(!valid.Error.IsEmpty() || valid.Action!=Storm::Choice{"eat",1} ||
        decode({},TEXT(R"({"actor":1,"decision":9,"choice":"eat:0","reason":"Hunger"})"),1,9,menu).Error.IsEmpty() ||
@@ -333,6 +342,7 @@ bool Council::schedulingFixtures(){
             worker.task=Think;
             worker.thirst=.55;
             worker.water=1;
+            worker.remember("PRIVATE_ACTOR_"+std::to_string(worker.id));
         }
         test.Global=TEXT("ChatGPT / fixture");
         test.Models.Add(test.Global);
@@ -349,9 +359,18 @@ bool Council::schedulingFixtures(){
             test.advance(camp,true);
         }
         bool ordered=test.Calls==limit && !camp.modelDecisions && test.Active==0;
+        auto isolated=[](const Flight& job,int actor){
+            return job.Active==actor && job.Snapshot.find("PRIVATE_ACTOR_"+std::to_string(actor+1))!=std::string::npos &&
+                job.Snapshot.find("PRIVATE_ACTOR_"+std::to_string(2-actor))==std::string::npos;
+        };
+        bool privatePrompts=isolated(test,0) && test.Queue.Num()==limit-1 && (limit==1 || isolated(test.Queue[0],1));
         Reply first;
         first.Actor=1;first.Serial=test.Serial;first.Action={"drink",0};
         delayed.SetValue(MoveTemp(first));
+        if(!privatePrompts){
+            UE_LOG(LogTemp,Error,TEXT("Actor isolation failed at admission limit %d"),limit);
+            return false;
+        }
         if(!ordered){
             UE_LOG(LogTemp,Error,TEXT("Admission limit=%d sent=%d active=%d"),limit,test.Calls,test.Active);
             return false;
