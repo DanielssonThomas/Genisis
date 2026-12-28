@@ -21,7 +21,7 @@ struct Person : Life {
     Construction::Project project;
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
     bool extending() const {return project.extension.building();}
-    bool patching() const {return project.claimed() && work==180 && project.condition<.72;}
+    bool patching() const {return project.claimed() && work==180 && project.repairCondition()<Construction::Project::braceAt;}
     Point workSite() const {return extending() && !patching() && job.type<0?project.bay(site):site;}
     Point sleepSite(int resident) const {return resident>=0 && project.extension.guest==resident?project.bay(site):site;}
     int progress() const {return extending()?project.extension.work:work;}

@@ -282,7 +282,7 @@ void scoreRoom(int i,int owner){
     auto& p=people[i];
     auto& room=people[owner];
     auto& def=kit[room.house];
-    auto cover=shelter(owner);
+    auto cover=shelter(owner,i);
     p.protection=cover.protectionNow();
     p.comfort=def.comfort;
     for(int k=Hearth;k<ItemCount;k++) if(room.furniture[k]){

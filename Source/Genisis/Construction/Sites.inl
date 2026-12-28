@@ -83,7 +83,7 @@ bool startExtension(int i){
     auto& a=p.project;
     a.extension.side=side;
     a.lastChange=time;
-    a.risk=std::max(a.risk,assessGround(a.bay(p.site)).hazard());
+    if(replayBeforeSections) a.risk=std::max(a.risk,assessGround(a.bay(p.site)).hazard());
     explore(a.bay(p.site));
     p.task=Build;
     logEvent(i,Shelter,"Sleeping bay / footprint reserved");

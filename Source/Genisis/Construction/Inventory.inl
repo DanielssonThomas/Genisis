@@ -46,14 +46,14 @@ int boardFor(const Person& p,const Construction::Course& course) const {
     }
     return slot;
 }
-double durability(const Person& p) const {
+double durability(const Person& p,bool includeBay=true) const {
     int n=Construction::used(p.work);
     auto& a=p.project;
     double neutral=timber(Unsorted).durability,sum=0;
     for(int k=0;k<n;++k) sum+=timber(p.deliveries[k]).durability-neutral;
     for(int k=0;k<Unsorted;++k) sum+=a.fittings.count[k]*(timber(Wood(k)).durability-neutral);
     auto& bay=a.extension;
-    int extra=Construction::used(bay.work);
+    int extra=includeBay?Construction::used(bay.work):0;
     for(int k=0;k<extra;++k) sum+=timber(bay.deliveries[k]).durability-neutral;
     n+=extra;
     return neutral+sum/std::max(1,n+a.fitted);

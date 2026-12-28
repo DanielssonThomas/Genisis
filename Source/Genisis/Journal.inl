@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=22;
+static constexpr int CurrentSchema=23;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -21,6 +21,21 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
     if(schema>=21){
         auto& bay=p.project.extension;
         r(bay.side,bay.work,bay.wood,bay.deliveries,bay.guest);
+    }
+    if(schema>=23 && p.project.claimed()){
+        auto& a=p.project;
+        auto& bay=a.extension;
+        auto recordRoom=[&](Construction::RoomStructure& room){
+            // The footing condition is already in the corresponding room header.
+            r(room.moisture,room.mold,room.rot);
+            for(auto* part:{&room.supports,&room.walls,&room.roof})
+                r(part->condition,part->moisture,part->mold,part->rot);
+        };
+        recordRoom(a);
+        if(bay.side){
+            r(bay.condition,bay.defects);
+            recordRoom(bay);
+        }
     }
     if(schema>=19) r(p.cargo,p.deliveries,p.packWood.count,p.jobWood.count,p.project.fittings.count);
     r(p.pos.x,p.pos.y,p.site.x,p.site.y,p.wet,p.cold,p.task,p.helped,p.helpedAt,p.wood,
@@ -350,6 +365,8 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout){
         auto& bay=a.extension;
         if(!valid(bay.guest) || bay.side< -1 || bay.side>1 || bay.work<0 || bay.work>180 ||
            bay.wood<0 || bay.wood>6) return false;
+        if(!a.validSections() || !bay.validSections() || bay.defects<0 || bay.defects>3 ||
+           bay.defects>a.defects || (a.claimed() && p.work==180 && a.weakest()<=0)) return false;
         if(a.design< -1 || a.design>=Construction::Designs || a.orientation<0 || a.orientation>3 ||
            a.condition<=0 || a.condition>1 || a.risk<0 || a.risk>1 || a.fraction<0 || a.fraction>=1 ||
            a.defects<0 || a.defects>(bay.side?6:3) || a.practice<0 || a.trips<0 || a.mending<0 || a.mending>=24 ||

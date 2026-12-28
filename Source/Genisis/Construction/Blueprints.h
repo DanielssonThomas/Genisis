@@ -49,14 +49,47 @@ inline Stage stage(int work){
 inline int used(int work){
     return work?sequence[stage(work-1)].timber:0;
 }
-struct Extension {
+struct Section {
+    double condition=1, moisture=0, mold=0, rot=0;
+    bool valid() const {
+        for(double value:{condition,moisture,mold,rot}) if(!(value>=0 && value<=1)) return false;
+        return true;
+    }
+    void weather(double water,double drying,double loss,double durability){
+        moisture=unit(moisture*(1-drying)+water);
+        mold=unit(mold+.12*(moisture-.6));
+        rot=unit(rot+.012*mold*moisture*(1.4-durability));
+        condition=std::max(0.,condition-loss-.012*rot);
+    }
+};
+// The load-bearing footing carries the historical condition field.
+struct RoomStructure : Section {
+    Section supports,walls,roof;
+    bool validSections() const {return valid() && supports.valid() && walls.valid() && roof.valid();}
+    double weakest() const {return std::min({condition,supports.condition,walls.condition,roof.condition});}
+    void damageJoint(Stage course){
+        if(course==Frame) supports.condition-=.086;
+        else if(course==Roof) roof.condition-=.086;
+        else condition-=.086;
+    }
+    double damp() const {return std::max({moisture,supports.moisture,walls.moisture,roof.moisture});}
+    double moldLevel() const {return std::max({mold,supports.mold,walls.mold,roof.mold});}
+    double decay() const {return std::max({rot,supports.rot,walls.rot,roof.rot});}
+    void brace(){
+        for(Section* part:{static_cast<Section*>(this),&supports,&walls,&roof}){
+            part->condition=std::max(.98,part->condition);
+            part->rot=part->mold=0;
+        }
+    }
+};
+struct Extension : RoomStructure {
     // A single sleeping bay shares the host's kit, repairs and stockpile.
     static constexpr double offset=5;
-    int side=0, work=0, wood=0, guest=-1;
+    int side=0, work=0, wood=0, guest=-1, defects=0;
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
     bool building() const {return side && work<180;}
 };
-struct Project {
+struct Project : RoomStructure {
     Extension extension;
     // Metres from the Survey module origin, in its door frame.
     static constexpr double stakeForward=1.17,stakeSide=1.50,cordHeight=.34;
@@ -64,11 +97,13 @@ struct Project {
     int fitted=0, stone=0, cord=0; // delivered upgrade or foundation components
     TimberBatch fittings;
     int practice=0, trips=0, defects=0, mending=0;
-    double fraction=0, condition=1, risk=0;
+    double fraction=0, risk=0;
     bool prepare=false, reinforced=false, repaired=false;
     std::string choice;
     static constexpr double evacuation=.25;
-    bool safe() const {return condition>=evacuation;}
+    static constexpr double braceAt=.72,leakingAt=.42;
+    bool safe() const {return weakest()>=evacuation;}
+    double repairCondition() const {return extension.work==180?std::min(weakest(),extension.weakest()):weakest();}
     bool claimed() const {return design>=0;}
     const Blueprint& plan() const {return plans[claimed()?design:Bough];}
     Point out() const {

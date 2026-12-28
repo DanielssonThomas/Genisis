@@ -65,11 +65,15 @@ struct Replay {
         const bool previous=schema==19;
         struct ReplayGuard {
             Storm& world;
-            ~ReplayGuard(){world.replayBeforePlans=world.replayBeforeBays=world.replayBeforeHouseholds=false;}
+            ~ReplayGuard(){
+                world.replayBeforePlans=world.replayBeforeBays=false;
+                world.replayBeforeHouseholds=world.replayBeforeSections=false;
+            }
         } guard{s};
         s.replayBeforePlans=previous;
         s.replayBeforeBays=schema<21;
         s.replayBeforeHouseholds=schema<22;
+        s.replayBeforeSections=schema<23;
         int time,climate,phase;
         unsigned active,waiting,fallback;
         char kind;
