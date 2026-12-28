@@ -191,6 +191,9 @@ void openExchange(int i,const Choice& c,const std::string* spoken=nullptr){
     turns=1+(third>=0);
     logEvent(i,Strategy,objective(),other);
 }
+void reportResponse(int i,int other,const std::string& objective,const std::string& answer){
+    logEvent(i,answer=="refuse" || answer=="unable"?Refused:Cooperation,objective+" / "+answer,other);
+}
 void resolveExchange(int i,const Choice& c,const std::string* spoken=nullptr){
     auto verb=c.action;
     int other=i==initiator?listener:initiator;
@@ -220,7 +223,7 @@ void resolveExchange(int i,const Choice& c,const std::string* spoken=nullptr){
     int parent=exchange==EscortOffer?int(transcript.size()):int(transcript.size())-turn+1;
     speak(i,{verb,parent},spoken?*spoken:words);
     if(spoken && spoken->empty()) hold=0;
-    logEvent(i,verb=="refuse" || verb=="unable"?Refused:Cooperation,objective()+" / "+verb,other);
+    reportResponse(i,other,objective(),verb);
     finishedSpeaking|=1u<<i;
     if(verb=="offer-to-lead"){
         exchange=EscortOffer;

@@ -35,6 +35,14 @@ Click revealed open ground or **Left Shift + click** below an object to inspect 
 
 [Ecology notes and checks](Evidence/Ecology.md) · [Local interactive review](Saved/Ecology/Review.html) · [Craft 3D handover](Evidence/Craft/Ecology.md)
 
+## Collective plans
+
+In a new offline camp, residents may endorse someone whose proposal they heard and adopted. Generosity, willingness to help and anger toward the speaker influence the vote. An elected leader can coordinate a timber search among residents who volunteered to look for wood. Other jobs keep their own targets. For a reproducible example, start a 30-adult forest camp with seed 5 and standard varied profiles. Advance through the meeting and pause at the first second.
+
+During play a leader who needs to scout can ask up to four visible neighbours to join. Another proposal can follow after the crew finishes and a minute has passed since the previous offer. With models selected, a single party choice names the team and its job. A provider receives the planner's observations and visible roster. Each worker weighs the proposal locally. Open **K → Events** to follow offers, replies and interruptions, or select a worker to view their goal. Everyone returns to individual decisions when the team finishes. **F9** or **F10** can resume a saved assignment in a rules-only world without further model calls.
+
+After the meeting, the elected leader can propose a shared goal. A plan records one assignment per member, its priority, start second and target. Workers check the target again when work starts. A lost tree or flooded destination cancels that assignment. Reloading a camp restores the remaining schedule. Members consider consent, reserves, trust, skills and prior commitments. A refusal preserves current work. A routine counteroffer can delay a start by ten seconds. An emergency takes precedence and the worker checks the same target before resuming.
+
 ## Campfire worlds
 
 Run `.\Play.cmd -FromSource` to use these changes when an older Windows package is installed. See the [expansion plan](PLAN.md) and [development contract](AGENTS.md).
