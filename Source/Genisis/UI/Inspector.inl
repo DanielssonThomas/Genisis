@@ -106,15 +106,15 @@ void AStormView::Details(float w,float h){
             const auto& today=p.intake;
             using Inventory::FoodGroup;
             field(TEXT("Protein today"),number(today.protein())+TEXT(" g"));
-            field(TEXT("Pulses / roots"),FString::Printf(TEXT("%d / %d g"),today.grams(FoodGroup::Pulses),today.grams(FoodGroup::Roots)));
-            field(TEXT("Fruit / fungi"),FString::Printf(TEXT("%d / %d g"),today.grams(FoodGroup::Fruit),today.grams(FoodGroup::Fungi)));
+            field(TEXT("Pulses / roots"),FString::Printf(TEXT("%d g / %d g"),today.grams(FoodGroup::Pulses),today.grams(FoodGroup::Roots)));
+            field(TEXT("Fruit / fungi"),FString::Printf(TEXT("%d g / %d g"),today.grams(FoodGroup::Fruit),today.grams(FoodGroup::Fungi)));
             field(TEXT("Diet today"),today.varied()?TEXT("Met"):TEXT("Incomplete"));
-            field(TEXT("Safe drinks today"),number(today.safeDrinks));
+            field(TEXT("Safe drinks"),number(today.safeDrinks));
             if(p.water) field(TEXT("Boil before use"),number(p.drinks.count[int(Inventory::WaterSource::Contaminated)]));
-            field(TEXT("Food + water work"),number(p.supplies.work)+TEXT(" s"));
+            field(TEXT("Supply work"),number(p.supplies.work)+TEXT(" s"));
             field(TEXT("Surplus days"),number(p.supplies.surplusDays));
-            if(s.time>=720) field(TEXT("Covered yesterday"),FString::Printf(TEXT("%d / %d"),s.coverage.covered,s.coverage.eligible));
-            if(p.known[0] && s.sees(p,s.resources[0])) field(TEXT("Spring / drinks"),number(s.spring.units));
+            if(s.time>=720) field(TEXT("Prior coverage"),FString::Printf(TEXT("%d / %d"),s.coverage.covered,s.coverage.eligible));
+            if(p.known[0] && s.sees(p,s.resources[0])) field(TEXT("Spring drinks"),number(s.spring.units));
         }
         if(held.units){
             if(held.kind==Good::Stick) timberRows(field,TEXT("Reserved"),held.species,held.units);
