@@ -430,7 +430,7 @@ bool Council::schedulingFixtures(){
     continuous.advance(village,true);
     bool resumed=continuous.Calls==2 && (continuous.Active==0 || continuous.Active==1);
     if(!prioritized || !witnessed || !progressed || !resumed){
-        UE_LOG(LogTemp,Error,TEXT("Continuous priority=%d time=%d calls=%d"),int(prioritized),village.time,continuous.Calls);
+        UE_LOG(LogTemp,Error,TEXT("Continuous priority=%d witness=%d time=%d calls=%d"),int(prioritized),int(witnessed),village.time,continuous.Calls);
         return false;
     }
     UE_LOG(LogTemp,Display,TEXT("Shared threat calls=1, advancing scout %.1fm, resumed actor=%d at t=%d"),
@@ -587,6 +587,7 @@ bool Council::advance(Storm& world,bool running){
     if(!running || ProviderPaused) return false;
     Blocked=0;
     Age=0;
+    Storm::DeferredWitnesses deferred{};
     int next=-1;
     for(int i=0;i<world.size();i++) world.controlled[i]=!effective(i).IsEmpty();
     if(!Locked && !ForcedOffline) Schedule.refresh(world,Strict);
@@ -606,6 +607,7 @@ bool Council::advance(Storm& world,bool running){
             i!=world.leader && std::find(reserved.begin(),reserved.end(),i)!=reserved.end();
         if(held) continue;
         if(world.controlled[i] && Schedule.deferred(world,i) && !busy(i) && !Fallback[i] && Correction[i].empty()){
+            deferred[i]=true;
             Waiting[i]=false;
             continue;
         }
@@ -699,8 +701,8 @@ bool Council::advance(Storm& world,bool running){
         Fallback[i]=false;
     }
     StepRequested=false;
-    Tape.step(world);
-    world.step();
+    Tape.step(world,deferred);
+    world.step(deferred);
     return true;
 }
 }

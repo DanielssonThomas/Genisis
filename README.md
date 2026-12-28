@@ -369,7 +369,7 @@ The two short profile runs use identical driver options and the same camera scri
 
 Use `-RecordRun` for one uninterrupted session and exit normally. The private export includes a starting snapshot, recorded control masks, weather, accepted actions, public explanations and a final checkpoint. Player edits, loading another world and restarting are outside the format. Normal autosaves omit replay data.
 
-New recordings use replay version 2 because the simulation rules changed. Keep the verifier from commit `a16b0e8` for earlier version 1 recordings. Existing game saves and roster presets have separate compatibility paths.
+Replay version 6 records which settlers continued their tasks during a shared sighting on each tick. The verifier also reads versions 2 through 5. Keep the verifier from commit `a16b0e8` for earlier version 1 recordings. Existing game saves and roster presets have separate compatibility paths.
 
 ```powershell
 & ./Tools/Route.ps1 localtest

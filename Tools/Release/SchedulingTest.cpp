@@ -1,8 +1,25 @@
 #include "../../Source/Genisis/Decision/Scheduling.h"
+#include "../../Source/Genisis/Storage/Replay.h"
 #include <cassert>
+#include <filesystem>
 #include <iostream>
 
 using namespace Clearing;
+
+// Old tick records end with the fallback mask. A controlled walker with
+// a pending sighting must still pause in these recordings.
+static void previousReplay(Storm world,int schema){
+    world.replayBeforeBays=schema<21;
+    std::stringstream tape;
+    tape<<std::setprecision(17)<<"ClearingReplay 5 "<<std::quoted(world.snapshot(schema))
+        <<"\nS 0 "<<world.start<<' '<<world.end<<' '<<int(world.weather)<<' '<<world.intensity<<" 0 3 1 0";
+    world.step();
+    assert(world.people[1].pos.x==100.);
+    tape<<"\nE "<<world.time<<' '<<world.start<<' '<<world.end<<' '<<int(world.weather)<<' '
+        <<world.intensity<<' '<<world.phaseIndex<<" 3 "<<std::quoted(world.snapshot(schema))<<'\n';
+    Storm copy;
+    assert(Replay::play(tape,copy));
+}
 
 static void stalledWitness(){
     Storm world(731,false,2);
@@ -24,17 +41,40 @@ static void stalledWitness(){
     DecisionSchedule schedule;
     schedule.refresh(world,true);
     assert(!schedule.deferred(world,1));
+    world.controlled[1]=false;
+    schedule.refresh(world);
+    assert(!schedule.deferred(world,1));
+    world.controlled[1]=true;
     schedule.refresh(world);
     schedule.dispatched(0);
     world.waiting[0]=true;
-    assert(schedule.deferred(world,1));
-    world.step();
+    previousReplay(world,20);
+    previousReplay(world,Storm::CurrentSchema);
+    Storm::DeferredWitnesses deferred{};
+    deferred[1]=schedule.deferred(world,1);
+    assert(deferred[1]);
+    Replay tape;
+    const auto path=L"Intermediate/WitnessReplay.txt";
+    tape.begin(path,world);
+    tape.step(world,deferred);
+    world.step(deferred);
     assert(!world.tactical() && world.time==1 && world.seesThreat(world.people[1],world.beasts.front()));
     assert(world.people[0].pos.x==100.);
     assert(world.people[1].pos.x>100.);
+    bool written=tape.finish(world);
+    assert(written);
+    {
+        std::ifstream input(path);
+        Storm copy;
+        assert(Replay::play(input,copy));
+    }
+    std::filesystem::remove(path);
     world.people[1].tired=.8;
     schedule.refresh(world);
     assert(!schedule.deferred(world,1) && world.boundary(1));
+    world.people[1].tired=.9;
+    schedule.refresh(world);
+    assert(world.urgent(world.people[1]) && !schedule.deferred(world,1));
 }
 
 int main(){
@@ -90,5 +130,5 @@ int main(){
     assert(world.boundary(3) && !schedule.deferred(world,3));
     assert(!schedule.queueExpired(world,7.99));
     assert(schedule.queueExpired(world,8.));
-    std::cout<<"Scheduling: priority, shared observation, release and queue deadline passed\n";
+    std::cout<<"Scheduling: priority, witness movement, replay, release and queue deadline passed\n";
 }

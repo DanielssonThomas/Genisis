@@ -439,7 +439,9 @@ struct Storm : Watershed {
         for(int i=phaseIndex;i<size();i+=5) observe(people[i]);
         ++phaseIndex;
     }
-    void step(){
+    // The scheduler supplies only witnesses spared a duplicate call this tick.
+    using DeferredWitnesses=std::array<bool,30>;
+    void step(const DeferredWitnesses& deferred={}){
         if(tactical()){tacticalStep();return;}
         bool discussion=talking();
         if(discussion){
@@ -477,7 +479,9 @@ struct Storm : Watershed {
             if(recovering[i] || p.collapse) continue;
             bool assigned=scheduled(i);
             if(assigned && p.task==Think && !urgent(p)) continue;
-            if(!assigned && reconsider(i)){
+            // Metabolism can lower reserves after the scheduler selected the witness.
+            bool continuing=deferred[i] && controlled[i] && !waiting[i] && !fallback[i] && !lowReserves(p);
+            if(!assigned && !continuing && reconsider(i)){
                 if(controlled[i] && !fallback[i]) continue;
                 warned[i]=time+30;
                 note(i,"low reserves / stopping work");

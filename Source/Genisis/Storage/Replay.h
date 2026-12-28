@@ -17,7 +17,7 @@ struct Replay {
     }
     void begin(const wchar_t* path,Storm& s){
         out.open(path,std::ios::binary);
-        out<<std::setprecision(17)<<"ClearingReplay 5 "<<std::quoted(s.snapshot())<<'\n';
+        out<<std::setprecision(17)<<"ClearingReplay 6 "<<std::quoted(s.snapshot())<<'\n';
     }
     void input(Storm& s,char kind){
         out<<kind<<' '<<s.time<<' '<<s.start<<' '<<s.end<<' '<<int(s.weather)<<' '<<s.intensity
@@ -33,10 +33,10 @@ struct Replay {
         input(s,'T');
         out<<actor<<' '<<tokens<<' '<<online<<' '<<price<<'\n';
     }
-    void step(Storm& s){
+    void step(Storm& s,const Storm::DeferredWitnesses& deferred={}){
         if(!out.is_open()) return;
         input(s,'S');
-        out<<mask(s.waiting)<<' '<<mask(s.fallback)<<'\n';
+        out<<mask(s.waiting)<<' '<<mask(s.fallback)<<' '<<mask(deferred)<<'\n';
     }
     bool finish(Storm& s){
         if(!out.is_open()) return true;
@@ -53,7 +53,7 @@ struct Replay {
             fprintf(stderr,"Replay 1 requires the original simulation. Use the a16b0e8 verifier for the review tapes.\n");
             return false;
         }
-        if((version!=2 && version!=3 && version!=4 && version!=5) || !(in>>std::quoted(text)) || !s.restore(text)) return false;
+        if((version<2 || version>6) || !(in>>std::quoted(text)) || !s.restore(text)) return false;
         // Historical tapes require every byte of their original projection.
         const bool previous=text.starts_with("Genisis 2 19 0 0 ");
         const int schema=previous?19:text.starts_with("Genisis 2 20 0 0 ")?20:Storm::CurrentSchema;
@@ -79,7 +79,11 @@ struct Replay {
                 if(!(in>>waiting>>fallback)) return false;
                 apply(s.waiting,waiting);
                 apply(s.fallback,fallback);
-                s.step();
+                unsigned witnesses=0;
+                if(version>=6 && !(in>>witnesses)) return false;
+                Storm::DeferredWitnesses deferred{};
+                apply(deferred,witnesses);
+                s.step(deferred);
             } else if(kind=='C'){
                 Storm::Choice action;
                 int actor;
