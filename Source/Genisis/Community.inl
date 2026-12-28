@@ -614,12 +614,16 @@ bool live(int i){
         if(navigate(p,goal,1.1)){
             if(p.trip==4){
                 auto& tree=trees[p.source];
-                int cut=p.skills[StoneAxe]?std::min({3,tree.stock,int(p.spaceLeft()/.9)}):1;
-                extract(tree,cut,p);
+                if(p.payer){
+                    finishCut(p,tree);
+                }else{
+                    int cut=p.skills[StoneAxe]?std::min({3,tree.stock,int(p.spaceLeft()/.9)}):1;
+                    extract(tree,cut,p);
+                    p.sticks+=cut;
+                    p.packWood.add(tree.species,cut);
+                }
                 tree.owner=-1;
                 p.source=-1;
-                p.sticks+=cut;
-                p.packWood.add(tree.species,cut);
             } else if(p.trip==3){
                 int picked=std::min(int(p.spaceLeft()/.6),(biome==Marsh?3:2)+int(p.skills[StoneAxe]));
                 if(ecology()){

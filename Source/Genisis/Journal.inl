@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=32;
+static constexpr int CurrentSchema=33;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -95,6 +95,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
       p.roomTime,p.riverTrips,p.styleRoof,p.styleWall,p.styleFloor,p.styleTrim,p.pack,p.tool,
       p.consent,p.localRain,p.mood,p.comfort,p.protection,p.crowding,p.joy,p.furniture,
       p.job.type,p.job.other,p.job.skill,p.job.remaining,p.story,p.status,p.goal,p.symptom);
+    if(schema>=33) r(p.payer,p.offer.priced);
     if(schema>=26) r(p.rack.stone,p.rack.fibre,p.rack.sticks,p.rack.packWood.count);
     if(schema>=25){
         auto& a=p.offer;

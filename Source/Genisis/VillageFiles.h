@@ -1,6 +1,7 @@
 #pragma once
 #include "Misc/CommandLine.h"
 #include "Storm.h"
+#include "Inventory/BarterReview.h"
 #include "Households/CareReview.h"
 #include "Storage/Slots.h"
 #include "Async/Async.h"
@@ -330,6 +331,25 @@ public:
                supply.surplusDays,supply.work);
         return true;
     }
+    static bool barterCheckpoint(){
+        auto world=Clearing::barterClearing();
+        if(!world.commit(0,{"hire-wood",2},world.options(0)) ||
+           !world.commit(1,{"accept",1},world.options(1)) ||
+           save(world)!=TEXT("Camp saved")) return false;
+        Storm copy;
+        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=world.snapshot()) return false;
+        copy.controlled[0]=copy.controlled[1]=true;
+        copy.step();
+        if(copy.people[0].sticks!=1 || copy.people[0].packWood.count[Clearing::Oak]!=1 ||
+           copy.people[1].provisions!=1 || copy.collectStock(2,1) || copy.trees[0].stock!=5 ||
+           save(copy)!=TEXT("Camp saved") || load(world)!=TEXT("Camp restored") ||
+           world.snapshot()!=copy.snapshot()) return false;
+        world.controlled[0]=world.controlled[1]=true;
+        world.step();
+        if(world.people[0].sticks!=1 || world.people[1].provisions!=1 || world.trees[0].stock!=5) return false;
+        UE_LOG(LogTemp,Display,TEXT("Barter gate: PASS seed 97 / accepted job and delivery reloaded / one serving for one oak stick"));
+        return true;
+    }
     static bool packCheckpoint(){
         Storm world(731,false,3,Forest);
         for(int i=0;i<world.size();++i){
@@ -486,7 +506,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);

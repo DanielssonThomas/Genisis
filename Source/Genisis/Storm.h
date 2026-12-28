@@ -250,6 +250,7 @@ struct Storm : Watershed {
     #include "Households/Membership.inl"
     #include "Households/Names.inl"
     #include "Inventory/Operations.inl"
+    #include "Inventory/Barter.inl"
     #include "Households/Duties.inl"
     #include "Furnishings/Services.inl"
     #include "Community.inl"
@@ -295,6 +296,7 @@ struct Storm : Watershed {
     }
     void release(int i){
         auto& p=people[i];
+        if(p.payer) revokeStock(p.payer);
         if(p.source>=0){
             auto& tree=trees[p.source];
             tree.owner=-1;
@@ -388,6 +390,7 @@ struct Storm : Watershed {
             observe(p);
         }
         if(p.load){p.task=Deliver;return;}
+        if(tryOfflineTrade(i)) return;
         if(seekCover(i)) return;
         if(fireside && p.work<180 && place(i)<0 && !urgent(p)) chooseSite(i);
         if(p.patching() && !urgent(p)){
