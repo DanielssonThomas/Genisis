@@ -1,3 +1,5 @@
+#include "Civilization/Aspirations.inl"
+
 // World-owned usage. Daily buckets are bounded independently of world age.
 struct Usage {
     struct Counts {

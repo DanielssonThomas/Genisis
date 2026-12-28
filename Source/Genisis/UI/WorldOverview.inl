@@ -96,6 +96,7 @@ void AStormView::WorldOverview(){
     int happy=0;
     for(int i=0;i<s.size();i++) happy+=int(s.satisfied(i));
     ui.text(x,top+66,width,TEXT("World progress"),Paper,14,true);
+    ui.text(x+155,top+66,width-155,TEXT("Camp goal   ·   ")+str(s.aspiration()),Mint,Body,true);
     auto progress=[&](float cy,const TCHAR* label,int done,int total){
         double fraction=total?double(done)/total:0.;
         ui.text(x+40,cy,width*.29f-34,label,Paper,Body);
