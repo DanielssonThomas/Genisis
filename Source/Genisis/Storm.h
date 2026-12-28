@@ -630,6 +630,7 @@ struct Storm : Watershed {
                 break;
             }
             case Build:
+                if(!ready(p)){p.task=Think;break;}
                 if(arrive(p.project.claimed()?p.project.entry(p.workSite()):p.site)) advanceBuild(i);
                 break;
             default: break;

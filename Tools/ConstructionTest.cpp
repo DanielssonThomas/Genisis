@@ -198,6 +198,36 @@ static void sleepingPlaces(){
     ++s.time;
     assert(s.place(0)==0 && s.place(1)<0 && s.shelter(0).occupants==1);
 }
+static void extensionWear(){
+    Storm world;
+    assert(Construction::fullHousehold(world));
+    auto& p=world.people[0];
+    auto& a=p.project;
+    p.pos=a.entry(a.bay(p.site));
+    p.sticks=0;
+    p.packWood={};
+    a.condition=.72;
+    world.time=329; // Next step inspects the hut before the builder moves.
+    assert(p.task==Build && world.ready(p));
+    Storm restored;
+    assert(restored.restore(world.snapshot()));
+    world.step();
+    assert(p.patching() && !world.ready(p));
+    auto checkpoint=world.snapshot();
+    assert(restored.restore(checkpoint) && restored.snapshot()==checkpoint);
+    assert(p.task==Think && !a.mending && !a.extension.work);
+    assert(p.pos.distance(a.entry(a.bay(p.site)))==0);
+
+    // With brace sticks the same builder can walk back to the original door.
+    auto& worker=restored.people[0];
+    worker.sticks=worker.project.plan().patch;
+    worker.packWood.add(Oak,worker.sticks);
+    worker.task=Build;
+    auto start=worker.pos;
+    restored.step();
+    assert(worker.task==Build && start.distance(worker.pos)>0);
+    assert(world.restore(restored.snapshot()));
+}
 static void offlineExtension(){
     Storm world;
     assert(Construction::fullHousehold(world));
@@ -449,6 +479,7 @@ int main(){
     sleepingPlaces();
     extension();
     offlineExtension();
+    extensionWear();
     blockedEntrance();
     recoverTogether();
     teamwork();
