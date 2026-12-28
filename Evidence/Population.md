@@ -16,6 +16,30 @@ The [route](../Source/Genisis/Route.inl) starts seed 731 in woodland, takes rule
 - Participants count distinct actors with an accepted decision in the sample. Latency p95 is dispatch to application in wall seconds for those accepted replies, rounded by the game to hundredths. The report slices the ordered validation log by the initial and final validated counters and requires matching totals. Queue age is the oldest pending wait in wall seconds, including active work, sampled each frame since #29. Older traces lack this field. Rejected response latency and distinct eligible actor IDs remain unavailable. Missing counters appear as `NA`.
 - Tokens sum combined prompt and generation usage from replay T records **including warmup**. A missing tape, no usage or an entry without a positive total yields `NA`. The replay lacks wall timestamps, token splits and in-flight work at exit. Keep this count separate from the sampled rates. Offline dispatch and acceptance counts are observable zeros. An idle local run or an offline run with provider traffic is invalid.
 
+## Opening construction surveys • #160
+
+The first settlement plans concentrate many [lot surveys](../Source/Genisis/Construction/Sites.inl) into one step. At 30 adults on `2fca5ce`, all four isolated short runs missed once on seed 44 (18.63–21.01 ms maxima). On `5fc5d62` the same workload missed once in twelve runs. Each survey was testing the observer's view of the same neighbouring sites again for every candidate. The revised survey gathers visible neighbours once in roster order. Each new survey checks again, so later builders see earlier claims.
+
+Run `./Tools/Release/Population.ps1 -Quick` on an idle host. For each side of the change at `5fc5d62`, the first run compiled the unchanged MSVC x64 optimized probe. Eleven further launches used `./Intermediate/Population.exe 512 <fresh.csv>` in sequence with no concurrent builds, editor or inference runs. Each row covers twelve windows. The maximum range shows the fastest and slowest of the twelve window maxima.
+
+| Adults | Seed | Worst p95 µs before → after | Maximum range µs before → after | Steps ≥ 16,667 µs before → after |
+| ---: | ---: | ---: | ---: | ---: |
+| 8 | 44 | 174.9 → 161.0 | 1,758.7–3,479.2 → 1,414.6–2,140.7 | 0 → 0 |
+| 8 | 473 | 166.6 → 134.8 | 1,957.7–2,602.1 → 1,614.3–2,254.0 | 0 → 0 |
+| 30 | 44 | 538.7 → 440.9 | 9,881.1–19,269.6 → 6,056.5–8,869.5 | 1 → 0 |
+| 30 | 473 | 473.5 → 429.4 | 6,002.8–10,670.2 → 4,167.4–7,394.4 | 0 → 0 |
+
+Separate temporary builds recorded one-based step numbers, steady-clock spans and Windows thread cycles. In three profiles per version the opening work repeated at world second zero. The table gives medians. Visibility time is included in survey time. Instrumentation adds overhead. The ordinary CSV identifies a window, so the precise cause of the 19.27 ms wall-clock sample remains uncertain.
+
+| Seed at 30 | Call | Surveys | Neighbour sight checks before → after | Sight ms before → after | Survey ms before → after | Whole step million thread cycles before → after |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 44 | 42 | 19 | 8,394 → 163 | 4.81 → 0.093 | 11.58 → 6.26 | 41.0 → 23.7 |
+| 473 | 45 | 16 | 4,293 → 120 | 3.90 → 0.062 | 10.04 → 4.32 | 36.4 → 16.0 |
+
+The repeatable thread work fell on both seeds. Wall time also varied independently. On `2fca5ce` one instrumented seed 44 call 43 took 5.91 ms for 4.7 million cycles with zero surveys, immediately after call 42 took 23.27 ms for 70.9 million. Scheduling and CPU frequency were uncontrolled.
+
+All short runs passed roster, clock, forward replay and save round-trip checks. A separate offline comparison concatenated length-prefixed snapshots at settlement and after every call for each roster and seed. All four SHA-256 pairs matched across 2,052 states. `./Tools/Check.ps1` passed before and after, including historical replay, migration and invalid-save checks. The short diagnostic passed after the change. Growth stays blocked pending the full 86,400-call probe and all three rendered policies under the gates below.
+
 ## First growth decision • #45
 
 **Stop at 30 adults.** No roster passed the combined growth requirements. The highest portable pass was 30. The first rendered failure was continuous at 30, where the oldest pending decision exceeded 8 seconds. Strict also failed queue age and world speed. The player limit remains 30. No growth trial from 40 through 100 ran. One full sample per policy sufficed to rule out promotion. Three passing repetitions per policy are required to advance.
