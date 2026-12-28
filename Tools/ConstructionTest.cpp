@@ -130,6 +130,8 @@ static void sectionWeather(){
     assert(world.exposureAt(2).soaking>guest.soaking && world.exposureAt(0).cover==intact.cover);
     world.scoreRoom(2,0);
     assert(world.people[2].protection<world.shelter(0).protectionNow());
+    bay.roof.condition=.40;
+    assert(world.place(2)<0 && world.place(0)==0 && world.exposureAt(0).cover==intact.cover);
     bay.roof.condition=.21;
     assert(world.place(2)<0 && world.place(0)==0);
     assert(p.patching() && p.workSite().distance(p.site)==0);
@@ -144,6 +146,9 @@ static void sectionWeather(){
     a.roof.condition=.79;
     assert(world.exposureAt(0).soaking>intact.soaking && world.exposureAt(2).cover==guest.cover);
 
+    a.roof.condition=.40;
+    assert(world.exposureAt(0).soaking>intact.soaking && world.place(2)==0 && world.exposureAt(2).cover==guest.cover);
+    a.roof.condition=.79;
     sectionTape(world,22);
     static_cast<RoomStructure&>(a)=poor;
     static_cast<RoomStructure&>(bay)=drained;

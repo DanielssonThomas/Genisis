@@ -19,7 +19,10 @@ DwellingOccupancy assignedBeds(int i) const {
     if(room.capacity>room.occupants() && host.guest>=0 && people[host.guest].bed==i)
         room.guest=host.guest;
     auto& bay=host.project.extension;
-    if(bay.side && bay.work==180 && !host.patching() &&
+    // The foundation carries both rooms. A local roof leak only affects its own sleepers.
+    bool bayReady=replayBeforeSections?!host.patching():
+        host.project.condition>=Construction::Project::braceAt && bay.weakest()>=Construction::Project::braceAt;
+    if(bay.side && bay.work==180 && bayReady &&
        !flooded(host.project.bay(host.site)) && kit[Roll].capacity>0){
         ++room.capacity;
         if(bay.guest>=0 && people[bay.guest].bed==i) room.extra=bay.guest;
