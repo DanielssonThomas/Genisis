@@ -1,4 +1,5 @@
 #include "../Source/Genisis/Storm.h"
+#include "../Source/Genisis/Construction/ExtensionReview.h"
 #include <iostream>
 #include <cassert>
 using namespace Clearing;
@@ -197,6 +198,216 @@ static void sleepingPlaces(){
     ++s.time;
     assert(s.place(0)==0 && s.place(1)<0 && s.shelter(0).occupants==1);
 }
+static void extensionWear(){
+    Storm world;
+    assert(Construction::fullHousehold(world));
+    auto& p=world.people[0];
+    auto& a=p.project;
+    p.pos=a.entry(a.bay(p.site));
+    p.sticks=0;
+    p.packWood={};
+    a.condition=.72;
+    world.time=329; // Next step inspects the hut before the builder moves.
+    assert(p.task==Build && world.ready(p));
+    Storm restored;
+    assert(restored.restore(world.snapshot()));
+    world.step();
+    assert(p.patching() && !world.ready(p));
+    auto checkpoint=world.snapshot();
+    assert(restored.restore(checkpoint) && restored.snapshot()==checkpoint);
+    assert(p.task==Think && !a.mending && !a.extension.work);
+    assert(p.pos.distance(a.entry(a.bay(p.site)))==0);
+
+    // With brace sticks the same builder can walk back to the original door.
+    auto& worker=restored.people[0];
+    worker.sticks=worker.project.plan().patch;
+    worker.packWood.add(Oak,worker.sticks);
+    worker.task=Build;
+    auto start=worker.pos;
+    restored.step();
+    assert(worker.task==Build && start.distance(worker.pos)>0);
+    assert(world.restore(restored.snapshot()));
+}
+static void offlineExtension(){
+    Storm world;
+    assert(Construction::fullHousehold(world));
+    int carried=0,stacked=0,dropped=0;
+    for(int tick=0;tick<1300;++tick){
+        auto& p=world.people[0];
+        auto& bay=p.project.extension;
+        int load=p.load,wood=bay.wood;
+        world.step();
+        if(p.load && !load){
+            carried+=p.load;
+            auto checkpoint=world.snapshot();
+            assert(world.restore(checkpoint) && world.snapshot()==checkpoint);
+            continue;
+        }
+        if(load && !p.load){
+            assert(bay.wood==wood || bay.wood==wood+load);
+            if(bay.wood==wood) dropped+=load;
+            else stacked+=load;
+        }
+        if(bay.work==180){
+            assert(carried==stacked+dropped && stacked==6 && world.shelter(0).capacity==3);
+            std::cout<<"Sleeping bay offline PASS t="<<world.time<<" hauled="<<carried
+                     <<" dropped="<<dropped<<" delivered="<<stacked<<" capacity="<<world.shelter(0).capacity<<"\n";
+            return;
+        }
+        assert(world.shelter(0).capacity<=world.plannedBeds(0));
+    }
+    assert(false && "offline sleeping bay stalled");
+}
+static void extension(){
+    auto s=cleared(4);
+    auto& p=s.people[0];
+    auto& a=p.project;
+    p.site={8,8};
+    a.design=Construction::Lodge;
+    p.house=Hut;
+    p.work=180;
+    p.wood=6;
+    p.furniture[Roll]=true;
+    p.skills[Timber]=true;
+    p.social=1;
+    p.strength=60;
+    p.consent=true;
+    p.pos=a.entry(p.site);
+    p.tired=p.hunger=p.thirst=0;
+    for(int i=0;i<s.size();++i){
+        s.controlled[i]=true;
+        s.people[i].task=Think;
+        s.people[i].consent=true;
+        if(i) s.people[i].pos={p.pos.x+i*.85,p.pos.y+1};
+    }
+    assert(s.executeOffer(0,1,"invite") && !s.spareBed(0));
+    s.trees[0].pos=a.local(p.site,5);
+    s.trees[0].stock=1;
+    auto hidden=s;
+    hidden.people[2].pos=hidden.people[3].pos={29,15};
+    assert(!hidden.commit(0,{"extend"},hidden.options(0)));
+    auto missing=s;
+    missing.trees[0].stock=0;
+    assert(!missing.commit(0,{"extend"},missing.options(0)));
+    auto unwilling=s;
+    unwilling.people[0].consent=false;
+    assert(!unwilling.commit(0,{"extend"},unwilling.options(0)));
+    auto blocked=s;
+    blocked.trees[1].pos=a.local(p.site,0,5);
+    blocked.trees[2].pos=a.local(p.site,0,-5);
+    assert(!blocked.commit(0,{"extend"},blocked.options(0)));
+    auto automatic=s;
+    automatic.controlled[0]=false;
+    automatic.time=45;
+    automatic.plan(0);
+    auto& builder=automatic.people[0];
+    assert(builder.extending() && builder.task==Build);
+    automatic.trees[0].stock=6;
+    Storm twin;
+    assert(twin.restore(automatic.snapshot()));
+    // Controller assignments belong to the session. Hold observers still in both runs.
+    twin.controlled=automatic.controlled;
+    for(int tick=0;tick<1200 && builder.extending();++tick){
+        automatic.step();
+        twin.step();
+        if(tick%90==0){
+            assert(automatic.snapshot()==twin.snapshot());
+            assert(twin.restore(automatic.snapshot()));
+            twin.controlled=automatic.controlled;
+        }
+    }
+    assert(builder.project.extension.work==180 && automatic.snapshot()==twin.snapshot());
+    assert(s.commit(0,{"extend"},s.options(0)));
+    assert(s.shelter(0).capacity==2 && !s.spareBed(0));
+    assert(!s.fits(2,a.bay(p.site),a));
+    auto paused=s;
+    paused.people[0].project.condition=.6;
+    paused.people[0].sticks=2;
+    for(int tick=0;tick<24;tick++) paused.advanceBuild(0);
+    assert(paused.people[0].project.condition>.9 && !paused.people[0].project.extension.work);
+    // Work at the extension door, then collect one real load and exhaust the stand.
+    int phases=0;
+    auto build=[&]{
+        p.task=Build;
+        p.pos=a.entry(p.workSite());
+        for(int tick=0;s.ready(p) && tick<500;++tick){
+            auto anchor=s.constructionAnchor(0);
+            assert(anchor.active);
+            phases|=1<<anchor.phase;
+            assert(s.shelter(0).capacity==2 && !s.spareBed(0));
+            s.advanceBuild(0);
+        }
+        assert(p.task==Think);
+    };
+    build();
+    assert(!s.ready(p) && !s.materials(0).used);
+    for(int n=1;n<=6;++n){
+        s.trees[0].stock=1;
+        s.facing[0]=atan2(s.trees[0].pos.y-p.pos.y,s.trees[0].pos.x-p.pos.x);
+        if(n==1){
+            auto delegated=s;
+            delegated.leader=0;
+            delegated.groupPlan.goal=1;
+            Storm::Assignment haul{p.id,1,0,s.time,3,s.trees[0].pos};
+            assert(delegated.validTarget(0,haul));
+            delegated.trees[0].pos.y+=.15;
+            assert(!delegated.dispatchAssignment(0,haul) && delegated.trees[0].owner<0);
+            delegated.trees[0].pos=haul.target;
+            assert(delegated.dispatchAssignment(0,haul) && delegated.trees[0].owner==0);
+        }
+        assert(s.reserveDelivery(0,0));
+        p.task=Gather;
+        p.pos=s.trees[0].pos;
+        s.step();
+        assert(p.load==1 && !s.trees[0].stock && s.materials(0).used==n-1);
+        Storm restored;
+        assert(restored.restore(s.snapshot()) && restored.snapshot()==s.snapshot());
+        p.pos=a.pile(p.site);
+        s.step();
+        assert(!p.load && s.materials(0).loose==1 && p.wood==6);
+        assert(a.extension.wood==n && a.extension.deliveries[n-1]==Oak);
+        build();
+        assert(s.materials(0).used==n && !s.materials(0).loose);
+        assert(restored.restore(s.snapshot()) && restored.snapshot()==s.snapshot());
+        if(n<6){
+            auto stalled=restored.snapshot();
+            restored.advanceBuild(0);
+            assert(restored.snapshot()==stalled && !restored.spareBed(0));
+        }
+    }
+    assert(phases==(1<<Construction::Occupied)-1);
+    assert(s.shelter(0).capacity==2+s.kit[Roll].capacity && s.spareBed(0));
+    auto unavailable=s;
+    unavailable.kit[Roll].capacity=0;
+    assert(!unavailable.spareBed(0) && unavailable.shelter(0).capacity==2);
+    for(auto& q:s.people) q.pos=p.pos;
+    assert(s.executeOffer(0,2,"invite") && !s.executeOffer(0,3,"invite"));
+    Storm saved;
+    assert(saved.restore(s.snapshot()) && saved.place(2)==0 && saved.shelter(0).occupants==3);
+    saved.people[2].pos=saved.people[0].project.entry(saved.people[0].sleepSite(2));
+    assert(saved.covered(2));
+    saved.leaveBed(1);
+    assert(saved.spareBed(0) && saved.place(2)==0);
+    assert(saved.executeOffer(0,3,"invite") && saved.place(3)==0 && !saved.spareBed(0));
+    Storm unsafe(731,false,4,Marsh);
+    unsafe.people=saved.people;
+    auto& host=unsafe.people[0];
+    host.site={-Construction::Extension::offset*host.project.extension.side,4};
+    host.project.orientation=0;
+    unsafe.intensity=1;
+    unsafe.stormNow();
+    assert(unsafe.flooded(host.project.bay(host.site)) && !unsafe.flooded(host.site));
+    assert(unsafe.place(2)<0 && unsafe.place(3)==0 && !unsafe.spareBed(0));
+    saved.people[0].project.condition=.65;
+    assert(saved.shelter(0).capacity==2 && saved.place(2)<0 && saved.place(3)==0);
+    saved.people[0].project.condition=.2;
+    assert(!saved.shelter(0).capacity && saved.place(2)<0);
+    saved.retireSite(0,true);
+    assert(saved.people[2].bed<0 && saved.people[3].bed<0);
+    auto malformed=s;
+    malformed.people[0].project.extension.wood=5;
+    assert(!saved.restore(malformed.snapshot()));
+}
 static void legacy(){
     Storm old(731,false,1,Forest,false,1); // schema 17 only had generators 0 and 1
     old.settle();
@@ -266,6 +477,9 @@ static void blockedEntrance(){
 
 int main(){
     sleepingPlaces();
+    extension();
+    offlineExtension();
+    extensionWear();
     blockedEntrance();
     recoverTogether();
     teamwork();

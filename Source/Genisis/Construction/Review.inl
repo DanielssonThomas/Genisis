@@ -1,3 +1,117 @@
+// A full, surveyed home is the opening condition. After the initial local
+// choice the observer only advances the offline clock, reloads and films it.
+if(FParse::Param(args,TEXT("ExtensionRun"))){
+    using namespace Clearing;
+    using namespace Construction;
+    if(f==1 && !fullHousehold(s)){
+        UE_LOG(LogTemp,Error,TEXT("Sleeping bay opening failed"));
+        quit();return;
+    }
+    auto& p=s.people[0];
+    auto& a=p.project;
+    auto& bay=a.extension;
+    Focus=a.local(p.site,0,Extension::offset*bay.side/2);
+    Zoom=28;Tilt=39;Angle=90.*a.orientation-20;
+    if(f<99) return;
+    if(f==99) shot(TEXT("Run00"));
+    if(f>=100 && f<1400 && bay.work<180){
+        auto before=stage(bay.work);
+        int transit=p.load,delivered=bay.wood;
+        int previous=p.source;
+        s.step();
+        if(p.task==Gather && p.source>=0 && p.source!=previous)
+            UE_LOG(LogTemp,Display,TEXT("Bay gather t=%d stand=%d stock=%d"),s.time,p.source,s.trees[p.source].stock);
+        if(transit!=p.load || delivered!=bay.wood){
+            UE_LOG(LogTemp,Display,TEXT("Bay supply t=%d x=%.3f y=%.3f load=%d delivered=%d used=%d beds=%d"),
+                s.time,p.pos.x,p.pos.y,p.load,bay.wood,used(bay.work),s.shelter(0).capacity);
+            if(!transit && p.load && !delivered){
+                auto record=s.snapshot();
+                if(!s.restore(record) || record!=s.snapshot()){
+                    UE_LOG(LogTemp,Error,TEXT("Bay in-transit restore FAILED"));
+                    quit();return;
+                }
+                UE_LOG(LogTemp,Display,TEXT("Bay in-transit restore PASS"));
+                return;
+            }
+        }
+        auto now=stage(bay.work);
+        if(now!=before){
+            UE_LOG(LogTemp,Display,TEXT("Bay live t=%d phase=%d work=%d boards=%d beds=%d"),
+                s.time,int(now),bay.work,bay.wood,s.shelter(0).capacity);
+            shot(FString::Printf(TEXT("Run%02d"),int(now)));
+        }
+        if(bay.work==180 && s.shelter(0).capacity==3){
+            UE_LOG(LogTemp,Display,TEXT("Bay live PASS t=%d"),s.time);
+            return;
+        }
+    }
+    if(f>=1400 || bay.work==180){
+        if(bay.work<180 || s.shelter(0).capacity!=3){
+            UE_LOG(LogTemp,Error,TEXT("Sleeping bay offline run unfinished at %d"),bay.work);
+        }
+        quit();
+    }
+    return;
+}
+// Frozen phase control like ConstructionAtlas. The haul/reload fixture covers supply.
+if(FParse::Param(args,TEXT("ExtensionStudy"))){
+    using namespace Clearing;
+    using namespace Construction;
+    auto& p=s.people[0];
+    auto& a=p.project;
+    if(f==1){
+        s.explored.set();
+        s.beasts.clear();
+        s.turns=s.hold=0;
+        s.time=330;s.start=680;s.end=800;
+        p.site={5.5,6.8};
+        a={};a.design=Lodge;
+        a.extension.side=-1;
+        p.work=180;p.wood=6;p.house=Hut;
+        p.furniture[Roll]=true;
+        p.skills[Timber]=true;
+        p.pos=a.entry(a.bay(p.site));
+        p.task=Build;
+        p.tired=.14;
+    }
+    Focus=a.local(p.site,0,-Extension::offset/2);
+    Zoom=34;Tilt=34;Angle=-24;
+    auto& bay=a.extension;
+    const int frame=f-100;
+    if(frame>=0 && frame<9*28){
+        const int panel=frame/28;
+        if(frame%28==0){
+            // Supply at the existing pile. Advance the same course and joint
+            // checks used by a working builder, stopping on each stage change.
+            for(int step=0;int(stage(bay.work))<panel && step<500;++step){
+                if(!s.ready(p) && bay.wood<6) bay.deliveries[bay.wood++]=Oak;
+                if(!s.ready(p)){
+                    UE_LOG(LogTemp,Error,TEXT("Bay control stalled at %d"),bay.work);
+                    quit();return;
+                }
+                p.task=Build;
+                s.advanceBuild(0);
+            }
+            if(int(stage(bay.work))!=panel){
+                UE_LOG(LogTemp,Error,TEXT("Sleeping bay missed panel %d"),panel);
+                quit();return;
+            }
+            UE_LOG(LogTemp,Display,TEXT("Sleeping bay panel %d work=%d boards=%d beds=%d"),panel,bay.work,bay.wood,s.shelter(0).capacity);
+            if(panel==Walls){
+                auto record=s.snapshot();
+                if(!s.restore(record) || record!=s.snapshot()){
+                    UE_LOG(LogTemp,Error,TEXT("Sleeping bay restore FAILED"));
+                    quit();return;
+                }
+                UE_LOG(LogTemp,Display,TEXT("Sleeping bay restore PASS"));
+                return;
+            }
+        }
+        if(frame%28==22) shot(FString::Printf(TEXT("Bay%02d"),panel));
+    }
+    if(frame>9*28+6) quit();
+    return;
+}
 if(FParse::Param(args,TEXT("ConstructionStudy"))){
     auto& p=s.people[0];
     if(f==1){

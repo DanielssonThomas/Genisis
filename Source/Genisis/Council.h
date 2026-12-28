@@ -27,9 +27,10 @@ struct Reply {
     FString Error,Reason,Speech,Quant,ImpressionReason;
     int Vote=0,Feeling=0;
     Storm::Choice Action;
-    int Actor=0,Serial=0,Tokens=0,Generated=0;
+    int Actor=0,Serial=0,Tokens=0;
     double Price=-1;
     double Duration=0,Throughput=0;
+    bool FallbackSpeech=false,RewrittenSpeech=false;
 };
 struct Flight {
     TFuture<Reply> Pending;
@@ -96,6 +97,6 @@ private:
     static bool schedulingFixtures();
     static bool groupFixture();
 public:
-    static Reply invoke(FString model,int actor,int serial,int effort,std::string personal,std::vector<Storm::Choice> menu={},int population=0);
+    static Reply invoke(FString model,int actor,int serial,int effort,std::string personal,std::vector<Storm::Choice> menu={},int population=0,double deadline=0);
 };
 }

@@ -138,7 +138,7 @@ int nearestWood(int i) const {
         if(!visibleStock(p,k)) continue;
         auto& t=trees[k];
         double d=p.pos.distance(t.pos);
-        if(!legacy && p.wood<6 && std::abs(t.pos.y-channel(t.pos.x))<3 && !ford(t.pos.x)) continue;
+        if(!legacy && p.stock()<6 && std::abs(t.pos.y-channel(t.pos.x))<3 && !ford(t.pos.x)) continue;
         double travel=d*(1+.4*p.localRain+p.wet*.2)+t.pos.distance(p.site)*(1+mud);
         if(travel<cost){cost=travel;id=k;}
     }
@@ -234,11 +234,12 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     add("rest");
     if((!fireside || p.thirst>=.2) && (p.water || (p.known[0] && clearPath(resources[0])))) add("drink");
     if((!fireside || p.hunger>=.2) && (p.provisions || (p.known[1] && clearPath(resources[1])))) add("eat",1);
-    if(place(i)>=0 && clearPath(people[place(i)].site)) add("sleep",place(i)+1);
-    if(ready(p) && clearPath(p.site)) add("build");
+    if(int home=place(i);home>=0 && clearPath(people[home].sleepSite(i))) add("sleep",home+1);
+    if(extensionSide(i)) add("extend");
+    if(ready(p) && clearPath(p.workSite())) add("build");
     int id=nearestWood(i);
     if(id>=0 && clearPath(trees[id].pos)){
-        if(p.wood<6 && p.work<180 && clearPath(p.site)) add("gather",id);
+        if(needsDelivery(p) && clearPath(p.site)) add("gather",id);
         if(mayStudy(p,4)) add("sticks",id);
     }
     for(int k=2;k<4;k++) if(mayStudy(p,k))
@@ -247,7 +248,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         add(std::string("try-")+recipes[k].name,k);
     if(p.work==180 && clearPath(p.site))
         for(int k=Hut;k<ItemCount;k++) if(canUpgrade(i,k)) add("make-"+kit[k].id,k);
-    if(p.bed>=0 && p.pos.distance(people[p.bed].pos)<=(fireside?3:12) && p.bed!=i && people[p.bed].guest==i) add("leave",p.bed+1);
+    if(p.bed>=0 && p.pos.distance(people[p.bed].pos)<=(fireside?3:12) && p.bed!=i && hosts(p.bed,i)) add("leave",p.bed+1);
     if(canCook(p)) add("cook");
     if(!p.consent) return result;
     int offerLimit=fireside?int(result.size())+12:26;
@@ -369,9 +370,9 @@ std::string options(int i,bool preview=false) const {
         s<<" Thirst "<<int(p.thirst*10)<<" hunger "<<int(p.hunger*10)<<" fatigue "<<int(p.tired*10)<<" out of 10.";
     } else s<<p.brief(p,"Choose a feasible action")<<" | "<<(p.thirst>.45?"thirsty ":"")
      <<(p.hunger>.45?"hungry ":"")<<(p.tired>.45?"weary ":"")<<(p.wet>.4?"soaked ":"")
-     <<"wood "<<p.wood<<"/6, sticks "<<p.sticks<<", fibre "<<p.fibre<<", stone "<<p.stone
+     <<(p.extending()?"sleeping bay wood ":"wood ")<<p.stock()<<"/6, sticks "<<p.sticks<<", fibre "<<p.fibre<<", stone "<<p.stone
      <<", roof "<<(p.work==180?"built":"needed")<<", giving "<<(p.giving>.5?"generous":"reserved")
-     <<", supplies "<<p.provisions<<", hands used "<<p.hands()<<", work "<<p.work<<"/180"
+     <<", supplies "<<p.provisions<<", hands used "<<p.hands()<<", work "<<p.progress()<<"/180"
      <<", personality "<<introduction(personalProfile[i])
      <<". Allowed action:target pairs only:";
     if(fireside) s<<" Available choices:";
@@ -391,7 +392,7 @@ std::string options(int i,bool preview=false) const {
         if(included[j]) continue;
         included.set(j);
         auto& link=p.ties[j];
-        s<<" | nearby #"<<j+1<<" "<<people[j].name.substr(0,24)<<(planning?"":" doing "+people[j].reason)
+        s<<" | nearby #"<<j+1<<" "<<people[j].name.substr(0,24)
          <<(link.anger>.15?" wary":link.trust>0?" trusted":" unfamiliar");
     }
     return s.str();
@@ -478,6 +479,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     else if(verb=="drink") p.task=Drink;
     else if(verb=="eat") p.task=Eat;
     else if(verb=="sleep") p.task=Sleep;
+    else if(verb=="extend"){if(!startExtension(i)) return false;}
     else if(verb=="build") p.task=Build;
     else if(verb=="cook") startMeal(p);
     else if(verb=="rest") p.task=Rest;
@@ -498,8 +500,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         inbox[i]={};
     } else if(verb=="leave"){
         if(!interact(i,p.bed,Depart)) return false;
-        people[p.bed].guest=-1;
-        p.bed=-1;
+        leaveBed(i);
         note(i,"left home");
     } else if(verb!="decline"){
         if(controlled[k-1]){

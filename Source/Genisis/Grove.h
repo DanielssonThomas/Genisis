@@ -79,7 +79,8 @@ class AGrove : public AActor
     double Flex[30][2]{},Knees[30]{},Seat[30]{};
     int Stage[30]{},LotState[30]{};
     Clearing::Point LotOrigin[30]{};
-    bool Prepared[30]{};
+    bool Prepared[30]{},BayPrepared[30]{};
+    Clearing::Point BayOrigin[30]{};
     struct ScatterSlot {
         UInstancedStaticMeshComponent* Mesh;
         int Slot,Shrub;
