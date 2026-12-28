@@ -14,8 +14,12 @@ void countReport(int at,int topic,int count=1){
     if(d.day!=at/720) d={at/720};
     d.counts[topic]+=count;
 }
-void retireFacts(){
-    std::set<int> keep;
+void retireFacts(int pendingCare=0){
+    std::set<int> keep{pendingCare};
+    for(auto& home:agreements) if(home.kind==SharedHome){
+        keep.insert(home.id);
+        keep.insert(home.care);
+    }
     for(auto& p:people){
         keep.insert(p.obligation);
         for(auto& link:p.ties){

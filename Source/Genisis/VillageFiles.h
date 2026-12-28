@@ -213,6 +213,23 @@ public:
            restored.personalProfile[0]!=b.personalProfile[0]) return false;
         return eraseWorld(y);
     }
+    static bool householdCheckpoint(){
+        Storm rules(4,false,8,Forest,false,2);
+        rules.settle();
+        for(int tick=0;tick<2700 && rules.time<1221;tick++) rules.step();
+        auto* home=rules.household(1);
+        if(rules.time!=1221 || !home || home!=rules.household(2)) return false;
+        auto* gift=rules.fact(home->care);
+        if(!gift || !Storm::sharedCare(*gift,1,2) || save(rules)!=TEXT("Camp saved")) return false;
+        Storm copy;
+        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=rules.snapshot()) return false;
+        auto* restored=copy.household(1);
+        if(!restored || restored!=copy.household(2) || restored->id!=home->id || restored->care!=gift->id) return false;
+        UE_LOG(LogTemp,Display,TEXT("Household gate: PASS offline seed 4 time %d / %s and %s / household #%d / gift #%d / disk reload"),
+               copy.time,UTF8_TO_TCHAR(copy.people[1].name.c_str()),UTF8_TO_TCHAR(copy.people[2].name.c_str()),
+               restored->id,restored->care);
+        return true;
+    }
     static bool exercise(){
         if(!FParse::Param(FCommandLine::Get(),TEXT("VillageCheck"))) return false;
         Storm original(882,false,3,Forest);
@@ -241,7 +258,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings];
+             !restored.people[2].skills[Footings] && householdCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);

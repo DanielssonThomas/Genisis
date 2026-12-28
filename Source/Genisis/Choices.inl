@@ -52,12 +52,14 @@ bool canOffer(int i,int j,const std::string& verb) const {
         int id=nearestWood(i);
         return canHaul(i,j,id) && (controlled[j] || q.assist(i)>=.55);
     }
+    if(verb=="share-home") return willingToShare(i,j) && careTogether(i,j);
     if(verb=="invite") return spareBed(i) && q.bed<0;
     if(verb=="propose-site") return !q.wood && !q.work && q.proposal<0;
     return verb=="offer-food" && p.provisions>0 && q.canStoreFood();
 }
-bool executeOffer(int i,int j,const std::string& verb){
+bool executeOffer(int i,int j,const std::string& verb,bool offerAccepted=false){
     if(!canOffer(i,j,verb)) return false;
+    if(verb=="share-home") return (!controlled[j] || offerAccepted) && formHousehold(i,j);
     if(verb.starts_with("teach-")){
         for(int k=Rope;k<Footings;k++) if(verb.substr(6)==recipes[k].name) return beginLesson(i,j,k);
         return false;
@@ -70,6 +72,10 @@ bool executeOffer(int i,int j,const std::string& verb){
         return true;
     }
     return interact(j,i,verb=="offer-food"?Gift:verb=="invite"?Invite:Camp);
+}
+bool askHousehold(int i,int j){
+    return i>=0 && j>=0 && i<size() && j<size() && !controlled[i] && !controlled[j] &&
+        executeOffer(i,j,"share-home");
 }
 std::array<bool,30> controlled{},waiting{},fallback{};
 std::array<std::string,30> sourceLabel{},publicReason{},personalProfile{};
@@ -258,6 +264,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         auto offer=[&](const std::string& verb){
             if(int(result.size())<offerLimit && canOffer(i,j,verb)) add(verb,j+1);
         };
+        offer("share-home");
         offer("haul");
         offer("offer-food");
         if(p.ties[j].breach && p.ties[j].breach!=p.ties[j].apology) add("forgive",j+1);
@@ -386,7 +393,7 @@ std::string options(int i,bool preview=false) const {
     if(planning) s<<" | Choose one party job for the listed nearby IDs. Scout fans out from the given direction. For wood you gather and others scout. Workers decide locally. No speech required.";
     for(auto& c:feasible) s<<((talking() && listener<0)?" / ":" ")<<c.token();
     for(auto& c:feasible){
-        if(!purpose(c.action) && c.action!="ask-group" && c.action!="ask" && c.action!="forgive" && c.action!="haul" && c.action!="offer-food" && c.action!="propose-site" && c.action!="invite" &&
+        if(!purpose(c.action) && c.action!="ask-group" && c.action!="ask" && c.action!="forgive" && c.action!="haul" && c.action!="share-home" && c.action!="offer-food" && c.action!="propose-site" && c.action!="invite" &&
            c.action!="design" && !c.action.starts_with("teach-")) continue;
         int j=c.target-1;
         if(included[j]) continue;
@@ -494,7 +501,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         if(!upgrade(i,k)) return false;
     } else if(verb=="accept" || (verb=="decline" && k>0)){
         auto offer=inbox[i];
-        if(verb=="accept" && !executeOffer(k-1,i,offer.choice.action)) return false;
+        if(verb=="accept" && !executeOffer(k-1,i,offer.choice.action,true)) return false;
         if(verb=="decline") logEvent(i,Refused,"declined "+offer.choice.action,k-1);
         recipients[offer.sender]&=~(1u<<i);
         inbox[i]={};
