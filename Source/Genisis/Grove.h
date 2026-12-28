@@ -31,6 +31,7 @@ class AGrove : public AActor
     void Firelight(double Time);
     UExponentialHeightFogComponent* Mist=nullptr;
     std::vector<FVector> Last,From;
+    std::vector<bool> IndoorSpeakers;
     struct AnimalPose {
         FVector Origin=FVector::ZeroVector,Position=FVector::ZeroVector;
         double Yaw=0;
@@ -152,6 +153,7 @@ public:
     void Refresh(int i){Stage[i]=-1;}
     FVector Animal(int index) const {return Fauna.IsValidIndex(index)?Fauna[index].Position:FVector::ZeroVector;}
     FVector Character(int index) const {return Last[index]+FVector(0,0,85);}
+    double StepBlend() const {return Blend;}
     bool FitsRoster(const Clearing::Storm& S) const {return int(Actors.size())==S.size();}
     void Create(const Clearing::Storm& S,Meadow::Scenery Settings,int Features);
     bool Reconfigure(Meadow::Scenery Settings,int Features);

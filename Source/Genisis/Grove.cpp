@@ -587,6 +587,7 @@ void AGrove::Dress(int i,const Person& p){
 void AGrove::Create(const Storm& S,Scenery Settings,int Features){
     Last.resize(S.size());
     From.resize(S.size());
+    IndoorSpeakers.resize(S.size());
     Wardrobe.resize(S.size());
     Actors.resize(S.size());
     Cords.resize(S.size());
@@ -1197,6 +1198,12 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
     Architecture(S);
     bool refreshProps=false;
     const bool indoorTalk=OpenRoom && FHomeRoom::dialogue(S)==OpenRoom;
+    auto dialogueSpot=[&](int resident){
+        const auto& host=S.people[OpenRoom.Owner];
+        const double side=resident==S.initiator?-56.:resident==S.listener?56.:0.;
+        const V spot(resident==S.third?12.:66.,side,OpenRoom.deck(host));
+        return Ground(OpenRoom.center(S))+FRotator(0,OpenRoom.yaw(host),0).RotateVector(spot);
+    };
     const double characters=costs?FPlatformTime::Seconds():0;
     if(costs) costs->Buildings=(characters-buildings)*1000;
     Targets.handheld.Reset();
@@ -1223,6 +1230,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         }
         V pos=Ground(p.pos);
         auto bed=FHomeRoom::sleeping(S,i);
+        const bool atHearth=!bed && indoorTalk && S.participant(i);
         double bedYaw=0;
         if(bed){
             const auto& host=S.people[bed.Owner];
@@ -1230,11 +1238,8 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             int slot=!bed.Bay && i!=bed.Owner && S.plannedBeds(bed.Owner)>1?1:0;
             const V anchor(-30,bed.bedSide(S,slot),bed.deck(host)+20.);
             pos=Ground(bed.center(S))+FRotator(0,bedYaw,0).RotateVector(anchor);
-        }else if(indoorTalk && S.participant(i)){
-            const auto& host=S.people[OpenRoom.Owner];
-            const double side=i==S.initiator?-56.:i==S.listener?56.:0.;
-            const V spot(i==S.third?12.:66.,side,OpenRoom.deck(host));
-            pos=Ground(OpenRoom.center(S))+FRotator(0,OpenRoom.yaw(host),0).RotateVector(spot);
+        }else if(atHearth){
+            pos=dialogueSpot(i);
         }
         double workYaw=(i%3-1)*11.+(i<4?18:158);
         const auto work=S.constructionAnchor(i);
@@ -1268,7 +1273,12 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         double previousYaw=Heading[i];
         if(Last[i].IsZero()) Heading[i]=atan2(p.pos.y,-p.pos.x)*180/PI;
         if(work.active || (!p.project.claimed() && (p.task==Build || p.job.type>=100))) Heading[i]=workYaw;
-        if(Last[i].IsZero() || (Last[i]-pos).Size()>450) From[i]=Last[i]=pos;
+        // A cutaway switches between two staging positions, even mid-step
+        // while paused. Rebase only the speakers crossing that boundary.
+        const bool changedStage=IndoorSpeakers[i]!=atHearth;
+        if(changedStage || Last[i].IsZero() || (Last[i]-pos).Size()>450)
+            From[i]=Last[i]=pos;
+        IndoorSpeakers[i]=atHearth;
         V offset=pos-From[i];
         bool walking=rate && offset.Size2D()>3 && !Last[i].Equals(pos,.01);
         if(!walking && S.fireside && p.task!=Build && p.job.type<100) Heading[i]=90+S.facing[i]*180/PI;
@@ -1345,7 +1355,12 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         double ease=rate && delta>0?1-exp(-9*delta):1;
         if(Actors[i] && rate && S.hold && !speaking && !walking && !alert && S.participant(i))
             ease=1-exp(-(3.4+3.1*p.social)*delta);
-        if(!rate && !tickChanged && !previous.IsZero()) ease=0;
+        if(!rate && !tickChanged && !previous.IsZero() && !changedStage) ease=0;
+        if(changedStage && atHearth){
+            // The partner may still have the exterior pose in this frame.
+            int partner=i==S.initiator?S.listener:S.initiator;
+            Heading[i]=(dialogueSpot(partner)-Last[i]).Rotation().Yaw;
+        }
         if(!previous.IsZero()) Heading[i]=previousYaw+ease*FMath::FindDeltaAngleDegrees(previousYaw,Heading[i]);
         bool running=walking && offset.Size2D()>220;
         double length=Actors[i]?(p.female?96.8:103.5):(running?225.:155.);
