@@ -3,6 +3,29 @@
 #include <filesystem>
 #include <iostream>
 using namespace Clearing;
+using Good=Storm::Good;
+
+static void pendingGift(){
+    Storm s(731,false,3,Forest);
+    for(int i=0;i<s.size();++i){
+        s.people[i].pos={};
+        s.controlled[i]=true;
+        s.observe(s.people[i]);
+    }
+    auto& owner=s.people[0];
+    owner.gatherFood(s.time);
+    assert(s.commit(0,{"offer-food",2},s.options(0)));
+    assert(!owner.provisions && s.ownedStock(1,Good::Food)==1 && owner.offer.claimant==2);
+    Storm copy;
+    assert(copy.restore(s.snapshot()) && copy.snapshot()==s.snapshot());
+    assert(!copy.collectStock(3,1) && !copy.interact(2,0,Gift));
+    assert(copy.commit(1,{"accept",1},copy.options(1)));
+    assert(!copy.collectStock(2,1) && !copy.ownedStock(1,Good::Food) && copy.people[1].provisions==1);
+    assert(copy.agreements.back().kind==Gift && copy.agreements.back().outcome==1);
+    auto stale=s.options(1);
+    assert(s.revokeStock(1) && owner.provisions==1 && !s.awaitingAnswer(0));
+    assert(!s.commit(1,{"accept",1},stale));
+}
 
 static void voluntaryGift(){
     Storm s(73,false,2);
@@ -23,9 +46,8 @@ static void voluntaryGift(){
     assert(!next.people[1].provisions && !next.people[0].provisions);
 }
 
-template<class Camp> static void releaseStock(){
-    using Good=typename Camp::Good;
-    Camp s(97,false,3);
+static void releaseStock(){
+    Storm s(97,false,3);
     s.settle();
     s.turns=0;
     s.beasts.clear();
@@ -66,17 +88,34 @@ template<class Camp> static void releaseStock(){
     assert(!s.ownedStock(1,Good::Food) && !s.ownedStock(2,Good::Food));
 }
 
-template<class Camp> static void timeoutReplay(){
-    Camp s(97,false,3);
+static void departure(){
+    Storm s(197,false,4);
+    auto& owner=s.people[0];
+    owner.fibre=2;
+    owner.sticks=1;
+    owner.packWood.add(Oak,1);
+    assert(s.offerStock(1,{2,3},Good::Fibre,2));
+    assert(s.reserveStock(2,1) && s.leave(1));
+    assert(!s.collectStock(2,1) && s.reserveStock(3,1));
+    assert(s.leave(2) && owner.fibre==2 && !s.revokeStock(1));
+    assert(s.offerStock(1,{4},Good::Stick,1) && s.reserveStock(4,1));
+    assert(s.leave(0) && owner.sticks==1 && owner.packWood.count[Oak]==1);
+    assert(!s.collectStock(4,1));
+    Storm copy;
+    assert(copy.restoreRoster(s.snapshot()) && copy.snapshot()==s.snapshot());
+}
+
+static void timeoutReplay(){
+    Storm s(97,false,3);
     s.settle();
     s.turns=0;
     s.beasts.clear();
-    s.controlled.fill(true);
+    for(int i=0;i<s.size();i++) s.controlled[i]=true;
     s.people[0].fibre=1;
-    assert(s.offerStock(1,{2,3},Camp::Good::Fibre,1));
+    assert(s.offerStock(1,{2,3},Good::Fibre,1));
     assert(s.reserveStock(3,1));
     auto active=s.snapshot();
-    Camp malformed=s;
+    Storm malformed=s;
     malformed.people[0].offer.claimant=1;
     assert(!s.restore(malformed.snapshot()) && s.snapshot()==active);
     malformed.people[0].offer.claimant=2;
@@ -87,13 +126,13 @@ template<class Camp> static void timeoutReplay(){
     const auto path=L"Intermediate/InventoryReplay.txt";
     tape.begin(path,s);
     assert(tape.out.is_open());
-    for(int tick=0;tick<Camp::offerLifetime;++tick){
+    for(int tick=0;tick<Storm::offerLifetime;++tick){
         tape.step(s);
         s.step();
     }
     assert(s.people[0].fibre==1 && !s.collectStock(3,1) && !s.revokeStock(1));
     assert(tape.finish(s));
-    Camp copy;
+    Storm copy;
     {
         std::ifstream input(path);
         assert(Replay::play(input,copy));
@@ -102,8 +141,8 @@ template<class Camp> static void timeoutReplay(){
     assert(copy.snapshot()==s.snapshot());
 }
 
-template<class Camp> static void sharedPack(){
-    Camp s(97,false,4);
+static void sharedPack(){
+    Storm s(97,false,4);
     s.settle();
     s.turns=0;
     s.beasts.clear();
@@ -125,63 +164,59 @@ template<class Camp> static void sharedPack(){
     owner.project.fitted=1;
     owner.project.fittings.add(Willow,1);
     auto before=s.snapshot();
-    Camp previous;
+    Storm previous;
     assert(previous.restore(s.snapshot(Storm::CurrentSchema-1)) && previous.snapshot()==before);
 
-    if constexpr(requires {typename Camp::Good;}){
-        using Good=typename Camp::Good;
-        auto mass=owner.mass(),space=owner.spaceLeft();
-        assert(!s.offerStock(1,{2,3},Good::Stick,2));
-        assert(s.snapshot()==before);
-        assert(s.offerStock(1,{2,3},Good::Stick,1));
-        assert(owner.mass()==mass && owner.spaceLeft()==space);
-        assert(!owner.sticks && !owner.ready(Timber) && s.ownedStock(1,Good::Stick)==1);
-        auto protectedStock=s.snapshot();
-        owner.consume(Timber);
-        assert(s.snapshot()==protectedStock);
-        assert(s.reserveStock(2,1));
-        auto held=s.snapshot();
-        assert(previous.restore(s.snapshot(Storm::CurrentSchema-1)) && previous.snapshot()==before);
-        assert(!s.offerStock(1,{2},Good::Stick,1));
-        assert(!s.reserveStock(3,1) && !s.collectStock(3,1));
-        assert(!s.reserveStock(4,1) && !s.collectStock(4,1));
-        assert(!s.collectStock(0,1) && !s.collectStock(2,99));
-        assert(!s.reserveStock(2,1) && !s.collectStock(1,1));
-        assert(s.snapshot()==held);
+    auto mass=owner.mass(),space=owner.spaceLeft();
+    assert(!s.offerStock(1,{2,3},Good::Stick,2));
+    assert(s.snapshot()==before);
+    assert(s.offerStock(1,{2,3},Good::Stick,1));
+    assert(owner.mass()==mass && owner.spaceLeft()==space);
+    assert(!owner.sticks && !owner.ready(Timber) && s.ownedStock(1,Good::Stick)==1);
+    auto protectedStock=s.snapshot();
+    owner.consume(Timber);
+    assert(s.snapshot()==protectedStock);
+    assert(s.reserveStock(2,1));
+    auto held=s.snapshot();
+    assert(previous.restore(s.snapshot(Storm::CurrentSchema-1)) && previous.snapshot()==before);
+    assert(!s.offerStock(1,{2},Good::Stick,1));
+    assert(!s.reserveStock(3,1) && !s.collectStock(3,1));
+    assert(!s.reserveStock(4,1) && !s.collectStock(4,1));
+    assert(!s.collectStock(0,1) && !s.collectStock(2,99));
+    assert(!s.reserveStock(2,1) && !s.collectStock(1,1));
+    assert(s.snapshot()==held);
 
-        Camp copy;
-        assert(copy.restore(held) && copy.snapshot()==held);
-        auto& recipient=copy.people[1];
-        recipient.stone=25;
-        auto full=copy.snapshot();
-        assert(!copy.collectStock(2,1) && copy.snapshot()==full);
-        recipient.stone=0;
-        recipient.pos={60,60};
-        assert(!copy.collectStock(2,1));
-        recipient.pos={};
-        assert(copy.collectStock(2,1));
-        assert(copy.ownedStock(1,Good::Stick)==0 && copy.ownedStock(2,Good::Stick)==1);
-        assert(recipient.packWood.count[Oak]==1);
-        assert(copy.people[0].deliveries[0]==Birch && copy.people[0].project.fittings.count[Willow]==1);
-        assert(s.restore(copy.snapshot()) && !s.collectStock(2,1));
-        assert(!s.reserveStock(3,1));
-        assert(s.people[1].id==2);
-        assert(s.people[1].ready(Timber));
-        s.people[1].consume(Timber);
-        assert(!s.ownedStock(2,Good::Stick) && !s.people[1].packWood.count[Oak]);
-        assert(copy.restore(s.snapshot()) && !copy.ownedStock(2,Good::Stick));
-        for(int tick=0;tick<45;++tick){s.step();copy.step();}
-        assert(copy.snapshot()==s.snapshot());
-        releaseStock<Camp>();
-        timeoutReplay<Camp>();
-    } else {
-        std::cerr<<"Missing inventory reservation for two actors offering one pack stick\n";
-        std::exit(1);
-    }
+    Storm copy;
+    assert(copy.restore(held) && copy.snapshot()==held);
+    auto& recipient=copy.people[1];
+    recipient.stone=25;
+    auto full=copy.snapshot();
+    assert(!copy.collectStock(2,1) && copy.snapshot()==full);
+    recipient.stone=0;
+    recipient.pos={60,60};
+    assert(!copy.collectStock(2,1));
+    recipient.pos={};
+    assert(copy.collectStock(2,1));
+    assert(copy.ownedStock(1,Good::Stick)==0 && copy.ownedStock(2,Good::Stick)==1);
+    assert(recipient.packWood.count[Oak]==1);
+    assert(copy.people[0].deliveries[0]==Birch && copy.people[0].project.fittings.count[Willow]==1);
+    assert(s.restore(copy.snapshot()) && !s.collectStock(2,1));
+    assert(!s.reserveStock(3,1));
+    assert(s.people[1].id==2);
+    assert(s.people[1].ready(Timber));
+    s.people[1].consume(Timber);
+    assert(!s.ownedStock(2,Good::Stick) && !s.people[1].packWood.count[Oak]);
+    assert(copy.restore(s.snapshot()) && !copy.ownedStock(2,Good::Stick));
+    for(int tick=0;tick<45;++tick){s.step();copy.step();}
+    assert(copy.snapshot()==s.snapshot());
 }
 
 int main(){
+    pendingGift();
     voluntaryGift();
-    sharedPack<Storm>();
+    sharedPack();
+    releaseStock();
+    departure();
+    timeoutReplay();
     std::cout<<"Shared pack inventory passed\n";
 }

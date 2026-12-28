@@ -109,6 +109,7 @@ bool leave(int i){
     accepted.remove(i);
     workPlan[i]=0;
     p.job={};
+    withdrawPermission(p.id);
     p.departed=true;
     rebuildRecipients();
     return true;

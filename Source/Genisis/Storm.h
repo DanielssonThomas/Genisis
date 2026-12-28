@@ -239,6 +239,7 @@ struct Storm : Watershed {
     #include "Reflections.inl"
     #include "Environment/Exposure.inl"
     #include "Households/Membership.inl"
+    #include "Inventory/Operations.inl"
     #include "Community.inl"
     #include "Choices.inl"
     #include "Exchange.inl"
@@ -468,6 +469,7 @@ struct Storm : Watershed {
         growPlants();
         for(int i=0;i<size();i++) {
             if(!member(i)) continue;
+            tendOffer(people[i]);
             people[i].tendStores(time,shelter(i).capacity && people[i].pos.distance(people[i].site)<3);
             if(!engaged(i)){
                 metabolism(i);
@@ -530,13 +532,13 @@ struct Storm : Watershed {
                 break;
             case Drink:
                 if(p.water){
-                    --p.water;
+                    p.takeStock(Good::Water,1);
                     p.thirst=0;
                     p.task=Think;
                     note(i,"drank from bucket");
                 } else if(arrive(resources[0])){
                     ++p.riverTrips;
-                    p.water=p.skills[Bucket]?2:0;
+                    p.water=p.skills[Bucket]?2-p.carriedStock(Good::Water):0;
                     p.thirst=0;
                     p.task=Think;
                     note(i,"drank");

@@ -2,6 +2,7 @@
 // ID as the key to their one outstanding offer. Only the contributor opens it.
 using Good=Inventory::Good;
 static constexpr int offerLifetime=60;
+bool replayBeforeStock=false;
 
 int ownedStock(int owner,Good kind) const {
     int i=workerIndex(owner);
@@ -37,9 +38,20 @@ bool reserveStock(int actor,int owner){
     a.claimant=actor;
     return true;
 }
+// A controlled recipient can decline an offer through the inbox. Removing
+// the corresponding prompt also invalidates a delayed provider reply.
+void clearGiftPrompt(const Person& owner){
+    if(!owner.offer.awaitingReply) return;
+    int j=workerIndex(owner.offer.claimant);
+    if(j>=0 && inbox[j].sender==owner.id-1 && inbox[j].choice.action=="offer-food"){
+        recipients[owner.id-1].remove(j);
+        inbox[j]={};
+    }
+}
 bool revokeStock(int owner){
     int i=workerIndex(owner);
     if(i<0 || !people[i].offer.goods.units) return false;
+    clearGiftPrompt(people[i]);
     people[i].returnOffer();
     return true;
 }
@@ -51,12 +63,23 @@ bool collectStock(int actor,int owner){
     if(a.claimant!=actor || contributor.pos.distance(recipient.pos)>(fireside?3:12) ||
        !recipient.canCarry(a.goods.kind,a.goods.units)) return false;
     recipient.receiveStock(a.goods);
+    clearGiftPrompt(contributor);
     a={};
     return true;
 }
-// A gift already has two consenting parties. Its agreement and trust effects
-// follow a successful handoff, without a second persistent offer.
+bool holdGift(Person& donor,Person& recipient,int expires){
+    if(!offerStock(donor.id,{recipient.id},Good::Food,1)) return false;
+    if(!reserveStock(recipient.id,donor.id)){
+        donor.returnOffer();
+        return false;
+    }
+    donor.offer.awaitingReply=true;
+    donor.offer.deadline=expires+1; // Replies are valid through the final second.
+    return true;
+}
 bool giveFood(Person& donor,Person& recipient){
+    if(donor.offer.awaitingReply && donor.offer.claimant==recipient.id)
+        return collectStock(recipient.id,donor.id);
     if(!donor.consent || !recipient.consent || !donor.provisions || !recipient.canStoreFood()) return false;
     recipient.receiveStock(donor.takeStock(Good::Food,1));
     return true;
@@ -74,13 +97,17 @@ void tendOffer(Person& p){
     auto& a=p.offer;
     if(!a.goods.units) return;
     if(a.goods.expiry && a.goods.expiry<=time){
+        clearGiftPrompt(p);
         a={};
         p.remember("Discarded spoiled food");
     }else if(a.deadline<=time || !p.consent){
-        p.returnOffer();
+        revokeStock(p.id);
     }else if(a.claimant){
         int j=workerIndex(a.claimant);
-        if(j<0 || !people[j].consent) a.claimant=0;
+        if(j<0 || !people[j].consent){
+            if(a.awaitingReply) revokeStock(p.id);
+            else a.claimant=0;
+        }
     }
 }
 bool validOffers() const {
@@ -90,6 +117,12 @@ bool validOffers() const {
         if(workerIndex(p.id)<0 || !p.validBatch(a.goods) || !a.fresh(time) ||
            a.deadline-time>offerLifetime || a.permitted.empty() ||
            (a.claimant && !a.permits(a.claimant))) return false;
+        if(a.awaitingReply){
+            if(a.goods.kind!=Good::Food || a.goods.units!=1 ||
+               !a.claimant || a.permitted.size()!=1) return false;
+            auto& msg=inbox[a.claimant-1];
+            if(msg.sender!=p.id-1 || msg.choice.action!="offer-food" || msg.expires!=a.deadline-1) return false;
+        }
         int previous=0;
         for(int actor:a.permitted){
             if(actor==p.id || actor<=previous || workerIndex(actor)<0) return false;

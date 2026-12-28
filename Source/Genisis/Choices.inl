@@ -55,7 +55,10 @@ bool canOffer(int i,int j,const std::string& verb) const {
     if(verb=="share-home") return willingToShare(i,j) && careTogether(i,j);
     if(verb=="invite") return spareBed(i) && q.bed<0;
     if(verb=="propose-site") return !q.wood && !q.work && q.proposal<0;
-    return verb=="offer-food" && p.provisions>0 && q.canStoreFood();
+    if(verb!="offer-food" || !q.canStoreFood()) return false;
+    if(p.offer.awaitingReply)
+        return p.offer.claimant==q.id && canClaimStock(q.id,p.id);
+    return p.provisions>0 && (!controlled[j] || !p.offer.goods.units);
 }
 bool executeOffer(int i,int j,const std::string& verb,bool offerAccepted=false){
     if(!canOffer(i,j,verb)) return false;
@@ -504,7 +507,11 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     } else if(verb=="accept" || (verb=="decline" && k>0)){
         auto offer=inbox[i];
         if(verb=="accept" && !executeOffer(k-1,i,offer.choice.action,true)) return false;
-        if(verb=="decline") logEvent(i,Refused,"declined "+offer.choice.action,k-1);
+        if(verb=="decline"){
+            if(people[k-1].offer.awaitingReply && people[k-1].offer.claimant==p.id)
+                revokeStock(people[k-1].id);
+            logEvent(i,Refused,"declined "+offer.choice.action,k-1);
+        }
         recipients[offer.sender].remove(i);
         inbox[i]={};
     } else if(verb=="leave"){
@@ -513,6 +520,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         note(i,"left home");
     } else if(verb!="decline"){
         if(controlled[k-1]){
+            if(verb=="offer-food" && !replayBeforeStock && !holdGift(p,people[k-1],time+20)) return false;
             if(inbox[k-1].sender>=0) recipients[inbox[k-1].sender].remove(k-1);
             recipients[i].add(k-1);
             inbox[k-1]={i,time+20,c};

@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=24;
+static constexpr int CurrentSchema=25;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -11,6 +11,13 @@ static void profile(Record& r,Identity& p){
     r(p.colour,p.giving,p.forgive);
 }
 static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology){
+    // Older layouts have no offers. Return the goods to a projection only.
+    if(!r.reading && schema<25 && p.offer.goods.units){
+        auto previous=p;
+        previous.returnOffer();
+        individual(r,previous,schema,layout);
+        return;
+    }
     profile(r,p);
     if(schema>=19 || (schema==18 && layout==Layout18::Construction)){
         auto& a=p.project;
@@ -75,6 +82,15 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
       p.roomTime,p.riverTrips,p.styleRoof,p.styleWall,p.styleFloor,p.styleTrim,p.pack,p.tool,
       p.consent,p.localRain,p.mood,p.comfort,p.protection,p.crowding,p.joy,p.furniture,
       p.job.type,p.job.other,p.job.skill,p.job.remaining,p.story,p.status,p.goal,p.symptom);
+    if(schema>=25){
+        auto& a=p.offer;
+        auto& batch=a.goods;
+        r(batch.units);
+        if(batch.units){
+            r(batch.kind,batch.expiry,batch.species.count,a.claimant,a.deadline,a.awaitingReply);
+            r.list(a.permitted,[&](int& actor){r(actor);},r.reading?unsigned(r.actorSlots):RosterReadLimit);
+        }
+    }
     if(schema<12 && r.reading){
         if(p.job.type==Design) p.job.skill=Footings;
         p.tool=false;
@@ -439,6 +455,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         int owner=next.trees[k].owner;
         if(owner>=0 && next.people[owner].source!=k) return false;
     }
+    if(!next.validOffers()) return false;
     for(int i=0;i<next.size();i++) if(!next.validWork(i)) return false;
     return true;
 }
