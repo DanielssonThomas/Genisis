@@ -1,20 +1,20 @@
 # Generations and family eligibility
 
-[Owner decision for #12](https://github.com/DanielssonThomas/Genisis/issues/12#issuecomment-8147302479) ? [Households and care #1](https://github.com/DanielssonThomas/Genisis/issues/1)
+[Owner decision for #12](https://github.com/DanielssonThomas/Genisis/issues/12#issuecomment-8147302479) | [Households and care #1](https://github.com/DanielssonThomas/Genisis/issues/1)
 
 This record describes future play. M6 keeps its current roster, controls, offline behavior, saves and replays.
 
 ## Approved timing and age boundaries
 
-A year lasts twelve settlement days. At 720 simulation seconds per day, each birthday falls another 8,640 simulation seconds after birth. Adulthood takes 216 days, or 103.68 real minutes at uninterrupted 25?. A pause or clock hold adds no age.
+A year lasts twelve settlement days. At 720 simulation seconds per day, each birthday falls another 8,640 simulation seconds after birth. Adulthood takes 216 days, or 103.68 real minutes at uninterrupted 25x. A pause or clock hold adds no age.
 
 Follow one cohort from birth. Times count elapsed simulation seconds from the instant of birth, even for a birth halfway through a day. Each row gives the stage and permitted activity one second before and at the boundary. The named tasks illustrate the approved categories.
 
 | Age reached | Elapsed seconds | One second before | At the boundary |
 | --- | ---: | --- | --- |
-| 0 | 0 | No resident yet, no tasks | Infant in care (0?5), receives care, no work |
-| 6 | 51,840 | Child in care, no work | Nearby learner (6?12), may observe sorting at camp |
-| 13 | 112,320 | Nearby learner, may observe sorting, no apprenticeship | Apprentice age (13?17), may sort supplies in a safe apprenticeship |
+| 0 | 0 | No resident yet, no tasks | Infant in care (0-5), receives care, no work |
+| 6 | 51,840 | Child in care, no work | Nearby learner (6-12), may observe sorting at camp |
+| 13 | 112,320 | Nearby learner, may observe sorting, no apprenticeship | Apprentice age (13-17), may sort supplies in a safe apprenticeship |
 | 18 | 155,520 | Apprentice age, safe training only | Adult, may accept independent work and make family decisions |
 | 65 | 561,600 | Adult, may accept independent work | Adult, same work and rights, natural mortality risk begins to rise gradually |
 
