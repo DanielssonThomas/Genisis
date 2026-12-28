@@ -26,19 +26,32 @@ Households are voluntary. Pregnancy requires mutual consent from eligible adult 
 
 This replaces the earlier recommendation to recheck all conditions at birth. The simulation checks eligibility at pregnancy start in both offline and model play. Starting a pregnancy and reserving one population place happen atomically. Later housing or care shortages change the support plan. The pregnancy continues on schedule.
 
+### Trying for a child
+
+The [owner’s balance decisions for #150 and #152](https://github.com/DanielssonThomas/Genisis/issues/150#issuecomment-8157157268) allow one attempt per 12-day year. Each attempt requires fresh mutual consent. Both individual fertility rolls must pass. These chances are for game balance.
+
+| Age in years | Female partner | Male partner |
+| --- | ---: | ---: |
+| 18–34 | 90% | 90% |
+| 35–39 | 70% | 70% |
+| 40–44 | 40% | 40% |
+| 45–49 | 10% | 40% |
+| 50–59 | 0% | 40% |
+| 60 and older | 0% | 20% |
+
 ### Who gets the last place?
 
 Two unrelated partners aged 24 and 27 have a safe bed for the child and both commit to care. Camp has one place left. Consider three outcomes from that same starting point.
 
 - **Refusal.** One partner wants the shared home but declines pregnancy. The household can continue. Neither the other partner nor a leader can override the refusal. The place stays free.
-- **Unsuccessful conception.** Both agree but conception fails. The place stays free. Agreement alone reserves nothing.
+- **Unsuccessful conception.** Both agree. One passes the 90% roll and the other fails. That uses their attempt for the year. The place stays free. Agreement alone reserves nothing.
 - **Simultaneous claims.** Two eligible couples agree and try at the same instant. Suppose the first couple starts a pregnancy at time t. Its reservation immediately fills the last place. The other couple cannot start a pregnancy. Neither couple gains a resident yet.
 
 With only one committed caregiver, the first couple cannot start either. Sharing a roof supplies no commitment by itself. An unsafe bed or a full camp independently prevents a start.
 
 ### Pregnancy, birth and recovery
 
-Each stage lasts three settlement days (2,160 simulation seconds). Across the nine days of pregnancy and three days following birth, plan for increased care needs and prioritize recovery.
+Each stage lasts three settlement days (2,160 simulation seconds). Food and rest needs rise by 5% in stage one, 10% in stage two and 15% in stage three. Limit heavy hauling and dangerous jobs during stage three and the three days of recovery after birth. Offer voluntary help daily and whenever support changes. Supplies and care reduce unmet needs. Prioritize recovery without adding complications.
 
 | Simulation time | Event in the first household |
 | --- | --- |
@@ -48,9 +61,11 @@ Each stage lasts three settlement days (2,160 simulation seconds). Across the ni
 | t+6480 | Even with both needs unmet, birth converts the reservation into one resident. The newborn is age zero. Support efforts continue and postpartum recovery begins. |
 | t+8640 | Postpartum recovery ends. The child is exactly three days old. |
 
+If a partner withdraws consent after initiation or the other parent dies, replan support and keep the reservation and due date. If the pregnant settler dies before birth, release the place and record the loss privately without graphic presentation.
+
 Pause at t+4319. The pregnancy stays in stage two for the entire pause. One simulation second after resuming, stage three begins. Pauses also freeze recovery and age.
 
-Suppose support returns and a later pregnancy starts at t+9360. The sibling arrives at t+15840. The older child is then exactly 9,360 seconds old (13 days), the newborn zero. At t+162000 the older child turns 18 while the younger is still 146,160 seconds old. The younger turns 18 at t+171360. Compare exact birth times to preserve age order even when both display the same whole years.
+Suppose support returns and both partners agree again one year and one day after the first start. A successful attempt at t+9360 brings a sibling at t+15840. The older child is then exactly 9,360 seconds old (13 days), the newborn zero. At t+162000 the older child turns 18 while the younger is still 146,160 seconds old. The younger turns 18 at t+171360. Compare exact birth times to preserve age order even when both display the same whole years.
 
 ## Approved recovery and mortality rules
 
@@ -59,7 +74,7 @@ Incapacity gives a settler time to recover. Untreated critical needs or severe i
 ## Open decisions and care example
 
 - For a four-year-old, one committed caregiver brings food and water and the other takes over at the safe bed while the first gathers supplies. If the first collapses, the second continues care and seeks relief. If both become unavailable, flag an unmet care need and seek a willing replacement. At six, nearby learning can start while care continues.
-- Seek owner decisions before implementing affected rules. Exact fertility probabilities and age limits beyond adulthood, care schedules, safe tasks, healthcare modifiers, incapacity recovery duration and the mortality curve remain open. Escalate exceptional cases such as parental death or changed consent after pregnancy starts. Severe pregnancy complications require separate approval.
+- Seek owner decisions before implementing affected rules. Detailed care schedules, safe task lists, exact healthcare modifiers, incapacity recovery duration and the mortality curve remain open. Severe pregnancy complications require separate approval.
 
 ## M6 reference points
 
