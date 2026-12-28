@@ -294,6 +294,8 @@ Axiom Core v2 d15781e31eddd539d9e4401082613640931a6444. Windows editor and stand
 
 For an offline example, start eight adults in the forest with seed 4 and standard varied profiles. After 1,221 simulation seconds, inspect the second settler on **Bonds** to see household #12 and food gift #11.
 
+Watch **Pack** during a food offer. When a settler needs time to reply, the giver sets aside one serving. It still weighs the same and keeps its original expiry. The giver can eat or give away the remaining servings. Acceptance moves the food once. A refusal or unanswered offer returns the serving if it is still edible. Saving while the recipient decides preserves the claim.
+
 After a food gift, open **Bonds**, choose the other settler with **Y** and press **B** to ask two nearby offline adults to form a household. Each weighs sociability, trust, generosity, gratitude, anger and fatigue and can refuse. Offline adults can also propose after sharing food on their own. Model settlers can choose `share-home`, then the recipient can accept or decline. Bonds shows the other member and the original gift number after both agree. A household gives no automatic bed, family tie or access to private knowledge.
 
 - Click a settler to inspect. Click a tab or press Tab to cycle between plan, body, pack, bonds, memory, skills, home, model and inner thought. Brackets change the selected resident. In Bonds, Y cycles the other person. F toggles following. Home focuses once. Panning releases follow.
