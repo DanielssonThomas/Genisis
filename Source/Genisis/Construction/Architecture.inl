@@ -86,6 +86,11 @@ void AGrove::Architecture(const Storm& s,V focus){
             cutaway[home]=true;
     }
     using namespace Clearing::Construction;
+    // Cache the same two visible thresholds for each room that assembly uses.
+    auto roomState=[](const RoomStructure& room){
+        double condition=room.weakest();
+        return int(condition<Project::braceAt)+int(condition<Project::evacuation);
+    };
     bool changed=false;
     TSet<FIntPoint> affected;
     auto touch=[&](Point site){
@@ -96,7 +101,7 @@ void AGrove::Architecture(const Storm& s,V focus){
         auto& p=s.people[i];
         auto& a=p.project;
         int key=a.claimed()?1+int(stage(p.work))+16*(a.design+4*a.orientation)+256*p.wood+
-            2048*s.materials(i).loose+16384*((a.condition<.72)+2*(!a.safe())+4*a.repaired+8*a.reinforced+16*(a.fitted>0)):0;
+            2048*s.materials(i).loose+16384*(roomState(a)+4*a.repaired+8*a.reinforced+16*(a.fitted>0)):0;
         if(cutaway[i]) key+=1048576;
         auto& bay=a.extension;
         bool cleared=bay.side && stage(bay.work)>=Drain;
@@ -108,7 +113,7 @@ void AGrove::Architecture(const Storm& s,V focus){
             BayOrigin[i]=origin;
             changed=true;
         }
-        if(bay.side) key+=2097152*(1+int(stage(bay.work))+16*(bay.side>0));
+        if(bay.side) key+=2097152*(1+int(stage(bay.work))+16*(bay.side>0)+32*roomState(bay));
         bool moved=LotOrigin[i].distance(p.site)>.01;
         bool prepared=a.claimed() && stage(p.work)>=Drain;
         if(moved || prepared!=Prepared[i]){
@@ -154,7 +159,8 @@ void AGrove::Architecture(const Storm& s,V focus){
             int slot=mesh->AddInstance(At(position,yaw));
             Modules[i].Add({mesh,slot});
         };
-        auto assemble=[&](Point site,int work){
+        auto assemble=[&](Point site,int work,const RoomStructure& room){
+            int damage=roomState(room);
             V base=Ground(site);
             auto k=stage(work);
             FString family(UTF8_TO_TCHAR(a.plan().module));
@@ -168,12 +174,12 @@ void AGrove::Architecture(const Storm& s,V focus){
                 add(TEXT("Rock"),base+FRotator(0,yaw,0).RotateVector(V(98*x,128*y,4)));
             if(k>=Walls) add(family+TEXT("Frame"),floor);
             if(k>=Roof) add(family+TEXT("Wall"),floor);
-            if(k>=Inspect && !cutaway[i] && a.safe()) add(family+TEXT("Roof"),floor);
-            if(a.condition<.72) add(TEXT("Damage"),floor);
+            if(k>=Inspect && !cutaway[i] && damage<2) add(family+TEXT("Roof"),floor);
+            if(damage) add(TEXT("Damage"),floor);
             if(a.repaired) add(TEXT("Brace"),floor);
         };
-        assemble(p.site,p.work);
-        if(a.extension.side) assemble(a.bay(p.site),a.extension.work);
+        assemble(p.site,p.work,a);
+        if(a.extension.side) assemble(a.bay(p.site),a.extension.work,a.extension);
         auto k=stage(p.work);
         V pile=Ground(a.pile(p.site));
         for(int j=0;j<s.materials(i).loose;++j)
