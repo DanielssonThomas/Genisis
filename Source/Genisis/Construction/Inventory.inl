@@ -30,10 +30,9 @@ bool stageKit(Person& p){
     int room=site.plan().room;
     if(room==Lean || site.fitted) return true;
     auto& bill=kit[room];
-    if(p.sticks<bill.wood || p.stone<bill.stone || p.fibre<bill.fibre) return false;
+    if(!p.hasMaterials(bill.wood,bill.stone,bill.fibre)) return false;
     site.fitted=bill.wood;site.stone=bill.stone;site.cord=bill.fibre;
-    site.fittings=p.spendSticks(bill.wood,Construction::fittingWood(room));
-    p.stone-=bill.stone;p.fibre-=bill.fibre;
+    site.fittings=p.spendMaterials(bill.wood,bill.stone,bill.fibre,Construction::fittingWood(room));
     return true;
 }
 // Installed boards are a prefix. A new course can only reorder loose stock.
@@ -46,14 +45,14 @@ int boardFor(const Person& p,const Construction::Course& course) const {
     }
     return slot;
 }
-double durability(const Person& p) const {
+double durability(const Person& p,bool includeBay=true) const {
     int n=Construction::used(p.work);
     auto& a=p.project;
     double neutral=timber(Unsorted).durability,sum=0;
     for(int k=0;k<n;++k) sum+=timber(p.deliveries[k]).durability-neutral;
     for(int k=0;k<Unsorted;++k) sum+=a.fittings.count[k]*(timber(Wood(k)).durability-neutral);
     auto& bay=a.extension;
-    int extra=Construction::used(bay.work);
+    int extra=includeBay?Construction::used(bay.work):0;
     for(int k=0;k<extra;++k) sum+=timber(bay.deliveries[k]).durability-neutral;
     n+=extra;
     return neutral+sum/std::max(1,n+a.fitted);

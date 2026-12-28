@@ -40,7 +40,7 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     m.observe(p,Clock,PlaybackRate);
     auto action=Motion::work(s,i);
     bool conversation=s.hold && s.participant(i) && !s.transcript.empty() &&
-        (s.transcript.back().actor==i || (s.transcript.back().audience&(1u<<i))) &&
+        (s.transcript.back().actor==i || (s.transcript.back().audience.contains(i))) &&
         action!=Action::Guard && action!=Action::Sleep;
     bool speaker=conversation && s.transcript.back().actor==i;
     bool opening=Shoreline && s.talking() && s.session==1;

@@ -3,6 +3,7 @@
 std::string aspiration() const {
     bool needsFood=false,needsShelter=false;
     for(int i=0;i<size();++i){
+        if(!member(i)) continue;
         const auto& p=people[i];
         if(p.thirst>=.96 || knownNode(i,2)<0) return "Secure reliable water for everyone";
         if(p.hunger>=.96 || knownNode(i,3)<0 ||

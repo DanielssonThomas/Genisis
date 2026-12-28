@@ -33,6 +33,10 @@ try {
     if($LASTEXITCODE){throw 'ConstructionTest compile failed'}
     & ./Intermediate/ConstructionTest.exe
     if($LASTEXITCODE){throw 'ConstructionTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/InventoryTest.cpp /Fo:Intermediate/InventoryTest.obj /Fe:Intermediate/InventoryTest.exe
+    if($LASTEXITCODE){throw 'InventoryTest compile failed'}
+    & ./Intermediate/InventoryTest.exe
+    if($LASTEXITCODE){throw 'InventoryTest failed'}
     cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/EcologyTest.cpp /Fo:Intermediate/EcologyTest.obj /Fe:Intermediate/EcologyTest.exe
     if($LASTEXITCODE){throw 'EcologyTest compile failed'}
     & "Intermediate/EcologyTest.exe"
@@ -49,6 +53,10 @@ try {
     if($LASTEXITCODE){throw 'SchedulingTest compile failed'}
     & ./Intermediate/SchedulingTest.exe
     if($LASTEXITCODE){throw 'SchedulingTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/Release/RosterTest.cpp /Fo:Intermediate/RosterTest.obj /Fe:Intermediate/RosterTest.exe
+    if($LASTEXITCODE){throw 'RosterTest compile failed'}
+    & ./Intermediate/RosterTest.exe
+    if($LASTEXITCODE){throw 'RosterTest failed'}
     if($ReleaseFrames){& "$PSScriptRoot/Release/Playback.ps1" -Frames $ReleaseFrames}
     if($DistanceMeshes){
         & $Editor "$root/Genisis.uproject" "-ExecutePythonScript=$PSScriptRoot/Release/Distance.py" -NullRHI -NoLiveCoding -Unattended -NoP4 -NoSound -NoSplash -NoAnalytics -stdout

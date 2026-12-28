@@ -1,5 +1,5 @@
 #pragma once
-#include "Environment/Timber.h"
+#include "Inventory/Stock.h"
 #include <bitset>
 #include <array>
 #include <vector>
@@ -80,7 +80,7 @@ struct Identity {
     unsigned voiceId=0;
     void assignVoice(unsigned key){
         // Low bits reserve a distinct mix slot for every member of this world.
-        voiceId=(key&0xffffffc0u) | (female?32u:0u) | unsigned(id);
+        voiceId=(key&0xffffffc0u) | (female?32u:0u) | (unsigned(id)&31u);
     }
     std::string name;
     std::string fullName() const {
@@ -130,14 +130,15 @@ struct Identity {
         forgive=draw(10);
     }
 };
-struct Life : Identity {
+struct Life : Identity, Inventory::Stock {
+    using Good=Inventory::Good;
     Outfit outfit=Outfit::Summer;
     // Implemented by Person once needs and carried stock are available.
-    std::array<Bond,30> ties{};
+    std::vector<Bond> ties{};
     std::bitset<TechniqueCount> skills{1},clues;
     int trials[TechniqueCount]{},failures[TechniqueCount]{},teacher[TechniqueCount]{};
-    int stone=0,fibre=0,sticks=0,injury=0,collapse=0,detours=0,visits=0;
-    TimberBatch packWood,jobWood;
+    int injury=0,collapse=0,detours=0,visits=0;
+    TimberBatch jobWood;
     Wood cargo=Unsorted;
     int house=Lean,host=-1,proposal=-1,trip=0,nextTalk=0,finishedMeal=0;
     int obligation=0,roomTime=0,riverTrips=0,styleRoof=0,styleWall=0,styleFloor=0,styleTrim=0;
@@ -157,20 +158,25 @@ struct Life : Identity {
     }
     double thirst=0,hunger=0,tired=0,social=0,trust=.5;
     int load=0;
-    int water=0,foodExpiry=0,harvestAt=0;
+    int harvestAt=0;
     void gatherFood(int now){
         if(skills[Barrel]){
-            provisions=std::max(provisions,5);
+            provisions+=std::max(0,5-carriedStock(Good::Food));
             foodExpiry=now+1800;
-        } else if(!provisions && spaceLeft()>=.2){
+        } else if(!carriedStock(Good::Food) && spaceLeft()>=.2){
             provisions=1;
             foodExpiry=now+600;
         }
     }
-    bool canStoreFood() const {return (skills[Barrel] && provisions<5) || spaceLeft()>=.2;}
+    bool canCarry(Good kind,int units) const {
+        if(units<=0) return false;
+        if(kind==Good::Water) return skills[Bucket] && units<=2-carriedStock(kind);
+        return occupiedSpace(skills[Barrel],kind,units)<=(pack?15.:4.)+1e-9;
+    }
+    bool canStoreFood() const {return canCarry(Good::Food,1);}
     bool stale(int now) const {return foodExpiry>0 && foodExpiry-now<=120;}
     void eatStored(int now){
-        --provisions;
+        takeStock(Good::Food,1);
         hunger=stale(now)?hunger*.5:0;
     }
     void tendStores(int now,bool home){
@@ -179,13 +185,13 @@ struct Life : Identity {
             remember("Discarded spoiled food");
         }
         if(skills[Farming] && home && now>=harvestAt && water && !provisions){
-            --water;
+            takeStock(Good::Water,1);
             gatherFood(now);
             harvestAt=now+600;
             remember("Watered garden and gathered roots");
         }
     }
-    int nextStudy=0,slowUntil=0,provisions=0;
+    int nextStudy=0,slowUntil=0;
     bool divert=false;
     int bankSide=0;
     double spaceLeft() const {return std::max(0.,(pack?15.:4.)-volume()+1e-9);}
@@ -194,7 +200,7 @@ struct Life : Identity {
         std::ostringstream s;
         s<<name<<" | "<<goal.substr(0,170)<<" | "<<status.substr(0,100)
          <<" | "<<symptom<<" | "<<(localRain?"raining":"no local rain");
-        if(addressed.id!=id && addressed.id>0 && addressed.id<=30){
+        if(addressed.id!=id && addressed.id>0 && addressed.id<=int(ties.size())){
             auto& link=ties[addressed.id-1];
             s<<" | "<<addressed.name<<" / "<<(link.anger>.15?"wary":link.trust>0?"trusted":"uncertain");
         }
@@ -208,12 +214,12 @@ struct Life : Identity {
     }
     int hands() const {return load==3?2:load;}
     double mass() const {
-        return 6.*load+pack*1.2+tool*1.4+stone*1.5+fibre*.15+sticks*.55+
-               .25*provisions+.5*water+.4*skills[Bucket]+.8*skills[Barrel];
+        return 6.*load+pack*1.2+tool*1.4+carriedStock(Good::Stone)*1.5+
+               carriedStock(Good::Fibre)*.15+carriedStock(Good::Stick)*.55+
+               .25*carriedStock(Good::Food)+.5*carriedStock(Good::Water)+.4*skills[Bucket]+.8*skills[Barrel];
     }
     double volume() const {
-        // Bucket and barrel are carried separately from loose supplies.
-        return stone*.6+fibre*.6+sticks*.9+.2*std::max(0,provisions-(skills[Barrel]?5:0));
+        return occupiedSpace(skills[Barrel]);
     }
     double risk(int units,double slope,bool shared) const {
         double demand=(mass()-6*load+units*6)*(shared?.55:1.)+std::max(0.,slope)*5;
@@ -227,15 +233,12 @@ struct Life : Identity {
     bool ready(int k) const {
         auto& r=recipes[k];
         return k!=Footings && (r.prerequisite<0||skills[r.prerequisite]) &&
-               sticks>=r.sticks && stone>=r.stone && fibre>=r.fibre;
-    }
-    TimberBatch spendSticks(int units,Wood preferred=Unsorted){
-        sticks-=units;
-        return packWood.take(units,preferred);
+               hasMaterials(r.sticks,r.stone,r.fibre);
     }
     void consume(int k){
         auto& r=recipes[k];
-        spendSticks(r.sticks); stone-=r.stone; fibre-=r.fibre;
+        if(!ready(k)) return;
+        spendMaterials(r.sticks,r.stone,r.fibre);
         trials[k]++;
     }
     void discover(int k,int mentor=-1){

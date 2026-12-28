@@ -1,5 +1,5 @@
 // One commitment per settler. A directed follow-up can revise it.
-std::array<int,30> workPlan{},ballots{};
+std::vector<int> workPlan{},ballots{};
 int leader=-1,extraReplies=0;
 std::string government;
 #include "Plans/Assignments.inl"
@@ -13,8 +13,9 @@ std::string endorsement(int ballot) const {
     return std::string(ballot<=size()?"Vote for ":ballot<=2*size()?"Crown ":"Claim leadership: ")+people[candidate].name;
 }
 void startWork(){
-    std::array<int,30> support{},royal{},claims{};
+    std::vector<int> support(size()),royal(size()),claims(size());
     for(int k=0;k<size();++k){
+        if(!member(k)) continue;
         int vote=ballots[k];
         if(vote){
             int nominee=(vote-1)%size();
@@ -47,7 +48,7 @@ void startWork(){
     }
     std::string result=leader<0?"No leader chosen":government+" / "+people[leader].name+" ("+std::to_string(votes)+" backing)";
     logEvent(leader<0?0:leader,Cooperation,"Delegate work complete / "+result);
-    for(auto& p:people) p.remember(result);
+    for(auto& p:people) if(!p.departed) p.remember(result);
 }
 static int suggestion(const std::string& verb){
     return verb=="propose-wood"?1:verb=="propose-water"?2:verb=="propose-food"?3:verb=="propose-scout"?4:0;
@@ -61,7 +62,7 @@ int proposedJob(int i,int* sponsor=nullptr) const {
         return transcript.back().proposal;
     }
     for(auto line=transcript.rbegin();line!=transcript.rend() && line->session==session;++line){
-        if(!line->proposal || line->actor==i || !(line->audience&(1u<<i))) continue;
+        if(!line->proposal || line->actor==i || !(line->audience.contains(i))) continue;
         if(line->words.find('@')==std::string::npos || (&*line==&transcript.back() && addressed()==i)){
             if(sponsor) *sponsor=line->actor;
             return line->proposal;
@@ -88,7 +89,7 @@ void delegateWork(int i,int job,int vote,int feeling,std::string words,int propo
     for(int n=int(transcript.size());n>0;--n){
         auto& prior=transcript[n-1];
         if(prior.session!=session) break;
-        if(prior.actor!=i && (prior.audience&(1u<<i)) && workPlan[prior.actor]==job &&
+        if(prior.actor!=i && (prior.audience.contains(i)) && workPlan[prior.actor]==job &&
             !prior.words.empty() && prior.choice.ends_with(duty(job))){match=n;break;}
     }
     if(revising) ++extraReplies;
@@ -101,7 +102,7 @@ void delegateWork(int i,int job,int vote,int feeling,std::string words,int propo
     }
     bool echo=!parent && match && !revising && !proposal && !words.empty();
     if(!controlled[i] && echo && redundant(i,words,0)) words.clear();
-    finishedSpeaking|=1u<<i;
+    finishedSpeaking.add(i);
     std::string response=request?(request==job?"Accept / ":"Counter / "):"";
     speak(i,{response+duty(job),parent?parent:echo && !words.empty()?match:0},words,proposal);
     if(words.empty()) hold=0;

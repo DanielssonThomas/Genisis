@@ -1,11 +1,11 @@
 // Conversation offers bind an actual job or a known world node. A refusal never changes work.
 enum Exchange { FreeChat, Query, Invitation, Order, EscortOffer };
 int exchange=FreeChat,subject=0,guideNode=-1;
-unsigned accepted=0;
+ActorSet accepted;
 struct Trip {
     int guide=-1,kind=0,node=-1,deadline=0;
 };
-std::array<Trip,30> trips{};
+std::vector<Trip> trips{};
 static const char* topicName(int kind){
     constexpr const char* names[]={"","wood","water","food","scout"};
     return names[kind];
@@ -92,11 +92,11 @@ void assignOrder(int i){
     }
     p.remember(p.reason);
 }
-void startTrip(int guide,unsigned group){
-    if(!group || !usableNode(subject,guideNode) || !maySwitch(guide)) return;
+void startTrip(int guide,const ActorSet& group){
+    if(!member(guide) || !group || !usableNode(subject,guideNode) || !maySwitch(guide)) return;
     auto goal=nodePosition(subject,guideNode);
     int deadline=time+60+int(people[guide].pos.distance(goal)*4);
-    for(int k=0;k<size();k++) if(k==guide || (group&(1u<<k))){
+    for(int k=0;k<size();k++) if(member(k) && (k==guide || group.contains(k))){
         std::string job=k==guide?"Leading to ":("Following "+people[guide].name+" to ");
         switchTask(k,Walk,job+topicName(subject));
         trips[k]={guide,subject,guideNode,deadline};
@@ -117,7 +117,7 @@ void endTrip(int guide,bool arrived){
         p.remember(result);
     }
 }
-void advanceTrips(std::array<bool,30>& occupied){
+void advanceTrips(DecisionFlags& occupied){
     for(int guide=0;guide<size();++guide){
         auto trip=trips[guide];
         if(trip.guide!=guide) continue;
@@ -187,7 +187,8 @@ void openExchange(int i,const Choice& c,const std::string* spoken=nullptr){
     }
     speak(i,{group?"ask-group":"ask",c.target},spoken?*spoken:words);
     transcript.back().choice=objective();
-    finishedSpeaking=1u<<i;
+    finishedSpeaking=0;
+    finishedSpeaking.add(i);
     turns=1+(third>=0);
     logEvent(i,Strategy,objective(),other);
 }
@@ -216,18 +217,19 @@ void resolveExchange(int i,const Choice& c,const std::string* spoken=nullptr){
         assignOrder(i);
         words="All right, I'll do that now.";
     } else if(verb=="follow"){
-        accepted|=1u<<i;
-        words=accepted==(1u<<i)?"I'll follow you.":"I'm coming too.";
+        bool first=!accepted;
+        accepted.add(i);
+        words=first?"I'll follow you.":"I'm coming too.";
     } else if(verb=="unable") words="I can't do that right now.";
     else words="No, I'll pass.";
     int parent=exchange==EscortOffer?int(transcript.size()):int(transcript.size())-turn+1;
     speak(i,{verb,parent},spoken?*spoken:words);
     if(spoken && spoken->empty()) hold=0;
     reportResponse(i,other,objective(),verb);
-    finishedSpeaking|=1u<<i;
+    finishedSpeaking.add(i);
     if(verb=="offer-to-lead"){
         exchange=EscortOffer;
-        finishedSpeaking&=~(1u<<initiator);
+        finishedSpeaking.remove(initiator);
         turns=1;
         return;
     }

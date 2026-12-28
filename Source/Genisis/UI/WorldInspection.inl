@@ -171,9 +171,37 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
             field(TEXT("Builder"),working?str(p.name):p.task==Build?FString(TEXT("Approaching")):FString(CampUI::task(p)));
             if(k!=Construction::Occupied) field(TEXT("Technique"),s.aptitude(id,k)>.7?TEXT("Practised"):TEXT("Needs help"));
             if(p.partner>=0) field(TEXT("Helper"),name(p.partner));
-            field(TEXT("Condition"),percent(a.condition));
+            field(TEXT("Condition"),percent(a.weakest()));
             field(TEXT("Structure"),str(s.warning(p)));
-            if(a.condition<.72) field(TEXT("Repair"),a.plan().patch==1?TEXT("1 stick"):TEXT("2 sticks"));
+            if(p.patching()) field(TEXT("Repair"),a.plan().patch==1?TEXT("1 stick"):TEXT("2 sticks"));
+            int sectionStart=facts.Num();
+            auto sectionRows=[&](const TCHAR* label,const Construction::RoomStructure& shell){
+                field(label,TEXT("Condition"));
+                field(TEXT("Foundation"),percent(shell.condition));
+                field(TEXT("Frame"),percent(shell.supports.condition));
+                field(TEXT("Walls"),percent(shell.walls.condition));
+                field(TEXT("Roof"),percent(shell.roof.condition));
+                field(TEXT("Damp"),percent(shell.damp()));
+                field(TEXT("Mold"),percent(shell.moldLevel()));
+                field(TEXT("Rot"),percent(shell.decay()));
+            };
+            if(p.work==180) sectionRows(TEXT("Main room"),a);
+            if(a.extension.work==180) sectionRows(TEXT("Sleeping bay"),a.extension);
+            if(CheckFrame==73 && FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))){
+                bool fits=p.work==180 && a.extension.work==180 && facts.Num()-sectionStart==16;
+                for(int row=sectionStart;row<facts.Num();++row){
+                    const auto& fact=facts[row];
+                    float labelWidth=ui.measure(fact.label,ui.font(Body,false));
+                    float valueWidth=ui.measure(fact.value,ui.font(Body,true));
+                    UE_LOG(LogTemp,Display,TEXT("Room inspection %s (%g/112) %s (%g/170)"),
+                        *fact.label,labelWidth,*fact.value,valueWidth);
+                    fits &= labelWidth<=112 && valueWidth<=170;
+                }
+                if(!fits){
+                    DesktopPassed=false;
+                    UE_LOG(LogTemp,Error,TEXT("Room inspection missing rooms or clipping section data"));
+                }
+            }
             field(TEXT("Held / moving"),number(stock.reserved)+TEXT(" / ")+number(stock.transit));
             field(TEXT("Pile / fitted"),number(stock.loose)+TEXT(" / ")+number(stock.used));
             auto& course=Construction::sequence[k];

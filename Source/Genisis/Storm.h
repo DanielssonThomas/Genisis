@@ -1,6 +1,7 @@
 #pragma once
 #include "Watershed.h"
 #include "Environment/Climate.h"
+#include "Roster.h"
 #include "Record.h"
 #include "Construction/Blueprints.h"
 #include <array>
@@ -17,11 +18,12 @@
 namespace Clearing {
 enum Task { Think, Drink, Eat, Rest, Gather, Deliver, Lift, Carry, Build, Sleep, Study, Walk };
 struct Person : Life {
+    bool departed=false;
     Point pos,site;
     Construction::Project project;
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
     bool extending() const {return project.extension.building();}
-    bool patching() const {return project.claimed() && work==180 && project.condition<.72;}
+    bool patching() const {return project.claimed() && work==180 && project.repairCondition()<Construction::Project::braceAt;}
     Point workSite() const {return extending() && !patching() && job.type<0?project.bay(site):site;}
     Point sleepSite(int resident) const {return resident>=0 && project.extension.guest==resident?project.bay(site):site;}
     int progress() const {return extending()?project.extension.work:work;}
@@ -125,8 +127,11 @@ struct Storm : Watershed {
             p.discoveredMask.assign(trees.size(),false);
             for(int k:p.discovered) p.discoveredMask[k]=true;
         }
-        recipients.fill(0);
-        for(int j=0;j<size();j++) if(inbox[j].sender>=0) recipients[inbox[j].sender]|=1u<<j;
+        rebuildRecipients();
+    }
+    void rebuildRecipients(){
+        std::fill(recipients.begin(),recipients.end(),ActorSet{});
+        for(int j=0;j<size();j++) if(inbox[j].sender>=0) recipients[inbox[j].sender].add(j);
     }
     void putTimber(Point spot,int units,Wood type){
         while(units>0){
@@ -154,7 +159,7 @@ struct Storm : Watershed {
         equal=same;
         legacy=count==8 && demo && choice==Forest;
         biome=choice==Surprise?Biome(std::mt19937(key+69)()%3):choice;
-        people.resize(std::clamp(count,1,30));
+        resizeRoster(std::clamp(count,1,PublicPopulation));
         start=demo?300:180+int(roll()*420);
         end=start+240;
         generateWoodland();
@@ -234,6 +239,7 @@ struct Storm : Watershed {
     #include "Reflections.inl"
     #include "Environment/Exposure.inl"
     #include "Households/Membership.inl"
+    #include "Inventory/Operations.inl"
     #include "Community.inl"
     #include "Choices.inl"
     #include "Exchange.inl"
@@ -247,10 +253,11 @@ struct Storm : Watershed {
     #include "Construction/Inventory.inl"
     #include "Construction/Integrity.inl"
     #include "Construction/Work.inl"
+    #include "Roster/Membership.inl"
     #include "Journal.inl"
     int roofs() const {
         int n=0;
-        for(auto& p:people) n+=p.work==180;
+        for(auto& p:people) n+=!p.departed && p.work==180;
         return n;
     }
     void note(int i,std::string msg){
@@ -412,6 +419,7 @@ struct Storm : Watershed {
             if(!reserveDelivery(i,id)){p.task=Think;return;}
             if(p.extending() || time<p.retry || p.social<.35 || tree.stock<3 || p.bed>=0 || p.wood>3 || p.guest>=0) return;
             for(int j=0;j<size();j++){
+                if(!member(j)) continue;
                 auto& q=people[j];
                 if(controlled[j] || !canHaul(i,j,id)) continue;
                 note(i,"offers bed for pole haul");
@@ -437,11 +445,11 @@ struct Storm : Watershed {
     // Five deterministic cohorts per simulated second, then ordered survival and actions.
     int phaseIndex=0;
     void sense(){
-        for(int i=phaseIndex;i<size();i+=5) observe(people[i]);
+        for(int i=phaseIndex;i<size();i+=5) if(member(i)) observe(people[i]);
         ++phaseIndex;
     }
     // The scheduler supplies only witnesses spared a duplicate call this tick.
-    using DeferredWitnesses=std::array<bool,30>;
+    using DeferredWitnesses=DecisionFlags;
     void step(const DeferredWitnesses& deferred={}){
         if(tactical()){tacticalStep();return;}
         bool discussion=talking();
@@ -452,14 +460,16 @@ struct Storm : Watershed {
             if(listener<0 || !pending){conversationStep();return;}
         } else if(chanceEncounter()) return;
         if(!time && fireside && leader>=0) organizeSearch();
-        auto engaged=[&](int i){return discussion && (participant(i) || waiting[i] || (approaching&(1u<<i)));};
+        auto engaged=[&](int i){return discussion && (participant(i) || waiting[i] || (approaching.contains(i)));};
         while(phaseIndex<5) sense();
         phaseIndex=0;
         for(int k=0;k<size();k++) tickStart[k]=people[k].pos;
         advanceWeather();
-        if(fireside) for(int i=0;i<size();++i) inspectStructure(i);
+        if(fireside) for(int i=0;i<size();++i) if(member(i)) inspectStructure(i);
         growPlants();
         for(int i=0;i<size();i++) {
+            if(!member(i)) continue;
+            tendOffer(people[i]);
             people[i].tendStores(time,shelter(i).capacity && people[i].pos.distance(people[i].site)<3);
             if(!engaged(i)){
                 metabolism(i);
@@ -467,8 +477,8 @@ struct Storm : Watershed {
             }
         }
         // Both partners must clear emergencies before either advances shared work.
-        std::array<bool,30> recovering{};
-        for(int i=0;i<size();i++) recovering[i]=engaged(i)||emergency(i);
+        DecisionFlags recovering(size());
+        for(int i=0;i<size();i++) recovering[i]=!member(i)||engaged(i)||emergency(i);
         if(fireside) advanceTrips(recovering);
         dispatchPlan();
         if(fireside && !discussion){
@@ -522,13 +532,13 @@ struct Storm : Watershed {
                 break;
             case Drink:
                 if(p.water){
-                    --p.water;
+                    p.takeStock(Good::Water,1);
                     p.thirst=0;
                     p.task=Think;
                     note(i,"drank from bucket");
                 } else if(arrive(resources[0])){
                     ++p.riverTrips;
-                    p.water=p.skills[Bucket]?2:0;
+                    p.water=p.skills[Bucket]?2-p.carriedStock(Good::Water):0;
                     p.thirst=0;
                     p.task=Think;
                     note(i,"drank");

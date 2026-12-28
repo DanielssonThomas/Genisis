@@ -27,7 +27,7 @@ struct Beast {
 std::vector<Beast> beasts;
 int encounterAt=-1,combatant=-1;
 std::string instinct;
-int wound[30]{},herd[30]{};
+std::vector<int> wound,herd;
 static constexpr const char* wounds[]={"","Bleeding","Broken ribs","Infection","Concussion"};
 
 #include "Environment/Fauna.inl"
@@ -51,8 +51,10 @@ int turnActor() const {
     if(assistance.empty()) return rival>=0?rival:helper;
     return -1;
 }
-void wildRecord(Record& r,int schema){
-    r(explored,encounterAt,combatant,instinct,wound,herd);
+void wildRecord(Record& r,int schema,int width){
+    r(explored,encounterAt,combatant,instinct);
+    r.slots(wound,width);
+    r.slots(herd,width);
     r.list(beasts,[&](Beast& b){r(b.pos.x,b.pos.y,b.kind,b.awayUntil,b.opponent,b.resolve,b.keeper);});
     if(schema>=14){
         r(adversary,rival,helper,turnRound,truceUntil,stance,assistance);
@@ -85,12 +87,12 @@ void wildRecord(Record& r,int schema){
         ((b.kind!=Deer && b.kind!=Fox) || (b.keeper==-1 && b.opponent==-1)) &&
         b.hunger>=0 && b.hunger<=1 && b.thirst>=0 && b.thirst<=1 && b.fatigue>=0 && b.fatigue<=1 &&
         validIndex(b.opponent) && (b.opponent<0 || (adversary>=0 && &b==&beasts[adversary] && b.resolve>0)) && validIndex(b.keeper) && b.resolve>=0 && b.resolve<=6;
-    for(int i=0;i<30;i++) ok=ok && wound[i]>=0 && wound[i]<=4 && herd[i]>=0 && herd[i]<=80;
+    for(int i=0;i<size();i++) ok=ok && wound[i]>=0 && wound[i]<=4 && herd[i]>=0 && herd[i]<=80;
     if(!ok) r.data.setstate(std::ios::failbit);
 }
 bool canAid(int j,int i) const {
     auto& q=people[j];
-    return i!=j && wound[i] && people[i].collapse>=5 && q.pos.distance(people[i].pos)<=3 &&
+    return member(i) && member(j) && i!=j && wound[i] && people[i].collapse>=5 && q.pos.distance(people[i].pos)<=3 &&
         q.partner<0 && !q.load && !q.collapse && q.job.other<0 && trips[j].guide<0 &&
         !urgent(q) && q.task!=Sleep;
 }
@@ -183,12 +185,13 @@ void forageWild(Beast& b,int index){
 void wildlifeStep(){
     if(tactical()) return;
     for(int i=0;i<size();++i){
+        if(!member(i)) continue;
         explore(people[i].pos);
         if(wound[i]) aidWounded(i);
     }
     if(time>=truceUntil){
         for(int i=0;i<size();++i) for(int j=0;j<size();++j){
-            if(i==j || people[i].ties[j].anger<.45 || people[i].collapse || people[j].collapse) continue;
+            if(!member(i) || !member(j) || i==j || people[i].ties[j].anger<.45 || people[i].collapse || people[j].collapse) continue;
             if(people[i].pos.distance(people[j].pos)<=2 && sees(people[i],people[j].pos)){
                 beginEncounter(j,-1,i);
                 return;
@@ -219,6 +222,7 @@ void wildlifeStep(){
         int closest=-1;
         double range=ecology()?niches[b.kind].avoid:b.kind==Bear?8:b.kind==Boar?4:6;
         for(int i=0;i<size();++i){
+            if(!member(i)) continue;
             double d=b.pos.distance(people[i].pos);
             if(d<range){closest=i;range=d;}
         }
@@ -235,8 +239,7 @@ void wildlifeStep(){
         if(closest<0){forageWild(b,k);continue;}
         auto& p=people[closest];
         if(b.kind==Hare && p.skills[Snaring] && p.fibre && p.sticks && !p.collapse){
-            --p.fibre;
-            p.spendSticks(1,Willow);
+            p.spendMaterials(1,0,1,Willow);
             b.keeper=closest;
             b.activity="Tamed";
             ++herd[closest];

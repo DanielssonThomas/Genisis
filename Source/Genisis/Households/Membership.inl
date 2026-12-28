@@ -3,7 +3,7 @@
 bool replayBeforeHouseholds=false;
 const Agreement* household(int resident) const {
     for(auto& home:agreements)
-        if(home.kind==SharedHome && (home.from==resident || home.to==resident)) return &home;
+        if(home.kind==SharedHome && member(home.from) && member(home.to) && (home.from==resident || home.to==resident)) return &home;
     return nullptr;
 }
 static bool sharedCare(const Agreement& gift,int i,int j){
@@ -11,7 +11,7 @@ static bool sharedCare(const Agreement& gift,int i,int j){
         ((gift.from==i && gift.to==j) || (gift.from==j && gift.to==i));
 }
 int careTogether(int i,int j) const {
-    if(replayBeforeHouseholds || household(i) || household(j)) return 0;
+    if(!member(i) || !member(j) || replayBeforeHouseholds || household(i) || household(j)) return 0;
     for(auto it=agreements.rbegin();it!=agreements.rend();++it)
         if(sharedCare(*it,i,j)) return it->id;
     return 0;
@@ -43,7 +43,8 @@ bool validHouseholds(){
         }
         auto* gift=fact(home.care);
         if(home.from<0 || home.to<0 || home.from>=size() || home.to>=size() ||
-           home.from==home.to || !members.insert(home.from).second || !members.insert(home.to).second ||
+           home.from==home.to || (member(home.from) && member(home.to) &&
+           (!members.insert(home.from).second || !members.insert(home.to).second)) ||
            home.outcome!=1 || home.started<0 || home.started!=home.finished || home.finished>time ||
            !gift || gift->id>=home.id || gift->started<0 || gift->finished!=gift->started || gift->finished>home.started ||
            !sharedCare(*gift,home.from,home.to)) return false;

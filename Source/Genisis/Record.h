@@ -1,4 +1,5 @@
 #pragma once
+#include "Roster.h"
 #include <sstream>
 #include <iomanip>
 #include <bitset>
@@ -9,6 +10,7 @@ namespace Clearing {
 struct Record {
     std::stringstream data;
     bool reading=false;
+    int actorSlots=0;
     Record(){data<<std::setprecision(17);}
     explicit Record(const std::string& value):data(value),reading(true){}
     template<typename... T> void operator()(T&... values){(field(values),...);}
@@ -23,6 +25,26 @@ struct Record {
     void field(std::string& value){
         if(reading) data>>std::quoted(value);
         else data<<std::quoted(value)<<' ';
+    }
+    // Before the roster schema only a single unsigned word appeared.
+    void field(ActorSet& actors){
+        field(actors.first);
+        if(!actorSlots) return;
+        list(actors.extra,[&](uint32_t& word){field(word);},unsigned((actorSlots-1)/32));
+        int highest=actorSlots/32;
+        if(!data || (!actors.extra.empty() && !actors.extra.back())){
+            data.setstate(std::ios::failbit);
+            return;
+        }
+        if(int(actors.extra.size())==highest && ((highest?actors.extra.back():actors.first)>>(actorSlots%32)))
+            data.setstate(std::ios::failbit);
+    }
+    // Historical records include unused values all the way to slot 30.
+    template<typename T> void slots(std::vector<T>& values,int width){
+        for(int i=0;i<width;++i){
+            if(i<int(values.size())) field(values[i]);
+            else {T padding{};field(padding);}
+        }
     }
     template<typename T,size_t N> void field(T (&v)[N]){
         for(auto& x:v) field(x);

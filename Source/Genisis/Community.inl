@@ -17,20 +17,14 @@ void closePromise(int i,int result){
     p.obligation=0;
 }
 bool interact(int i,int j,int kind){
-    if(i<0||j<0||i>=size()||j>=size()||i==j) return false;
+    if(!member(i) || !member(j) || i==j) return false;
     if(kind!=Broken && kind!=Kept && people[i].pos.distance(people[j].pos)>(fireside?3:12)) return false;
     auto& p=people[i];
     auto& q=people[j];
     auto& link=p.ties[j];
     int previousTrust=trustPoints(link.trust);
     if(kind==Sorry && (!link.breach||link.breach==link.apology)) return false;
-    if(kind==Gift){
-        if(!p.consent) return false;
-        if(!q.provisions || !q.consent || !p.canStoreFood()) return false;
-        --q.provisions;
-        if(!p.provisions || (q.foodExpiry && q.foodExpiry<p.foodExpiry)) p.foodExpiry=q.foodExpiry;
-        ++p.provisions;
-    }
+    if(kind==Gift && !giveFood(q,p)) return false;
     if(kind==Chat){
         if(q.known[0] && !p.known[0]){
             p.known.set(0);
@@ -91,7 +85,7 @@ bool interact(int i,int j,int kind){
     if(fireside && (kind==Broken || kind==Kept)){
         for(int observer=0;observer<size();observer++){
             auto& witness=people[observer];
-            if(observer==i || observer==j || !sees(witness,p.pos) || !sees(witness,q.pos)) continue;
+            if(!member(observer) || observer==i || observer==j || !sees(witness,p.pos) || !sees(witness,q.pos)) continue;
             witness.remember("Saw "+q.name+(kind==Broken?" break a promise to ":" keep a promise to ")+p.name);
             signalDecision(observer);
         }
@@ -101,6 +95,7 @@ bool interact(int i,int j,int kind){
     return true;
 }
 bool available(int i) const {
+    if(!member(i)) return false;
     auto& p=people[i];
     return p.job.type<0 && p.task!=Study && p.partner<0 && p.source<0 && !p.load && !p.collapse;
 }
@@ -145,7 +140,7 @@ bool design(int i,int j){
     if(!canDesign(i,j)) return false;
     auto& a=people[i];auto& b=people[j];
     if(!collaborate(i,j,Design,Footings,40)) return false;
-    --a.stone; --b.stone;
+    a.takeStock(Good::Stone,1); b.takeStock(Good::Stone,1);
     return true;
 }
 void cancelJob(int i){
@@ -265,15 +260,13 @@ bool canUpgrade(int i,int item) const {
     if(item==Hut && !p.skills[Timber]) return false;
     if(kit[item].fibre && !p.skills[Rope]) return false;
     auto& d=kit[item];
-    if(p.fibre<d.fibre || p.sticks<d.wood || p.stone<d.stone) return false;
-    return true;
+    return p.hasMaterials(d.wood,d.stone,d.fibre);
 }
 bool upgrade(int i,int item){
     if(!canUpgrade(i,item)) return false;
     auto& p=people[i];
     auto& d=kit[item];
-    p.fibre-=d.fibre;p.stone-=d.stone;
-    p.jobWood=p.spendSticks(d.wood,Construction::fittingWood(item));
+    p.jobWood=p.spendMaterials(d.wood,d.stone,d.fibre,Construction::fittingWood(item));
     p.job={100+item,-1,0,12+d.wood*4};
     p.reason="Improve home / "+d.id;
     return true;
@@ -282,7 +275,7 @@ void scoreRoom(int i,int owner){
     auto& p=people[i];
     auto& room=people[owner];
     auto& def=kit[room.house];
-    auto cover=shelter(owner);
+    auto cover=shelter(owner,i);
     p.protection=cover.protectionNow();
     p.comfort=def.comfort;
     for(int k=Hearth;k<ItemCount;k++) if(room.furniture[k]){
@@ -394,7 +387,7 @@ bool canCook(const Person& p) const {
     return p.work==180 && p.project.safe() && p.skills[Meal] && p.furniture[Hearth] && p.sticks>0 && p.provisions>0;
 }
 void startMeal(Person& p){
-    --p.provisions;
+    p.takeStock(Good::Food,1);
     p.spendSticks(1);
     p.job={80,-1,Meal,9};
 }
@@ -412,7 +405,7 @@ bool pursue(int i){
         p.nextTalk=time+40;
         for(int j=0;j<size();j++){
             auto& q=people[j];
-            if(i==j || controlled[j] || p.pos.distance(q.pos)>3 || !available(j)) continue;
+            if(!member(j) || i==j || controlled[j] || p.pos.distance(q.pos)>3 || !available(j)) continue;
             if(design(i,j)) return true;
             if(q.work<180 && q.wood==0 && q.proposal<0) interact(j,i,Camp);
             for(int k=Rope;k<Footings;k++) if(beginLesson(i,j,k)) return true;
@@ -583,7 +576,7 @@ bool live(int i){
         // A proposal is local. Each neighbour makes a separate choice.
         for(int j=0;j<size();j++){
             auto& neighbour=people[j];
-            if(i==j || controlled[j] || neighbour.work || neighbour.proposal>=0 || p.pos.distance(neighbour.pos)>4) continue;
+            if(!member(j) || i==j || controlled[j] || neighbour.work || neighbour.proposal>=0 || p.pos.distance(neighbour.pos)>4) continue;
             interact(j,i,Camp);
         }
     }
