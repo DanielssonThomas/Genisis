@@ -1,4 +1,6 @@
 bool replayBeforeDuties=false;
+bool replayBeforeCare=false;
+static constexpr int CareLimit=4;
 
 // A duty is a current shortage, never a second inventory or a reservation.
 // Re-evaluate the volunteer when work, health, proximity or stock changes.
@@ -126,7 +128,50 @@ bool arrangeHousing(int host,int guest){
     logEvent(host,Shelter,"Household agreed to build a sleeping bay",guest);
     return true;
 }
-void dispatchHouseholds(const DecisionFlags& recovering){
+bool nearPatient(int caregiver,int patient) const {
+    auto& p=people[patient];
+    auto& q=people[caregiver];
+    return p.collapse>=2 && p.careSeconds<CareLimit && q.pos.distance(p.pos)<=3 && sees(q,p.pos);
+}
+bool mayOfferCare(int caregiver,int patient) const {
+    return !replayBeforeCare && member(caregiver) && member(patient) && caregiver!=patient &&
+        controlled[caregiver] && household(caregiver) && household(caregiver)==household(patient) &&
+        readyForHome(caregiver) && nearPatient(caregiver,patient);
+}
+void startCare(int caregiver,int patient){
+    auto& q=people[caregiver];
+    q.task=Rest;
+    q.helped=patient;
+    q.helpedAt=time;
+    note(caregiver,"volunteered for household care");
+}
+
+// A volunteer gives up one work second per second of assisted rest.
+// Leave the final tick to emergency() so recovery has one completion path.
+bool provideCare(int caregiver,int patient,DecisionFlags& recovering){
+    auto& p=people[patient];
+    auto& q=people[caregiver];
+    if(!p.collapse || recovering[caregiver]) return false;
+    bool volunteered=q.task==Rest && q.helped==patient && q.helpedAt<=time && time-q.helpedAt<=CareLimit;
+    bool fit=nearPatient(caregiver,patient) &&
+        q.consent && available(caregiver) && maySwitch(caregiver) && !scheduled(caregiver) && !q.obligation;
+    if(!fit){
+        if(volunteered) q.task=Think;
+        return false;
+    }
+    if(!volunteered && (!freeForHome(caregiver) || q.assist(patient)<=.9)) return false;
+    recovering[caregiver]=true;
+    ++p.careSeconds;
+    --p.collapse;
+    p.tired=std::max(0.,p.tired-.025);
+    q.reason="Household care / "+p.name;
+    if(volunteered && (p.careSeconds==CareLimit || p.collapse==1)) q.task=Think;
+    if(p.careSeconds==1 || p.careSeconds==CareLimit)
+        logEvent(caregiver,Cooperation,"Household care / "+std::to_string(p.careSeconds)+" seconds",patient);
+    return true;
+}
+
+void dispatchHouseholds(DecisionFlags& recovering){
     // Invitations append facts and may retire old ones. Resolve a pair's
     // agreement by ID again after any housing negotiation.
     std::vector<int> active;
@@ -135,6 +180,7 @@ void dispatchHouseholds(const DecisionFlags& recovering){
     for(int id:active){
         auto& home=*fact(id);
         int i=home.from,j=home.to;
+        if(!replayBeforeCare && (provideCare(i,j,recovering) || provideCare(j,i,recovering))) continue;
         if(!recovering[i] && freeForHome(i) && supplyHome(home,i,j,recovering[j])) continue;
         if(!recovering[j] && freeForHome(j) && supplyHome(home,j,i,recovering[i])) continue;
         if(recovering[i] || recovering[j] || !freeForHome(i) || !freeForHome(j) ||

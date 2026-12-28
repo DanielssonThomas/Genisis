@@ -28,11 +28,12 @@ void organizeSearch(){
 // Bind every choice to stable resident IDs. A stale response must never
 // substitute a new neighbour for somebody who has moved away.
 std::vector<int> workParty(int i) const {
-    if(replayBeforePlans || time<nextParty || !authorizedPlanner(i) || !groupPlan.members.empty() || people[i].task!=Think ||
+    if(replayBeforePlans || time<nextParty || !authorizedPlanner(i) || planCovered() || people[i].task!=Think ||
        !available(i) || urgent(people[i]) || awaitingAnswer(i) || inbox[i].sender>=0) return {};
     std::vector<int> crew{i};
     for(int j=0;j<size() && crew.size()<5;++j){
-        if(!member(j) || i==j || people[i].pos.distance(people[j].pos)>6 || !sees(people[i],people[j].pos)) continue;
+        if(!member(j) || i==j || (!replayBeforeCare && people[j].collapse)) continue;
+        if(people[i].pos.distance(people[j].pos)>6 || !sees(people[i],people[j].pos)) continue;
         crew.push_back(j);
     }
     if(crew.size()<2) crew.clear();
