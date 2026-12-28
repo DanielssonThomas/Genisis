@@ -1,7 +1,7 @@
 #pragma once
 #include "Misc/CommandLine.h"
 #include "Storm.h"
-#include "Inventory/BarterReview.h"
+#include "Inventory/DisputeReview.h"
 #include "Households/CareReview.h"
 #include "Storage/Slots.h"
 #include "Async/Async.h"
@@ -331,6 +331,18 @@ public:
                supply.surplusDays,supply.work);
         return true;
     }
+    static bool disputeCheckpoint(){
+        Storm world,copy;
+        if(!missedCut(world) || save(world)!=TEXT("Camp saved") ||
+           load(copy)!=TEXT("Camp restored") || copy.snapshot()!=world.snapshot() ||
+           !copy.openCut(0,1) || copy.canTrade(0,1,"barter-timber") ||
+           !copy.commit(1,{"repay-stick",1},copy.options(1)) ||
+           save(copy)!=TEXT("Camp saved") || load(world)!=TEXT("Camp restored") ||
+           world.snapshot()!=copy.snapshot() || world.repayCut(1,0) ||
+           world.people[0].sticks!=1 || world.people[1].sticks!=1) return false;
+        UE_LOG(LogTemp,Display,TEXT("Dispute gate: PASS seed 97 / unpaid and repaid disk reload / one transfer"));
+        return true;
+    }
     static bool barterCheckpoint(){
         auto world=Clearing::barterClearing();
         if(!world.commit(0,{"hire-wood",2},world.options(0)) ||
@@ -506,7 +518,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);

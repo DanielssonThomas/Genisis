@@ -37,7 +37,7 @@ static void test(const std::string& name){
         std::cerr<<"Historical field drift in "<<name<<'\n';std::exit(1);
     }
     auto migrated=s.snapshot();
-    assert(migrated.starts_with("Genisis 2 33 0 0 "));
+    assert(migrated.starts_with("Genisis 2 34 0 0 "));
     Record previous;
     previous.data<<"Genisis 2 19 0 0 ";
     s.archive(previous,19);

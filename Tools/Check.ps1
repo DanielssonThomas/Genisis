@@ -77,6 +77,10 @@ try {
     if($LASTEXITCODE){throw "BarterTest compile failed"}
     & ./Intermediate/BarterTest.exe
     if($LASTEXITCODE){throw "BarterTest failed"}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/DisputeTest.cpp /Fo:Intermediate/DisputeTest.obj /Fe:Intermediate/DisputeTest.exe
+    if($LASTEXITCODE){throw "DisputeTest compile failed"}
+    & ./Intermediate/DisputeTest.exe
+    if($LASTEXITCODE){throw "DisputeTest failed"}
 } finally {
     Pop-Location
 }

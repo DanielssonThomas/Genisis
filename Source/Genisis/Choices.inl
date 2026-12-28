@@ -280,6 +280,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         };
         if(controlled[i] && household(i)==household(j) && household(i))
             for(auto& item:contributionsAtHome) offer(item.action);
+        if(canRepay(i,j)) add("repay-stick",j+1);
         offer("share-home");
         offer("haul");
         offer("barter-timber");
@@ -410,12 +411,15 @@ std::string options(int i,bool preview=false) const {
             return std::any_of(feasible.begin(),feasible.end(),[&](auto& choice){return choice.action==action;});
         };
         if(lists("barter-timber")) s<<" | barter-timber: pay 1 food for 1 carried stick";
+        if(lists("repay-stick")) s<<" | repay-stick: give 1 carried stick to settle your late delivery";
         if(lists("hire-wood")) s<<" | hire-wood: pay 1 food on delivery of 1 freshly cut stick";
     }
     auto& request=inbox[i];
     if(request.sender>=0 && request.expires>=time && nearby(i,request.sender)){
         if(priced(request.choice.action)) s<<(request.choice.action=="hire-wood"?
             " Cut and deliver one stick for one serving.":" Give one carried stick for one serving.");
+        if(!replayBeforeDisputes && request.choice.action=="hire-wood")
+            s<<" Delivery due in "<<request.expires+1-time<<"s. Missing it costs one carried stick and trust.";
         s<<" Incoming "<<request.choice.action<<" from #"<<request.sender+1;
     }
     std::vector<bool> included(size());
@@ -545,6 +549,8 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         }
         recipients[offer.sender].remove(i);
         inbox[i]={};
+    } else if(verb=="repay-stick"){
+        if(!repayCut(i,k-1)) return false;
     } else if(verb=="leave"){
         if(!interact(i,p.bed,Depart)) return false;
         leaveBed(i);

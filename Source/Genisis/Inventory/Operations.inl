@@ -131,6 +131,7 @@ void tendOffer(Person& p){
         a={};
         p.remember("Discarded spoiled food");
     }else if(a.deadline<=time || !p.consent || (a.awaitingReply && !matchesGiftPrompt(p))){
+        if(a.priced && !a.awaitingReply && a.deadline<=time) disputeCut(p.id-1,a.claimant-1);
         revokeStock(p.id);
     }else if(a.claimant){
         int j=workerIndex(a.claimant);
