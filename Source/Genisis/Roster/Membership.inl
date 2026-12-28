@@ -81,6 +81,8 @@ bool leave(int i){
     cancelJob(i);
     if(p.partner>=0 && p.guest!=p.partner) release(p.partner);
     else release(i);
+    // Releasing work resets the task, but a collapsed resident is still recovering.
+    if(p.collapse>0) p.task=Rest;
     if(p.bed>=0) leaveBed(i);
     if(p.guest>=0) leaveBed(p.guest);
     if(p.project.extension.guest>=0) leaveBed(p.project.extension.guest);
