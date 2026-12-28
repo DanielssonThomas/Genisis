@@ -255,6 +255,7 @@ struct Storm : Watershed {
     #include "WorldStats.inl"
     #include "Construction/Sites.inl"
     #include "Construction/Inventory.inl"
+    #include "Construction/Fire.inl"
     #include "Construction/Integrity.inl"
     #include "Construction/Restoration.inl"
     #include "Construction/Work.inl"
@@ -490,6 +491,8 @@ struct Storm : Watershed {
         // Both partners must clear emergencies before either advances shared work.
         DecisionFlags recovering(size());
         for(int i=0;i<size();i++) recovering[i]=!member(i)||engaged(i)||emergency(i);
+        if(!replayBeforeFire) for(int i=0;i<size();++i)
+            if(member(i) && people[i].project.fire.active()) fireResponse(i,recovering);
         if(fireside) advanceTrips(recovering);
         dispatchPlan();
         if(!discussion && !replayBeforeDuties) dispatchHouseholds(recovering);

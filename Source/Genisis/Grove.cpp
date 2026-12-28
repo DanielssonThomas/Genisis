@@ -897,6 +897,24 @@ void AGrove::Shelter(int i,int phase,V origin,const Person& p){
     if(auto** old=Batches.Find(key)) (*old)->DestroyComponent();
     FName shelf=*FString::Printf(TEXT("Rack%d"),i);
     if(auto* old=Batches.FindRef(shelf)){old->DestroyComponent(); Batches.Remove(shelf);}
+    FName hazard=*FString::Printf(TEXT("HouseFire%d"),i);
+    if(auto* old=Batches.FindRef(hazard)){old->DestroyComponent(); Batches.Remove(hazard);}
+    auto& incident=p.project.fire;
+    if(incident.active()){
+        Shape tongues;
+        for(int j=0;j<7;++j)
+            tongues.Crown({12*cos(j),28*sin(j),36.+j*6},{18,19,45.+j*4},j%2?0xff8024:0xffdd64,6);
+        auto* blaze=tongues.Bake(this,0,TEXT("/Game/Art/Ember.Ember"));
+        blaze->SetCastShadow(false);
+        blaze->ComponentTags.Add(TEXT("HouseFire"));
+        auto addFire=[&](Point point,double height){
+            blaze->AddInstance(At(Ground(point)+V(0,0,height),90.*p.project.orientation));
+        };
+        addFire(p.project.local(p.site,1.55),35);
+        if(incident.phase>=Construction::HearthFire::RoofFlame) addFire(p.site,215);
+        if(incident.phase==Construction::HearthFire::BayFlame) addFire(p.project.bay(p.site),120);
+        Batches.Add(hazard,blaze);
+    }
     Shape rack;
     if(p.furniture[Rack]){
         for(double y:{-90.,90.}) rack.Beam({155,y,-7},{155,y,119},7,0x73432a);
@@ -1214,6 +1232,8 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         // An empty lot starts to exist with the first delivery, before work begins.
         int phase=(p.work+29)/30+int(p.furniture.to_ulong())*10;
         if(!phase && p.wood && (!Shoreline || i)) phase=10;
+        // Cache the stage together with the affected sections.
+        phase+=p.project.fire.phase*100000;
         if(phase!=Stage[i]){
             if(OpenRoom.Owner==i) refreshProps=true;
             Stage[i]=phase;

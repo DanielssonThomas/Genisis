@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=30;
+static constexpr int CurrentSchema=31;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -77,6 +77,10 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         }
         if(r.reading) for(int k=StoneAxe;k<Footings;k++)
             p.clues[k]=p.skills[recipes[k].prerequisite];
+    }
+    if(schema>=31){
+        auto& f=p.project.fire;
+        r(f.number,f.source,f.phase,f.seconds,f.mainDamage,f.bayDamage);
     }
     if(schema>=29) r(p.careSeconds);
     if(schema>=30){
@@ -234,6 +238,7 @@ std::string snapshot(int schema=CurrentSchema){
 bool validWork(int i) {
     auto& p=people[i];
     auto& job=p.job;
+    if(!validHearthFire(p)) return false;
     if(p.partner==i || p.guest==i || p.bed==i || job.other==i) return false;
     if(p.collapse<0 || p.collapse>18 || (p.collapse>0 && p.task!=Rest)) return false;
     if(p.careSeconds<0 || p.careSeconds>CareLimit || p.careSeconds+p.collapse>18 || (!p.collapse && p.careSeconds)) return false;
