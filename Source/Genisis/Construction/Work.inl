@@ -82,9 +82,14 @@ void advanceBuild(int i){
         // One roll per finished joint group, independent of interruptions and frame rate.
         if(k==Footing || k==Frame || k==Roof){
             unsigned draw=std::mt19937(seed+unsigned(p.id)*8719u+unsigned(k)*701u+unsigned(a.practice))()%1000;
-            if(draw<1000*std::clamp(.36+.2*a.risk-.46*skillScore,0.,.59)){
+            double siteRisk=p.extending() && !replayBeforeSections?assessGround(p.workSite()).hazard():a.risk;
+            if(draw<1000*std::clamp(.36+.2*siteRisk-.46*skillScore,0.,.59)){
                 ++a.defects;
-                a.condition-=.086;
+                if(replayBeforeSections) a.condition-=.086;
+                else if(p.extending()){
+                    ++a.extension.defects;
+                    a.extension.damageJoint(k);
+                }else a.damageJoint(k);
                 logEvent(i,Shelter,std::string(course.name)+" / poor fit, brace before leaks");
             }
         }
