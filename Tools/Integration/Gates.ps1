@@ -1,5 +1,5 @@
 # Run inside the single heavy-work lock. Use a disposable checkout or fresh package.
-param([string]$Game='', [string]$Label='Combined', [string[]]$Checks=@('Storage','WorldLibrary','Decision','Tick','Inspection','Observer','Desktop','Village'),
+param([string]$Game='', [string]$Label='Combined', [string[]]$Checks=@('Storage','WorldLibrary','Decision','Tick','Inspection','Interior','Observer','Desktop','Village'),
     [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine')
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
@@ -14,6 +14,7 @@ foreach($mode in $Checks){
     $log="$folder/$mode.log"
     $options=@('-OfflineLock','-NoVSync','-NoSound','-NoSplash','-NoAnalytics','-unattended','-windowed','-ForceRes','-ResX=1920','-ResY=1080',"-${mode}Check","-abslog=`"$log`"")
     if($source){$options=@("`"$root/Genisis.uproject`"",'-game','-NoLiveCoding')+$options}
+    if($mode -eq 'Interior'){$options+=@('-UseFixedTimeStep','-fps=30')}
     if($mode -eq 'Tick'){$options+='-CheckpointDelay=250'}
     if($mode -eq 'Observer'){$options+=@('-RateCheck','-UseFixedTimeStep','-fps=30')}
     if($mode -eq 'Storage'){$options+="-LegacyProof=`"$root/Intermediate/Legacy`""}

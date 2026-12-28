@@ -8,6 +8,7 @@
 #include "Environment/Quality.h"
 #include "Release/FieldTrial.h"
 #include "Selection/Target.h"
+#include "Interiors/Room.h"
 #include "StormView.generated.h"
 
 namespace CampUI {struct Sheet;}
@@ -186,6 +187,13 @@ class AStormView : public AHUD
     FString DisplayLog;
     uint32 BeforeControls=0;
     void InspectionCheck();
+    FHomeRoom EnteredRoom,CameraRoom;
+    double RoomProgress=0;
+    void ChooseRoom(FHomeRoom Room);
+    void RoomCamera(const Storm& World,double Delta,FVector& Aim,FRotator& View,double& Distance);
+    void InteriorCheck();
+    TSharedPtr<Storm> InteriorControl;
+    FVector PreviousPosition=FVector::ZeroVector;
     bool DesktopPassed=true;
     UPROPERTY() TObjectPtr<class AGrove> Grove;
     UPROPERTY() TObjectPtr<class ACameraActor> Eye;

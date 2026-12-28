@@ -149,6 +149,10 @@ If a settler cannot get past the corner of a house and a tree, watch their next 
 
 Start a **new camp** in offline rules mode. Use **3** to advance at 25×, **Space** to pause and **period** for one second. A settler first surveys a candidate. Stakes and cord appear when they commit to an accessible lot. Click the stakes, stockpile or building to see the owner, location tradeoff, phase, stock and condition. Select the settler and open **Home** for the plan. **K** opens Chronicle and **Z** cycles overlapping objects. Follow a builder with **F**. Observe a damaged building over several days to see whether its owner can afford repairs. The historical **D** demo and older homes with progress but no modular project retain their original construction rules.
 
+Click a finished home and choose **Enter** or press **Enter**. Choose **Bay** to visit a completed sleeping bay. **F** follows a selected resident into their room, and a conversation inside one room reveals it automatically. Press **Enter** or **Esc**, choose **Exit**, or pan to return outside. These controls also work while paused.
+
+Run `./Tools/Integration/Gates.ps1 -Checks Interior` after building the Editor. The offline check logs roof positions, registered interior meshes and lights, visible instances and component ticks. It also checks a snapshot reload inside a room and verifies `Saved/Validation/InteriorReplay.txt`. Look for `Interior gate: PASS` and the Interior screenshots under `Saved/Screenshots/WindowsEditor`.
+
 [Construction rules, integration and checks](Evidence/Construction-4.md) · [Workshop sources](Art/Architecture/README.md) · [Local review](Saved/M4/Review.html)
 
 ### Movement and expression

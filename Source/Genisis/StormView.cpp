@@ -34,12 +34,14 @@ static void AcceptanceReceipt(const FString& name,bool passed){
 #include "UI/Portrait.h"
 #include "UI/Navigation.inl"
 #include "UI/WorldOverview.inl"
+#include "Interiors/Camera.inl"
 #include "UI/WorldInspection.inl"
 #include "UI/Interface.inl"
 #include "UI/Inspector.inl"
 #include "UI/ModelPicker.inl"
 #include "UI/Roster.inl"
 #include "UI/DesktopCheck.inl"
+#include "UI/InteriorCheck.inl"
 #include "CampPanel.inl"
 #include "UI/Rendering.inl"
 #include "Experiment.inl"
@@ -298,6 +300,8 @@ void AStormView::DrawHUD(){
     if(FParse::Param(FCommandLine::Get(),TEXT("DesktopCheck"))) DesktopCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("DisplayCheck"))) DisplayCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))) InspectionCheck();
+    const bool interiorGate=FParse::Param(FCommandLine::Get(),TEXT("InteriorCheck"));
+    if(interiorGate) InteriorCheck();
     const bool lake=FParse::Param(FCommandLine::Get(),TEXT("Lakeside"));
     if(lake && !LakeFrame){
         Setup=false;
@@ -551,8 +555,18 @@ void AStormView::DrawHUD(){
         if(!WorldOpen) Rate=ResumeRate;
         return;
     }
+
+    // A restore or restart destroys Grove before HUD navigation. Never use
+    // an old roster index in the replacement world.
+    if(!Grove){
+        EnteredRoom=CameraRoom={};
+        RoomProgress=0;
+    }
+    const bool leaveRoom=CameraRoom && !Panel && !HelpOpen && !PauseMenu && !QuitAfterSave &&
+        (key(EKeys::Escape) || key(EKeys::Enter));
+    if(leaveRoom) ChooseRoom({});
     // Let the topmost surface consume Escape before the pause menu.
-    if(!QuitAfterSave && key(EKeys::Escape) && !SettingsPage && !Panel &&
+    if(!leaveRoom && !QuitAfterSave && key(EKeys::Escape) && !SettingsPage && !Panel &&
        (PauseMenu || HiddenUI || Debug || (!HelpOpen && !Inspect && !Chronicle))){
         PauseMenu=!PauseMenu;
         if(PauseMenu){ResumeRate=Rate;Rate=0;Minds.StepRequested=false;}
@@ -603,7 +617,11 @@ void AStormView::DrawHUD(){
     if(key(EKeys::F8)){Panel=true;Rate=0;Minds.StepRequested=false;}
     if(!Inspect || (!Panel && (key(EKeys::Tab) || key(EKeys::LeftBracket) || key(EKeys::RightBracket))))
         Inspected=Subject::Resident;
-    if(!Panel && key(EKeys::F)){Following=!Following;Inspect=true;if(Following) ManualCamera=true;}
+    if(!leaveRoom && !Panel && Inspect && Inspected==Subject::Site && key(EKeys::Enter)){
+        FHomeRoom main{ObjectIndex};
+        if(main.complete(Sim)) ChooseRoom(main);
+    }
+    if(!Panel && key(EKeys::F)){EnteredRoom={};Following=!Following;Inspect=true;if(Following) ManualCamera=true;}
     if(key(EKeys::Home) && !Panel){Focus=Inspected==Subject::Resident?Sim.people[Selected].pos:ObjectSpot;Following=false;}
     if(key(EKeys::K) && !Panel){Chronicle=!Chronicle;Offset=0;}
     if(key(EKeys::Tab) && !Panel){Page=Inspect?(Page+1)%9:0;Inspect=true;InspectorMore=false;}
@@ -620,6 +638,8 @@ void AStormView::DrawHUD(){
         Message=VillageFiles::definitions(Sim);
         if(!Sim.legacy) Sim.settle();
         Focus={};
+        EnteredRoom=CameraRoom={};
+        RoomProgress=0;
         Recreate();
         Zoom=Desired=14;
         Angle=0;
@@ -652,7 +672,9 @@ void AStormView::DrawHUD(){
         }
         else if(!ManualCamera){Focus=OldFocus;Desired=OldZoom;Tilt=OldTilt;}
     }
-    if(InConversation && !ManualCamera){
+    // Indoor dialogue uses the room blend over the unchanged exterior pose.
+    // Avoid the ordinary dialogue recentre and its one-frame jump on return.
+    if(InConversation && !ManualCamera && !FHomeRoom::dialogue(Sim) && !CameraRoom){
         Point center;
         if(Sim.listener>=0){
             auto a=Sim.people[Sim.initiator].pos,b=Sim.people[Sim.listener].pos;
@@ -682,7 +704,10 @@ void AStormView::DrawHUD(){
         Following=false;ManualCamera=true;
     } else DraggingMap=false;
     if(Panel) move=FVector::ZeroVector;
-    if(!move.IsNearlyZero()) Following=false;
+    if(!move.IsNearlyZero()){
+        Following=false;
+        if(CameraRoom) ChooseRoom({});
+    }
     if(Following && (!InConversation || ManualCamera)){
         Point destination=Sim.people[Selected].pos;
         // Camera follows the interpolated visual. Simulation may already be
@@ -908,10 +933,13 @@ void AStormView::DrawHUD(){
         if(Zoom==128 || Zoom==96) target.Z-=55;
     }
     FRotator view(-Tilt,Angle,0);
-    Eye->SetActorLocationAndRotation(target+FVector(0,0,review && Zoom==67?0.:140*FMath::SmoothStep(24.,58.,Zoom))-view.Vector()*60000/Zoom,view);
+    target.Z+=review && Zoom==67?0.:140*FMath::SmoothStep(24.,58.,Zoom);
+    double distance=60000/Zoom;
+    RoomCamera(Sim,dt,target,view,distance);
+    Eye->SetActorLocationAndRotation(target-view.Vector()*distance,view);
     {
     TRACE_CPUPROFILER_EVENT_SCOPE(CampVisuals);
-    Grove->ClearSight(Eye->GetActorLocation(),target,InConversation || (Following && Inspect));
+    Grove->ClearSight(Eye->GetActorLocation(),target,CameraRoom || InConversation || (Following && Inspect));
     Grove->Prioritize(Current());
     int study=0;
     if(lake) FParse::Value(FCommandLine::Get(),TEXT("MotionStudy="),study);
@@ -925,8 +953,8 @@ void AStormView::DrawHUD(){
     else if(lake && StoryRate)
         Grove->Sync(Sim,1./30,target,StoryRate);
     else {
-        const double frameDelta=foxStudy?1./24:(environment || strideReview || poses)?1./30:Rate || mixed?dt:0;
-        Grove->Sync(Sim,frameDelta,target,strideReview || poses || mixed?1:Rate,Trial?&Trial->Costs:nullptr);
+        const double frameDelta=interiorGate?dt:foxStudy?1./24:(environment || strideReview || poses)?1./30:Rate || mixed?dt:0;
+        Grove->Sync(Sim,frameDelta,target,strideReview || poses || mixed || interiorGate?1:Rate,Trial?&Trial->Costs:nullptr);
     }
     if(Trial) Trial->Visual=1000*(FPlatformTime::Seconds()-visualStart);
     if(audit){
