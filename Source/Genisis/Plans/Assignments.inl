@@ -150,7 +150,7 @@ bool advanceAssignment(int i,Assignment& a){
     return true;
 }
 void finishPlan(){
-    if(groupPlan.members.empty()) return;
+    // The last assignment may have been cancelled before this completion pass.
     for(auto& a:groupPlan.members){
         int i=workerIndex(a.actor);
         if(a.running && i>=0 && people[i].task==Think && !people[i].collapse){

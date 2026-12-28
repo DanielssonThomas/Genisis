@@ -70,6 +70,9 @@ static void authorizedPlan(){
     lost.time=1;
     lost.dispatchPlan();
     assert(lost.people[1].task==Think);
+    assert(lost.groupPlan.members.empty());
+    assert(restored.restore(lost.snapshot()));
+    assert(restored.snapshot()==lost.snapshot());
 }
 static void negotiatedPlan(){
     Storm camp(731,false,4);
