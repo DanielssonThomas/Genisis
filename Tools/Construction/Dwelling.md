@@ -1,0 +1,125 @@
+# Occupied dwelling survey • #217
+
+Use a fresh editor game for each baseline. Keep raw meshes and PNGs in Saved. The
+private reference images are outside this procedure. In PowerShell 7 from the
+worktree root, the designated verifier runs the calibration before the real scene.
+
+    python -B Tools/Construction/DwellingTest.py
+    ./Tools/Construction/Exclusive.ps1 House217 {
+        Build-Editor
+        ./Tools/Construction/Dwelling.ps1 -Label House217A
+    }
+
+Choose a fresh label for every attempt. Run Tools/Check.ps1 and the existing
+Tools/Integration/Gates.ps1 -Checks Interior separately under the integration
+owner's machine lock. Keep the interior replay and gate result with the study.
+To regenerate just the report, use Python 3.10+ and the retained directory.
+
+    python -B Tools/Construction/Dwelling.py Saved/Validation/House217A
+
+The editor command is available in WITH_EDITOR builds. It requires an offline
+editor game, the two survey arguments and an unused output directory. It changes
+the disposable in-memory survey world and terminates that process. The fresh
+game uses the normal game mode, Grove, HUD, input path, follow camera and room
+queries. No save slot, model, construction data, household rules, shipping
+controls or asset dimensions are changed. This records a baseline, so retain
+positive intersections even when all capture checks succeed. Calibration tests
+use invented panels at seed 731. A successful calibration alone says nothing
+about a real building.
+
+## Geometry and addresses
+
+Each subdirectory identifies the design and room. All four main plans and
+the two legal sleeping bays are exercised, with quarter turns 0 through 3.
+The bay keeps slot 0 as owner and slot 1 as assigned visitor. Roll, rack and
+hearth are installed on the host. A lean shelter has no legal bay. The chosen
+site is in simulation metres. The remaining coordinates are centimetres from
+the selected room's ground centre plus the Room.h deck datum. X increases
+inward, Y right, Z up. To reconstruct portable XY in metres, use
+`host.project.local(room.center(s), -X/100, Y/100)`. The observer inverse
+transforms actual world coordinates through the room yaw. Retain the seed,
+orientation, room and actor IDs even for neighboring actors outside the shell.
+
+- `anchors.csv` records seed, owner slot, bay flag, orientation, physical
+  places, portable centre, deck elevation above terrain, first bed side,
+  door and fitting positions. Subsequent lines come from FHomeRoom::bedSide.
+  Room.h uses the occupancy queries in Construction/Integrity.inl to assign
+  shelter and membership. It queries declared places independently of occupancy.
+  Storm's sleep arrival uses Project::entry. Grove maps the navigation point to
+  the assigned bed and can interpolate between them. The 117 cm stake limit and
+  grade-relative deck datum describe the current presentation.
+- `shell.csv` captures the submitted closed room. `inside.csv` captures the
+  cutaway on the paused world. Each row has a component role or asset name and
+  three transformed LOD0 corners. `load.csv` and `tool.csv` use the submitted
+  timber and axe batches from Grove and Motion/Settler.inl. Transient rack,
+  timber and axe identification uses the source meshes' local extents. Review
+  those filters after an art change. A missing prop produces a capture gap.
+  The main room owns the exterior rack. An installed transfer service uses the
+  door address in Furnishings/Services.inl. No dedicated workbench is submitted
+  by this fixture. A bench dimension remains unknown.
+- The script groups faces by shared corner. Procedural bed boards, pillows,
+  hearth stones and facade posts are classified by measured extent and position
+  from Interiors/Floor.inl and the Workshop kit. Inspect unclassified pieces in
+  the raw shell before using a new kit. Beds, rolls, pillars and rack timbers
+  retain independent extents in `limits`. `floor` is the actual boards' envelope.
+  The floor estimate samples the upper 6 cm of the boards on a 5 cm grid.
+  Occupied horizontal boxes from 1 to 170 cm reduce the available-area estimate.
+  The interior and assembled shell are superimposed for a physical comparison,
+  including the shell that the camera temporarily hides. Floor area and possible
+  obstruction reports are conservative approximations.
+- `door_cm` and `furnished_cm` contain symmetric approach width then centre-line
+  headroom, relative to deck. The sample window covers X from −180 to −76,
+  width from 1 to 140 cm above deck, including the exterior rack on the
+  furnished approach. Null marks a missing limiting surface. Individual piece
+  extents, distance to entry by axis and overhead samples are in `clearances`.
+  The `opening_cm` value on one piece describes its effect on that same approach.
+  A candidate diameter for turning is the measured XY box diagonal at each
+  sampled pose, assuming rotation about the box centre. The two-body estimate
+  sums lateral spans at simultaneous samples. Neither assumption grants movement.
+
+## Reading the evidence
+
+Seed 731 starts two summer adults with distinct rigs in an offline settled
+world. Each room uses fresh controls. The 30 Hz timer samples the last submitted
+pose before the next HUD update. Trace frames index the survey timer. Simulation
+seconds come directly from Storm. Room-local positions, rig, task, action,
+load, sleeping owner and bay, actor slot and persistent ID, ground navigation
+point, presentation root and LOD0 skinned bounds are preserved in `poses.csv`.
+`rooms.json` retains both people. The rendered root is Grove::Character less
+its presentation offset. Geometry uses the sampled clip, CPU skin weights,
+outfit and component transform. No collision queries are involved.
+
+| Frames | Source and visual checks |
+| --- | --- |
+| 10–146 | Outside shell, then follow via F. Sleep intent and starting approach are seeded. Offline Storm steps own travel and bed assignment. Compare navigation to rendered root during the transition. |
+| 150–186 | Compare follow, paused cutaway and reload images at the same simulation second. Inspect the selected resident, room boundary and bed position. Snapshot bytes must round trip and the sampled root and body bounds must agree. |
+| 191–228 | Release follow. Provide a walk destination beyond the approach and advance offline. Compare world and drawn movement. Check the exit image and reassembled roof. |
+| 230–263 | Stage two residents on opposite sides outside the entrance and assign opposing destinations. Two real offline steps determine their traversal. Report whether lateral order changed and retain actor findings even if they stop. |
+| 279, 307 | Stage delivery and axe work for the visitor at the entrance. Review pole and tool frames and compare the held triangles to the shell. These comparison poses are excluded from offline trajectory claims. |
+
+For every capture inspect the seven PNGs, including camera framing, cutaway
+selection and carried object. A PNG signature verifies file presence only.
+Verify that the active bay follows the visitor and the inactive neighbour stays
+closed. Check the time, body, roof and furniture on pause/reload. Cross-check
+against InteriorCheck for the same offline sleeping and dialogue controls and
+its separate replay. The baseline uses a snapshot round trip in memory.
+
+Use `surface_crossings` first. Six timer samples (84, 165, 208, 251, 279, 307)
+store game LOD0 corners as little-endian float32 triples in .xyz and uint32
+triangle indices in .tri. A strict edge piercing through a submitted triangle
+records a point, both faces and the trace. An assembled shell witness can be
+hidden during cutaway. Coplanar contact, containment and unsampled phases remain
+inconclusive. Contact with bedding can be intended. Use `findings` to investigate
+other samples and possible tunnelling. Actor envelopes use synchronized linear
+box sweeps. Static triangles are clipped to conservative endpoint unions. Both
+can overstate contact, especially on turns, between separated limbs and during
+bed assignment. Check exact witnesses before claiming a visible penetration.
+The reload, assignment, approach, departure and equipment gates detect missing
+evidence. Review passing order and all observed overlaps separately.
+
+No independently authored bench, uninstalled fittings, alternate outfits,
+child poses, full turning cycle, dual-carrier turns, in-between triangle
+contacts or GPU material displacement are measured. No inference, graphics,
+world speed, memory or storage benchmark is claimed. Raw captures are local
+diagnostics and receive no runtime role. Keep captured dimensions, actual
+findings and gaps together when handing the result to the next layout study.
