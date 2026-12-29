@@ -165,6 +165,16 @@ void startCare(int caregiver,int patient){
     note(caregiver,"volunteered for household care");
 }
 
+// Presentation only. A completed household action is visible this second.
+// It expires as time advances, and is never part of a save or replay input.
+int careAt=-1;
+std::vector<std::pair<int,int>> careActions;
+template<class Visit> void eachTreatment(Visit visit) const {
+    if(careAt!=time) return;
+    for(auto [giver,patient]:careActions)
+        if(member(giver) && member(patient) && people[patient].collapse) visit(giver,patient);
+}
+
 // A volunteer gives up one work second per second of assisted rest.
 // Leave the final tick to emergency() so recovery has one completion path.
 bool provideCare(int caregiver,int patient,DecisionFlags& recovering){
@@ -180,7 +190,15 @@ bool provideCare(int caregiver,int patient,DecisionFlags& recovering){
     }
     if(!volunteered && (!freeForHome(caregiver) || q.assist(patient)<=.9)) return false;
     recovering[caregiver]=true;
+    auto recordAid=[&]{
+        if(careAt!=time){
+            careAt=time;
+            careActions.clear();
+        }
+        careActions.emplace_back(caregiver,patient);
+    };
     if(!replayBeforeMortality && criticalCondition(patient)){
+        bool supplied=true;
         if(p.thirst>1.18 && hasSurplus(caregiver,Good::Water)){
             p.consumeWater(q.takeStock(Good::Water,1).drinks.first());
             ++stockRevision;
@@ -194,12 +212,14 @@ bool provideCare(int caregiver,int patient,DecisionFlags& recovering){
         }else if(wound[patient] && !p.dressed){
             p.dressed=true;
             logEvent(caregiver,Cooperation,"Dressed a severe wound",patient);
-        }
+        }else supplied=false;
         if(p.collapse==1 || p.careSeconds==CareLimit){
+            if(supplied) recordAid();
             if(volunteered) q.task=Think;
             return true;
         }
     }
+    recordAid();
     ++p.careSeconds;
     --p.collapse;
     p.tired=std::max(0.,p.tired-.025);
