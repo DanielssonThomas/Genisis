@@ -193,6 +193,8 @@ class AStormView : public AHUD
     FString DisplayLog;
     uint32 BeforeControls=0;
     void InspectionCheck();
+    void ResourceCheck();
+    int ResourcePackFrame=0;
     FHomeRoom EnteredRoom,CameraRoom;
     double RoomProgress=0;
     void ChooseRoom(FHomeRoom Room);
