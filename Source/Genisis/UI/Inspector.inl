@@ -138,7 +138,17 @@ void AStormView::Details(float w,float h){
         field(TEXT("Detours"),number(p.detours));
         note(str(p.status),Mint);
     } else if(Page==2){
-        field(p.pack?TEXT("Pack"):TEXT("Pockets"),FString::Printf(TEXT("%.1f / %d L"),p.volume(),p.pack?15:4));
+        using Gear=Life::Gear;
+        const auto equipped=p.gear();
+        const bool excess=p.overloaded();
+        field(TEXT("Equipped"),equipped==Gear::Pack?TEXT("Pack"):equipped==Gear::Basket?TEXT("Basket"):TEXT("Pockets"),Mint);
+        field(excess?TEXT("Overloaded"):TEXT("Space used"),
+              FString::Printf(TEXT("%.2f / %.0f L"),p.volume(),p.capacityLitres()),excess?Gold:Paper);
+        if(excess && !s.replayBeforeGear) note(TEXT("Slower travel and higher injury risk"),Gold);
+        field(TEXT("Carried mass"),decimal(p.mass(s.replayBeforeGear))+TEXT(" kg"));
+        gauge(TEXT("Fatigue"),p.tired);
+        const int baskets=p.gearCount(Gear::Basket),packs=p.gearCount(Gear::Pack);
+        if(baskets || packs) field(TEXT("Owned gear"),FString::Printf(TEXT("Baskets %d / Packs %d"),baskets,packs));
         if(p.metalworking || p.metalTrials || p.carriedStock(Inventory::Good::BronzeAxe)){
             field(TEXT("Bronzeworking"),p.metalworking?TEXT("Discovered"):p.metalTrials?TEXT("Trial failed"):TEXT("Untrained"),Gold);
             field(TEXT("Fresh smelts"),number(p.smelts));
@@ -149,7 +159,6 @@ void AStormView::Details(float w,float h){
             if(debt.from==Selected) field(TEXT("Owe 1 stick"),str(s.people[debt.to].name),Gold);
             if(debt.to==Selected) field(TEXT("Trade on hold"),str(s.people[debt.from].name),Gold);
         }
-        field(TEXT("Weight"),FString::Printf(TEXT("%.1f kg"),p.mass()));
         field(TEXT("Hands used"),number(p.hands())+TEXT(" / 2"));
         using Inventory::Good;
         const auto& held=p.offer.goods;
@@ -205,7 +214,7 @@ void AStormView::Details(float w,float h){
         field(TEXT("At building site"),number(s.materials(Selected).loose)+TEXT(" timber"));
         if(p.partner>=0) field(TEXT("Haul partner"),resident(p.partner));
         if(p.provisions && p.foodExpiry) field(p.stale(s.time)?TEXT("Stale / spoils in"):TEXT("Spoils in"),number(p.foodExpiry-s.time)+TEXT(" s"));
-        gauge(TEXT("Solo pole risk"),p.risk(3,0,false));
+        gauge(TEXT("Solo pole risk"),p.risk(3,0,false,s.replayBeforeGear));
         if((CheckFrame==103 || CheckFrame==105 || CheckFrame==109 || CheckFrame==113) &&
            FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))){
             auto shown=[&](const TCHAR* label,const TCHAR* value){
