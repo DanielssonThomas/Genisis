@@ -242,6 +242,47 @@ static void sharedPack(){
     assert(copy.snapshot()==s.snapshot());
 }
 
+static void carryingGear(){
+    Storm world(97,false,3);
+    auto& learner=world.people[0];
+    const double empty=learner.mass();
+    learner.discover(Pack,2);
+    assert(learner.skills[Pack] && learner.teacher[Pack]==2);
+    assert(!learner.pack && learner.mass()==empty);
+    assert(std::abs(learner.spaceLeft()-4.)<1e-8);
+    learner.dressedStone=1;
+    assert(std::abs(learner.mass()-empty-3.)<1e-8);
+    assert(std::abs(learner.volume()-1.2)<1e-8);
+
+    // Saved knowledge and physical gear were independent fields in format 45.
+    auto& carrier=world.people[1];
+    carrier.skills.set(Pack);
+    carrier.pack=true;
+    carrier.stone=25;
+    const auto loaded=carrier.mass();
+    assert(carrier.spaceLeft()==0 && std::abs(carrier.volume()-15.)<1e-8);
+    Storm migrated;
+    assert(migrated.restore(world.snapshot(45)));
+    assert(migrated.people[0].skills[Pack] && !migrated.people[0].pack);
+    assert(migrated.people[1].pack && migrated.people[1].stone==25);
+    assert(migrated.people[1].mass()==loaded);
+
+    // Compare identical cargo on the same route, changing only the equipment.
+    carrier.pos={};
+    Storm overloaded=world;
+    auto& walker=overloaded.people[1];
+    walker.pack=false;
+    assert(std::abs(loaded-walker.mass()-1.2)<1e-8);
+    assert(!world.travel(carrier,{10,0},1.));
+    assert(!overloaded.travel(walker,{10,0},1.));
+    assert(walker.pos.x>0 && walker.pos.x<carrier.pos.x);
+    assert(walker.stone==25 && walker.volume()==carrier.volume());
+    Storm& resumed=migrated;
+    assert(resumed.restore(overloaded.snapshot()));
+    assert(resumed.snapshot()==overloaded.snapshot());
+    assert(!resumed.people[1].pack && resumed.people[1].stone==25);
+}
+
 int main(){
     pendingGift();
     voluntaryGift();
@@ -249,5 +290,6 @@ int main(){
     releaseStock();
     departure();
     timeoutReplay();
+    carryingGear();
     std::cout<<"Shared pack inventory passed\n";
 }
