@@ -36,3 +36,27 @@ Choose `Pack` or `Basket` for the whole run. Omitting the last argument still se
 4. **preview** samples Walk 1, 8 and 16 and Reach 24 and 82. It checks both binding contacts, body crossings and insert clearance, then writes Mara.png, Finn.png, MaraWinter.png and FinnWinter.png at Walk 8. Read columns left to right as empty, occupied, full and excess. Rows show front, profile, rear, tilted and reduced tilted views. Inspect the lip, cinch, belt, cords, hair and arm clearance in each board. Compare against the same cast and pose when tuning.
 
 The boards use Workbench studio light and vertex colour. Surface pair counts cannot establish visual quality, acceptable strap depth or clearance throughout a clip. Review the boards before any extension. Unreal import, actual matte slot, collision, picking, motion transitions, performance, packaged play, offline saves and replay remain separate gates.
+
+## Basket import review only
+
+[Import.py](../../Tools/CarryingGear/Import.py) is a single-use commandlet for the original Basket and Load exports from the reviewed Blender trial at `f79d859`. A new export, including Load from a Pack trial, cannot replace those bytes. The pilot requires the original `Genisis-CarryingGear` sibling checkout on `roadmap/carrying-gear`, a clean approved revision, its fresh GenisisEditor build and the machine reservation. Keep a pre-launch Content hash inventory. Check the original trial and project paths for redirects and require `Content/Art/CarryingGear` to be absent before launch.
+
+Run only after review, from that worktree root in PowerShell 7. Use a fresh private local directory for `$run` outside Content and the original trial. Invoke once per mode under the reserved runner's timeout and process ownership controls.
+
+```powershell
+$mode = 'GearImport'
+$editor = 'C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
+$log = Join-Path $run "$mode.log"
+if (Test-Path -LiteralPath $log) { throw 'Existing log' }
+& $editor "$PWD/Genisis.uproject" -run=pythonscript "-script=$PWD/Tools/CarryingGear/Import.py" `
+    '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' `
+    -unattended -NoSound -NoSplash -NoLiveCoding -NullRHI -NoP4 -OfflineLock `
+    "-UserDir=$run/$mode" "-abslog=$log" "-$mode"
+if ($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath $log -SimpleMatch "Gear117 $mode complete" -Quiet)) {
+    throw "Inspect $mode failure before continuing"
+}
+```
+
+Check warnings, source hashes and both package hashes in the log. Compare Content with the pre-launch inventory. Only `Basket.uasset` and `Load.uasset` in the new directory may appear. After a successful import, repeat in a fresh process with `$mode = 'GearReopen'` and require both package hashes and all Content to remain unchanged. Preserve any failure, including a partial pair if the second save fails. Never rerun import over existing files.
+
+The commandlet checks the exact FBX and Blender receipts, imported source paths, normal import setting, single Paint slot bound to the existing Lakeside material, non-white vertex colour, UV channel, triangle counts, bounds in centimetres and absence of simple, convex and section collision. It cannot prove the rendered palette or fit. Compare the lit village and close views with the four boards, then check chest binding through Walk and Reach before integrating. The inspector remains authoritative for volume and overload.
