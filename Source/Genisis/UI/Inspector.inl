@@ -320,17 +320,28 @@ void AStormView::Details(float w,float h){
         auto room=s.dwellingOccupancy(Selected);
         field(TEXT("Bed with"),resident(home));
         if(s.builtSite(Selected)){
-            FString holders;
-            for(int actor=0;actor<s.size();++actor) if(s.holdsTitle(Selected,actor)){
-                if(!holders.IsEmpty()) holders+=TEXT(", ");
-                holders+=resident(actor);
-            }
-            field(TEXT("Site title"),holders);
+            auto titleParty=[&](int actor,const FString& terms){
+                const auto& person=s.people[actor];
+                FString value=resident(actor)+terms;
+                const auto face=ui.font(Body,true);
+                if(ui.measure(FStringView(value),face)<=170) return value;
+                const FString suffix=residentSuffix(person)+terms;
+                FString nickname=str(person.name);
+                value=nickname+TEXT("...")+suffix;
+                while(!nickname.IsEmpty() && ui.measure(FStringView(value),face)>170){
+                    nickname.LeftChopInline(1);
+                    value=nickname+TEXT("...")+suffix;
+                }
+                return value;
+            };
+            for(int actor=0;actor<s.size();++actor) if(s.holdsTitle(Selected,actor))
+                field(TEXT("Site title"),titleParty(actor,{}));
             auto agreement=s.titles.find(Selected);
             if(agreement!=s.titles.end()){
                 auto& title=agreement->second;
                 if(s.pendingTitle(title))
-                    field(title.replace?TEXT("Transfer to"):TEXT("Share with"),resident(title.candidate)+TEXT(" until ")+stamp(title.expires));
+                    field(title.replace?TEXT("Transfer to"):TEXT("Share with"),
+                        titleParty(title.candidate,FString(TEXT(" until "))+stamp(title.expires)));
                 for(auto& grant:title.grants){
                     if(grant.until && grant.until<=s.time) continue;
                     FString terms;

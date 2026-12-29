@@ -31,7 +31,8 @@ inline void timberRows(Field field,const TCHAR* label,const Clearing::TimberBatc
 inline int bond(double n){return FMath::Clamp(FMath::RoundToInt(n*99),0,99);}
 inline FString percent(double n){return FString::Printf(TEXT("%.0f%%"),100*n);}
 inline FString stamp(int t){return FString::Printf(TEXT("%02d:%02d"),(t/30)%24,(t%30)*2);}
-inline FString who(const Clearing::Person& p){return str(p.fullName())+FString::Printf(TEXT("  #%02d"),p.id);}
+inline FString residentSuffix(const Clearing::Person& p){return FString::Printf(TEXT("  #%02d"),p.id);}
+inline FString who(const Clearing::Person& p){return str(p.fullName())+residentSuffix(p);}
 inline const TCHAR* task(const Clearing::Person& p){
     if(p.collapse) return TEXT("Recovering");
     if(p.job.type==Clearing::Lesson) return TEXT("Learning together");
