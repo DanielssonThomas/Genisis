@@ -33,6 +33,10 @@ try {
     if($LASTEXITCODE){throw 'ConstructionTest compile failed'}
     & ./Intermediate/ConstructionTest.exe
     if($LASTEXITCODE){throw 'ConstructionTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/ShelterTitleTest.cpp /Fo:Intermediate/ShelterTitleTest.obj /Fe:Intermediate/ShelterTitleTest.exe
+    if($LASTEXITCODE){throw 'ShelterTitleTest compile failed'}
+    & ./Intermediate/ShelterTitleTest.exe
+    if($LASTEXITCODE){throw 'ShelterTitleTest failed'}
     cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/InventoryTest.cpp /Fo:Intermediate/InventoryTest.obj /Fe:Intermediate/InventoryTest.exe
     if($LASTEXITCODE){throw 'InventoryTest compile failed'}
     & ./Intermediate/InventoryTest.exe

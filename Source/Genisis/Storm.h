@@ -280,6 +280,8 @@ struct Storm : Watershed {
     #include "Civilization/Bronze.inl"
     #include "Households/Duties.inl"
     #include "Furnishings/Services.inl"
+    #include "Construction/Title.inl"
+    #include "Construction/TitleRecord.inl"
     #include "Community.inl"
     #include "Choices.inl"
     #include "Exchange.inl"

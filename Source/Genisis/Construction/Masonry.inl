@@ -12,7 +12,7 @@ int repairSeconds(const Person& p) const {
 bool masonryReady(int i,int kind) const {
     auto& p=people[i];
     auto& a=p.project;
-    if(replayBeforeMasonry || !a.claimed() || p.work!=180 || a.masonry || p.patching() ||
+    if(replayBeforeMasonry || !permits(i,i,Alter) || !a.claimed() || p.work!=180 || a.masonry || p.patching() ||
        p.extending() || a.fire.active() || flooded(p.site) || !p.skills[Masonry] ||
        !adult(i) || !canWork(i,Build) || !p.consent || p.rescue || p.collapse ||
        p.payer || p.obligation || p.load || p.task!=Think || scheduled(i) || urgent(p) ||

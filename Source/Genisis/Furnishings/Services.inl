@@ -92,7 +92,7 @@ bool canMoveStock(int i,Good kind,bool store) const {
     if(std::find(std::begin(rackGoods),std::end(rackGoods),kind)==std::end(rackGoods)) return false;
     auto& owner=people[i];
     auto& rack=owner.rack;
-    if(!installed(owner,Rack) || !atFitting(owner)) return false;
+    if(!permits(i,i,store?UseSite:Extract) || !installed(owner,Rack) || !atFitting(owner)) return false;
     if(store) return owner.availableStock(kind)>0 && rack.stone+rack.fibre+rack.sticks<rackCapacity;
     return rack.availableStock(kind)>0 && owner.canCarry(kind,1);
 }

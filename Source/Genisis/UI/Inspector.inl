@@ -319,6 +319,30 @@ void AStormView::Details(float w,float h){
         }
         auto room=s.dwellingOccupancy(Selected);
         field(TEXT("Bed with"),resident(home));
+        if(s.builtSite(Selected)){
+            FString holders;
+            for(int actor=0;actor<s.size();++actor) if(s.holdsTitle(Selected,actor)){
+                if(!holders.IsEmpty()) holders+=TEXT(", ");
+                holders+=resident(actor);
+            }
+            field(TEXT("Site title"),holders);
+            auto agreement=s.titles.find(Selected);
+            if(agreement!=s.titles.end()){
+                auto& title=agreement->second;
+                if(title.candidate>=0)
+                    field(title.replace?TEXT("Transfer to"):TEXT("Share with"),resident(title.candidate));
+                for(auto& grant:title.grants){
+                    if(grant.until && grant.until<=s.time) continue;
+                    FString terms;
+                    if(grant.rights&Clearing::Storm::Pass) terms+=TEXT("Pass ");
+                    if(grant.rights&Clearing::Storm::UseSite) terms+=TEXT("Use ");
+                    if(grant.rights&Clearing::Storm::Alter) terms+=TEXT("Alter ");
+                    if(grant.rights&Clearing::Storm::Extract) terms+=TEXT("Extract ");
+                    if(grant.until) terms+=stamp(grant.until);
+                    field(resident(grant.recipient),terms);
+                }
+            }
+        }
         if(p.bed>=0 && home!=p.bed) field(TEXT("Promise from"),resident(p.bed));
         field(TEXT("Guest"),resident(room.guest));
         if(room.extra>=0) field(TEXT("Bay guest"),resident(room.extra));

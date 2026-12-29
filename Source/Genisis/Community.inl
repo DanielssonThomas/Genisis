@@ -25,6 +25,7 @@ bool interact(int i,int j,int kind){
     int previousTrust=trustPoints(link.trust);
     if(kind==Sorry && (!link.breach||link.breach==link.apology)) return false;
     if(kind==Gift && !giveFood(q,p)) return false;
+    if(kind==Invite && !holdsTitle(j,j)) return false;
     if(kind==Chat){
         if(q.known[0] && !p.known[0]){
             p.known.set(0);
@@ -63,10 +64,7 @@ bool interact(int i,int j,int kind){
                 }
             }
             if(accepts && kind==Invite){
-                p.bed=j;
-                if(q.guest<0 && assignedBeds(j).mainBeds>=2) q.guest=i;
-                else q.project.extension.guest=i;
-                note(i,"moves in by invitation");
+                welcomeGuest(j,i);
             } else note(i,accepts?"endorses camp":"declines camp");
             break;
         }
@@ -258,7 +256,7 @@ bool navigate(Person& p,Point goal,double speed){
 }
 bool canUpgrade(int i,int item) const {
     auto& p=people[i];
-    if(!canWork(i,Build)||!available(i)||!p.project.safe()||!shelter(i).capacity||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
+    if(!permits(i,i,Alter)||!canWork(i,Build)||!available(i)||!p.project.safe()||!shelter(i).capacity||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
     if(item<=Cabin && p.extending()) return false;
     if(item<=Cabin && item<=p.house) return false;
     if(item==Cabin && !p.skills[Footings]) return false;
