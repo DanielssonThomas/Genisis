@@ -124,7 +124,7 @@ StormTest covers First Storm. CampTrial compares one, eight and thirty people wi
 
 ## Measuring a settlement
 
-Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Local decisions](../README.md#local-decisions). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
+Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Optional models and speech](play.md#optional-models-and-speech). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
 
 ```powershell
 ./Tools/Release/Population.ps1
@@ -156,6 +156,14 @@ Check the result column before comparing runs.
 - **PASS** and **REVIEW** refer to the historical packaged matrix budget. Report the exact device and workload alongside the result. A review needs investigation.
 
 ## Packaged matrix and profiles
+
+For a short offline check, preserve any earlier `after` files first. Run `./Tools/Route.ps1 after` on a fresh UE 5.7 Development package and then `& $python -B Tools/Report.py after`. The driver uses the engine’s Python interpreter for the same checks as the report. Supply `-Engine` for another install. Inspect the log and CSV together. Expect one settings line like this and one `Route adults=30` line.
+
+```text
+Route 1920x1080 scale=100 vsync=0 shadows=3 rate=5 package=v1 sg.ShadowQuality=1 mode=offline quick=1
+```
+
+The Medium shadow group is 1 and its effective `r.ShadowQuality` is 3. The run name determines the expected rate, decision policy and duration. A quick profile spans five legs over 20 wall seconds after a five-second warm-up. Check zero offline requests. A valid tagged package reports **PROFILE**, even for matrix names. These runs stay outside historical budget summaries. Preserve untagged results as recorded. Historical packages require shadows 1. Population measurements use editor metadata and shadows 3. Adding a population JSON file to a tagged package invalidates it.
 
 Use the fresh Development package and cloud-disabled loopback server. [Route.ps1](../Tools/Route.ps1) starts a separate process per repetition. Run each line separately. `matrix -First 7` resumes the six local trials. `extra` adds a 25× offline stress trial and a 5× strict local run.
 
