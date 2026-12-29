@@ -1,7 +1,9 @@
 # Invoke inside the existing machine lock after Build-Editor.
 param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label,
-    [switch]$Overhead)
+    [switch]$Overhead,
+    [switch]$Reverse)
 $ErrorActionPreference='Stop'
+if($Overhead -and $Reverse){throw 'Choose one supplemental camera per run'}
 if(!$engine -or !$project){throw 'Invoke within the machine lock with $engine and $project set'}
 $python="$engine/Binaries/ThirdParty/Python3/Win64/python.exe"
 if(!(Test-Path -LiteralPath $python -PathType Leaf)){throw "Engine Python missing: $python"}
@@ -16,6 +18,7 @@ $flags=@("`"$project`"",'-game','-NoLiveCoding','-NoSound','-NoSplash','-NoAnaly
     '-windowed','-ForceRes','-ResX=1920','-ResY=1080','-DwellingSurvey','-ExecCmds=Dwelling.Survey',
     "-DwellingOutput=`"$folder`"","-abslog=`"$log`"")
 if($Overhead){$flags+='-DwellingOverhead'}
+if($Reverse){$flags+='-DwellingReverse'}
 $process=Start-Process $executable -ArgumentList $flags -PassThru -WindowStyle Hidden
 if(!$process.WaitForExit(600000)){
     if(!$process.HasExited){$process.Kill();$process.WaitForExit()}

@@ -192,6 +192,34 @@ the corresponding triangles at 309 and 337. Record remaining obstructions
 or overlaps, including the byre-main body crossing. The camera leaves foliage,
 roofs and the HUD intact. Omit `-Overhead` for the original E route.
 
+## Reverse passing view
+
+House217F still hides the legs in byre-main and the walkers in lodge-main.
+Keep E and F. For a separate run under the same lock after rebuilding, use
+
+    ./Tools/Construction/Dwelling.ps1 -Label House217G -Reverse
+
+Use only one camera switch per run. Reverse starts with E, looks outward from
+below the eave at 229 in those two rooms and restores E at 294. Compare only
+the new passing views against the frame 251 poses. Other shots retain E.
+
+These are projected bounds in pixels for House217F's two `skin-251-*.xyz`
+files per room, using a 1920 × 1080 perspective view and horizontal FOV.
+For each vertex relative to the eye, divide the right and up components by
+forward depth and multiply by 960 / tan(FOV / 2). Add the right offset to
+960 and subtract the up offset from 540. Bounds round outward.
+
+| Room | Eye → aim in deck cm | FOV | Finn X / Y | Mara X / Y |
+| --- | --- | --- | --- | --- |
+| byre-main | (−155, 40, 52) → (−305, 40, 45) | 118° | 959–1291 / 146–962 | 631–922 / 106–883 |
+| lodge-main | (−155, −105, 62) → (−285, 25, 48) | 112° | 941–1304 / 176–956 | 640–922 / 214–920 |
+
+Both eyes are outside the front frame (minimum X −147 cm) and below the
+roof (minimum Z 139.36 cm across both rooms). The nearest body depths are
+about 118 and 136 cm respectively. The shell export omits trees and terrain.
+Inspect both walkers down to their feet in the new PNGs before drawing a
+visibility conclusion. Keep the original measured passage outcomes.
+
 ## Reading the evidence
 
 Seed 731 starts two summer adults with distinct rigs in an offline settled

@@ -162,11 +162,14 @@ static bool captureBodies(FString& output,AGrove& grove,const Site& site,const S
 }
 
 struct Session {
+    static constexpr float approachFov=53.f;
     FString directory;
     int frame=0;
     int design=0;
     bool extra=false;
     bool overhead=false;
+    bool reverse=false;
+    FTransform approach;
     FString path;
     TWeakObjectPtr<ACameraActor> exterior;
     TWeakObjectPtr<AActor> normalView;
@@ -273,7 +276,8 @@ struct Session {
             TActorIterator<AGrove> it(&world);
             if(!it || !it->FitsRoster(s)) return false;
             if(!sample(mode,**it)) return false;
-            const bool supplement=overhead && !extra && (design==Construction::Byre || design==Construction::Lodge);
+            const bool obstructed=!extra && (design==Construction::Byre || design==Construction::Lodge);
+            const bool supplement=overhead && obstructed;
             if(frame==195){
                 // F has been released. Frame the doorway in its own coordinates
                 // for every orientation, even when the subject is still indoors.
@@ -289,12 +293,29 @@ struct Session {
                 const FVector eye=site.deck.TransformPosition(position);
                 auto* camera=world.SpawnActor<ACameraActor>(eye,(aim-eye).Rotation());
                 if(!camera) return false;
-                camera->GetCameraComponent()->SetFieldOfView(supplement ? 92.f : 53.f);
+                camera->GetCameraComponent()->SetFieldOfView(supplement ? 92.f : approachFov);
                 normalView=player->GetViewTarget();
                 exterior=camera;
                 player->SetViewTarget(camera);
             }
             if(frame==216 && player->GetViewTarget()!=exterior.Get()) return false;
+            if(reverse && obstructed && (frame==229 || frame==294)){
+                if(!exterior.IsValid() || player->GetViewTarget()!=exterior.Get()) return false;
+                auto* lens=exterior->GetCameraComponent();
+                if(frame==229){
+                    // Look outward below the eave for the passing trial only.
+                    approach=exterior->GetActorTransform();
+                    const Site site(**it,s,extra);
+                    const bool lodge=design==Construction::Lodge;
+                    const FVector eye=site.deck.TransformPosition(lodge ? FVector(-155,-105,62) : FVector(-155,40,52));
+                    const FVector aim=site.deck.TransformPosition(lodge ? FVector(-285,25,48) : FVector(-305,40,45));
+                    if(!exterior->SetActorLocationAndRotation(eye,(aim-eye).Rotation())) return false;
+                    lens->SetFieldOfView(lodge ? 112.f : 118.f);
+                }else{
+                    if(!exterior->SetActorTransform(approach)) return false;
+                    lens->SetFieldOfView(approachFov);
+                }
+            }
             if(frame==229 && supplement){
                 // Both now use the approach. Look diagonally across their paths
                 // to separate the two silhouettes and keep the axe in frame.
@@ -404,6 +425,8 @@ static void begin(UWorld* world){
     auto run=MakeShared<Session>();
     run->directory=directory;
     run->overhead=FParse::Param(args,TEXT("DwellingOverhead"));
+    run->reverse=FParse::Param(args,TEXT("DwellingReverse"));
+    if(run->reverse && run->overhead) return;
     FTimerHandle timer;
     world->GetTimerManager().SetTimer(timer,FTimerDelegate::CreateWeakLambda(world,[world,run](){
         auto* mode=world->GetAuthGameMode<AStormMode>();
