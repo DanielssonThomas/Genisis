@@ -66,7 +66,7 @@ bool waitForSupply(const Person& actor,Task need,int units) const {
     auto demand=[need](const Person& q){return need==Drink?q.thirst:q.hunger;};
     for(auto& q:people){
         if(!member(q.id-1) || q.task!=need || q.collapse || (need==Drink?q.water:q.provisions) ||
-           q.pos.distance(resources[node])>.06) continue;
+           q.pos.distance(resources[node])>resourceReach()) continue;
         if(demand(q)>demand(actor) || (demand(q)==demand(actor) && q.id<actor.id)) ++ahead;
     }
     return ahead>=units;

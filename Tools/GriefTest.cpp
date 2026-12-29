@@ -74,6 +74,38 @@ static void competingNeeds(){
     assert(world.survivalTrip(first)==Eat);
 }
 
+static void lastServing(){
+    for(auto task:{Drink,Eat}) for(int urgent:{0,1}){
+        Storm world(52,false,2);
+        world.settle();
+        world.beasts.clear();
+        world.turns=0;
+        auto source=world.resources[task==Drink?0:1];
+        world.spring.units=world.harvest[Berries].units=1;
+        for(int i=0;i<2;++i){
+            auto& p=world.people[i];
+            p.pos={source.x+(i?1.:-1.),source.y};
+            p.task=task;
+            p.water=p.provisions=0;
+            p.thirst=p.hunger=.1;
+            (task==Drink?p.thirst:p.hunger)=i==urgent?1.14:.55;
+        }
+        auto need=[task](const Person& p){return task==Drink?p.thirst:p.hunger;};
+        // Direct walkers must reach the point before they join the queue.
+        auto direct=world;
+        direct.fireside=false;
+        direct.people[0].pos=source;
+        direct.step();
+        assert(!need(direct.people[0]) && need(direct.people[1])>.5);
+        auto historic=world;
+        historic.replayBeforeMortality=true;
+        historic.step();
+        assert(!need(historic.people[0]) && need(historic.people[1])>.5);
+        world.step();
+        assert(!need(world.people[urgent]) && need(world.people[1-urgent])>.5);
+    }
+}
+
 static void household(){
     Storm world;
     assert(Households::careOpening(world));
@@ -245,6 +277,7 @@ int main(){
     ageRisk();
     recovery();
     offline();
+    lastServing();
     auto camp=isolated();
     camp.step();
     assert(camp.people[0].collapse==18);

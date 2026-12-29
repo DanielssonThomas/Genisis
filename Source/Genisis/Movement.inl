@@ -1,6 +1,8 @@
 // Positions are in metres. Sweep the whole visible step, including the relative
 // motion of anyone who has already moved in this tick.
 static constexpr double spacing=.80, trunk=.75, houseRadius=2.32;
+// Direct walkers travel to the exact point. Camp crowds stop in a working ring.
+double resourceReach() const {return fireside?1.15:.06;}
 std::vector<Point> tickStart{};
 struct CrowdState {
     Point goal{};
@@ -113,7 +115,7 @@ bool travel(Person& p,Point goal,double speed){
             reach=trunk+.16;
     }
     collectObstacles(speed);
-    for(auto node:resources) if(node.distance(goal)<.01) reach=1.15;
+    for(auto node:resources) if(node.distance(goal)<.01) reach=resourceReach();
     auto clear=[&](Point endpoint){
         if(passing) for(int step=1;step<12;step++){
             double t=step/12.;
