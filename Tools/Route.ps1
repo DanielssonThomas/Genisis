@@ -34,11 +34,18 @@ function Measure-Clearing([string]$name,[int]$rate,[string]$flags) {
         if(!$run.HasExited){$run.Kill();$run.WaitForExit()}
     }
     $samples | Set-Content "$out.vram"
-    $shadow=if($Mode -eq 'population'){3}else{1}
-    if($run.ExitCode -or !(Test-Path "$out.csv") -or (Get-Item "$out.csv").LastWriteTimeUtc -lt $start -or
-       !(Select-String "Route 1920x1080 scale=100 vsync=0 shadows=$shadow" "$out.log")){
-        throw "Check $out.log"
+    foreach($file in "$out.csv","$out.log"){
+        if($run.ExitCode -or !(Test-Path $file) -or (Get-Item $file).LastWriteTimeUtc -lt $start){
+            throw "Check $out.log"
+        }
     }
+    $python="$Engine/Binaries/ThirdParty/Python3/Win64/python.exe"
+    if($Mode -eq 'population'){
+        & $python -B "$PSScriptRoot/Report.py" --check-population "$out.log" $rate
+    } else {
+        & $python -B "$PSScriptRoot/Report.py" --check-package $name
+    }
+    if($LASTEXITCODE){throw "Check $out.log"}
 }
 switch ($Mode) {
     'population' {
@@ -102,7 +109,7 @@ switch ($Mode) {
     }
     "recheck" {
         Measure-Clearing "strict" 5 "-RouteLocal -RouteStrict -RecordRun"
-        & $PSCommandPath -Mode matrix -First 7
+        & $PSCommandPath -Mode matrix -First 7 -Engine $Engine
     }
     "localtest" {Measure-Clearing "test" 5 "-RouteLocal -QuickRoute -RecordRun"}
     default {Measure-Clearing $Mode 5 "-OfflineLock -QuickRoute -trace=cpu,frame,gpu -tracefile=`"$dir/$Mode.utrace`""}
