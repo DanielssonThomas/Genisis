@@ -29,8 +29,8 @@ AGrove::AGrove(){
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Clearing")));
 }
 
-static double Bank(double x,double y){
-    return Clearing::Watershed::lakeBank({x,y});
+static V WorldPoint(Point p,double height){
+    return {-p.y*100,p.x*100,height};
 }
 
 double AGrove::Height(double x,double y) const {
@@ -49,11 +49,11 @@ double AGrove::Height(double x,double y) const {
         hills-=depth*(1-FMath::SmoothStep(1.7,5.6,river));
     } else if(!Map.ford(x)) hills-=FMath::SmoothStep(0.,3.8,4.-river)*180;
     if(Map.low({x,y})) hills-=32;
-    double shore=Bank(x,y);
+    double shore=Map.lakeBank({x,y});
     return FMath::Lerp(FMath::Clamp(shore*52.,-105.,38.),hills,FMath::SmoothStep(1.,9.,shore));
 }
 
-V AGrove::Ground(Point p) const {return {-p.y*100,p.x*100,Height(p.x,p.y)};}
+V AGrove::Ground(Point p) const {return WorldPoint(p,Height(p.x,p.y));}
 
 #include "Lakeside/Playback.inl"
 #include "Motion/Quadruped.inl"
@@ -101,11 +101,9 @@ void AGrove::Landscape(const Storm& S){
     };
     addWater(river);
     Shape lake;
-    V center( -400,-2100,1);
+    const V center=WorldPoint(Map.lakeCenter(),1);
     auto edge=[&](int i,double scale){
-        double t=i*PI/48;
-        double r=(4.5+.46*sin(3*t)+.22*cos(7*t))*100*scale;
-        return center+V(-sin(t)*r,cos(t)*r/.82,0);
+        return WorldPoint(Map.lakeEdge(i*PI/48,scale),1);
     };
     for(int i=0;i<96;i++){
         if(Detail>=2){
@@ -264,7 +262,7 @@ void AGrove::Landscape(const Storm& S){
     for(Point centerPoint:std::array<Point,9>{{{-14,-8},{-7.5,-9},{-.5,-8.8},{6.5,-8.8},{14,-7},{-14,10},{-8,12},{2,12},{14,11}}}){
         for(int j=0;j<5;j++){
             Point spot{centerPoint.x+random.FRandRange(-1.6,1.6),centerPoint.y+random.FRandRange(-1.3,1.3)};
-            if(Bank(spot.x,spot.y)<1.5) continue;
+            if(Map.lakeBank(spot)<1.5) continue;
             if(j<2) place(forest[random.RandRange(0,5)],spot,random.FRandRange(.59,1.02));
             else place(bushes,spot,random.FRandRange(.8,1.4));
         }
@@ -325,7 +323,7 @@ void AGrove::Landscape(const Storm& S){
     }
     for(int j=0;j<3100;j++){
         Point a{random.FRandRange(-128,128),random.FRandRange(-128,128)};
-        if(Bank(a.x,a.y)<1.5 || (fabs(a.x)<15 && fabs(a.y)<13)) continue;
+        if(Map.lakeBank(a)<1.5 || (fabs(a.x)<15 && fabs(a.y)<13)) continue;
         if(!S.reachable(a)) continue;
         if(S.region(a)==Ridge) place(rocks,a,random.FRandRange(1,2.7));
         else if(S.region(a)==Marsh && j%2) place(rushes,a,1.2);
@@ -335,7 +333,7 @@ void AGrove::Landscape(const Storm& S){
     for(int j=0;j<5500;j++){
         double r=j<1900?33:124;
         Point a{random.FRandRange(-r,r),random.FRandRange(-r,r)};
-        if(Bank(a.x,a.y)<.45 || (S.fireside && a.distance({})<4)) continue;
+        if(Map.lakeBank(a)<.45 || (S.fireside && a.distance({})<4)) continue;
         bool inside=false;
         for(auto& settler:S.people) if(settler.site.distance(a)<2.4) inside=true;
         if(inside) continue;
@@ -420,7 +418,7 @@ void AGrove::Landscape(const Storm& S){
                     V v=edge(j*2,1.21);
                     patch={v.Y*.01,-v.X*.01};
                 }
-                if(patch.distance({})<3 || Bank(patch.x,patch.y)<.2) continue;
+                if(patch.distance({})<3 || Map.lakeBank(patch)<.2) continue;
                 if(fabs(patch.x)<16 && fabs(patch.y-1.6*sin(.32*patch.x)-.08*patch.x)<1.4) continue;
                 if(std::any_of(S.people.begin(),S.people.end(),[&](const Person& p){return p.site.distance(patch)<2.9;})) continue;
                 if(j%29==0 && patch.distance({})>15) plant(stumps,patch,.7+.21*cos(j));
