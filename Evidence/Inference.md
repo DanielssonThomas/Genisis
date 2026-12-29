@@ -100,3 +100,49 @@ Keep the existing providers, strict waits and 30-adult gate. Only disposable mod
        --log-timestamps --verbosity 4
 
 5. Inspect `/api/ps`, `/props` and `/slots`. Count launch-to-release intervals on distinct slots that overlap within each batch. Compare cached counts in logs with direct response timings. Re-score responses in saved trial order against the entire plan and inspect each omission. Keep raw samples private.
+
+## Strict local handoffs · #211
+
+**Keep strict waits and the 30-adult cap.** In both [strict recordings](Population.md#local-waits-at-30-adults--200), gaps between replies and the next dispatch with work still queued exceeded the entire time budget for lost progress. Outstanding requests occupied over 162 seconds in each sample. These recordings cannot predict the benefit or safety of removing a delay.
+
+### Clock and workload
+
+Use the private 1× strict routes after 60 s warm-up, 30 adults, `qwen3-vl:4b-instruct`, same manifest as #204. For each adjacent pair of CSV draws, assign elapsed seconds to the **left** draw. Count pending when calls exceed completions, otherwise count a handoff if the queue is positive, otherwise free. Include active work in queue depth. Each column below describes one recording.
+
+| Draw measurements | Waits200 · `353b3a6` | Window206A · `b424370` |
+| --- | ---: | ---: |
+| Draws / wall s | 21,542 / 180.000056 | 21,230 / 179.998381 |
+| World time / steps | 169 → 182 / 13 | 166 → 180 / 14 |
+| Calls / completions, entry → exit | 14 / 13 → 54 / 53 | 10 / 9 → 40 / 39 |
+| Queue at entry + arrivals − removals = exit | 6 + 37 − 40 = 3 | 1 + 30 − 30 = 1 |
+| Validated decisions / tokens in sample | 40 / 15,164 | 30 / 11,373 |
+| Pending s (frame bounds) | 162.882497 (162.5399–163.2243) | 163.473416 (163.2127–163.7334) |
+| Same-second gaps / total s (frame bounds) | 27 / 4.213152 (3.9870–4.4415) | 17 / 2.631829 (2.4876–2.7792) |
+| Gap min / mean / max ms | 149.855 / 156.043 / 158.848 | 149.765 / 154.813 / 158.884 |
+| Free s | 12.904407 | 13.893136 |
+| Budget for loss / observed net loss s | 2.000056 / 167.000056 | 1.998381 / 165.998381 |
+
+[StormView](../Source/Genisis/StormView.cpp) holds the accumulator at one second when [Council](../Source/Genisis/Council.cpp) blocks and subtracts one per successful step. Both edges showed one second banked. At 99% of 180 s the minimum is 179 steps. Even spending the entire entry credit leaves only wall + 1 − 179 seconds to lose. Actual net loss is wall + entry credit − exit credit − steps. Pending plus queued time was 167.095649 / 166.105245 s. The remaining free time fell short of the step counts by 0.095593 / 0.106864 s because the left draw still counts the release interval as held. Frame attribution precludes an exact split.
+
+Each trace had 13 final replies that cleared the queue and advanced the world immediately. Window206A also advanced freely from 167 to 168. The next scan admitted new work at the world time reached on release in 25 of 26 cases. Count these intervals separately from handoffs. Window206A completions 15 and 24 each admitted an offer response while removing a waiter, leaving depth at two. Counts alone cannot identify the next actor.
+
+| Pending work | Waits200 | Window206A |
+| --- | ---: | ---: |
+| Already open at entry, ordinal / visible s | 14 / 3.598950 | 10 / 0.893365 |
+| Complete dispatch-to-consumption ordinals / total s | 15–53 / 157.691263 | 11–39 / 159.813112 |
+| Complete min / mean / max s | 3.800088 / 4.043366 / 4.542636 | 5.009521 / 5.510797 / 6.079034 |
+| Still open at exit, ordinal / visible s | 54 / 1.592284 | 40 / 2.766939 |
+
+Include both clipped edges in occupancy and exclude them from service means. Dispatch through consumption includes worker scheduling, transport and polling. Waits200's 39 complete calls averaged 4.024 s HTTP, with 2.323 s startup, 0.141 s prompt, 0.954 s generation and 0.607 s residual (rounded separately). Its 40 completions used 13,049 prompt and 2,115 output tokens. Window206A lacks that split.
+
+### Reconstructing the intervals
+
+1. Match each strict CSV to its metadata, validation log and replay. Join by completion order including warm-up, checking serials from 2, actor, action, target, token event and world step order. Both tapes replayed exactly at 470 / 456 decisions including warm-up. Every sampled completion added one validation and decision, with zero failures. Check arrivals minus completions against queue depth on every row.
+2. From each completion with waiters, find the next call increment. Require unchanged world second, depth and arrivals, an idle slot through the preceding draw and no intervening replay step. For a release, instead match all intervening steps to tape and require an empty queue until fresh admission. Earlier checks failed by assuming constant world time across release, equating draw spacing with scheduler spacing and requiring a further step after release. The revised audit accepted 6 transition, 1 simultaneous arrival, 3 cadence and 2 release controls and rejected 22, 4, 14 and 12 respectively.
+3. Bound each transition between the preceding and reporting draws. For a measured interval subtract the ending frame for its lower bound and add the starting frame for its upper bound, clipping at sample edges. For scheduler spacing allow another 1.05 µs per interval for rounding. The local success gate sets the next eligible update 150 ms after consumption. Waits200 sampled oldest queue age at update, so intersect with the unchanged queue's age difference ±1 µs. All 27 cleared the gate (4.215780–4.215834 s combined), including three draws just under 150 ms. Window206A sampled age at draw. Its combined bounds were 2.487626–2.779179 s, with 16 of 17 individually unresolved including both short draws. Neither recording gives exact worker or runner endpoints.
+
+### Local comparison blocked before startup
+
+At `ab7a1c1` the paced preflight measured 5,387 MiB free against a requirement of **more than 7,000 MiB**. It stopped before service launch, recorded zero calls and removed scratch storage. The immediate arm did not run. The protected suite, both replays and three probe tests passed in the prior validation. Those checks cannot establish runner isolation.
+
+Retain the failed attempt. With sufficient headroom under exclusive machine reservation, use fresh outputs and the same frozen 12 synthetic singletons (plan SHA-256 `5dd3b8ce2859c53692d3486137da59d7f29ce3fe20589114db27fbd6e8db079b`). Run the #32 alternating reason checks serially on cloud-disabled loopback Ollama 0.40.5 with #204 weights, identical generation options and [local unload](../Source/Genisis/Local.cpp) after each call (`keep_alive=0`). Compare 150 ms added after completion with zero added delay only after clean shutdown of the first arm. Include ownership checks and preflight overhead in observed spacing. Record failures, HTTP and reload times, memory, exact recall, UNKNOWN and any ambiguous or stale answers. Correlate each call with runner creation, load, cache counts, exit, model drain and final shutdown. Missing process observations or a timeout cannot establish separate lifetimes. No paired service or isolation result is available.
