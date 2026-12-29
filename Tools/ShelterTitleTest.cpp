@@ -200,6 +200,25 @@ int main(){
     assert(!world.executeOffer(1,2,"share-title",true));
     assert(world.holdsTitle(0,0) && !world.holdsTitle(0,1));
     assert(world.permits(0,1,Storm::Occupy|Storm::Pass|Storm::UseSite));
+    {
+        Storm kitchen=world;
+        auto& room=kitchen.people[0];
+        kitchen.start=kitchen.time+180;
+        room.furniture.set(Hearth);
+        assert(kitchen.titles.empty() && kitchen.installed(room,Hearth));
+        for(int i:{1,2}){
+            auto& cook=kitchen.people[i];
+            cook.pos=room.site;
+            cook.skills.set(Meal);
+            cook.provisions=cook.sticks=1;
+            cook.foodExpiry=kitchen.time+120;
+            cook.packWood.add(Oak,1);
+        }
+        assert(!kitchen.canCook(kitchen.people[2]));
+        auto& guest=kitchen.people[1];
+        assert(kitchen.canCook(guest));
+        assert(kitchen.startMeal(guest) && !guest.sticks && !guest.provisions);
+    }
     assert(!world.permits(0,1,Storm::Alter) && !world.permits(0,1,Storm::Transfer));
     assert(!world.grantSite(0,1,{2},Storm::Alter));
     assert(!world.grantSite(0,1,{2},Storm::Transfer));
