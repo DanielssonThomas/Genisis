@@ -246,7 +246,26 @@ static void entranceChoices(){
 static void fitEntrance(const char* action,int wood,int ticks,bool bronze){
     auto camp=openLodge();
     auto& p=camp.people[0];
-    p.bronzeAxes=bronze;
+    if(bronze){
+        Storm loaded;
+        assert(loaded.restore(camp.snapshot()));
+        p.bronzeAxes=1;
+        assert(!camp.validBronze(Storm::CurrentSchema));
+        assert(!loaded.restore(camp.snapshot()));
+
+        // One earlier smelt yielded ten bronze. Five went into the carried axe.
+        camp.deposits[0].units-=9;
+        --camp.deposits[1].units;
+        camp.freshBatches=1;
+        camp.history.batches.push_back({camp.time,0});
+        p.metalworking=true;
+        p.smelts=1;
+        p.axesMade=1;
+        p.bronze=5;
+        assert(camp.validBronze(Storm::CurrentSchema));
+        assert(loaded.restore(camp.snapshot()));
+        assert(loaded.people[0].bronzeAxes==1 && loaded.people[0].bronze==5);
+    }
     const auto protection=camp.shelter(0).protection;
     const int fitted=p.project.fitted,cord=p.project.cord;
     auto choices=camp.menu(0);
