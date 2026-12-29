@@ -274,6 +274,8 @@ struct Storm : Watershed {
     #include "Inventory/Operations.inl"
     #include "Inventory/Disputes.inl"
     #include "Civilization/Currency.inl"
+    #include "Civilization/Payments.inl"
+    #include "Inventory/Payments.inl"
     #include "Inventory/Barter.inl"
     #include "Civilization/Bronze.inl"
     #include "Households/Duties.inl"
@@ -428,7 +430,7 @@ struct Storm : Watershed {
         if(p.load){p.task=Deliver;return;}
         if(p.offer.priced && !p.offer.awaitingReply && p.offer.claimant && !urgent(p) &&
            people[p.offer.claimant-1].job.type==MakeAxe) return;
-        if(tryOfflineRepayment(i) || tryAxeOrder(i) || tryOfflineTrade(i)) return;
+        if(tryOfflineRepayment(i) || tryUnitTrade(i) || tryAxeOrder(i) || tryOfflineTrade(i)) return;
         if(seekCover(i)) return;
         if(canWork(i,Build) && fireside && p.work<180 && place(i)<0 && !urgent(p)) chooseSite(i);
         if(canWork(i,Build) && p.patching() && !urgent(p)){

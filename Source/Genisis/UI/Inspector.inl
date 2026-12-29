@@ -276,6 +276,10 @@ void AStormView::Details(float w,float h){
             field(TEXT("Trust"),number(bond(link.trust+.5)));field(TEXT("Gratitude"),number(bond(link.thanks)));
             field(TEXT("Anger"),number(bond(link.anger)));
             for(auto id:link.evidence) if(auto* fact=s.fact(id)){
+                if(fact->kind==PaidTimber){
+                    field(TEXT("#")+number(id)+TEXT("   Timber for currency"),fact->outcome==1?TEXT("Paid"):TEXT("Declined"));
+                    continue;
+                }
                 if(fact->kind==TimberDispute){
                     field(TEXT("#")+number(id)+TEXT("   Late timber"),fact->outcome?TEXT("Repaid"):TEXT("1 stick due"));
                     continue;

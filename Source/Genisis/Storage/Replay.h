@@ -52,6 +52,11 @@ struct Replay {
         input(s,'H');
         out<<i<<' '<<j<<'\n';
     }
+    void payment(Storm& s,const Storm::UnitRequest& q){
+        if(!out.is_open()) return;
+        input(s,'U');
+        out<<q.action<<' '<<q.actor<<' '<<q.peer<<' '<<q.sequence<<'\n';
+    }
     void currencyProposal(Storm& s){
         if(!out.is_open()) return;
         input(s,'P');
@@ -94,6 +99,7 @@ struct Replay {
                 world.replayBeforeProfessions=world.replayBeforeMortality=false;
                 world.replayBeforePlans=world.replayBeforeBays=false;
                 world.replayBeforeHouseholds=world.replayBeforeSections=false;
+                world.replayBeforePayments=false;
                 world.replayBeforeStock=world.replayBeforeFurnishings=world.replayBeforeDuties=false;
                 world.replayBeforeCare=world.replayBeforeNutrition=world.replayBeforeFire=false;
                 world.replayBeforeNames=world.replayBeforeBarter=world.replayBeforeDisputes=false;
@@ -110,6 +116,7 @@ struct Replay {
         s.replayBeforeBays=schema<21;
         s.replayBeforeHouseholds=schema<22;
         s.replayBeforeSections=schema<23;
+        s.replayBeforePayments=schema<45;
         s.replayBeforeStock=schema<25;
         s.replayBeforeFurnishings=schema<26;
         s.replayBeforeDuties=schema<27;
@@ -131,6 +138,14 @@ struct Replay {
                 int actor,tokens;bool online;double price;
                 if(!(in>>actor>>tokens>>online>>price) || !s.member(actor) || tokens<0 || !std::isfinite(price)) return false;
                 s.usage.add(time/720,actor,tokens,online,price);
+            } else if(kind=='U'){
+                Storm::UnitRequest q{};
+                int action;
+                if(schema<45 || !(in>>action>>q.actor>>q.peer>>q.sequence) ||
+                   action<Storm::DepositUnit || action>Storm::OfferUnit) return false;
+                q.action=Storm::UnitAction(action);
+                q.quotedAt=time;
+                if(!s.settleUnit(q)) return false;
             } else if(kind=='P'){
                 if(schema<44 || s.currency.adopted() || !s.currencyReady() || s.nominateIssuer()<0) return false;
                 s.proposeCurrency();
