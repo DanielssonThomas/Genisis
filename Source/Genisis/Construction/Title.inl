@@ -101,8 +101,8 @@ bool titleOffer(int site,int holder,int candidate,bool replace) const {
     return !pendingTitle(t) || (t.candidate==candidate && t.replace==replace &&
         std::find(t.approvals.begin(),t.approvals.end(),holder)==t.approvals.end());
 }
-bool approveTitle(int site,int holder,int candidate,bool replace,bool accepted){
-    if(!accepted || !titleOffer(site,holder,candidate,replace)) return false;
+bool approveTitle(int site,int holder,int candidate,bool replace,bool offerAccepted){
+    if(!offerAccepted || !titleOffer(site,holder,candidate,replace)) return false;
     auto& t=titles.try_emplace(site,SiteTitle{{site}}).first->second;
     if(!pendingTitle(t)){
         t.clearProposal();
