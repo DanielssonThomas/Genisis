@@ -133,6 +133,10 @@ try {
     if($LASTEXITCODE){throw "CurrencyTest compile failed"}
     & ./Intermediate/CurrencyTest.exe
     if($LASTEXITCODE){throw "CurrencyTest failed"}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/FamilyMotionTest.cpp /Fo:Intermediate/FamilyMotionTest.obj /Fe:Intermediate/FamilyMotionTest.exe
+    if($LASTEXITCODE){throw "FamilyMotionTest compile failed"}
+    & ./Intermediate/FamilyMotionTest.exe
+    if($LASTEXITCODE){throw "FamilyMotionTest failed"}
 } finally {
     Pop-Location
 }

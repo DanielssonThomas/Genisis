@@ -1,0 +1,110 @@
+#include "../Source/Genisis/Households/BirthReview.h"
+#include "../Source/Genisis/Motion/Intent.h"
+#include <cassert>
+#include <cstdio>
+
+using namespace Clearing;
+
+static void assistance(){
+    Storm world;
+    assert(Households::careOpening(world));
+    world.people[0].tired=1;
+    world.controlled[2]=true;
+    world.step();
+    assert(world.commit(2,{"first-aid",1},world.options(2)));
+    world.step();
+    assert(world.people[0].careSeconds==1);
+    assert(Motion::work(world,2)==Motion::Action::Tend);
+    Storm loaded;
+    assert(loaded.restore(world.snapshot()));
+    assert(Motion::work(loaded,2)==Motion::Action::Tend);
+    loaded.controlled=world.controlled;
+    for(int tick=0;tick<18;++tick) loaded.step();
+    assert(!loaded.people[0].collapse && Motion::work(loaded,2)!=Motion::Action::Tend);
+}
+
+static void progression(){
+    Storm world;
+    assert(Households::familyOpening(world) && world.tryFamily(0,2,true,true,0,0));
+    const int start=world.time;
+    const int stage=Storm::gestationStageSeconds;
+    double previous=0;
+    for(int t=0;t<=4*stage;++t){
+        world.time=start+t;
+        if(t==3*stage){
+            --world.time;
+            world.controlledBirths=true;
+            world.step();
+            world.controlledBirths=false;
+            assert(world.size()==5 && world.people[0].gestation.delivered==5);
+        }
+        world.reviewFamilies();
+        const auto look=Motion::appearance(world,0);
+        assert(look.fit>=0 && look.fit<=1 && std::abs(look.fit-previous)<.002);
+        assert(t<=3*stage?look.fit>=previous:look.fit<=previous);
+        assert(look.recovering==(t>=3*stage && t<4*stage));
+        if(t%stage==0 || t%stage==stage-1){
+            auto save=world.snapshot();
+            Storm loaded;
+            assert(loaded.restore(save));
+            assert(Motion::appearance(loaded,0).fit==look.fit);
+            assert(loaded.snapshot()==save);
+        }
+        if(t==stage) assert(look.fit>.15 && look.fit<.4);
+        if(t==2*stage) assert(look.fit>.5 && look.fit<.85);
+        if(t==3*stage) assert(look.fit==1);
+        previous=look.fit;
+    }
+    assert(!previous);
+    int birth=world.people[4].bornAt;
+    double last=0;
+    for(int years:{0,6,13,18}){
+        world.time=birth+years*Storm::yearSeconds;
+        auto look=Motion::appearance(world,4);
+        assert(look.scale>last && look.scale<=1 && look.child==(years<18));
+        assert((look.outfit(Outfit::Unclothed)==Outfit::Summer)==look.child);
+        last=look.scale;
+    }
+    assert(last==1);
+}
+
+static void losses(){
+    Storm world;
+    assert(Households::careOpening(world));
+    int child=world.admitDependent(0,2);
+    assert(child==4);
+    for(int i=0;i<4;i++) world.people[i].consent=i==0;
+    world.step();
+    assert(Motion::appearance(world,0).patient==child);
+    world.die(0,Person::Starvation);
+    assert(Motion::appearance(world,child).mourning>0);
+    assert(Motion::appearance(world,0).patient<0);
+    world.time+=Storm::mourningWindow;
+    assert(!Motion::appearance(world,child).mourning);
+}
+
+static void wounds(){
+    Storm world;
+    assert(Households::careOpening(world));
+    world.controlled.fill(true);
+    world.injureParticipant(0);
+    world.injureParticipant(0);
+    auto patient=Motion::appearance(world,0);
+    assert(patient.wounded && !patient.bandaged);
+    world.startCare(2,0);
+    world.step();
+    assert(Motion::appearance(world,0).bandaged);
+    for(int t=0;t<20 && world.people[0].collapse;t++) world.step();
+    patient=Motion::appearance(world,0);
+    assert(!patient.wounded && !patient.bandaged && patient.hurt>0);
+    for(int t=0;t<16;t++){world.people[0].task=Rest;world.step();}
+    assert(!Motion::appearance(world,0).hurt);
+}
+
+int main(){
+    assistance();
+    progression();
+    losses();
+    wounds();
+    puts("Family motion / first aid, birth, recovery, loss, growth and wounds");
+}
