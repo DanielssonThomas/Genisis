@@ -176,8 +176,8 @@ static void reservedStick(){
     assert(!camp.moveStock(1,Good::Stick,false));
 }
 
-static Storm openLodge(){
-    Storm camp(97,false,1);
+static Storm openLodge(int residents=1){
+    Storm camp(97,false,residents);
     camp.settle();
     camp.turns=0;
     camp.beasts.clear();
@@ -306,7 +306,175 @@ static void fitEntrance(const char* action,int wood,int ticks,bool bronze){
     assert(p.fibre==1+int((cord+1)*Construction::plans[Construction::Lodge].salvage));
 }
 
+static void offlineEntrance(){
+    auto camp=openLodge();
+    auto& p=camp.people[0];
+    // One fibre left. The screen and privy both need timber.
+    p.sticks=0;
+    p.packWood={};
+    p.skills.reset(Meal);
+    p.nextStudy=camp.time+60;
+    auto old=camp.snapshot(45);
+    Storm migrated;
+    assert(!old.empty() && migrated.restore(old) && migrated.snapshot(45)==old);
+    auto& resident=migrated.people[0];
+    assert(!resident.furniture[WovenFlap] && !resident.furniture[PivotDoor]);
+    assert(resident.job.type<0 && resident.fibre==1 && resident.project.cord==2);
+    assert(offered(migrated,"make-flap") && !offered(migrated,"make-door"));
+    {
+        auto declined=migrated;
+        declined.people[0].consent=false;
+        declined.plan(0);
+        assert(declined.people[0].job.type<0 && declined.people[0].fibre==1);
+        assert(!declined.people[0].furniture[WovenFlap] && declined.people[0].project.cord==2);
+    }
+
+    // Schema 45 has a shorter furniture bitset. Exercise an actual rules tick
+    // with an eligible builder and the historical checkpoint projection.
+    Replay legacy;
+    legacy.out.open("Intermediate/Entrance45.txt");
+    assert(legacy.out.is_open());
+    legacy.out<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(old)<<'\n';
+    legacy.step(camp);
+    camp.replayBeforeEntrances=true;
+    camp.step();
+    assert(p.job.type<0 && p.fibre==1 && p.project.cord==2);
+    legacy.input(camp,'E');
+    legacy.out<<std::quoted(camp.snapshot(45))<<'\n';
+    legacy.out.close();
+    assert(legacy.out.good());
+    camp.replayBeforeEntrances=false;
+    std::ifstream prior("Intermediate/Entrance45.txt");
+    Storm playback;
+    assert(Replay::play(prior,playback) && !playback.replayBeforeEntrances);
+    assert(playback.snapshot(45)==camp.snapshot(45));
+
+    // Current offline policy may spend that fibre on a voluntary fitting.
+    Replay tape;
+    tape.begin(L"Intermediate/EntranceOffline.txt",migrated);
+    assert(tape.out.is_open());
+    // Reuse the now idle historical world as the mid-job reload destination.
+    bool checkpoint=false;
+    for(int tick=0;tick<32 && !resident.furniture[WovenFlap];++tick){
+        tape.step(migrated);
+        migrated.step();
+        if(resident.job.type==100+WovenFlap && resident.job.remaining==8){
+            assert(!checkpoint);
+            checkpoint=true;
+            assert(!resident.fibre && resident.project.cord==2);
+            assert(camp.restore(migrated.snapshot()));
+        }else if(checkpoint) camp.step();
+    }
+    assert(checkpoint && resident.furniture[WovenFlap] && resident.job.type<0);
+    assert(!resident.fibre && resident.project.cord==3 && resident.project.fitted==3);
+    assert(camp.snapshot()==migrated.snapshot() && tape.finish(migrated));
+    std::ifstream current("Intermediate/EntranceOffline.txt");
+    assert(Replay::play(current,playback) && playback.snapshot()==migrated.snapshot());
+}
+
+static void householdWithdrawal(){
+    auto camp=openLodge(2);
+    auto& p=camp.people[0];
+    auto& peer=camp.people[1];
+    peer.consent=true;
+    camp.promise(0,1,Gift);
+    camp.agreements.back().outcome=1;
+    camp.agreements.back().finished=camp.time;
+    camp.controlled.fill(true);
+    assert(camp.formHousehold(0,1));
+    camp.controlled.fill(false);
+    assert(camp.household(0) && camp.household(0)==camp.household(1));
+    assert(offered(camp,"make-door"));
+    auto options=camp.options(0);
+    peer.consent=false;
+    assert(!camp.commit(0,{"make-door",PivotDoor},options));
+    assert(!offered(camp,"make-flap") && !offered(camp,"make-door"));
+    assert(p.sticks==2 && p.packWood.count[Willow]==2 && p.fibre==1);
+    peer.consent=true;
+    assert(camp.commit(0,{"make-door",PivotDoor},camp.options(0)));
+    for(int tick=0;tick<19;++tick) camp.advanceJob(0);
+    assert(p.job.remaining==1 && p.jobWood.count[Willow]==2 && !p.fibre && !p.sticks);
+    peer.consent=false;
+    Storm resumed;
+    assert(resumed.restore(camp.snapshot()));
+    assert(resumed.household(0) && !resumed.people[1].consent && resumed.people[0].job.remaining==1);
+    resumed.advanceJob(0);
+    assert(resumed.people[0].job.type<0 && resumed.people[0].fibre==1 && resumed.people[0].sticks==2);
+    resumed.cancelJob(0);
+    resumed.cancelJob(0);
+    auto& owner=resumed.people[0];
+    assert(owner.job.type<0 && !owner.furniture[PivotDoor] && !owner.furniture[WovenFlap]);
+    assert(owner.project.fitted==3 && owner.project.cord==2 && !owner.project.fittings.count[Willow]);
+    assert(owner.sticks==2 && owner.packWood.count[Willow]==2 && owner.fibre==1 && !owner.jobWood.count[Willow]);
+}
+
+static void rejectEntranceStates(){
+    auto camp=openLodge();
+    Storm target;
+    std::string original;
+    auto reject=[&](){
+        auto invalid=camp.snapshot();
+        assert(!invalid.empty() && !target.restore(invalid) && target.snapshot()==original);
+    };
+    auto& p=camp.people[0];
+    assert(camp.commit(0,{"make-door",PivotDoor},camp.options(0)));
+    assert(camp.snapshot(45).empty());
+    assert(target.restore(camp.snapshot()));
+    original=target.snapshot();
+    p.job.remaining=21;
+    reject();
+    p.job.remaining=20;
+    p.furniture.set(WovenFlap);
+    reject();
+    p.furniture.reset(WovenFlap);
+    for(int tick=0;tick<20;++tick) camp.advanceJob(0);
+    assert(p.furniture[PivotDoor] && camp.snapshot(45).empty());
+    assert(target.restore(camp.snapshot()));
+    original=target.snapshot();
+    p.furniture.set(WovenFlap);
+    reject();
+    p.furniture.reset(WovenFlap);
+    p.project.cord=0;
+    reject();
+}
+
+static void repairAndRecover(){
+    auto camp=openLodge();
+    auto& p=camp.people[0];
+    assert(camp.commit(0,{"make-door",PivotDoor},camp.options(0)));
+    for(int tick=0;tick<20;++tick) camp.advanceJob(0);
+    assert(p.furniture[PivotDoor] && p.project.fitted==5 && p.project.cord==3);
+    p.project.condition=.5;
+    p.sticks=1;
+    p.packWood.add(Oak,1);
+    p.pos=p.project.entry(p.site);
+    p.task=Build;
+    for(int tick=0;tick<24;++tick) camp.advanceBuild(0);
+    assert(p.project.repaired && !p.patching() && p.furniture[PivotDoor]);
+    assert(!p.sticks && !p.fibre && p.project.fitted==6 && p.project.cord==3);
+    assert(p.project.fittings.count[Oak]==4 && p.project.fittings.count[Willow]==2);
+    // Lodge salvage pools the six installed boards and six fitting sticks
+    // separately at 72%. Oak is reclaimed first, including the repair brace.
+    const auto first=camp.trees.size();
+    camp.retireSite(0,false);
+    int oak=0,total=0;
+    for(auto j=first;j<camp.trees.size();++j){
+        auto& pile=camp.trees[j];
+        total+=pile.stock;
+        if(pile.species==Oak) oak+=pile.stock;
+        assert(pile.species!=Willow);
+    }
+    assert(total==8 && oak==4 && p.fibre==2 && !p.sticks);
+    const auto retired=camp.snapshot();
+    camp.retireSite(0,false);
+    assert(!retired.empty() && camp.snapshot()==retired);
+}
+
 int main(){
+    offlineEntrance();
+    householdWithdrawal();
+    rejectEntranceStates();
+    repairAndRecover();
     compareSleep();
     guestSleep();
     returnFittings();
