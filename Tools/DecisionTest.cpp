@@ -305,10 +305,26 @@ static void isolatedPrompts(){
     }
 }
 static void recoveryChoices(){
+    auto checkObservation=[](const std::string& prompt,const char* menuLabel){
+        auto menu=prompt.find(menuLabel);
+        assert(menu!=std::string::npos);
+        assert(prompt.find("Rest now:")==std::string::npos);
+        assert(prompt.substr(0,menu).find("Rest conditions:")!=std::string::npos);
+        assert(prompt.find("Rest conditions:",menu)==std::string::npos);
+        assert(prompt.find(" rest:0",menu)!=std::string::npos);
+    };
     Storm camp(731,false,1);
+    auto& p=camp.people[0];
+    p.hunger=p.thirst=p.tired=p.cold=0;
+    auto ordinaryRested=camp.options(0);
+    checkObservation(ordinaryRested,"Allowed action:target pairs only:");
+    assert(ordinaryRested.find("Rest conditions: no fatigue, no need for warmth.")!=std::string::npos);
+    p.tired=.04;
+    auto ordinaryTired=camp.options(0);
+    checkObservation(ordinaryTired,"Allowed action:target pairs only:");
+    assert(ordinaryTired.find("Rest conditions: fatigue remains.")!=std::string::npos);
     camp.settle();
     camp.controlled[0]=true;
-    auto& p=camp.people[0];
     p.hunger=p.thirst=p.tired=p.cold=0;
     auto choices=camp.menu(0);
     auto rest=[&](){
@@ -328,7 +344,7 @@ static void recoveryChoices(){
     rest();
     camp.step();
     assert(p.task==Rest && p.tired>0 && p.tired<.04);
-    assert(camp.options(0).find("Rest now:")==std::string::npos);
+    assert(camp.options(0).find("Rest conditions:")==std::string::npos);
     for(int n=0;n<12 && p.task==Rest;++n) camp.step();
     assert(p.task==Think && !p.tired);
     p.cold=.39;
@@ -378,16 +394,18 @@ static void recoveryChoices(){
     neighbors.people[0].tired=.04;
     assert(!neighbors.commit(0,{"rest",0},fresh));
     neighbors.settle();
-    assert(neighbors.options(0).find("Rest now:")==std::string::npos);
+    assert(neighbors.options(0).find("Rest conditions:")==std::string::npos);
 
-    assert(rested.find("Rest now: no fatigue, no need for warmth.")!=std::string::npos);
-    assert(tired.find("Rest now: fatigue remains.")!=std::string::npos);
-    assert(cold.find("Rest now: seeking warmth, no fatigue.")!=std::string::npos);
-    assert(noWarmth.find("Rest now: no fatigue, no need for warmth.")!=std::string::npos);
-    assert(edge.find("Rest now: fatigue remains.")!=std::string::npos);
-    assert(hungry.find("Rest now: hunger interrupts recovery.")!=std::string::npos);
-    assert(thirsty.find("Rest now: thirst interrupts recovery.")!=std::string::npos);
-    assert(both.find("Rest now: hunger and thirst interrupt recovery.")!=std::string::npos);
+    checkObservation(rested,"Available choices:");
+    checkObservation(tired,"Available choices:");
+    assert(rested.find("Rest conditions: no fatigue, no need for warmth.")!=std::string::npos);
+    assert(tired.find("Rest conditions: fatigue remains.")!=std::string::npos);
+    assert(cold.find("Rest conditions: seeking warmth, no fatigue.")!=std::string::npos);
+    assert(noWarmth.find("Rest conditions: no fatigue, no need for warmth.")!=std::string::npos);
+    assert(edge.find("Rest conditions: fatigue remains.")!=std::string::npos);
+    assert(hungry.find("Rest conditions: hunger interrupts recovery.")!=std::string::npos);
+    assert(thirsty.find("Rest conditions: thirst interrupts recovery.")!=std::string::npos);
+    assert(both.find("Rest conditions: hunger and thirst interrupt recovery.")!=std::string::npos);
 }
 int main(){
     isolatedPrompts();
