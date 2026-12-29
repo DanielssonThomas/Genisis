@@ -372,6 +372,33 @@ static void offlineEntrance(){
     assert(Replay::play(current,playback) && playback.snapshot()==migrated.snapshot());
 }
 
+static void offlinePackTrial(){
+    auto camp=openLodge();
+    auto& p=camp.people[0];
+    p.sticks=0;
+    p.packWood={};
+    p.fibre=2;
+    p.skills.reset(Meal);
+    p.clues.set(Pack);
+    p.nextStudy=camp.time;
+    assert(p.consent && camp.canTry(p,Pack) && offered(camp,"make-flap"));
+    assert(!camp.hasEntrance(p) && p.job.type<0);
+
+    // Both choices need the same fibre. Compare against the offline planner
+    // before fittings existed, with the same clue and the same supplies.
+    auto prior=camp;
+    prior.replayBeforeEntrances=true;
+    prior.plan(0);
+    const auto& builder=prior.people[0];
+    assert(builder.job.type==77 && builder.job.skill==Pack);
+    assert(builder.trials[Pack]==1 && !builder.fibre);
+
+    camp.plan(0);
+    assert(p.job.type==builder.job.type && p.job.skill==builder.job.skill);
+    assert(p.job.remaining==builder.job.remaining && p.trials[Pack]==builder.trials[Pack]);
+    assert(p.fibre==builder.fibre && p.project.cord==builder.project.cord && !camp.hasEntrance(p));
+}
+
 static void householdWithdrawal(){
     auto camp=openLodge(2);
     auto& p=camp.people[0];
@@ -486,5 +513,6 @@ int main(){
     fitEntrance("make-flap",0,12,false);
     fitEntrance("make-door",2,20,false);
     fitEntrance("make-door",2,16,true);
+    offlinePackTrial();
     puts("Furnishing checks passed");
 }
