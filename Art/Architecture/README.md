@@ -44,3 +44,44 @@ The accepted cast and object concept sheet guide the scale and low-frequency col
 ### Construction clearance
 
 A shrub remained on the far edge of Oscar's floor in Saved/M4/scout/Frame0320.png. The static scatter used provisional lot coordinates. Test the final claim separately. Grove now conceals only decorative shrubs in the prepared footprint and restores their transforms after retirement. Camera occlusion must skip these temporarily cleared shrubs. Compare the opening and flooring frames in Saved/M4/tour. Trees and inventories retain their original identities.
+
+## Repair brace
+
+The repair uses the existing floor origin and room visibility rule. The foot
+bears against the front post. The head reaches the front crossbeam on all four
+frames, including the open Bough without a jamb. Three cord turns enclose
+each joint. The two sides remain one mesh. Restoration can retain braces
+after temporary cover ends. See Construction/Restoration.inl for the fitted
+count and Construction/Architecture.inl for rendering.
+
+On the original scene at 45da58c, the signed distance from the closest
+sampled cap point to the intended support was positive on both sides.
+Measurements from BraceFit.py are in local centimetres, foot / head.
+
+| Frame | +Y | −Y |
+| --- | --- | --- |
+| Croft | 3.609 / 5.595 | 4.193 / 6.426 |
+| Lodge | 3.633 / 6.246 | 3.571 / 5.983 |
+| Stilt | 3.844 / 5.853 | 4.124 / 6.296 |
+| Bough | 4.628 / 38.926 | 5.074 / 38.820 |
+
+Original door margins were 2.040 and 2.523 cm respectively. Both sides
+cleared the deck plane by 0.423 cm. The probe samples each cap centre and
+perimeter vertices. A negative sample indicates overlap with the timber.
+This test does not establish fastening readability or interior path clearance.
+
+For a Brace-only update use Blender 5.3.1 on a clean copy. Set $blender to
+the executable and $original to the absolute path of a separate unchanged
+Workshop.blend from 45da58c. Run each line separately at the project root.
+The first command replaces the scene and exports only Saved/M4/FBX/Brace.fbx.
+Skip it to inspect a supplied source and matching export. The final command
+compares companion meshes and reimports the FBX in memory. Keep other FBX
+files outside the import directory for a single-asset Unreal import.
+
+```powershell
+$scene = "$pwd/Art/Architecture/Workshop.blend"
+& $blender -b --factory-startup $scene --python-exit-code 1 --python Art/Architecture/Workshop.py -- --brace-only
+& $blender -b --factory-startup $scene --python-exit-code 1 --python Tools/Construction/BraceFit.py -- --controls
+& $blender -b --factory-startup $scene --python-exit-code 1 --python Tools/Construction/BraceFit.py
+& $blender -b --factory-startup $scene --python-exit-code 1 --python Tools/Construction/BraceExport.py -- $original
+```
