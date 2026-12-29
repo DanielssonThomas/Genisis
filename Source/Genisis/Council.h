@@ -2,6 +2,7 @@
 #include "CoreMinimal.h"
 #include "Async/Future.h"
 #include "Decision/Scheduling.h"
+#include "Decision/Measurement.h"
 #include "Storage/Replay.h"
 
 namespace Clearing {
@@ -69,6 +70,7 @@ struct Council : Flight {
     std::vector<bool> Waiting,Fallback;
     TArray<FString> Diagnostics;
     DecisionSchedule Schedule;
+    RouteMeasurement Measurement;
     std::vector<int> WaitStart;
     bool Pacing=false;
     int Arrivals=0,Completed=0;
