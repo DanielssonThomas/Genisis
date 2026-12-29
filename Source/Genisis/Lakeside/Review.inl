@@ -29,6 +29,28 @@ void AStormView::LakeReview(){
     }
 #include "EcologyBench.inl"
 #include "EcologyReview.inl"
+#if WITH_EDITOR
+    if(FParse::Param(args,TEXT("LakeStages"))){
+        owner.Rate=0;
+        if(f<120 || !Grove) return;
+        const TCHAR* clips[]={TEXT("Idle"),TEXT("Pace"),TEXT("Pace"),TEXT("Reach"),TEXT("Burden"),TEXT("Idle")};
+        const double phases[]={.32,.16,.66,.72,.45,.32};
+        const double angles[]={-12,31,-48,-12,31,168};
+        constexpr int interval=18;
+        const int frame=f-120, sample=frame/interval, pose=sample/4;
+        if(pose>=int(UE_ARRAY_COUNT(clips))){quit();return;}
+        Grove->Isolate(0);
+        const auto at=Grove->Character(0);
+        Focus={at.Y*.01,-at.X*.01};
+        const bool late=sample%2==1, winter=sample%4>=2;
+        const bool detail=pose>=3;
+        Zoom=detail?75:46; Tilt=detail?17:35; Angle=angles[pose];
+        if(frame%interval==0) Grove->StagePose(late,winter,clips[pose],phases[pose]);
+        if(frame%interval==interval-2)
+            shot(FString::Printf(TEXT("%02d_%s_%s_%s"),pose,clips[pose],winter?TEXT("Winter"):TEXT("Summer"),late?TEXT("Late"):TEXT("Base")));
+        return;
+    }
+#endif
 #include "../Motion/Study.inl"
 #include "../Construction/Contacts.inl"
 #include "../Construction/Story.inl"

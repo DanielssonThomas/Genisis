@@ -149,6 +149,9 @@ public:
     void Prioritize(Picking::Target key){Priority=key;}
     void WildlifeStudy(FName action,double phase,double yaw=90){StudyAction=action;StudyPhase=phase;StudyYaw=yaw;}
     void JumpStudy(double phase){JumpPhase=phase;}
+#if WITH_EDITOR
+    void StagePose(bool late,bool winter,FName clip,double phase);
+#endif
     void Isolate(int Subject){IsolatedSubject=Subject;}
     void Refresh(int i){Stage[i]=-1;}
     FVector Animal(int index) const {return Fauna.IsValidIndex(index)?Fauna[index].Position:FVector::ZeroVector;}
