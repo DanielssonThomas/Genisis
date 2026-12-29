@@ -1,5 +1,5 @@
 #pragma once
-#include "../Storm.h"
+#include "Family.h"
 
 namespace Motion {
 // Combat uses point positions. Stop a charging muzzle short of the target silhouette.
@@ -20,12 +20,13 @@ enum class Action { Idle, Lift, Haul, Chop, Mine, Hammer, Craft, Tend, Sip, Bite
 // The original stand array precedes inventory appended by Storm::drop.
 inline constexpr int standingTrees=90;
 inline bool stroke(Action a){return a==Action::Chop || a==Action::Mine || a==Action::Hammer;}
-inline Action work(const Clearing::Storm& s,int i){
+inline Action work(const Clearing::Storm& s,int i,const Appearance* look=nullptr){
     using namespace Clearing;
     const auto& p=s.people[i];
     if(p.collapse) return Action::Sleep;
     if(s.tactical() && (i==s.combatant || i==s.helper || i==s.rival)) return Action::Guard;
     if(p.load) return Action::Haul;
+    if((look?look->patient:attending(s,i))>=0) return Action::Tend;
     if(p.task==Carry){
         if(p.partner<0 || p.partner>=s.size()) return Action::Idle;
         const auto& owner=s.people[p.partner];

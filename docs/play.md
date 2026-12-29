@@ -53,6 +53,12 @@ In continuous play, the defender, opponent and any helper hold their positions w
 
 A change in range, visibility or readiness can invalidate a reply. Loading a checkpoint discards the old request and resumes the saved turn. Offline rules choose actions when models are disabled or a continuous request falls back. In strict mode, the game holds the clock for a reply. Press **Space** to pause or resume play.
 
+## Read a settler’s posture
+
+Press **F** to follow a settler and **H** to hide the interface. A tired settler lowers their head and shoulders. A rust-coloured cuff marks a wound. Watch the helper crouch during first aid. A linen wrap appears when the wound is dressed and disappears when it clears. The settler may still limp until the injury heals. When relatives learn of a loss, look for a bowed head and a hand drawn toward the chest.
+
+Ordinary play keeps population growth off. In the [controlled family review](validation.md#family-motion), the tunic changes gradually through pregnancy and eases back during recovery. Moving house or changing caregivers preserves that progress. **Body** shows the stage and due time from the simulation clock.
+
 ## Scout for ore
 
 In an ecology camp, try seed 97 and follow a settler beyond the opening bank. Compare access to water, plants, animals and rock in mountain passes, valleys, deserts and swamps.

@@ -16,6 +16,25 @@ inline void Tailor(Shape& shape,int sides,int color,std::initializer_list<Sectio
     });
 }
 
+// Generated outfits have a single face, bodice and belt mesh. Fit those
+// surfaces together while keeping the arms and gait pivots unchanged.
+inline void FitBody(Shape& shape,double fit,double youth){
+    if(!fit && !youth) return;
+    auto points=shape.Mesh.GetVertexPositions();
+    for(auto id:shape.Mesh.Vertices().GetElementIDs()){
+        auto& p=points[id];
+        if(youth && p.Z>125){
+            const float size=1+.22*youth*FMath::SmoothStep(125.f,136.f,p.Z);
+            p.X*=size;p.Y*=size;p.Z=132+(p.Z-132)*size;
+        }
+        if(fit && p.X>0 && p.Z>50 && p.Z<123){
+            const double front=FMath::Min(1.,p.X/16.)*FMath::Max(0.,1-FMath::Square(p.Y/27.));
+            p.X+=16*fit*front*exp(-FMath::Square((p.Z-86.)/23.));
+            p.Z-=3*fit*front*(1-FMath::SmoothStep(62.f,78.f,p.Z));
+        }
+    }
+}
+
 inline void Portrait(Shape& body,int skin,int hair,int style,int sides){
     // Fuller temples, tapered jaw and a swept hairline flowing towards the crown.
     bool tied=style%2!=0;

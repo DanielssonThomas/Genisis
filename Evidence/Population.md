@@ -268,6 +268,117 @@ The other original frames above 33.3 ms ended at 60.071 and 60.121 s (37.11 and 
 
 The cause remains unknown. The route lacks per-thread waits, presentation timing and available system RAM. If the hitch recurs, capture a separate diagnostic Unreal Insights trace with CPU, task, frame and GPU timing and correlate the blocked interval with thread scheduling and presentation before changing code. Keep the failed sample and the 30-adult cap.
 
+## Offline stalls at 30 adults • #213
+
+**Keep the cap at 30.** The 29 December 2026 control missed the zero-hitch and 99% speed gates. It advanced 174 seconds at 0.96668× and recorded 15 frames above 100 ms across all five camera legs. Five exceeded one second and five crossed a world step. Two met both conditions. The separate traced diagnostic E recorded one 105.7729 ms frame with unchanged world counters. Neither run establishes a cause. Instrumented runs cannot qualify growth. Offline parity and strict waits still apply.
+
+### Matched route and exact replay
+
+Control A and diagnostic E used the [capture contract](#capture-contract) at `ab7a1c17ea7a84f6c0d72c892768c50e507c6760`. Both tapes have the same opening replay line (seed 731, world 165). Both logs confirm 30 adults, 1920 × 1080, 100% scale, shadows 3, VSync off and 1×. Both used isolated offscreen UE 5.7 Development profiles, offline lock, 60 s warmup and all five legs over 180 s. Warmup ended at different world seconds. The i7-14700K and RTX 4070 SUPER (610.88) ran all seven completed profiles with zero provider arrivals, requests, completions or validations. Replay matched each tape’s own final state. Replay checks state only.
+
+[Report.py](../Tools/Report.py) returned PROFILE throughout. The first draw establishes the baseline. Control A recorded 34,508 draws ending at 180.000281 s and E recorded 39,566 ending at 180.002920 s. All intervals are retained.
+
+| Route label / source | Wall s | Intervals | FPS | Frame p95 / p99 / max ms | >100 ms | World s | Replay MATCH t / decisions |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Waits200 · `353b3a6` | 180.00184 | 42,135 | 234.08 | 5.8244 / 6.9298 / 188.4228 | 1 | 222–402 | 402 / 1,090 |
+| Hitch201A · `353b3a6` | 179.99910 | 46,026 | 255.70 | 5.0487 / 5.5468 / 24.4897 | 0 | 222–402 | 402 / 1,090 |
+| Hitch201B · `353b3a6` | 180.00095 | 45,967 | 255.37 | 5.0397 / 5.5348 / 26.0918 | 0 | 223–403 | 403 / 1,093 |
+| At206_6eb64b5 · `6eb64b5` | 180.00168 | 40,451 | 224.73 | 6.3120 / 7.3640 / 179.9463 | 2 | 222–402 | 402 / 1,090 |
+| Offline213ControlA · `ab7a1c1` | 179.99739 | 34,507 | 191.71 | 7.6583 / 11.4092 / 2,340.5662 | 15 | 206–380 | 380 / 1,067 |
+| Offline213DiagnosticB · `ab7a1c1` | 179.99870 | 40,511 | 225.06 | 6.3214 / 7.2797 / 82.9625 | 0 | 222–402 | 402 / 1,090 |
+| Offline213DiagnosticE · `ab7a1c1` | 179.99939 | 39,565 | 219.81 | 6.5455 / 7.6526 / 105.7729 | 1 | 221–401 | 401 / 1,088 |
+
+### Historical failures and diagnostic E
+
+CSV lines include the header. Each row ends a draw interval. The opening camera uses leg 0 and the inspector uses leg 3. Each group stays on one leg. Paths count steering requests and decisions are cumulative. Simulation and GPU samples can overlap the draw interval and each other.
+
+| Tape | Line | Leg | Wall s | Frame ms | World s | Paths | Decisions | Simulation ms | GPU ms |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Waits200 | 976 | 0 | 4.324714 | 5.7620 | 226 | 5827 | 710 | 0.00170 | 3.2830 |
+| Waits200 | **977** | 0 | 4.513137 | **188.4228** | 227 | 5846 | 717 | 0.17090 | 3.3982 |
+| Waits200 | 978 | 0 | 4.516747 | 3.6098 | 227 | 5846 | 717 | 0.00290 | 3.2771 |
+| At206_6eb64b5 | 7972 | 0 | 34.070640 | 4.7916 | 257 | 6379 | 846 | 0.00240 | 3.5600 |
+| At206_6eb64b5 | **7973** | 0 | 34.231344 | **160.7039** | 257 | 6379 | 846 | 0.01310 | 3.5600 |
+| At206_6eb64b5 | 7974 | 0 | 34.239643 | 8.2989 | 257 | 6379 | 846 | 0.00340 | 8.6794 |
+| At206_6eb64b5 | 31621 | 3 | 135.100111 | 8.8615 | 358 | 7957 | 1025 | 0.00410 | 5.5900 |
+| At206_6eb64b5 | **31622** | 3 | 135.280058 | **179.9463** | 358 | 7957 | 1025 | 0.01280 | 7.8855 |
+| At206_6eb64b5 | 31623 | 3 | 135.295120 | 15.0625 | 358 | 7957 | 1025 | 0.00410 | 12.1253 |
+| E | 19743 | 2 | 88.563576 | 3.2860 | 310 | 7279 | 960 | 0.00240 | 3.8504 |
+| E | **19744** | 2 | 88.669349 | **105.7729** | 310 | 7279 | 960 | 0.01290 | 6.3723 |
+| E | 19745 | 2 | 88.676343 | 6.9945 | 310 | 7279 | 960 | 0.00320 | 3.9851 |
+
+Both #201 repeats stayed below 100 ms. For each historical stall the pairs below give the largest frame overlapping its original wall interval and, independently, the largest frame with the same consecutive world readings. Matching a stationary second includes all intervals starting and ending on that second.
+
+| Repeat | 226→227 wall / world ms | 257→257 wall / world ms | 358→358 wall / world ms |
+|---|---:|---:|---:|
+| Hitch201A | 4.4972 / 3.8643 | 4.8866 / 5.1622 | 4.5444 / 4.5444 |
+| Hitch201B | 4.6393 / 2.7837 | 5.1959 / 5.2585 | 4.5017 / 4.8131 |
+| Control A | 688.6807 / 4.1253 | 6.3332 / 8.3908 | 16.2842 / 17.3927 |
+| Diagnostic B | 6.1818 / 4.4742 | 6.7087 / 8.0864 | 5.9958 / 8.5544 |
+| Diagnostic E | 6.0667 / 3.2471 | 6.3114 / 63.0601 | 6.7780 / 7.1151 |
+
+### Uninstrumented control
+
+The first stall overlapped the Waits200 interval but crossed 210→211. The control crossed 226→227 at 20.665551 s. Its peak interval on second 257 ended at 53.591454 s on leg 1 and on second 358 at 158.184006 s on leg 4. The longest draw followed 6.2235 ms and preceded 2.6712 ms. Report.py prints the preceding camera leg. Line 13634 crosses the 72 s boundary.
+
+| CSV line | Wall end s | Leg before→after | World before→after | Frame ms | Simulation ms | GPU ms |
+|---:|---:|---:|---:|---:|---:|---:|
+| 917 | 4.780703 | 0→0 | 210→211 | 688.6807 | 0.0929 | 4.5546 |
+| 6020 | 29.007966 | 0→0 | 235→235 | 294.8415 | 0.0099 | 4.3895 |
+| 8610 | 44.629954 | 1→1 | 248→249 | 2340.5662 | 0.1064 | 4.4761 |
+| 10140 | 53.158132 | 1→1 | 256→256 | 1191.7504 | 0.0154 | 3.5319 |
+| 11990 | 62.763546 | 1→1 | 266→266 | 348.0733 | 0.0111 | 3.8045 |
+| 12222 | 64.079056 | 1→1 | 267→267 | 167.6160 | 0.0118 | 3.4951 |
+| 12261 | 64.775882 | 1→1 | 267→268 | 502.9236 | 0.1340 | 3.7090 |
+| 13634 | 72.911482 | 1→2 | 274→275 | 1464.2186 | 0.1072 | 3.5974 |
+| 15423 | 82.742633 | 2→2 | 284→284 | 1083.7791 | 0.0180 | 3.9223 |
+| 18494 | 97.638786 | 2→2 | 299→299 | 138.9798 | 0.0029 | 4.6727 |
+| 23323 | 121.093755 | 3→3 | 322→322 | 601.7740 | 0.0128 | 3.9046 |
+| 23946 | 123.838158 | 3→3 | 325→325 | 110.5897 | 0.0030 | 4.4056 |
+| 26475 | 136.301268 | 3→3 | 337→337 | 433.8445 | 0.0142 | 3.1764 |
+| 28850 | 147.548175 | 4→4 | 348→349 | 151.3966 | 0.1936 | 6.0199 |
+| 28898 | 149.478517 | 4→4 | 349→349 | 1609.0681 | 0.0243 | 4.2353 |
+
+### Capture and trace limits
+
+The protected `./Tools/Check.ps1` suite and fresh UE 5.7 Development editor build passed at the capture revision. Use the [capture procedure](../docs/validation.md#measuring-a-settlement) with isolated offline profiles, cloud disabled, no provider and fresh labels. The control used `./Tools/Route.ps1 population -Policy offline -Label Offline213ControlA` with the stock 420 s timeout. For each complete label set `$base` to its private route path ending in `/offline`, run `python -B Tools/Report.py $base` and `./Intermediate/Replay.exe "$base.replay"`. Retain the CSV, sidecar, log, board readings and tape. Inspect consecutive rows from line 3 onward for every interval strictly above 100 ms and preserve both neighbours and each run’s maximum.
+
+- Diagnostic A stopped at the 768 MiB growth guard with 806,397,305 bytes retained and no complete profile.
+- B completed with `-OfflineLock-OfflineLock` and missing trace flags. Its largest frame took 82.9625 ms at 104.861913 s on leg 2, world 327. Only the timing and replay are usable.
+- C produced a profile directory and shader autogeneration files at launch with no editor log or measured route. Its exit cause remains unresolved.
+- D stopped at preflight. Its launch plan lacked direct channel status.
+- E first stopped before launch with 3,403 MiB free GPU memory against a 3,500 MiB minimum. The reserved run started with 3,723 MiB free and exited successfully without a recorded watchdog trip.
+
+For E, retain the control arguments with fresh paths under `Offline213DiagnosticE`. Append the following to the editor command in one invocation. Replace each `DIR` with a fresh private absolute directory without spaces. Require 16 GiB free disk at startup and 15 GiB during capture. Stop at 160 MiB per file or 480 MiB total. Reject any trace reaching 176 MiB or aggregate reaching 512 MiB.
+
+```text
+-NoTraceServer -trace=cpu,frame -tracetailmb=96 -traceautostart=false -ExecCmds="Trace.Status,CsvProfile FRAMES=31250" -csvExecCmds="15000:Trace.SnapshotFile DIR/Offline213DiagnosticE15000.utrace,23000:Trace.SnapshotFile DIR/Offline213DiagnosticE23000.utrace,31000:Trace.SnapshotFile DIR/Offline213DiagnosticE31000.utrace"
+```
+
+Startup reported a disconnected writer, Frame and Cpu enabled and 96.76 MiB trace memory. CSV profiler frames 15,000, 23,000 and 31,000 wrote 100,946,794, 100,946,519 and 100,946,451 bytes respectively. Each write logged 57 ms. CSV profiler indices and measured draw lines use different origins. Snapshot work can perturb timing. Keep all traces private.
+
+The editor reported 4,308.82 MB free physical RAM at control startup and 9,257.64 MB at E startup. Peak sampled process RSS / board use in MiB was 2,699 / 6,786 in the control, 2,761 / 7,697 in B and 2,821 / 9,824 in E. E’s three adjacent readings each showed 2,795 MiB RSS. These samples cannot establish continuous available RAM or paging at the stall.
+
+### Where the snapshots overlap the route
+
+**E’s only stall falls after the last snapshot.** The final retained `CampStep` started at trace second 147.638802, about 80.777 s into measurement. Line 19744 spans 88.563576–88.669349 s. Its neighbours and unchanged world, path and decision counts appear above. Neither the historical stalls nor the control had matching traces.
+
+To reproduce the private Insights comparison, export all GameThread `CampStep` events in each snapshot by increasing start time. Compare their durations in ms against consecutive E `gamems` readings at every zero-based offset that fits the entire sequence. Exclude two events at each end from fitting and require at least four steps lasting ≥0.1 ms. On those steps require median absolute error ≤0.05 ms and a runner-up more than 0.05 ms worse. The 15,000 tail spans warmup and measurement (41.754573–74.794770 trace s). Its best two errors were 0.1381 and 0.1385 ms. Leave that partial overlap unresolved.
+
+For each unique fit, subtract step start from measured draw time and take the median over all fitted positions including short steps. Exclude one further event at each edge when selecting the maximum so both draw endpoints are interior. CSV line numbers include the header.
+
+| Trigger | Row offset | Best / next error ms | Median draw minus trace s | Interior lines | Peak line | Previous / peak / next draw ms | Step start spacing at peak ms |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 23,000 | 2,270 | 0.00030 / 0.11155 | −66.86188125 | 2275–9808 | 5625 | 4.4378 / 71.2724 / 8.5148 | 71.4779 |
+| 31,000 | 10,351 | 0.00050 / 0.12320 | −66.861815 | 10356–17808 | 13223 | 38.8732 / 48.1745 / 5.4119 | 47.5600 |
+
+Lines 9809–10355 lie between the interiors. Coverage before 2275 and after 17808 also remains unverified. For each peak, subtract the median offset from both draw timestamps and export CPU events with 30 ms padding on both sides. The private window exports cover 91.93405525–92.06532725 and 126.916306–127.024480 trace seconds. These scopes overlap across threads and nest within each other.
+
+- **Line 5625 at 25.173446 s.** The 71.4809 ms game tick included 69.1280 ms in `GameThreadWaitForTask`. Render spent 67.7801 ms in `WaitForVisibilityTasks`. Background Worker #4 recorded 67.7341 ms in the occlusion query GPU wait inside `OcclusionCullPipe`, including 67.7295 ms in `SyncPoint_Wait`. RHI recorded 67.3061 ms in `WaitForTasks`.
+- **Line 13223 at 60.132665 s.** The 47.6161 ms game tick included 43.6025 ms in `GameThreadWaitForTask`. Render recorded 45.4580 ms in `WaitForTasks` under `LaunchVisibilityTasks`. RHI recorded 44.5449 ms in `RHI_SubmitToGPU`, including 44.4949 ms in `DeleteRHIResources`. The preceding tick already included a 34.2987 ms game thread wait.
+
+Both windows contain viewport drawing but no explicit Present or swap-chain timer. Neither shows when the image reached the display. CPU wait names alone cannot measure GPU execution, task dependencies or time descheduled. Dedicated GPU, task and scheduler channels were absent. The two shorter draws cannot explain the missed stall. Keep the 30-adult cap, offline parity and strict waits. The next diagnostic should trigger a bounded snapshot immediately after a draw exceeds 100 ms, retain the preceding draw and align both endpoints before correlating CPU waits with GPU completion, presentation and scheduler events. Require direct attribution before proposing a repair.
+
 ## Growth gates
 
 The owner requires **all three policies** to sustain at least 60 FPS and 99% of requested world speed before raising the cap. Continuous achieved 13.9% and strict 7.2% of the requested rate. Both independently block growth. The additional test budgets below apply at **every** probe. The present route hardcodes 30. A larger run requires evidence of the exact accepted count, seed, route and same measurements from the expanded simulation before it can count.
