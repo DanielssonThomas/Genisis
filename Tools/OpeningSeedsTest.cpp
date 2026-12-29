@@ -1,6 +1,8 @@
 #include "../Source/Genisis/Storage/Replay.h"
 #include <cassert>
+#include <fstream>
 #include <iostream>
+#include <numbers>
 #include <tuple>
 using namespace Clearing;
 
@@ -54,8 +56,11 @@ static Opening inspect(unsigned seed,Biome choice){
 
 static void checkpoint(Storm world,std::ostream* baseline=nullptr){
     auto opening=world.snapshot();
-    assert(!opening.empty() && opening==world.snapshot(45));
+    assert(!opening.empty() && opening==world.snapshot(Storm::CurrentSchema));
+    auto legacy=world.snapshot(45);
     Storm loaded;
+    assert(!legacy.empty() && loaded.restore(legacy));
+    assert(loaded.terrainVersion==world.terrainVersion && loaded.snapshot(45)==legacy);
     assert(loaded.restore(opening) && loaded.snapshot()==opening);
     assert(loaded.terrainVersion==world.terrainVersion);
 
@@ -108,6 +113,52 @@ static void rejectTerrain(int schema,int version){
     assert(!live.restore(raw) && live.snapshot()==before);
 }
 
+static void shoreline(){
+    for(unsigned seed:{44u,473u,731u}) for(int version:{0,1,2,3}){
+        Watershed map;
+        map.seed=seed;
+        map.terrainVersion=version;
+        for(int i=0;i<96;++i){
+            double t=i*std::numbers::pi/48;
+            auto edge=map.lakeEdge(t);
+            if(version==3){
+                assert(std::abs(map.lakeBank(edge))<1e-10);
+                assert(map.lakeBank(map.lakeEdge(t,.78))<0);
+                assert(map.lakeBank(map.lakeEdge(t,1.08))>0);
+            } else {
+                // Old meshes stretched the ellipse after sampling the radius.
+                // Their bank deliberately measured the angle before scaling x.
+                double r=4.5+.46*sin(3*t)+.22*cos(7*t);
+                assert(edge.distance({-21+cos(t)*r/.82,4+sin(t)*r})<1e-10);
+                double angle=atan2(edge.y-4,edge.x+21);
+                double bank=r-4.5-.46*sin(3*angle)-.22*cos(7*angle);
+                assert(std::abs(map.lakeBank(edge)-bank)<1e-10);
+            }
+        }
+    }
+}
+
+// Grove requires Unreal. Guard its wiring here and verify the rendered
+// coordinates separately in the offline editor run.
+static bool groveShoreline(){
+    std::ifstream source("Source/Genisis/Grove.cpp"),header("Source/Genisis/Grove.h");
+    assert(source && header);
+    std::ostringstream files;
+    files<<header.rdbuf()<<source.rdbuf();
+    auto grove=files.str();
+    auto start=grove.find("AGrove::Landscape(");
+    assert(start!=std::string::npos);
+    auto end=grove.find("AGrove::",start+1);
+    auto landscape=grove.substr(start,end-start);
+    bool bank=grove.find(".lakeBank(")!=std::string::npos &&
+              grove.find("Watershed::lakeBank(")==std::string::npos;
+    bool center=landscape.find(".lakeCenter(")!=std::string::npos;
+    bool edge=landscape.find(".lakeEdge(")!=std::string::npos;
+    if(!bank) std::cerr<<"Grove grounding must sample the active map's lakeBank\n";
+    if(!center || !edge) std::cerr<<"Grove water mesh must use the active lakeCenter and lakeEdge\n";
+    return bank && center && edge;
+}
+
 int main(int argc,char** argv){
     if(argc==3 && std::string(argv[1])=="--legacy"){
         std::ofstream output(argv[2],std::ios::binary);
@@ -124,9 +175,10 @@ int main(int argc,char** argv){
     Storm fresh(44,false,8,Forest,false,3);
     checkpoint(fresh);
     auto future=fresh.snapshot();
-    auto schema=future.find(" 45 0 0 ");
-    assert(schema!=std::string::npos);
-    future.replace(schema+1,2,"46");
+    const std::string prefix="Genisis 2 ";
+    auto schema=std::to_string(Storm::CurrentSchema);
+    assert(future.starts_with(prefix+schema+" 0 0 "));
+    future.replace(prefix.size(),schema.size(),std::to_string(Storm::CurrentSchema+1));
     Storm current;
     auto before=current.snapshot();
     assert(!current.restore(future) && current.snapshot()==before);
@@ -148,4 +200,6 @@ int main(int argc,char** argv){
             assert(std::abs(a.foodDistance-b.foodDistance)>=1.);
         }
     }
+    shoreline();
+    return groveShoreline()?0:1;
 }
