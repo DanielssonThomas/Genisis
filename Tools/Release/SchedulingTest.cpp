@@ -78,6 +78,47 @@ static void stalledWitness(){
     assert(world.urgent(world.people[1]) && !schedule.deferred(world,1));
 }
 
+// Council publishes waiting only when continuous play admits a tick.
+// A controlled turn without that admission keeps the legacy frozen clock.
+static void stalledEncounter(){
+    Storm world(731,false,3);
+    world.settle();
+    world.turns=0;
+    world.leader=-1;
+    for(int i=0;i<world.size();++i){
+        auto& p=world.people[i];
+        p.pos={100.,double(i)*20};
+        p.hunger=p.thirst=p.tired=.1;
+        p.task=Walk;
+        world.destination[i]={190.,p.pos.y};
+    }
+    auto& builder=world.people[2];
+    builder.task=Build;
+    builder.site=builder.pos;
+    builder.wood=6;
+    assert(world.ready(builder));
+    world.controlled[0]=true;
+    world.beasts={{{101,0},Storm::Bear}};
+    world.beginEncounter(0,0,-1);
+    assert(world.turnActor()==0 && world.helper<0);
+    auto strict=world;
+    strict.step();
+    assert(strict.time==world.time && strict.people[1].pos.x==100. && strict.people[2].work==builder.work);
+
+    DecisionSchedule schedule;
+    schedule.refresh(world);
+    assert(schedule.priority(world,0)>schedule.priority(world,1));
+    world.waiting[0]=true;
+    const auto start=world.time;
+    const auto hunger=world.people[0].hunger;
+    const auto work=builder.work;
+    world.step();
+    assert(world.time==start+1 && "a stalled encounter must allow one continuous world tick");
+    assert(world.turnActor()==0 && world.stance.empty() && world.people[0].pos.x==100.);
+    assert(world.people[0].hunger>hunger && world.beasts[0].pos.x==101.);
+    assert(world.people[1].pos.x>100. && builder.work>work);
+}
+
 static void routeMeasurement(){
     Storm world(731,false,4);
     world.settle();
@@ -179,5 +220,6 @@ int main(){
     assert(world.boundary(3) && !schedule.deferred(world,3));
     assert(!schedule.queueExpired(world,7.99));
     assert(schedule.queueExpired(world,8.));
+    stalledEncounter();
     std::cout<<"Scheduling: priority, witness movement, replay, release and queue deadline passed\n";
 }
