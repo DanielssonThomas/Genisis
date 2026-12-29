@@ -80,7 +80,7 @@ void AStormView::Details(float w,float h){
         if(p.rescue) field(TEXT("Rescue window"),number(p.rescue)+TEXT(" s"),Gold);
         field(TEXT("Age"),FString::Printf(TEXT("%lld y / %lld s"),s.ageSeconds(Selected)/s.yearSeconds,s.ageSeconds(Selected)%s.yearSeconds));
         auto& attempt=p.gestation;
-        if(attempt.started && !attempt.lost){
+        if(attempt.started && !attempt.lost && !attempt.delivered){
             int stage=s.familyStage(Selected);
             FString phase;
             if(stage==4) phase=TEXT("Recovery");
@@ -96,6 +96,13 @@ void AStormView::Details(float w,float h){
                 field(TEXT("Food / fatigue"),FString::Printf(TEXT("+%d%%"),5*FMath::Min(3,stage)));
                 field(TEXT("Recovery ends"),FString::Printf(TEXT("%lld s"),1LL*attempt.at+Storm::yearSeconds));
             }
+        }
+        if(attempt.delivered || p.nameRecord){
+            field(TEXT("Full name"),str(p.fullName())+TEXT(" #")+number(p.id));
+            if(!p.formerName.empty()) field(TEXT("Previously"),str(p.formerName));
+            if(p.nameRecord) field(TEXT("Born"),number(p.bornAt)+TEXT(" s"));
+            if(attempt.delivered && s.familyStage(Selected)==4)
+                field(TEXT("Recovery ends"),FString::Printf(TEXT("%lld s"),1LL*attempt.at+Storm::yearSeconds));
         }
         if(p.generation){
             field(TEXT("Generation"),number(p.generation));
@@ -366,6 +373,26 @@ void AStormView::Details(float w,float h){
            !visible(TEXT("Bed"),TEXT("Seeking shelter")) || !visible(TEXT("Care"),TEXT("Seeking support"))){
             DesktopPassed=false;
             UE_LOG(LogTemp,Error,TEXT("Inspection failed gestation Body fields"));
+        }
+    }
+    if((CheckFrame==402 || CheckFrame==414 || CheckFrame==426) &&
+       FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))){
+        auto visible=[&](FString label,FString value){
+            for(int i=start;i<start+count;++i)
+                if(rows[i].name==label && rows[i].value==value) return true;
+            return false;
+        };
+        bool correct=visible(TEXT("Full name"),str(p.fullName())+TEXT(" #")+number(p.id));
+        if(Selected==0) correct &= p.surname()=="Alder" && !p.formerName.empty() &&
+            visible(TEXT("Previously"),str(p.formerName));
+        else correct &= visible(TEXT("Generation"),TEXT("1")) && visible(TEXT("Birth parents"),TEXT("1 / 3")) &&
+            visible(TEXT("Age"),Selected==4?TEXT("1 y / 720 s"):TEXT("0 y / 0 s")) &&
+            p.carer && visible(TEXT("Caregiver"),resident(p.carer-1)) &&
+            (Selected==4?(p.fullName()=="Kit Oak" && p.carer==4 && visible(TEXT("Previously"),TEXT("Pending Name"))):
+                          (p.fullName()=="Ari Alder" && p.carer!=4));
+        if(!correct){
+            DesktopPassed=false;
+            UE_LOG(LogTemp,Error,TEXT("Inspection failed sibling identity or care fields"));
         }
     }
     float footer=listTop+count*rowHeight+6;

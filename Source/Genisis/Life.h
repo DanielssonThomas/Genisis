@@ -148,11 +148,11 @@ struct Life : Identity, Inventory::Stock {
     struct FamilyAttempt {
         int at=-1,peer=0,roll=-1,odds=0;
         bool femaleAtAttempt=false,started=false,pending=false,lost=false;
-        int shelter=0,helper=0,review=-1;
+        int shelter=0,helper=0,review=-1,delivered=0;
     } gestation;
     // Derived on clock changes and reload, never an independent save field.
     double familyDemand=1;
-    int bornAt=0,generation=0;
+    int bornAt=0,generation=0,nameRecord=0;
     std::array<int,2> parents{};
     int carer=0,lastHelper=0,lastCare=-1,unmet=-1;
     int careSeconds=0;

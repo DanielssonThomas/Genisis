@@ -516,6 +516,7 @@ struct Storm : Watershed {
             for(int i=0;i<size();++i) if(people[i].deathCause && time%5==0) shareLosses(i);
         }
         reviewFamilies();
+        if(controlledBirths) deliverDue();
         if(trackSupplies() && time%720==0) closeSupplyDay();
         // Thirty residents can each need one drink per ~90 seconds.
         // Leave headroom for carrying, irrigation and temporary demand spikes.

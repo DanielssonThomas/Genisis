@@ -89,7 +89,7 @@ HomeDuty homeDuty(int i,int peer,bool peerRecovering=false) const {
     if(!p.carriedStock(Good::Water) && p.thirst>=.35) return supply(Good::Water,"Water");
     if(!p.carriedStock(Good::Food) && p.hunger>=.35) return supply(Good::Food,"Meal");
     if(p.patching() && p.carriedStock(Good::Stick)<p.project.plan().patch) return supply(Good::Stick,"Repair sticks");
-    if(p.gestation.started && !p.gestation.lost){
+    if(p.gestation.started && !p.gestation.lost && !p.gestation.delivered){
         if(!p.gestation.shelter) return {"Need a safe bed",Good::Stick};
         if(!p.gestation.helper) return {"Need a caregiver",Good::Food};
     }
@@ -114,7 +114,7 @@ bool supplyHome(Agreement& home,int i,int peer,bool recoveringPeer){
 const char* homeStatus(int i,int peer) const {
     for(int actor:{i,peer}){
         auto& f=people[actor].gestation;
-        if(f.started && !f.lost && !f.shelter) return people[actor].patching()?"Repair for family":"Seek safe bed";
+        if(f.started && !f.lost && !f.delivered && !f.shelter) return people[actor].patching()?"Repair for family":"Seek safe bed";
     }
     if(place(i)>=0 && place(i)==place(peer)) return "Together";
     if(people[i].extending() || people[peer].extending()) return "Building bay";

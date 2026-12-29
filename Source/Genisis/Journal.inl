@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=42;
+static constexpr int CurrentSchema=43;
 void archiveHistory(Record& r){
     auto& h=history;
     auto work=[&](History::Work& w){r(w.at,w.worker,w.job,w.result);};
@@ -186,6 +186,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         auto& f=p.gestation;
         r(f.at,f.peer,f.roll,f.odds,f.femaleAtAttempt,f.started,f.pending,f.lost,f.shelter,f.helper,f.review);
     }
+    if(schema>=43) r(p.gestation.delivered,p.nameRecord);
     for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
 }
 void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology,int slotLimit=PublicPopulation){

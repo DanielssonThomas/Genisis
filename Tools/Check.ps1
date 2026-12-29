@@ -113,6 +113,10 @@ try {
     if($LASTEXITCODE){throw 'HistoryTest compile failed'}
     & ./Intermediate/HistoryTest.exe
     if($LASTEXITCODE){throw 'HistoryTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/BirthTest.cpp /Fo:Intermediate/BirthTest.obj /Fe:Intermediate/BirthTest.exe
+    if($LASTEXITCODE){throw 'BirthTest compile failed'}
+    & ./Intermediate/BirthTest.exe
+    if($LASTEXITCODE){throw 'BirthTest failed'}
 } finally {
     Pop-Location
 }
