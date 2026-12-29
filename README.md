@@ -21,6 +21,10 @@ Use Python 3 to run `Tools/Release/FrameReport.py Saved/Release/Town1/frames.csv
 
 Use **Camps** (K) in world setup to cycle through one, two or three camps, up to the number of settlers. One is the default. The seed divides the roster as evenly as possible across separate opening meetings. All camps share the 30-person limit. Select a settler to see their camp. Each camp chooses its own jobs and leader. Only camp members can reserve its stock offers.
 
+For the isolated camp check, build the Editor and launch it with the following switches from a disposable checkout. The check drives the roster and K controls offscreen at 8 and 30 settlers. It starts all three camp counts and reloads a separate disk checkpoint during each opening meeting. Look for twelve disk results and `CampPartition gate: PASS` in the log. Each run uses a fresh directory under `Saved/Validation/CampPartition`.
+
+    -game -NoLiveCoding -RenderOffscreen -NoSound -NoSplash -unattended -OfflineLock -CampPartitionCheck -NoAnalytics -ResX=1920 -ResY=1080 -ForceRes
+
 ## Building a home
 
 Start a new clearing with **Offline rules**. Use **F** to follow a settler and **Z** to cycle overlapping objects. Stakes mark a reserved lot. Click the stakes, stockpile or building and use **Next** for additional details. The site panel distinguishes timber on the pile, boards in use and extra fittings. The **Pack** tab shows carried species and what an upgrade has set aside.

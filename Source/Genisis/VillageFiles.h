@@ -16,6 +16,12 @@
 namespace Clearing {
 class VillageFiles {
     static FString root(){
+        if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))){
+            // A fresh namespace even on an accidental launch without the required flags.
+            static const FString isolated=FPaths::ProjectSavedDir()/TEXT("Validation/CampPartition")/
+                FGuid::NewGuid().ToString(EGuidFormats::Digits)/TEXT("Camp");
+            return isolated;
+        }
         if(FParse::Param(FCommandLine::Get(),TEXT("Lakeside")))
             return FPaths::ProjectSavedDir()/TEXT("Worlds/Lakeside/Camp");
         if(FParse::Param(FCommandLine::Get(),TEXT("UIReview")) || FParse::Param(FCommandLine::Get(),TEXT("DesktopCheck")))

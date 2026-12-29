@@ -187,6 +187,7 @@ class AStormView : public AHUD
     void SettlementMark(CampUI::Sheet& UI);
     void InterfaceCheck();
     void DesktopCheck();
+    void CampPartitionCheck();
     void DisplayCheck();
     std::string DisplayOriginal;
     FString DisplayLog;

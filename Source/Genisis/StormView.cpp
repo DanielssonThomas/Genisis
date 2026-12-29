@@ -41,6 +41,7 @@ static void AcceptanceReceipt(const FString& name,bool passed){
 #include "UI/ModelPicker.inl"
 #include "UI/Roster.inl"
 #include "UI/DesktopCheck.inl"
+#include "UI/CampPartitionCheck.inl"
 #include "UI/InteriorCheck.inl"
 #include "CampPanel.inl"
 #include "UI/Rendering.inl"
@@ -296,6 +297,10 @@ void AStormView::DrawHUD(){
     double stamp=FPlatformTime::Seconds();
     UIDelta=FMath::Clamp(float(stamp-UIStamp),0.f,.066f);
     UIStamp=stamp;
+    if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))){
+        CampPartitionCheck();
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("UIReview"))) InterfaceCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("DesktopCheck"))) DesktopCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("DisplayCheck"))) DisplayCheck();
@@ -1087,6 +1092,12 @@ void AStormMode::BeginPlay(){
     GConfig->GetBool(TEXT("Genisis.Playback"),TEXT("PaceDialogue"),PaceDialogue,GGameUserSettingsIni);
     if(FParse::Param(FCommandLine::Get(),TEXT("FieldTrial"))) PaceDialogue=FParse::Param(FCommandLine::Get(),TEXT("PaceDialogue"));
     Minds.ForcedOffline=FParse::Param(FCommandLine::Get(),TEXT("OfflineLock"));
+    if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))){
+        Minds.ForcedOffline=true;
+        Voices=false;
+        Rate=0;
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))){
         Setup=false;
         Rate=16;
@@ -1095,6 +1106,7 @@ void AStormMode::BeginPlay(){
 
 void AStormMode::Tick(float dt){
     Super::Tick(dt);
+    if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))) return;
     PollStorage();
     bool voicing=SpeechBusy();
     bool local=false;
