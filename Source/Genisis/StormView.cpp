@@ -1219,7 +1219,9 @@ void AStormMode::Tick(float dt){
     perceive();
     Elapsed+=dt;
     if((!Rate && !Minds.StepRequested) || Seconds<1 || (localGate && Minds.Models.IsEmpty())){
-        Minds.advance(Sim,false);
+        if(Rate>0 && Seconds<1 && !(voicing && Sim.hold==1))
+            Minds.serviceLocalQueue(Sim);
+        else Minds.advance(Sim,false);
     }
     while(Seconds>=1 && (Rate || Minds.StepRequested) && (!localGate || !Minds.Models.IsEmpty())){
         if(voicing && Sim.hold==1){Seconds=1;break;}

@@ -372,7 +372,7 @@ bool Council::handoffFixtures(){
     Storm world(731,false,2);
     Council test;
     if(!queuedFixture(world,test)) return false;
-    auto frame=[&](){test.advance(world,false);};
+    auto frame=[&](){test.serviceLocalQueue(world);};
     frame();
     if(test.Calls) return false;
     test.Next=0;
@@ -442,7 +442,7 @@ bool Council::handoffFixtures(){
     expired.Next=0;
     expired.Queued[0]-=9;
     expired.Override[1]=TEXT("");
-    expired.advance(world,false);
+    expired.serviceLocalQueue(world);
     if(expired.Calls || expired.Failed || !expired.Waiting[0] || expired.Fallback[0]) return false;
     expired.advance(world,true);
     return expired.Failed==1 && !expired.Calls;
@@ -602,6 +602,15 @@ bool Council::schedulingFixtures(){
     return recovered && handoffFixtures();
 }
 bool Council::advance(Storm& world,bool running){
+    return update(world,running?Update::Step:Update::Poll);
+}
+
+void Council::serviceLocalQueue(Storm& world){
+    update(world,Update::LocalQueue);
+}
+
+bool Council::update(Storm& world,Update mode){
+    const bool running=mode==Update::Step;
     ensureSlots(world.size());
     double now=FPlatformTime::Seconds();
     Measurement.beforeUpdate(Waiting,Queued,now);
@@ -717,12 +726,21 @@ bool Council::advance(Storm& world,bool running){
         }
     }
     promote();
-    if(!running || ProviderPaused) return false;
-    Blocked=0;
-    Age=0;
+    if(mode==Update::Poll || ProviderPaused) return false;
+    // Between steps the simulation still owns perception, admission, fallback
+    // and reply application. Only look for work when a local slot can open.
+    if(!running && (Strict || StepRequested || Locked || ForcedOffline || !Blocked ||
+        Pending.IsValid() || !Retired.IsEmpty() || now<Next || Models.IsEmpty())) return false;
+    if(running){
+        Blocked=0;
+        Age=0;
+        for(int i=0;i<world.size();i++) world.controlled[i]=world.member(i) && !effective(i).IsEmpty();
+    }
     Storm::DeferredWitnesses deferred{};
     int next=-1;
-    for(int i=0;i<world.size();i++) world.controlled[i]=world.member(i) && !effective(i).IsEmpty();
+    auto consider=[&](int i){
+        if(next<0 || Schedule.priority(world,i)>Schedule.priority(world,next)) next=i;
+    };
     if(!Locked && !ForcedOffline) Schedule.refresh(world,Strict);
     // Admit the planner first, even when parallel work or the rotating
     // scheduler would otherwise dispatch member prompts before its response.
@@ -735,23 +753,32 @@ bool Council::advance(Storm& world,bool running){
         auto& p=world.people[i];
 
         bool preview=FixturePreview && !world.tactical() && world.previewWalk(i);
-        Measurement.boundary(world,i);
+        if(running) Measurement.boundary(world,i);
         bool held=!Waiting[i] && !busy(i) && !Fallback[i] && Correction[i].empty() &&
             !world.urgent(p) && !world.reconsider(i) && world.inbox[i].sender<0 &&
             i!=world.leader && std::find(reserved.begin(),reserved.end(),i)!=reserved.end();
         if(held) continue;
         if(world.controlled[i] && Schedule.deferred(world,i) && !busy(i) && !Fallback[i] && Correction[i].empty()){
+            if(!running) continue;
             deferred[i]=true;
             Waiting[i]=false;
             continue;
         }
         if(!world.controlled[i] || (!world.boundary(i) && !preview)){
+            if(!running) continue;
             Fallback[i]=false;Correction[i].clear();
             if(i==Active && Waiting[i]){
                 ++Serial;
                 Active=-1;
             }
             Waiting[i]=false;
+            continue;
+        }
+        if(!running){
+            // Rank newly urgent boundaries too. If one wins, leave it for
+            // admission at the next step instead of sending a routine job.
+            if(!Fallback[i] && !effective(i).IsEmpty() &&
+               !(Waiting[i] && Schedule.queueExpired(world,now-Queued[i]))) consider(i);
             continue;
         }
         if(!Waiting[i] && !Fallback[i]){
@@ -785,11 +812,12 @@ bool Council::advance(Storm& world,bool running){
         Age=FMath::Max(Age,now-Queued[i]);
         ++Blocked;
         if(busy(i)) continue;
-        if(next<0 || Schedule.priority(world,i)>Schedule.priority(world,next)) next=i;
+        consider(i);
     }
     if(next>=0 && Retired.IsEmpty() && now>=Next){
         auto model=effective(next);
         bool online=model.StartsWith(TEXT("ChatGPT / "));
+        if(!running && (!Waiting[next] || online || !Models.Contains(model))) return false;
         bool full=Pending.IsValid() && (Active<0 || !OnlineRequest || !online || Queue.Num()+1>=Parallelism ||
             world.tactical() || world.talking());
         if(!full){
@@ -825,6 +853,7 @@ bool Council::advance(Storm& world,bool running){
             promote();
         }
     }
+    if(!running) return false;
     // Pace only when everyone is waiting. Unrelated work still gets a tick.
     Pacing=Pacing && Blocked==world.population();
     if(Pacing || (world.tactical() && Blocked)) return false;
