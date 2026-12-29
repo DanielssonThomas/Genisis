@@ -124,7 +124,7 @@ StormTest covers First Storm. CampTrial compares one, eight and thirty people wi
 
 ## Measuring a settlement
 
-Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Local decisions](../README.md#local-decisions). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
+Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Optional models and speech](play.md#optional-models-and-speech). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
 
 ```powershell
 ./Tools/Release/Population.ps1
