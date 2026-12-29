@@ -1,5 +1,7 @@
 # Campfire expansion plan
 
+> This historical plan covers the Campfire expansion. Its schema 12 notes, checks and open items describe that milestone. See [current issues](https://github.com/DanielssonThomas/Genisis/issues) for live work and [saves and migration](docs/saves.md) for compatibility.
+
 | Order | Owner | Acceptance check |
 | --- | --- | --- |
 | 1 | Integration | Audit current ownership against AXIOMS.md. Preserve existing edits and read legacy saves. |

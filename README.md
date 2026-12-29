@@ -4,6 +4,8 @@ Genisis is an offline-first wilderness settlement simulation in Unreal Engine 5.
 
 ## Measuring a settlement
 
+[Architecture and authoring](docs/architecture.md) · [Build, checks and benchmarks](docs/validation.md) · [Saves, migration and replay](docs/saves.md)
+
 For the 30-adult population comparison, build GenisisEditor and start the cloud-disabled loopback server under [Local decisions](#local-decisions). Run these commands in PowerShell 7 from the project root on an idle machine. Use a fresh label per repetition. Supply `-Policy offline` to run without a server or `-Speed 5` for accelerated diagnostics.
 
     ./Tools/Route.ps1 population -Label M6
@@ -126,6 +128,8 @@ In World setup, click **ChatGPT: sequential** to cycle through limits of one to 
 **Esc** closes the current panel, then opens the pause menu with save and exit options. In **Saves**, search by landscape, seed or world ID. F9 and F10 restore the selected manual or automatic checkpoint. F6 and F7 save or load a separate roster preset. Confirm deletion only if you intend to remove the world's files.
 
 ## Playing the Windows build
+
+[Start an offline settlement and learn the Windows controls](docs/play.md).
 
 1. Double-click **Play.cmd**. From Git Bash on Windows, run `./start.sh`.
 2. Press **D** to start First Storm with eight settlers on seed 731. For a fresh world choose **1**, **2** or **3** for 1, 8 or 30 settlers, optionally change the biome with **B**, then press **Enter**.
