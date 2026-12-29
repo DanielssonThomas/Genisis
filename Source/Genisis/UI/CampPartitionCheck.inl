@@ -1,4 +1,5 @@
 #include "CampCouncilCheck.inl"
+#include "CampMarketCheck.inl"
 
 // Opt-in offscreen check. Drive the same setup controls as DesktopCheck using
 // in-process key events only. Stop the realtime clock while cycling disk saves.
@@ -20,8 +21,10 @@ void AStormView::CampPartitionCheck(){
         return;
     }
     const bool councils=FParse::Param(args,TEXT("CampCouncilCheck"));
-    const int run=councils?5:CheckFrame/20; // Only the 30-person, three-camp setup.
-    const int frame=councils?CheckFrame:CheckFrame%20;
+    const bool markets=FParse::Param(args,TEXT("CampMarketCheck"));
+    if(markets && councils){finish(false,TEXT("choose one focused check"));return;}
+    const int run=markets?1:(councils?5:CheckFrame/20);
+    const int frame=(markets || councils)?CheckFrame:CheckFrame%20;
     const int camps=1+run%3,roster=run<3?8:30;
     ++CheckFrame;
     const FString folder=FPaths::ConvertRelativePathToFull(FPaths::GetPath(VillageFiles::worldPath(TEXT("capture"))));
@@ -68,6 +71,87 @@ void AStormView::CampPartitionCheck(){
         controller->InputKey(FInputKeyEventArgs(viewport,FInputDeviceId::CreateFromInternalId(0),
             key,down?IE_Pressed:IE_Released,down?1.f:0.f,false,FPlatformTime::Cycles64()));
     };
+    if(markets){
+        if(frame==0){
+            auto opening=MakeUnique<Storm>(731,false,8);
+            if(!PrepareCampMarkets(*opening)){finish(false,TEXT("market prerequisites"));return;}
+            world=MoveTemp(*opening);
+            state.Setup=false;
+            WorldOpen=true;
+            WorldTab=0;
+            MarketOpen=false;
+        }
+        // Focus the normal controls, then feed Space through the viewport.
+        // Close, four tabs, vote/payments, two pairs of arrows, deposit.
+        constexpr int currencyTab=4,action=5,nextSeller=9,deposit=10;
+        Traverse=true;
+        ControlCount=0;
+        FocusIndex=-1;
+        auto activate=[&](int at,int control){
+            if(frame==at || frame==at+1) FocusIndex=control;
+            press(at,EKeys::SpaceBar);
+        };
+        activate(2,currencyTab);
+        activate(6,action);
+        activate(10,action);
+        activate(14,action);
+        activate(18,deposit);
+        activate(22,nextSeller);
+        const int origin=world.nominateIssuer(),smith=world.nominateIssuer(1);
+        if(origin<0 || smith<0){finish(false,TEXT("missing issuer"));return;}
+        Selected=(frame<9 || (frame>=25 && frame<27))?origin:smith;
+        if(frame==9 && !captured(TEXT("Camp1Declined"))){finish(false,TEXT("refusal capture"));return;}
+        if(frame==13 && !captured(TEXT("Camp2Adopted"))){finish(false,TEXT("charter capture"));return;}
+        if(frame==25){
+            if(!captured(TEXT("Camp2Payments"))){finish(false,TEXT("payment capture"));return;}
+            if(const TCHAR* failure=CheckCampWallets(world)){finish(false,failure);return;}
+            VillageFiles::identify(world);
+            const FString marketKey=UTF8_TO_TCHAR(world.profileId.c_str());
+            auto loaded=MakeUnique<Storm>();
+            if(VillageFiles::save(world)!=TEXT("Camp saved") ||
+               VillageFiles::load(*loaded,false,marketKey)!=TEXT("Camp restored") ||
+               loaded->profileId!=world.profileId || loaded->snapshot()!=world.snapshot()){
+                finish(false,TEXT("market disk round trip"));
+                return;
+            }
+            world=MoveTemp(*loaded);
+            MarketBuyer=MarketSeller=origin; // Force both stale foreign picks through the real selector.
+        }
+        if(frame==27 && !captured(TEXT("Camp1Reload"))){finish(false,TEXT("restored refusal capture"));return;}
+        WorldOverview();
+        if(!WorldOpen || (frame>=4 && WorldTab!=3)){finish(false,TEXT("Currency tab"));return;}
+        if(frame==8){
+            if(world.currency.proposedAt<0 || world.currency.adopted() || world.council(1).currency.proposedAt>=0){
+                finish(false,TEXT("origin ballot leaked"));
+                return;
+            }
+            capture(TEXT("Camp1Declined"));
+        }
+        if(frame==12){
+            if(!world.council(1).currency.adopted() || MarketOpen){finish(false,TEXT("second ballot"));return;}
+            capture(TEXT("Camp2Adopted"));
+        }
+        if(frame>=16 && Selected==smith){
+            if(!MarketOpen || MarketBuyer!=smith || !world.sameCamp(smith,MarketSeller) || MarketSeller==smith){
+                finish(false,TEXT("foreign holder or seller"));
+                return;
+            }
+            if(frame==16) MarketOrigin=MarketSeller;
+            if(frame==24 && MarketSeller==MarketOrigin){finish(false,TEXT("seller did not cycle"));return;}
+        }
+        if(frame==24) capture(TEXT("Camp2Payments"));
+        if(frame==26) capture(TEXT("Camp1Reload"));
+        if(frame==28) capture(TEXT("Camp2Reload"));
+        if(frame==29){
+            if(!captured(TEXT("Camp2Reload"))){finish(false,TEXT("restored payments capture"));return;}
+            if(const TCHAR* failure=CheckCampWallets(world)){finish(false,failure);return;}
+            if(world.modelDecisions){finish(false,TEXT("online market decision"));return;}
+            UE_LOG(LogTemp,Display,TEXT("CampMarket origin=%d issuer=%d seller=%d reserve=1 balance=1 originReserve=0 disk=PASS"),
+                origin+1,smith+1,MarketSeller+1);
+            finish(true,TEXT("independent ballots and payments"));
+        }
+        return;
+    }
     press(2,roster==8?EKeys::Three:EKeys::Two);
     if(camps>=2) press(4,EKeys::K);
     if(camps==3) press(6,EKeys::K);
