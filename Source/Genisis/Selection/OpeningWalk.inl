@@ -131,7 +131,15 @@ bool AStormView::OpeningWalkReview(){
     auto& walk=owner.Opening.GetValue();
     auto& s=owner.Sim;
     auto* pc=GetOwningPlayerController();
-    auto fail=[&](const TCHAR* reason){walk.Finish(owner,reason);return false;};
+    auto fail=[&](const TCHAR* reason){
+        UE_LOG(LogTemp,Display,TEXT("OpeningWalk phase=%d index=%d setup=%d focus=%d field='%s' requested=%u actual=%u ")
+            TEXT("legacy=%d terrain=%d biome=%d count=%d equal=%d density=%g weather=%d intensity=%g selected=%d follow=%d panel=%d message='%s'"),
+            int(walk.Phase),walk.Index,int(owner.Setup),Form.focus,*Form.seed,WorldSeed,s.seed,int(s.legacy),
+            s.terrainVersion,int(s.biome),s.size(),int(s.equal),s.density,int(s.weather),s.intensity,
+            Selected,int(Following),int(Panel),*owner.Message);
+        walk.Finish(owner,reason);
+        return false;
+    };
     if(walk.Phase==Phase::Done) return false;
     if(!walk.Failure.IsEmpty()) return fail(*walk.Failure);
     if(!owner.Minds.ForcedOffline || owner.Minds.Calls || s.modelDecisions) return fail(TEXT("offline invariant"));
@@ -151,15 +159,18 @@ bool AStormView::OpeningWalkReview(){
     if(walk.Held.IsValid()){
         input(walk.Held,false);
         walk.Held=EKeys::Invalid;
+        // DesktopCheck spaces seed presses three frames apart. Let the HUD
+        // consume the release before the next digit (including the second 4).
+        if(walk.Phase==Phase::Preview) walk.Wait=1;
         return true;
     }
+    if(walk.Wait>0){--walk.Wait;return true;}
     if(!walk.Keys.IsEmpty()){
         walk.Held=walk.Keys[0];
         walk.Keys.RemoveAt(0);
         input(walk.Held,true);
         return true;
     }
-    if(walk.Wait>0){--walk.Wait;return true;}
     const int actor=walk.Founder-1;
     auto expected=[&](){
         return s.seed==unsigned(walk.Seed) && !s.legacy &&
@@ -181,11 +192,13 @@ bool AStormView::OpeningWalkReview(){
             const FKey digits[]={EKeys::Zero,EKeys::One,EKeys::Two,EKeys::Three,EKeys::Four,
                 EKeys::Five,EKeys::Six,EKeys::Seven,EKeys::Eight,EKeys::Nine};
             for(TCHAR digit:FString::FromInt(walk.Seed)) walk.Keys.Add(digits[digit-'0']);
-            walk.Keys.Add(EKeys::Enter);
         } else if(walk.Index==2){
+            if(Form.focus!=1 || Form.seed!=FString::FromInt(walk.Seed)) return fail(TEXT("typed seed"));
+            walk.Keys.Add(EKeys::Enter);
+        } else if(walk.Index==3){
             if(!expected() || Form.focus) return fail(TEXT("seed preview"));
             walk.Keys.Add(EKeys::Right);
-        } else if(walk.Index==3){
+        } else if(walk.Index==4){
             if(s.seed!=unsigned(walk.Seed+1)) return fail(TEXT("next preview"));
             walk.Keys.Add(EKeys::Left);
         } else {
