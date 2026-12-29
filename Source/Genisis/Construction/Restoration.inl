@@ -47,7 +47,7 @@ void mend(int i){
         a.repairJob=job;
         a.mending=0;
     }
-    const int ticks=a.effort();
+    const int ticks=repairSeconds(p);
     if(++a.mending<ticks) return;
     const bool bay=a.atBay();
     Construction::RoomStructure& room=bay?static_cast<Construction::RoomStructure&>(a.extension):a;

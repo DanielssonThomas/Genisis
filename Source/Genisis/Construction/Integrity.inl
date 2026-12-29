@@ -103,6 +103,7 @@ static void ageRoom(const Construction::Project& a,Construction::RoomStructure& 
     // The fitted kit bears the common load. Species at each course controls
     // local decay once moisture has had time to accumulate.
     double loss=sectionWear(a,rainfall>0,flood,life,risk,defects);
+    if(a.masonry && &room==&a) loss*=.55; // The bay has its own timber kit.
     auto age=[&](Construction::Section& part,Construction::Stage course,double water,double drying){
         double resistance=timber(boards[Construction::sequence[course].timber-1]).durability;
         part.weather(water,drying,loss,resistance);

@@ -105,6 +105,10 @@ try {
     if($LASTEXITCODE){throw 'SanitationTest compile failed'}
     & ./Intermediate/SanitationTest.exe
     if($LASTEXITCODE){throw 'SanitationTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/MasonryTest.cpp /Fo:Intermediate/MasonryTest.obj /Fe:Intermediate/MasonryTest.exe
+    if($LASTEXITCODE){throw 'MasonryTest compile failed'}
+    & ./Intermediate/MasonryTest.exe
+    if($LASTEXITCODE){throw 'MasonryTest failed'}
 } finally {
     Pop-Location
 }

@@ -277,6 +277,7 @@ struct Storm : Watershed {
     #include "Construction/Integrity.inl"
     #include "Construction/Restoration.inl"
     #include "Construction/Work.inl"
+    #include "Construction/Masonry.inl"
     #include "Roster/Membership.inl"
     #include "Households/Dependents.inl"
     #include "Households/Gestation.inl"
@@ -421,7 +422,7 @@ struct Storm : Watershed {
         if(p.work==180 && p.guest>=0 && !p.project.extension.side && (time+i)%45==0 &&
            (!controlled[i] || fallback[i]) && startExtension(i)) return;
         if(!p.extending() && !legacy && p.hunger<.68 && p.thirst<.68 && p.tired<.72){
-            if(planBronze(i) || pursue(i)) return;
+            if(planMasonry(i) || planBronze(i) || pursue(i)) return;
         }
         double best=-100;
         auto score=[&](Task task,double value){

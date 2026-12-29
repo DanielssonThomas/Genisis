@@ -41,8 +41,8 @@ Construction::Anchor constructionAnchor(int i) const {
         return {true,joint,a.out(),1.05,unit(1-p.job.remaining/effort),effort,k,item.id.c_str(),implement};
     }
     if(k==Occupied){
-        double ticks=a.effort();
-        return {true,joint,a.out(),.85,a.mending/ticks,ticks,k,a.needsShore()?"Shore":"Brace",Tool::Hands};
+        double ticks=repairSeconds(p);
+        return {true,joint,a.out(),.85,a.mending/ticks,ticks,k,a.needsShore()?"Shore":"Brace",p.bronzeAxes && !replayBeforeMasonry?Tool::Axe:Tool::Hands};
     }
     double done=(work-begin+a.fraction)/(c.end-begin);
     // Stakes and cord mark the low work before the upright is present.

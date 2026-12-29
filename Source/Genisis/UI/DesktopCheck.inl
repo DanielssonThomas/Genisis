@@ -270,6 +270,27 @@ void AStormView::InspectionCheck(){
         FScreenshotRequest::RequestScreenshot(TEXT("BronzePack.png"),false,false);
     }
     if(CheckFrame==335){
+        Storm trial;
+        bool fitted=Construction::masonryOpening(trial) && Construction::masonryFitting(trial) &&
+            Construction::masonryComplete(trial);
+        expect(fitted,TEXT("offline dressed stone and fitting"));
+        if(fitted){
+            s=std::move(trial);
+            Recreate();
+            Inspect=true;
+            Inspected=Subject::Site;
+            ObjectIndex=0;
+            InspectorSlide=0;
+            DetailOffset=0;
+            ObjectSpot=s.people[0].site;
+        }
+    }
+    if(CheckFrame==355){
+        expect(Inspect && Inspected==Subject::Site && s.people[0].project.masonry && !owner.Minds.Calls,
+            TEXT("offline masonry site inspector"));
+        FScreenshotRequest::RequestScreenshot(TEXT("MasonrySite.png"),false,false);
+    }
+    if(CheckFrame==361){
         UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
         UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
     }

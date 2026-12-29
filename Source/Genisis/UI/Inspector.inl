@@ -190,6 +190,7 @@ void AStormView::Details(float w,float h){
         timberRows(field,TEXT("Sticks"),p.packWood,p.sticks);
         if(p.job.type>=100) timberRows(field,TEXT("Set aside"),p.jobWood,s.kit[p.job.type-100].wood);
         if(p.job.type==Storm::MakeAxe) field(TEXT("Toolmaker"),number(p.job.remaining)+TEXT(" s / 1 serving"),Gold);
+        if(p.skills[Masonry] || p.dressedStone) field(TEXT("Dressed stone"),number(p.dressedStone));
         if(p.tool) field(TEXT("Stone axe"),p.skills[StoneAxe]?TEXT("Can make and use"):TEXT("Can use"),Mint);
         field(TEXT("Defence"),(p.skills[StoneAxe] || p.tool)?TEXT("Stone axe"):p.stone?TEXT("Loose stone"):TEXT("Fists"));
         if(p.skills[Bucket] || p.carriedStock(Good::Water)) supply(TEXT("Bucket / drinks"),Good::Water,TEXT(" / 2"));
@@ -384,6 +385,7 @@ void AStormView::Details(float w,float h){
     if(p.job.type==Design) action=TEXT("Designing");
     if(p.job.type>=100) action=TEXT("Upgrading home");
     if(p.job.type==80) action=TEXT("Cooking");
+    if(Storm::masonryJob(p.job.type)) action=str(Storm::masonryAction(p.job.type));
     if(Storm::metalJob(p.job.type)) action=str(Storm::metalAction(p.job.type));
     if(s.trips[Selected].guide>=0) action=s.trips[Selected].guide==Selected?TEXT("Leading"):TEXT("Following guide");
     if(s.talking() && s.participant(Selected)) action=s.exchange?str(s.objective()):TEXT("In discussion");

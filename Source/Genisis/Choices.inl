@@ -268,6 +268,8 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         for(int k=Hut;k<ItemCount;k++) if(canUpgrade(i,k)) add("make-"+kit[k].id,k);
     if(p.bed>=0 && p.pos.distance(people[p.bed].pos)<=(fireside?3:12) && p.bed!=i && hosts(p.bed,i)) add("leave",p.bed+1);
     if(canCook(p)) add("cook");
+    for(int kind:{DressStone,FitMasonry})
+        if(canMason(i,kind)) add(masonryAction(kind),kind);
     if(!replayBeforeBronze && metalWorker(i)){
         for(int kind=MineCopper;kind<=ForgeAxe;++kind)
             if(metalInputs(p,kind)) add(metalAction(kind),kind);
@@ -415,6 +417,9 @@ std::string options(int i,bool preview=false) const {
          <<". Store or withdraw one unit.";
     if(fireside) s<<" Available choices:";
     auto feasible=menu(i,preview);
+    if(!replayBeforeMasonry && p.skills[Masonry] && p.work==180)
+        s<<" | Dressed block "<<p.dressedStone<<", fitted masonry "<<p.project.masonry
+         <<". Dress 2 stone with an axe, then fit 1 block and 1 stick to slow wear.";
     if(!replayBeforeBronze && (p.seams.any() || p.metalworking || p.bronzeAxes))
         s<<" | Copper "<<p.copper<<", tin "<<p.tin<<", bronze "<<p.bronze<<", bronze axes "<<p.bronzeAxes
          <<(p.metalworking?". Trained / 9 copper + 1 tin + 1 stick -> 10 bronze. 5 bronze + 1 stick -> axe.":
@@ -529,6 +534,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         p.task=Walk;
     }
     else if(verb=="walk"){destination[i]=waypoint(i,k);p.task=Walk;}
+    else if(masonryJob(k) && verb==masonryAction(k)){if(!startMasonry(i,k)) return false;}
     else if(metalJob(k) && verb==metalAction(k)){if(!startMetal(i,k)) return false;}
     else if(verb=="settle-here"){if(!claim(i,survey(i,false,&p.pos))) return false;}
     else if(verb=="forgive"){

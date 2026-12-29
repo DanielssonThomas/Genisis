@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=40;
+static constexpr int CurrentSchema=41;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -47,6 +47,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         }
     }
     if(schema>=19) r(p.cargo,p.deliveries,p.packWood.count,p.jobWood.count,p.project.fittings.count);
+    if(schema>=41) r(p.dressedStone,p.project.masonry);
     if(schema>=39) r(p.copper,p.tin,p.bronze,p.bronzeAxes,p.seams,p.metalworking,p.metalTrials,p.smelts,p.axesMade,p.bronzeCourses);
     r(p.pos.x,p.pos.y,p.site.x,p.site.y,p.wet,p.cold,p.task,p.helped,p.helpedAt,p.wood,
       p.source,p.partner,p.bed,p.until,p.retry,p.memory,p.work,p.seen,p.known,p.discovered,
@@ -321,6 +322,8 @@ bool validWork(int i) {
     }
     if(job.type==77) return job.skill>=Rope && job.skill<Footings && job.remaining<=recipes[job.skill].seconds;
     if(job.type==79) return job.skill==0 && job.remaining<=4;
+    if(masonryJob(job.type)) return p.task==Think && !job.skill && job.remaining<=masonrySeconds(job.type) &&
+        adult(i) && !restrictedWork(i) && !p.payer && !p.obligation;
     if(metalJob(job.type)) return p.task==Think && !job.skill && job.remaining<=metalSeconds(job.type) &&
         adult(i) && !restrictedWork(i) && !p.payer && !p.obligation;
     if(job.type==MakeAxe) return p.payer && p.task==Think && job.skill==StoneAxe &&
@@ -473,6 +476,11 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(!valid(bay.guest) || bay.side< -1 || bay.side>1 || bay.work<0 || bay.work>180 ||
            bay.wood<0 || bay.wood>6) return false;
         if(schema>=28 && !a.validRepair(p.work)) return false;
+        if(p.dressedStone<0 || p.dressedStone>1) return false;
+        if(a.masonry || masonryJob(p.job.type)){
+            if(schema<41 || !p.skills[Masonry] || !a.claimed() || p.work!=180) return false;
+            if(masonryJob(p.job.type) && (a.masonry || (p.job.type==FitMasonry)!=bool(p.dressedStone))) return false;
+        }
         if(!a.validSections() || !bay.validSections() || bay.defects<0 || bay.defects>3 ||
            bay.defects>a.defects || (a.claimed() && p.work==180 && (schema<28?a.weakest():a.condition)<=0)) return false;
         if(a.design< -1 || a.design>=Construction::Designs || a.orientation<0 || a.orientation>3 ||
