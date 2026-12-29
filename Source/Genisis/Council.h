@@ -103,12 +103,14 @@ struct Council : Flight {
     void settings(bool save,bool setup=false);
     static Reply decode(Reply result,const FString& value,int actor,int serial,const std::vector<Storm::Choice>& menu={});
     static bool fixtures();
+    static bool queuedFixture(Storm& world,Council& test);
 private:
     // Only the built-in fixture supplies a transport. All paths share admission and validation.
     TFunction<TFuture<Reply>(int,int)> FixtureTransport;
     bool FixturePreview=false;
     static bool walkingFixtures();
     static bool schedulingFixtures();
+    static bool handoffFixtures();
     static bool groupFixture();
 public:
     static Reply invoke(FString model,int actor,int serial,int effort,std::string personal,std::vector<Storm::Choice> menu={},int population=0,double deadline=0);

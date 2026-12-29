@@ -1101,6 +1101,35 @@ void AStormMode::Tick(float dt){
     if(!Minds.Locked && !Minds.ForcedOffline)
         for(int i=0;i<Sim.size() && !local;i++) local=!Minds.effective(i).IsEmpty();
     ShareGpu(local);
+    // Exercise the real fractional Tick branch with a ready fake reply and
+    // fixed accumulated time. A slow editor frame must not cross a step here.
+    if(FParse::Param(FCommandLine::Get(),TEXT("HandoffCheck"))){
+        ++TickFrame;
+        dt=0;
+        if(TickFrame==1){
+            Setup=false;
+            Rate=0;
+            Seconds=.25;
+            TickPassed=Clearing::Council::queuedFixture(Sim,Minds);
+            Minds.Next=0;
+        }
+        if(TickFrame==2){
+            TickPassed&=!Minds.Calls && Sim.time==1 && Sim.phaseIndex==1;
+            Rate=1;
+        }
+        if(TickFrame==3){
+            TickPassed&=Minds.Calls==1 && Minds.Active==0 && Minds.Arrivals==2;
+        }
+        if(TickFrame==4){
+            TickPassed&=Minds.Calls==1 && Minds.Pending.IsValid() && !Minds.Completed &&
+                !Sim.modelDecisions && Sim.time==1 && Sim.phaseIndex==1 && Seconds==.25;
+            UE_LOG(LogTemp,Display,TEXT("Handoff gate: %s time=%d calls=%d completed=%d"),
+                TickPassed?TEXT("PASS"):TEXT("FAIL"),Sim.time,Minds.Calls,Minds.Completed);
+            AcceptanceReceipt(TEXT("Handoff"),TickPassed);
+            UKismetSystemLibrary::QuitGame(this,GetWorld()->GetFirstPlayerController(),EQuitPreference::Quit,false);
+            return;
+        }
+    }
     const bool tickGate=FParse::Param(FCommandLine::Get(),TEXT("TickCheck"));
     if(tickGate && TickFrame<7){
         ++TickFrame;
