@@ -8,6 +8,11 @@ void AStormView::InteriorCheck(){
     auto& s=owner.Sim;
     auto* player=GetOwningPlayerController();
     const int frame=++CheckFrame;
+#if WITH_EDITOR
+    if(FParse::Param(FCommandLine::Get(),TEXT("Rack219")) && FParse::Param(FCommandLine::Get(),TEXT("OfflineLock"))){
+        #include "RackCheck.inl"
+    }
+#endif
     if(frame==1){
         owner.Setup=false;
         owner.Rate=0;
