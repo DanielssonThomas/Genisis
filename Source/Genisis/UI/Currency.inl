@@ -1,8 +1,12 @@
 // The World sheet supplies layout, focus, pause and keyboard handling.
-const auto& terms=s.currency;
-const bool ready=s.currencyReady();
+const int marketCamp=Selected>=0 && Selected<s.size()?s.campOf(Selected):0;
+const auto& market=s.council(marketCamp);
+const auto& terms=market.currency;
+if(s.campCount()>1)
+    ui.text(x+150,top+22,width-150,TEXT("Camp ")+number(marketCamp+1),Gold,Body,true);
+const bool ready=s.currencyReady(marketCamp);
 const bool adopted=terms.adopted();
-const int candidate=adopted?terms.issuer-1:s.nominateIssuer();
+const int candidate=adopted?terms.issuer-1:s.nominateIssuer(marketCamp);
 ui.text(x,top+74,adopted?width-160:width,adopted?TEXT("Terms adopted"):terms.proposedAt>=0?
     TEXT("Proposal declined"):TEXT("Barter in use"),adopted?Mint:Gold,Section,true);
 if(adopted){
@@ -14,7 +18,7 @@ if(adopted){
     }
 }
 if(!adopted || !MarketOpen){
-    ui.text(x,top+105,width,TEXT("Bronze axe work   /   ")+FString(s.history.bronze.at>=0?TEXT("Complete"):TEXT("Pending"))+
+    ui.text(x,top+105,width,TEXT("Bronze axe work   /   ")+FString(s.bronzeWork(marketCamp).at>=0?TEXT("Complete"):TEXT("Pending"))+
         TEXT("       Settled exchanges   /   ")+number(terms.exchanges)+TEXT(" of ")+number(terms.requiredExchanges),Paper,Body);
     ui.text(x,top+137,width,TEXT("Each unit requires ")+number(terms.bronzePerUnit)+TEXT(" bronze deposited with the issuer."),Paper,Body);
     ui.text(x,top+162,width,TEXT("Settlers can decline. Food and timber barter stays open to everyone."),Muted,Body);
@@ -22,24 +26,28 @@ if(!adopted || !MarketOpen){
 }
 if(adopted && MarketOpen){
     const int issuer=terms.issuer-1;
-    const auto& rows=s.receipts;
-    if(MarketBuyer<0 || MarketBuyer>=s.size()) MarketBuyer=issuer;
+    const auto& rows=market.receipts;
+    if(!s.sameCamp(MarketBuyer,issuer)) MarketBuyer=issuer;
     auto nextSeller=[&](int from){
         for(int k=1;k<s.size();++k){
             int j=(from+k)%s.size();
             if(j!=MarketBuyer && s.nearby(MarketBuyer,j) && s.people[j].sticks &&
                s.acceptsUnitOffer(MarketBuyer,j)) return j;
         }
-        return (MarketBuyer+1)%s.size();
+        for(int k=1;k<s.size();++k){
+            int j=(MarketBuyer+k)%s.size();
+            if(s.sameCamp(MarketBuyer,j)) return j;
+        }
+        return MarketBuyer;
     };
-    if(MarketSeller<0 || MarketSeller>=s.size() || MarketBuyer==MarketSeller) MarketSeller=nextSeller(MarketBuyer);
+    if(!s.sameCamp(MarketSeller,issuer) || MarketBuyer==MarketSeller) MarketSeller=nextSeller(MarketBuyer);
     auto choose=[&](int& actor,float y,FString role,bool seller){
         if(seller){
             MarketPrevious=FVector2D(x+17,y+13)*ui.scale;
             MarketNext=FVector2D(x+57,y+13)*ui.scale;
         }
         auto cycle=[&](int step){
-            do{actor=(actor+s.size()+step)%s.size();}while(seller && actor==MarketBuyer);
+            do{actor=(actor+s.size()+step)%s.size();}while(!s.sameCamp(actor,issuer) || (seller && actor==MarketBuyer));
         };
         if(ui.button(x,y,34,Control,TEXT("<"))) cycle(-1);
         if(ui.button(x+40,y,34,Control,TEXT(">"))) cycle(1);
@@ -125,8 +133,8 @@ if(!adopted){
     if(ready && candidate>=0){
         if(ui.button(x,bottom-44,205,Control,TEXT("Ask for a vote"))){
             CurrencyOffset=0;
-            s.proposeCurrency();
-            Camp().Minds.Tape.currencyProposal(s);
+            s.proposeCurrency(marketCamp);
+            Camp().Minds.Tape.currencyProposal(s,marketCamp);
         }
     } else {
         ui.text(x,bottom-36,width,ready?TEXT("Waiting for a willing smith."):
