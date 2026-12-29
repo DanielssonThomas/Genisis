@@ -62,6 +62,7 @@ void AStormView::Route(){
         UE_LOG(LogTemp,Display,TEXT("Route %dx%d scale=%d vsync=%d shadows=%d rate=%d %s %s"),
             Canvas->SizeX,Canvas->SizeY,get(TEXT("r.ScreenPercentage")),get(TEXT("r.VSync")),get(TEXT("r.ShadowQuality")),
             RouteRate,*Minds.Global,*Message);
+        UE_LOG(LogTemp,Display,TEXT("Route adults=%d"),Sim.size());
     }
     if(elapsed>=0){
         if(now>NextMemory){

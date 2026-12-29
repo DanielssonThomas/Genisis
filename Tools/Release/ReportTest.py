@@ -2,6 +2,7 @@
 import csv
 import json
 from pathlib import Path
+from shutil import copyfile
 import subprocess
 import sys
 import tempfile
@@ -87,6 +88,39 @@ class ReportTest(unittest.TestCase):
                                 check=True, text=True, capture_output=True)
         row = next(csv.DictReader(result.stdout.splitlines()))
         self.assertEqual((row['eligible'], row['participation_pct'], row['result']), ('NA', 'NA', 'INVALID'))
+
+    def test_packaged_window_without_sidecar(self):
+        # The public CLI recognizes packaged runs by bare name. Isolate that root too.
+        root = self.path.parent
+        report = root / 'Tools' / 'Report.py'
+        report.parent.mkdir()
+        copyfile(self.report, report)
+        routes = root / 'Saved' / 'Routes'
+        routes.mkdir(parents=True)
+        self.record_window([1, 3, 7, 7, 15])
+        log = self.path.with_suffix('.log').read_text().replace('shadows=3', 'shadows=1')
+        for name, result in [('before', 'PROFILE'), ('rules-1-1', 'REVIEW'), ('test', 'PROFILE'),
+                             ('continuous', 'INVALID')]:
+            path = routes / name
+            capture = self.path.with_suffix('.csv').read_text()
+            if name in ('before', 'rules-1-1'):
+                rows = [line.split(',') for line in capture.splitlines()]
+                for row in rows[1:]:
+                    row[8:12] = ['0'] * 4
+                    row[14] = row[-3] = row[-2] = row[-1] = '0'
+                capture = ''.join(','.join(row) + '\n' for row in rows)
+            path.with_suffix('.csv').write_text(capture)
+            path.with_suffix('.vram').write_text('100\n')
+            for size in ('30', '31', 'unknown'):
+                with self.subTest(name=name, size=size):
+                    content = log if name in ('test', 'continuous') else log.splitlines()[0] + '\n'
+                    path.with_suffix('.log').write_text(content + f'Route adults={size}\n')
+                    run = subprocess.run([sys.executable, '-B', report, name],
+                                         check=True, text=True, capture_output=True)
+                    row = next(csv.DictReader(run.stdout.splitlines()))
+                    self.assertEqual(row['result'], result if size == '30' else 'INVALID')
+                    if name == 'test' and size == '30':
+                        self.assertEqual((row['eligible'], row['participants']), ('4', '3'))
 
     def test_incomplete_window(self):
         self.record_window([1, 3, 7, 7, 15], (20, 1, 2))

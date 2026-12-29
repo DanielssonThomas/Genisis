@@ -122,7 +122,13 @@ def measure(name):
                 not any(max(data[col]) for col in ('calls', 'completed', 'validated', 'arrivals')))
     if local and meta:
         provider = provider and meta.get('model', 'NA') != 'NA' and f"rate={rate} {meta['model']} " in log
-    metrics, window_valid = provider_metrics(path.with_suffix('.replay'), log, data, meta.get('adults'))
+    adults = meta.get('adults')
+    # Packaged profiles and the historical matrix have no population sidecar.
+    if not metadata.exists() and name in (*matrix, 'before', 'after', 'test', 'stress', 'strict'):
+        roster = re.findall(r'Route adults=(\d+)$', log, re.MULTILINE)
+        if len(roster) == 1:
+            adults = int(roster[0])
+    metrics, window_valid = provider_metrics(path.with_suffix('.replay'), log, data, adults)
     valid = (screen and window_valid and mode in ('offline', 'continuous', 'strict')
              and set(data['leg']) == set(range(5)) and (not full or duration >= 179.9)
              and rate == meta.get('rate', rate) and provider and min(gpu) >= 0 and max(gpu) > 0)
