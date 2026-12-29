@@ -51,7 +51,7 @@ void widenBallots(){
 int join(){return appendResident(true);}
 int appendResident(bool surveyNow){
     int i=size();
-    if(i>=RosterReadLimit || talking() || tactical()) return -1;
+    if(!admissionOpen(RosterReadLimit) || talking() || tactical()) return -1;
     widenBallots();
     resizeRoster(i+1);
     auto& p=people[i];
@@ -117,6 +117,7 @@ bool leave(int i){
     p.cooking=Inventory::FoodGroup::Unknown;
     withdrawPermission(p.id);
     p.departed=true;
+    if(p.gestation.at>=0 || reservations()) reviewFamilies();
     for(auto& child:people) if(child.carer==p.id) child.carer=0;
     rebuildRecipients();
     return true;

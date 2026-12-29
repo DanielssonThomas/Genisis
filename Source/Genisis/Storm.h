@@ -272,6 +272,7 @@ struct Storm : Watershed {
     #include "Construction/Work.inl"
     #include "Roster/Membership.inl"
     #include "Households/Dependents.inl"
+    #include "Households/Gestation.inl"
     #include "Journal.inl"
     int roofs() const {
         int n=0;
@@ -365,7 +366,7 @@ struct Storm : Watershed {
     bool canHaul(int i,int j,int id) const {
         auto& p=people[i];
         auto& q=people[j];
-        return adult(i) && adult(j) && i!=j && id>=0 && trees[id].stock>=3 && !flooded(trees[id].pos) && !flooded(p.site) &&
+        return canWork(i,Lift) && canWork(j,Lift) && i!=j && id>=0 && trees[id].stock>=3 && !flooded(trees[id].pos) && !flooded(p.site) &&
             p.work<180 && p.project.safe() && plannedBeds(i)>=2 &&
             p.wood<=3 && p.guest<0 && p.bed<0 && q.bed<0 && q.work<180 &&
             available(j) && q.task==Think && p.consent && p.pos.distance(q.pos)<=(fireside?3:12);
@@ -394,11 +395,12 @@ struct Storm : Watershed {
             facing[i]=std::remainder(facing[i]+2.0943951,6.2831853);
             observe(p);
         }
+
         if(p.load){p.task=Deliver;return;}
         if(tryOfflineRepayment(i) || tryOfflineTrade(i)) return;
         if(seekCover(i)) return;
-        if(fireside && p.work<180 && place(i)<0 && !urgent(p)) chooseSite(i);
-        if(p.patching() && !urgent(p)){
+        if(canWork(i,Build) && fireside && p.work<180 && place(i)<0 && !urgent(p)) chooseSite(i);
+        if(canWork(i,Build) && p.patching() && !urgent(p)){
             if(ready(p)){p.task=Build;return;}
             if(study(i,4,nearestWood(i))) return;
         }
@@ -407,13 +409,17 @@ struct Storm : Watershed {
         if(!p.extending() && !legacy && p.hunger<.68 && p.thirst<.68 && p.tired<.72 && pursue(i)) return;
         double best=-100;
         auto score=[&](Task task,double value){
-            if(value>best){best=value;p.task=task;}
+            if(value>best && canWork(i,task)){best=value;p.task=task;}
         };
         if((!fireside || p.thirst>=.35) && (p.known[0] || p.water)) score(Drink,p.thirst*2-p.pos.distance(resources[0])*.005);
         if((!fireside || p.hunger>=.35) && (p.known[1] || p.provisions)) score(Eat,p.taste+p.hunger*2-p.pos.distance(resources[1])*.005);
         score(Rest,p.tired*2);
         const bool housed=place(i)>=0;
         if(housed) score(Sleep,.35+p.wet+p.tired*2+(!legacy?p.comfort*.22+p.joy-p.crowding:0));
+        if(restrictedWork(i)){
+            if(best<0) p.task=Rest;
+            return;
+        }
         if(!p.extending() && housed) return;
         if(p.progress()==180 || bayPaused(p)) score(Rest,.4);
         else if(ready(p)) score(Build,1.4);
@@ -487,6 +493,7 @@ struct Storm : Watershed {
         phaseIndex=0;
         for(int k=0;k<size();k++) tickStart[k]=people[k].pos;
         advanceWeather();
+        reviewFamilies();
         if(trackSupplies() && time%720==0) closeSupplyDay();
         // Thirty residents can each need one drink per ~90 seconds.
         // Leave headroom for carrying, irrigation and temporary demand spikes.
@@ -516,7 +523,10 @@ struct Storm : Watershed {
         }
         if(fireside) advanceTrips(recovering);
         dispatchPlan();
-        if(!discussion && !replayBeforeDuties) dispatchHouseholds(recovering);
+        if(!discussion && !replayBeforeDuties){
+            dispatchSupport(recovering);
+            dispatchHouseholds(recovering);
+        }
         if(!discussion && !replayBeforeNames){
             for(auto& home:agreements) if(home.kind==SharedHome) discussNames(home);
             for(auto& talk:nameTalks) if(talk.child) discussNames(*fact(talk.home),talk.child);

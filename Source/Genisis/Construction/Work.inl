@@ -55,6 +55,7 @@ void advanceBuild(int i){
     using namespace Construction;
     auto& p=people[i];
     auto& a=p.project;
+    if(!canWork(i,Build)){p.task=Think;return;}
     if(!a.claimed()){
         p.work=std::min(180,p.work+1+int(!legacy && p.skill>60 && time%4==0));
     }else{

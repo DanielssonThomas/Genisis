@@ -50,7 +50,7 @@ bool fits(int i,Point at,const Construction::Project& lot) const {
 int extensionSide(int i) const {
     auto& p=people[i];
     auto& a=p.project;
-    if(replayBeforeBays || !fireside || !a.claimed() || a.extension.side || p.work!=180 || p.house!=Hut || a.design!=Construction::Lodge ||
+    if(!canWork(i,Build) || replayBeforeBays || !fireside || !a.claimed() || a.extension.side || p.work!=180 || p.house!=Hut || a.design!=Construction::Lodge ||
        p.guest<0 || p.bed>=0 || !p.consent || !p.skills[Timber] || !p.furniture[Roll] ||
        p.patching() || !available(i) || urgent(p) || kit[Roll].capacity<1) return 0;
     auto room=dwellingOccupancy(i);

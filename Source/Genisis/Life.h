@@ -144,6 +144,13 @@ struct Life : Identity, Inventory::Stock {
     std::bitset<TechniqueCount> skills{1},clues;
     int trials[TechniqueCount]{},failures[TechniqueCount]{},teacher[TechniqueCount]{};
     // Birth links are one-based permanent IDs. Care assignments can change.
+    struct FamilyAttempt {
+        int at=-1,peer=0,roll=-1,odds=0;
+        bool femaleAtAttempt=false,started=false,pending=false,lost=false;
+        int shelter=0,helper=0,review=-1;
+    } gestation;
+    // Derived on clock changes and reload, never an independent save field.
+    double familyDemand=1;
     int bornAt=0,generation=0;
     std::array<int,2> parents{};
     int carer=0,lastHelper=0,lastCare=-1,unmet=-1;
@@ -249,7 +256,7 @@ struct Life : Identity, Inventory::Stock {
         return s.str().substr(0,850);
     }
     double effective() const {
-        return std::max(5.,strength-injury-tired*16-hunger*6-thirst*9);
+        return std::max(5.,(strength-injury-tired*16-hunger*6-thirst*9)/familyDemand);
     }
     int hands() const {return load==3?2:load;}
     double mass() const {

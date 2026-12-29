@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=35;
+static constexpr int CurrentSchema=36;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -114,6 +114,10 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
     if(schema>=24) r(p.departed);
     if(schema>=35)
         r(p.bornAt,p.parents[0],p.parents[1],p.generation,p.carer,p.lastHelper,p.lastCare,p.unmet);
+    if(schema>=36){
+        auto& f=p.gestation;
+        r(f.at,f.peer,f.roll,f.odds,f.femaleAtAttempt,f.started,f.pending,f.lost,f.shelter,f.helper,f.review);
+    }
     for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
 }
 void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology,int slotLimit=PublicPopulation){
@@ -344,6 +348,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     // has no reliable evidence for a partial day. Never invent prior intake.
     if(schema<30 && next.time>1)
         for(auto& p:next.people) p.intake.firstDay=next.time/720+(next.time%720!=0);
+    next.refreshDemand();
     next.rebuildIndices();
     *this=std::move(next);
     if(savedSchema) *savedSchema=schema;
@@ -523,7 +528,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     }
     if(next.tactical() && (!next.adult(next.combatant) || (next.helper>=0 && !next.adult(next.helper)) ||
        (next.rival>=0 && !next.adult(next.rival)))) return false;
-    if(!next.validOffers()) return false;
+    if(!next.validFamilies() || !next.validOffers()) return false;
     for(int i=0;i<next.size();i++) if(!next.validWork(i) || !validRack(next.people[i])) return false;
     return true;
 }

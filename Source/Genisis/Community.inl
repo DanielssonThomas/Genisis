@@ -118,7 +118,7 @@ bool collaborate(int i,int j,int kind,int k,int duration){
     return true;
 }
 bool canTeach(int i,int j,int k) const {
-    if(!adult(i) || !adult(j)) return false;
+    if(!canWork(i,Study) || !canWork(j,Study)) return false;
     auto& learner=people[j];
     if(k<Branches||k>=Footings||!people[i].skills[k]||learner.skills[k]||!learner.ready(k)) return false;
     return true;
@@ -133,7 +133,7 @@ bool beginLesson(int i,int j,int k){
 }
 bool canDesign(int i,int j) const {
     auto& a=people[i];auto& b=people[j];
-    if(i==j || !a.skills[Timber] || !b.skills[Masonry] || a.stone<1 || b.stone<1 ||
+    if(!canWork(i,Build) || !canWork(j,Build) || i==j || !a.skills[Timber] || !b.skills[Masonry] || a.stone<1 || b.stone<1 ||
         (a.skills[Footings]&&b.skills[Footings])) return false;
     return true;
 }
@@ -254,7 +254,7 @@ bool navigate(Person& p,Point goal,double speed){
 }
 bool canUpgrade(int i,int item) const {
     auto& p=people[i];
-    if(!available(i)||!p.project.safe()||!shelter(i).capacity||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
+    if(!canWork(i,Build)||!available(i)||!p.project.safe()||!shelter(i).capacity||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
     if(item<=Cabin && p.extending()) return false;
     if(item<=Cabin && item<=p.house) return false;
     if(item==Cabin && !p.skills[Footings]) return false;
@@ -378,13 +378,14 @@ bool advanceJob(int i){
     return true;
 }
 bool mayStudy(const Person& p,int resource) const {
+    if(!canWork(p.id-1,Study)) return false;
     if(resource==StoneNode && !canTakeStone(p)) return false;
     if(resource==4) return p.spaceLeft()+.00001>=.9;
     return (resource==2 || resource==3) && p.known[resource] && p.spaceLeft()+.00001>=.6 &&
         reachable(resources[resource]) && !flooded(resources[resource]);
 }
 bool study(int i,int resource,int source){
-    if(!adult(i)) return false;
+    if(!canWork(i,Study)) return false;
     auto& p=people[i];
     if(!mayStudy(p,resource)) return false;
     if(resource==4){
@@ -404,6 +405,7 @@ bool canTry(const Person& p,int k) const {
 bool pursue(int i){
     if(!adult(i)) return false;
     auto& p=people[i];
+    if(restrictedWork(i)) return false;
     if(p.work<180 && !(p.wood>=2 && !p.clues[Rope] && p.wood<6)) return false;
     if(p.work==180 && time>=p.nextTalk){
         p.nextTalk=time+40;
@@ -508,8 +510,10 @@ void metabolism(int i){
     bool dry=covered(i);
     if(dry) scoreRoom(i,place(i));
     else p.protection=p.comfort=p.joy=p.crowding=0;
+    double before=p.tired;
     if(ecology()) exposureStep(i);
     else legacyExposure(p,dry);
+    if(p.familyDemand>1) p.tired=std::min(1.,before+(p.tired-before)*p.familyDemand);
     if(p.tired>=.45) p.sleptWell=false;
     finishMetabolism(i,p,dry);
 }
@@ -532,7 +536,7 @@ void legacyExposure(Person& p,bool dry){
 }
 void finishMetabolism(int i,Person& p,bool dry){
     p.thirst+=.004;
-    p.hunger+=!legacy && time-p.mealAt<120 && p.mealAt>0?.002:.003;
+    p.hunger+=p.familyDemand*(!legacy && time-p.mealAt<120 && p.mealAt>0?.002:.003);
     if(!dry){
         p.mood=std::clamp(.48-p.wet*.2-p.cold*.25-p.tired*.2,0.,1.);
     }

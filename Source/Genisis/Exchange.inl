@@ -73,7 +73,7 @@ bool doingWork(int i,int kind) const {
     return kind==4 && p.reason=="walk";
 }
 bool canAssign(int i,int kind) const {
-    if(!maySwitch(i) || doingWork(i,kind)) return false;
+    if((kind==1 && !canWork(i,Gather)) || !maySwitch(i) || doingWork(i,kind)) return false;
     auto& p=people[i];
     if(kind==4){
         for(int n=0;n<8;n++) if(reachable(waypoint(i,n)) && !flooded(waypoint(i,n))) return true;

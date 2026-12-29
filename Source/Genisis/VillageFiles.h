@@ -2,7 +2,7 @@
 #include "Misc/CommandLine.h"
 #include "Storm.h"
 #include "Inventory/DisputeReview.h"
-#include "Households/CareReview.h"
+#include "Households/GestationReview.h"
 #include "Storage/Slots.h"
 #include "Async/Async.h"
 #include "HAL/FileManager.h"
@@ -490,6 +490,28 @@ public:
                plain.people[0].tired,p.tired);
         return true;
     }
+    static bool gestationCheckpoint(){
+        Storm world;
+        if(!Households::familyOpening(world) || !world.tryFamily(0,2,true,true,0,0)) return false;
+        int due=world.time+3*Storm::gestationStageSeconds;
+        world.time=due-1;
+        world.people[2].consent=false;
+        world.people[0].project.condition=.1;
+        world.reviewFamilies();
+        if(world.familyStage(0)!=3 || world.reservations()!=1 || save(world)!=TEXT("Camp saved")) return false;
+        Storm copy;
+        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=world.snapshot()) return false;
+        copy.step();
+        world.step();
+        if(!copy.people[0].gestation.pending || copy.time!=due || copy.size()!=4 ||
+           copy.reservations()!=1 || copy.modelDecisions || copy.snapshot()!=world.snapshot() ||
+           save(copy)!=TEXT("Camp saved") || load(world)!=TEXT("Camp restored")) return false;
+        world.step();
+        copy.step();
+        if(copy.snapshot()!=world.snapshot() || copy.reservations()!=1 || !copy.people[0].gestation.pending) return false;
+        UE_LOG(LogTemp,Display,TEXT("Gestation gate: PASS due %d / offline disk reload / pending once / one reservation / 4 residents"),due);
+        return true;
+    }
     static bool cohortCheckpoint(){
         Storm world(731,false,4);
         world.settle();
@@ -540,7 +562,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);

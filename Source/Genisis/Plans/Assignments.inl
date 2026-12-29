@@ -34,7 +34,7 @@ bool validPlan(const GroupPlan& proposal) const {
     return true;
 }
 bool validTarget(int i,const Assignment& a) const {
-    if(!reachable(a.target) || flooded(a.target)) return false;
+    if((a.kind==1 && !canWork(i,Gather)) || !reachable(a.target) || flooded(a.target)) return false;
     if(a.kind==4) return true;
     if(!usableNode(a.kind,a.node) || nodePosition(a.kind,a.node).distance(a.target)>.001) return false;
     auto& p=people[i];
@@ -134,6 +134,7 @@ bool dispatchAssignment(int i,Assignment& a){
 bool advanceAssignment(int i,Assignment& a){
     auto& p=people[i];
     if(a.finished) return false;
+    if(a.kind==1 && !canWork(i,Gather)) return true;
     if(a.running){
         if(p.task==Think && !p.collapse) return false;
         if(!p.collapse && (!urgent(p) || p.task==Drink || p.task==Eat) && continuing(i,a)) return false;

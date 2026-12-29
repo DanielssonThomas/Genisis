@@ -66,6 +66,24 @@ void AStormView::Details(float w,float h){
         if(!p.last.empty()) note(str(p.last),Muted);
     } else if(Page==1){
         field(TEXT("Age"),FString::Printf(TEXT("%lld y / %lld s"),s.ageSeconds(Selected)/s.yearSeconds,s.ageSeconds(Selected)%s.yearSeconds));
+        auto& attempt=p.gestation;
+        if(attempt.started && !attempt.lost){
+            int stage=s.familyStage(Selected);
+            FString phase;
+            if(stage==4) phase=TEXT("Recovery");
+            else if(stage) phase=FString::Printf(TEXT("Stage %d"),stage);
+            else phase=TEXT("Birth pending");
+            field(TEXT("Pregnancy"),phase);
+            field(TEXT("Due"),FString::Printf(TEXT("%lld s"),1LL*attempt.at+3*Storm::gestationStageSeconds));
+            field(TEXT("Population"),TEXT("1 place reserved"),Mint);
+            field(TEXT("Work"),s.restrictedWork(Selected)?TEXT("Light duties"):TEXT("Usual duties"));
+            field(TEXT("Bed"),attempt.shelter?resident(attempt.shelter-1):TEXT("Seeking shelter"),attempt.shelter?Mint:Gold);
+            field(TEXT("Care"),attempt.helper?resident(attempt.helper-1):TEXT("Seeking support"),attempt.helper?Mint:Gold);
+            if(stage){
+                field(TEXT("Food / fatigue"),FString::Printf(TEXT("+%d%%"),5*FMath::Min(3,stage)));
+                field(TEXT("Recovery ends"),FString::Printf(TEXT("%lld s"),1LL*attempt.at+Storm::yearSeconds));
+            }
+        }
         if(p.generation){
             field(TEXT("Generation"),number(p.generation));
             field(TEXT("Birth parents"),number(p.parents[0])+TEXT(" / ")+number(p.parents[1]));
@@ -304,6 +322,19 @@ void AStormView::Details(float w,float h){
            !visible(TEXT(""),TEXT("Waiting for a meal")) || !visible(TEXT(""),TEXT("Waiting for a drink"))){
             DesktopPassed=false;
             UE_LOG(LogTemp,Error,TEXT("Inspection failed cohort Body fields"));
+        }
+    }
+    if(CheckFrame==257 && FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))){
+        auto visible=[&](const TCHAR* label,const TCHAR* value){
+            for(int i=start;i<start+count;++i)
+                if(rows[i].name==label && rows[i].value==value) return true;
+            return false;
+        };
+        if(!visible(TEXT("Pregnancy"),TEXT("Stage 3")) || !visible(TEXT("Due"),TEXT("6794 s")) ||
+           !visible(TEXT("Population"),TEXT("1 place reserved")) || !visible(TEXT("Work"),TEXT("Light duties")) ||
+           !visible(TEXT("Bed"),TEXT("Seeking shelter")) || !visible(TEXT("Care"),TEXT("Seeking support"))){
+            DesktopPassed=false;
+            UE_LOG(LogTemp,Error,TEXT("Inspection failed gestation Body fields"));
         }
     }
     float footer=listTop+count*rowHeight+6;

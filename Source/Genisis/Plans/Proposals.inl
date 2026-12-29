@@ -47,7 +47,7 @@ std::vector<Choice> planChoices(int i) const {
     std::vector<Choice> result;
     result.push_back({"party-scout"+roster,(time/60)%8});
     int tree=nearestWood(i);
-    if(tree>=0) result.push_back({"party-wood"+roster,tree});
+    if(tree>=0 && std::all_of(crew.begin(),crew.end(),[&](int j){return canWork(j,Gather);})) result.push_back({"party-wood"+roster,tree});
     for(int kind=2;kind<=3;kind++){
         int node=knownNode(i,kind);
         if(node>=0) result.push_back({"party-"+std::string(topicName(kind))+roster,node});

@@ -22,7 +22,7 @@ void beginEncounter(int i,int beastIndex,int aggressor){
         for(int j=0;j<size();++j){
             auto& q=people[j];
             double d=q.pos.distance(b.pos);
-            if(!adult(j) || i==j || q.collapse || q.partner>=0 || q.load || q.job.other>=0 ||
+            if(!adult(j) || restrictedWork(j) || i==j || q.collapse || q.partner>=0 || q.load || q.job.other>=0 ||
                trips[j].guide>=0 || d>=distance || (d>2 && !sees(q,b.pos))) continue;
             helper=j;
             distance=d;
@@ -37,6 +37,7 @@ void beginEncounter(int i,int beastIndex,int aggressor){
 }
 std::vector<Choice> tacticalMenu(int i) const {
     if(i<0 || i!=turnActor()) return {};
+    if(restrictedWork(i)) return {{"withdraw",0}};
     if(i==helper) return {{"cover",0},{"distract",0},{"stand-clear",0}};
     if(rival>=0) return {{"calm",0},{"withdraw",0},{"guard",0},{"strike",0}};
     return {{"guard",0},{"withdraw",0},{"strike",0}};
@@ -137,7 +138,8 @@ void tacticalStep(){
     if(controlled[i] && !fallback[i]) return;
     auto& p=people[i];
     std::string action;
-    if(rival>=0) action=p.ties[i==combatant?rival:combatant].anger>.45?"strike":"calm";
+    if(restrictedWork(i)) action="withdraw";
+    else if(rival>=0) action=p.ties[i==combatant?rival:combatant].anger>.45?"strike":"calm";
     else if(i==helper) action=p.assist(combatant)>.45?"cover":"distract";
     else if(urgent(p) || p.injury) action="withdraw";
     else action=p.skills[Defence] && !p.tool?"guard":"strike";

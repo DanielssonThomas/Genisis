@@ -135,11 +135,11 @@ bool visibleStock(const Person& p,int k) const {
         reachable(stand.pos) && !flooded(stand.pos);
 }
 bool reserveDelivery(int i,int k){
-    return adult(i) && k>=0 && chooseSite(i) && reserveWood(i,k);
+    return canWork(i,Gather) && k>=0 && chooseSite(i) && reserveWood(i,k);
 }
 bool reserveWood(int i,int k){
     auto& p=people[i];
-    if(!adult(i) || k<0 || k>=int(trees.size()) || p.source>=0 || k>=int(p.discoveredMask.size()) ||
+    if(!canWork(i,Gather) || k<0 || k>=int(trees.size()) || p.source>=0 || k>=int(p.discoveredMask.size()) ||
        !p.discoveredMask[k] || !visibleStock(p,k)) return false;
     p.source=k;
     trees[k].owner=i;
@@ -175,10 +175,11 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     auto add=[&](std::string verb,int target=0){result.push_back({verb,target});};
     if(talking()){
         if(listener<0){
-            if(turn) for(int job=1;job<=4;job++) add("delegate",job);
+            int firstJob=restrictedWork(i)?2:1;
+            if(turn) for(int job=firstJob;job<=4;job++) add("delegate",job);
             if(turn<size()+1 && extraReplies<2)
                 for(auto action:{"propose-wood","propose-food","propose-water","propose-scout"})
-                    for(int job=1;job<=4;job++) add(action,job);
+                    for(int job=firstJob;job<=4;job++) add(action,job);
             return result;
         }
         if(canNotice(i)){add("approach");add("ignore");return result;}
@@ -224,7 +225,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         for(auto& c:planChoices(i)) result.push_back(c);
         for(int j=0;j<size();j++) if(canAid(i,j)) add("first-aid",j+1);
         if(p.pos.distance({})>3) add("return-camp");
-        if(!p.project.claimed() && !p.work && !p.wood && survey(i,false,&p.pos).project.claimed()) add("settle-here");
+        if(canWork(i,Build) && !p.project.claimed() && !p.work && !p.wood && survey(i,false,&p.pos).project.claimed()) add("settle-here");
         for(int k=0;k<8;k++) if(clearPath(waypoint(i,k))) add("walk",k);
         for(int j=0;j<size();j++) if(canChat(i,j)){
             bool group=guestFor(i,j)>=0;
@@ -252,16 +253,16 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     if((!fireside || p.thirst>=.2) && (p.water || (p.known[0] && clearPath(resources[0])))) add("drink");
     if((!fireside || p.hunger>=.2) && (p.provisions || (p.known[1] && clearPath(resources[1])))) add("eat",1);
     if(int home=place(i);home>=0 && clearPath(people[home].sleepSite(i))) add("sleep",home+1);
-    if(extensionSide(i)) add("extend");
-    if(ready(p) && clearPath(p.workSite())) add("build");
+    if(canWork(i,Build) && extensionSide(i)) add("extend");
+    if(canWork(i,Build) && ready(p) && clearPath(p.workSite())) add("build");
     int id=nearestWood(i);
     if(id>=0 && clearPath(trees[id].pos)){
-        if(needsDelivery(p) && clearPath(p.site)) add("gather",id);
+        if(canWork(i,Gather) && needsDelivery(p) && clearPath(p.site)) add("gather",id);
         if(mayStudy(p,4)) add("sticks",id);
     }
     for(int k=2;k<4;k++) if(mayStudy(p,k))
         add(k==2?"stone":"reeds",k);
-    for(int k=Rope;k<Footings;k++) if(canTry(p,k))
+    for(int k=Rope;k<Footings;k++) if(canWork(i,Study) && canTry(p,k))
         add(std::string("try-")+recipes[k].name,k);
     if(p.work==180 && clearPath(p.site))
         for(int k=Hut;k<ItemCount;k++) if(canUpgrade(i,k)) add("make-"+kit[k].id,k);
@@ -305,6 +306,7 @@ std::string options(int i,bool preview=false) const {
             "loves telling stories","likes solving puzzles","enjoys a challenge","protective of friends"};
         static constexpr const char* voices[]={"dry humour","soft-spoken","blunt","earnest","playful","skeptical","reflective"};
         s<<"You are "<<p.fullName()<<" (called "<<p.name<<")"<<" (#"<<p.id<<"). "<<interests[(seed+i*3+p.rolls)%10]<<", "<<voices[(seed+i+p.rolls)%7]<<" | ";
+        if(restrictedWork(i)) s<<"Light work only / avoid heavy loads and danger. ";
         if(!talking()) s<<p.brief(p,"What do you want to do?")<<" | ";
         s<<(p.giving>.5?"generous":"reserved")
          <<" | "<<(p.social>.5?"outgoing":"independent")<<" | "<<introduction(personalProfile[i]);
