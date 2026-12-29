@@ -34,11 +34,12 @@ def fit(mesh, cord):
     mesh.data.update()
 
 
-for name in ('Mara', 'MaraWinter'):
-    bpy.ops.wm.open_mainfile(filepath=str(cast / (name + '.blend')), load_ui=False)
-    for suffix in ('', 'Cord'):
-        obj = bpy.data.objects[name + suffix]
-        obj.name = name + 'Late' + suffix
-        obj.data.name = obj.name
-        fit(obj, bool(suffix))
-    bpy.ops.wm.save_as_mainfile(filepath=str(dest / (name + 'Late.blend')), copy=True, compress=True)
+if __name__ == "__main__":
+    for name in ('Mara', 'MaraWinter'):
+        bpy.ops.wm.open_mainfile(filepath=str(cast / (name + '.blend')), load_ui=False)
+        for suffix in ('', 'Cord'):
+            obj = bpy.data.objects[name + suffix]
+            obj.name = name + 'Late' + suffix
+            obj.data.name = obj.name
+            fit(obj, bool(suffix))
+        bpy.ops.wm.save_as_mainfile(filepath=str(dest / (name + 'Late.blend')), copy=True, compress=True)
