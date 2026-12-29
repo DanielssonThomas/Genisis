@@ -4,6 +4,7 @@ static constexpr double spacing=.80, trunk=.75, houseRadius=2.32;
 // Direct walkers travel to the exact point. Camp crowds stop in a working ring.
 double resourceReach() const {return fireside?1.15:.06;}
 std::vector<Point> tickStart{};
+bool replayBeforeSupplyDetours=false;
 struct CrowdState {
     Point goal{};
     double best=1.e9;
@@ -70,9 +71,11 @@ bool travel(Person& p,Point goal,double speed){
     if(crowd.goal.distance(goal)>1.) crowd={};
     crowd.goal=goal;
     crowd.best=std::min(crowd.best,p.pos.distance(goal));
+    const bool supplyTrip=!replayBeforeMortality && (p.task==Drink || p.task==Eat);
     bool hitResident=false;
     // A short recovery window only relaxes person-to-person sweeps.
     bool passing=crowd.pass>0;
+    std::vector<std::pair<Point,double>> obstacles;
     auto progress=[&](){
         double remaining=p.pos.distance(goal);
         if(remaining<=reach){crowd={};return true;}
@@ -82,13 +85,17 @@ bool travel(Person& p,Point goal,double speed){
             if(!--crowd.pass || (separated && remaining+.35<crowd.best)) crowd={};
         } else if(remaining+.15<crowd.best){
             crowd.best=remaining;crowd.blocked=0;
+        } else if(!hitResident && supplyTrip && !replayBeforeSupplyDetours &&
+                  !obstacles.empty() && survivalTrip(p)!=Think){
+            // A legal sidestep can undo the last one against a wall or tree.
+            // Request a detour, but reserve passing for resident collisions.
+            crowd.blocked=std::min(3,crowd.blocked+1);
         } else if(hitResident && ++crowd.blocked>=4){
             crowd.pass=6;crowd.blocked=0;
         }
         return false;
     };
     if(passing) speed=std::max(speed,3.2);
-    std::vector<std::pair<Point,double>> obstacles;
     auto collectObstacles=[&](double range){
         obstacles.clear();
         auto obstacle=[&](Point center,double radius){
@@ -185,7 +192,7 @@ bool travel(Person& p,Point goal,double speed){
         }
         return false;
     };
-    const bool rescueTrip=!replayBeforeMortality && (p.task==Drink || p.task==Eat) && urgent(p);
+    const bool rescueTrip=supplyTrip && urgent(p);
     if((crowd.blocked==3 || (rescueTrip && crowd.best+.15<distance)) && !passing &&
        !obstacles.empty() && detour()) return progress();
     for(double fraction:{1.,.52,.24}){

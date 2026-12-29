@@ -7,7 +7,7 @@ namespace Clearing {
 // during ordinary autosaves. A final checkpoint detects any uncaptured input.
 struct Replay {
     std::ofstream out;
-    // Versions 2â€“6 use one decimal word. Version 7 writes exactly one
+    // Versions 2â€“6 use one decimal word. Versions 7 and 8 write exactly one
     // word per 32 slots, as determined by the verified opening snapshot.
     static std::string mask(const DecisionFlags& flags){
         std::string field;
@@ -31,7 +31,7 @@ struct Replay {
     }
     void begin(const wchar_t* path,Storm& s){
         out.open(path,std::ios::binary);
-        out<<std::setprecision(17)<<"ClearingReplay 7 "<<std::quoted(s.snapshot())<<'\n';
+        out<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(s.snapshot())<<'\n';
     }
     void input(Storm& s,char kind){
         out<<kind<<' '<<s.time<<' '<<s.start<<' '<<s.end<<' '<<int(s.weather)<<' '<<s.intensity
@@ -75,7 +75,7 @@ struct Replay {
             return false;
         }
         int schema=0;
-        if((version<2 || version>7) || !(in>>std::quoted(text)) ||
+        if((version<2 || version>8) || !(in>>std::quoted(text)) ||
            !s.loadRoster(text,&schema,internal?RosterReadLimit:PublicPopulation,true) || (version<7 && !s.publicRoster())) return false;
         s.controlledBirths=births;
         // Historical tapes require every byte of their original projection.
@@ -84,6 +84,7 @@ struct Replay {
             Storm& world;
             ~ReplayGuard(){
                 world.controlledBirths=false;
+                world.replayBeforeSupplyDetours=false;
                 world.replayBeforeMasonry=world.replayBeforeSanitation=world.replayBeforeBronze=false;
                 world.replayBeforeProfessions=world.replayBeforeMortality=false;
                 world.replayBeforePlans=world.replayBeforeBays=false;
@@ -94,6 +95,7 @@ struct Replay {
                 world.historicalRestoration(false);
             }
         } guard{s};
+        s.replayBeforeSupplyDetours=version<8;
         s.replayBeforeProfessions=schema<38;
         s.replayBeforeMasonry=schema<41;
         s.replayBeforeSanitation=schema<40;
