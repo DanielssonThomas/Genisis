@@ -1,5 +1,6 @@
 # Invoke inside the existing machine lock after Build-Editor.
-param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label)
+param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label,
+    [switch]$Overhead)
 $ErrorActionPreference='Stop'
 if(!$engine -or !$project){throw 'Invoke within the machine lock with $engine and $project set'}
 $python="$engine/Binaries/ThirdParty/Python3/Win64/python.exe"
@@ -14,6 +15,7 @@ $flags=@("`"$project`"",'-game','-NoLiveCoding','-NoSound','-NoSplash','-NoAnaly
     '-OfflineLock','-UseFixedTimeStep','-fps=30','-Fidelity=3','-RenderOffscreen',
     '-windowed','-ForceRes','-ResX=1920','-ResY=1080','-DwellingSurvey','-ExecCmds=Dwelling.Survey',
     "-DwellingOutput=`"$folder`"","-abslog=`"$log`"")
+if($Overhead){$flags+='-DwellingOverhead'}
 $process=Start-Process $executable -ArgumentList $flags -PassThru -WindowStyle Hidden
 if(!$process.WaitForExit(600000)){
     if(!$process.HasExited){$process.Kill();$process.WaitForExit()}

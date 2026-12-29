@@ -172,6 +172,26 @@ aimed at the approach from outside the opening. It restores the prior camera
 before replacing the fixture. Verify both walkers and the held props against
 the new pictures before accepting the visual handoff.
 
+## Supplemental exterior views
+
+The House217E contact sheet shows leaves blocking the byre-main and lodge-main
+approaches. Keep E and its ordinary camera. For one additional run in the same
+machine lock after rebuilding the editor, use a fresh label.
+
+    ./Tools/Construction/Dwelling.ps1 -Label House217F -Overhead
+
+This repeats all six rooms and the same checks. Only the four exterior shots
+in those two main rooms use a steeper camera. Compare exit against the samples
+at 220 and 224. In E the visitor stands at (−460, 250) cm in byre-main and
+sleeps at (−30, 500) cm in lodge-main. The closed bay roof can hide the sleeper
+even when the bay fits in the frame. Check the departing resident separately.
+
+At 229 the camera turns toward the shared approach. Inspect both residents
+from head to foot at passing, load and tool. Compare the pole and axe with
+the corresponding triangles at 309 and 337. Record remaining obstructions
+or overlaps, including the byre-main body crossing. The camera leaves foliage,
+roofs and the HUD intact. Omit `-Overhead` for the original E route.
+
 ## Reading the evidence
 
 Seed 731 starts two summer adults with distinct rigs in an offline settled
