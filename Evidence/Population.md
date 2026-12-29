@@ -16,6 +16,69 @@ The [route](../Source/Genisis/Route.inl) starts seed 731 in woodland, takes rule
 - Participants count distinct actors with an accepted decision in the sample. Latency p95 is dispatch to application in wall seconds for those accepted replies, rounded by the game to hundredths. The report slices the ordered validation log by the initial and final validated counters and requires matching totals. Queue age is the oldest pending wait in wall seconds, including active work, sampled each frame since #29. Older traces lack this field. Rejected response latency and distinct eligible actor IDs remain unavailable. Missing counters appear as `NA`.
 - Tokens sum combined prompt and generation usage from replay T records **including warmup**. A missing tape, no usage or an entry without a positive total yields `NA`. The replay lacks wall timestamps, token splits and in-flight work at exit. Keep this count separate from the sampled rates. Offline dispatch and acceptance counts are observable zeros. An idle local run or an offline run with provider traffic is invalid.
 
+## Local waits at 30 adults • #200
+
+**Keep the cap at 30.** Both local queues again exceeded eight seconds. Strict advanced 13 world seconds in three minutes, down from 21 in the [previous sample](https://github.com/DanielssonThomas/Genisis/issues/6#issuecomment-8177957474). The game spent 163 seconds waiting on dispatched strict requests. Starting a fresh model runner took over half of the HTTP time. Several people needed decisions at the same world second and shared one local worker.
+
+### Unmodified comparison
+
+One capture per policy on 29 December 2026. Fresh UE 5.7 Development editor at `353b3a6`, Windows 10.0.26300, Core i7-14700K, 32,451 MiB RAM, RTX 4070 SUPER (12,282 MiB), driver 610.88. Ollama 0.40.5, cloud disabled, one loopback model, `qwen3-vl:4b-instruct` Q4_K_M, 8,192 context, manifest digest `ee4b975b58c17ce268cd19d40db35d5edc64603035d2ffc1fee1968eb0947f7b`. The shipped adapter requests `keep_alive=0` on every call.
+
+| Policy at 1× | World s / wall s | FPS | Frame p95 / p99 / max ms | Arrivals | Sent / decoded / applied | Decisions / errors | Actors applied | Accepted p95 s | Peak pending / oldest s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Offline | 180 / 180.002 | 234.08 | 5.82 / 6.93 / 188.42 | 0 | 0 / 0 / 0 | 406 / 0 | NA | NA | 0 / 0 |
+| Continuous | 179 / 179.996 | 119.70 | 8.99 / 9.31 / 39.28 | 133 | 33 / 33 / 14 | 141 / 119 | 11 | 5.01 | 13 / 11.998 |
+| Strict | 13 / 180.000 | 119.67 | 9.00 / 9.44 / 38.62 | 37 | 40 / 40 / 40 | 40 / 0 | 15 | 4.36 | 6 / 29.952 |
+
+Continuous reached 99.45% speed. The oldest wait exceeded eight seconds for 41.01 s. Strict reached 7.22% against 99%, with 73.66 s above the queue limit. The offline control hit a 188.42 ms frame at 4.51 s, a separate failed gate [tracked in #201](https://github.com/DanielssonThomas/Genisis/issues/201). All three tapes replayed exactly through world seconds 402, 402 and 182 in policy order. No larger roster ran.
+
+### Where the clock went
+
+Weight each CSV interval by the **earlier** row. The local worker is occupied when calls exceed completions. A waiting actor stays in the queue while their request runs. This accounts for each wall interval once, to frame precision.
+
+| Policy | Worker occupied s | Queue pending without a flight s | No queue or flight s | Slowest fully observed dispatch to consumption s |
+| --- | ---: | ---: | ---: | ---: |
+| Continuous | 147.00 | 31.99 | 1.00 | 5.01 |
+| Strict | 162.88 | 4.21 | 12.90 | 4.54 |
+
+- **Continuous** collected replies during ordinary one-second ticks. Each of the 33 gaps from completion to the next dispatch lasted 0.997–1.003 s. The peak pending choice spanned sample seconds 98.01–110.01. During that interval the worker spent 10.00 s on three successive calls. The eight-second expiry applies to unsent work outside ordinary conversations. The active call has a separate 12-second deadline.
+- **Strict** held world time while requests were pending. The initial six-person queue already had 4.61 s of age at sample entry. Five completions and the start of a sixth preceded the first advance at 25.36 s. The oldest wait accumulated service for other people.
+- **Repeated choices** added work. In the strict sample resident 4 chose rest at each world second from 169 through 181. The replay audit found zero fatigue and no need to warm up on each occasion. Those 13 calls occupied 51.92 s. Four others made 14 declines at four-second intervals costing a further 56.77 s. Together they used 60.4% of wall time. These choices all passed validation.
+
+### Local service cost
+
+Pair serial requests in dispatch order with the server's HTTP and runner logs. All 99 dispatches across the two launches started a fresh runner. All 97 consumed replies matched the corresponding replay usage totals, including warmup. Exclude the one request already in flight at each sample start and the one still open at each end. The table gives **mean seconds per fully observed request**, including rejected choices. Use the first change in each route counter to time dispatch and consumption. Boundary frames here were under 10 ms.
+
+| Policy | Calls | Dispatch to consumption | Runner start to ready | Prompt | Generation | Other HTTP | Outside HTTP | Mean input / output tokens |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Continuous | 32 | 4.407 | 2.296 | 0.143 | 0.927 | 0.595 | 0.444 | 347 / 53 |
+| Strict | 39 | 4.043 | 2.323 | 0.141 | 0.954 | 0.607 | 0.020 | 325 / 53 |
+
+Time from the server’s `starting llama-server` event to its first `llama-server started` includes process startup and loading. Subtract that span and the runner's prompt and generation timings from the successful `/api/generate` POST duration for other HTTP work. Subtract the POST duration from dispatch to consumption for game and transport overhead. This residual includes polling and the two local checks. The figures cannot isolate disk reads, device transfer or unloading.
+
+### Separate local timing capture
+
+A temporary editor build added numeric timing probes in [Council](../Source/Genisis/Council.cpp) and [Local](../Source/Genisis/Local.cpp) for the two local policies. The continuous diagnostic advanced 180 s and the strict diagnostic 17 s, with peak pending ages 11.007 and 24.513 s. Sampling overhead and new stochastic choices can change the outcome. These captures supply attribution only.
+
+| Policy | Fully observed calls | Wait before dispatch | Load | Prompt | Generation | Other server | Client | Dispatch to consumption | Total wait |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Continuous | 33 | 3.788 | 2.891 | 0.143 | 0.941 | 0.003 | 0.415 | 4.394 | 8.182 |
+| Strict | 39 | 4.666 | 2.907 | 0.141 | 0.932 | 0.003 | 0.020 | 4.004 | 8.670 |
+
+Means in wall seconds. **Load includes startup.** Ollama attributed about 73% of generation endpoint time to loading. The runner startup interval averaged 2.303 s in each mode. The rest of reported load includes unseparated setup. In continuous, the mean client cost included 0.398 s from the parsed HTTP response until the game collected it. Strict collected it in 0.004 s.
+
+- **Continuous** admitted 141 waits, sent 34 calls, consumed 33 replies and applied 21. Of 124 errors, 112 expired before dispatch and 12 replies were stale or infeasible. All 15 waits first observed at or above eight seconds while still pending were already active. One choice spent 7.005 s awaiting dispatch and 4.999 s in service. The route samples age before the following update consumes the reply, so the end-to-end span can exceed the reported maximum. Thirteen of 29 eligible adults had a choice applied (44.8%, below 90%).
+- **Strict** admitted 39 waits and consumed and applied 40 replies, including one in flight at entry. All 15 eligible adults participated. Six choices arrived together 7.89 s into the sample. The last spent **19.772 s** behind five calls, **0.783 s** between them and **3.967 s** on its own request. World time stayed fixed across the batch. Eleven of 19 pending choices reaching eight seconds were still awaiting dispatch.
+- **Handoffs** between adjacent fully observed calls took 1.000–1.006 s in continuous. In 27 of 32 pairs the next actor had already entered the queue at consumption, totalling 27.007 idle seconds. In strict the analogous 23 of 38 gaps took 0.150–0.158 s each, totalling 3.599 s. [Council](../Source/Genisis/Council.cpp) sets a 150 ms delay after a normal local reply and admits work only on a running advance. [StormView](../Source/Genisis/StormView.cpp) retries a blocked second each frame. Once time advances at 1× the next opportunity ordinarily comes a second later. A queued choice can still require revalidation or lose priority.
+
+### Reproduction and limits
+
+1. Follow the [population procedure](../README.md#measuring-a-settlement) with the same model on a fresh isolated cloud-disabled server. Keep default server stdout and stderr separately. Run `./Tools/Route.ps1 population -Label Waits200`, then `python -B Tools/Report.py Waits200/offline Waits200/continuous Waits200/strict`. Keep the CSV, metadata, logs, board readings and replay private. Run `./Intermediate/Replay.exe` on each tape after the full source checks.
+2. Rebuild separately for diagnostics. In `Council::advance` record monotonic time for queue entry, dispatch, expiry, consumption and acceptance. Join by slot and queue timestamp up to dispatch, then by request serial. Track controlled decision boundaries before reservation and deferral, including those open at sample entry. Count the union of eligible slots over the sample. Use the same first/last counter slices for accepted participants. In `Council::invoke` record only numeric durations and token counts on loopback. Keep prompts, replies, identities and private context out of the trace.
+3. Repeat with `./Tools/Route.ps1 population -Label Probe200 -Policy continuous,strict`. Align events to changes in the capture counters within a frame. For the timing means select call ordinals strictly above the initial call count through the final completion count, inclusive (12–44 and 15–53 respectively). Divide response `load_duration`, `prompt_eval_duration`, `eval_duration` and `total_duration` by 10⁹. Other server time is total less the three named components. Client time is dispatch to consumption less total. Check each prompt and generation count against the runner and their sum against replay usage. Restore both files byte for byte and rebuild.
+
+Investigate the zero-fatigue rest cycle in [#202](https://github.com/DanielssonThomas/Genisis/issues/202) and measure continuous handoffs separately in [#203](https://github.com/DanielssonThomas/Genisis/issues/203). The 27 gaps above include 22.957 s beyond the normal spacing. That is a bound for those gaps, with no guaranteed saving. Preserve all legal choices, validation, strict waits and per-call unload. Repeat the same comparison after each reviewed change. Strict generation alone consumed 37.20 s across 39 complete calls on the clean build. [Resident isolation](Inference.md) remains unresolved. Full token budgets, input timing, system headroom and repeatability remain open.
+
 ## Offline hydration at 30 adults • #178
 
 On `e9d263f`, two early supply trips lost time against fixed obstacles. A legal step around a wall could reverse the previous step. The traveller kept moving, so the crowd counter never requested a detour. The urgent route search eventually found a way out. By then neither traveller could reach the spring before collapse.
@@ -117,6 +180,24 @@ Both local trials **failed** the 1× speed target. All three met the sampled fra
 The initial offline trial completed but the legacy packaged guard rejected Medium's `r.ShadowQuality=3`. The source route explicitly applies quality level 1, which resolves to that CVar on this engine. The rerun verified the editor setting while retaining the historical package check. Local discovery used a foreground loopback server and it exited before the repeated offline capture. To reproduce the recorded labels, use the [README commands](../README.md#measuring-a-settlement) with `-Label M6Local -Policy continuous,strict` and `-Label M6Rules -Policy offline` in separate captures. Report `M6Rules/offline M6Local/continuous M6Local/strict`.
 
 The offline, continuous and strict tapes all reproduced byte-identical final states in `Intermediate/Replay.exe` at world seconds 402, 198 and 179 respectively. Full `./Tools/Check.ps1 -Replay Saved/Routes/M6Local/strict.replay` passed including the portable save and migration suite.
+
+## Offline hitch at 30 adults • #201
+
+**The original run failed the zero-hitch gate.** Neither repeat reproduced the stall. On 29 December 2026 all three used `353b3a6` and the same hardware, driver and [capture settings](#capture-contract). After `./Tools/Check.ps1` and a fresh Development editor build, run `./Tools/Route.ps1 population -Policy offline -Label Hitch201A`, then repeat with `Hitch201B`. Use [Report.py](../Tools/Report.py) on each label’s `offline` capture and `./Intermediate/Replay.exe` on its recording.
+
+| 1× offline | Wall s | Frames | FPS | Frame p95 / p99 / max ms | >100 ms | World s | Speed × | RSS / board peak MiB | Requests | Exact replay end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Waits200 | 180.00184 | 42,135 | 234.08 | 5.82 / 6.93 / 188.42 | 1 | 222–402 | 0.99999 | 2,746 / 5,486 | 0 | 402 |
+| Hitch201A | 179.99910 | 46,026 | 255.70 | 5.05 / 5.55 / 24.49 | 0 | 222–402 | 1.00001 | 2,774 / 5,105 | 0 | 402 |
+| Hitch201B | 180.00095 | 45,967 | 255.37 | 5.04 / 5.53 / 26.09 | 0 | 223–403 | 0.99999 | 2,791 / 4,599 | 0 | 403 |
+
+In `Waits200/offline.csv` line 977, the first camera leg crossed world second 226 → 227 between 4.324714 and 4.513137 wall seconds. The 188.4228 ms frame includes a 0.1709 ms game-thread simulation sample covering scheduling and any snapshot copy. The route lacks separate worker and rendering CPU timings. The GPU reading was 3.3982 ms. These counters can overlap, so subtracting both cannot measure idle time. The adjacent frames took 5.7620 and 3.6098 ms. The log recorded no event in the gap.
+
+All three recordings share the opening snapshot and first 93 step records through world second 257. Each 226 → 227 step added 19 steering requests and seven decisions. In A and B the matching frame took 3.86 and 2.78 ms, with simulation at 0.096 and 0.099 ms and GPU at 3.34 and 3.35 ms. The longest frames across world seconds 226–228 were 188.42, 16.46 and 17.17 ms in trial order. The same wall interval as the hitch peaked at 4.50 and 4.64 ms in the repeats. Each tape matched its own final snapshot.
+
+The other original frames above 33.3 ms ended at 60.071 and 60.121 s (37.11 and 49.28 ms), 120.096 s (36.22 ms) and 138.054 s (69.88 ms). Across those four rows simulation peaked at 0.0101 ms and GPU at 3.49 ms. Both repeats slowed around 60 and 120 s, with peaks of 24.49 / 18.22 ms in A and 26.09 / 18.00 ms in B. Both stayed below 5 ms from 137.95 to 138.10 s.
+
+The cause remains unknown. The route lacks per-thread waits, presentation timing and available system RAM. If the hitch recurs, capture a separate diagnostic Unreal Insights trace with CPU, task, frame and GPU timing and correlate the blocked interval with thread scheduling and presentation before changing code. Keep the failed sample and the 30-adult cap.
 
 ## Growth gates
 
