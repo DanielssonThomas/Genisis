@@ -629,8 +629,12 @@ bool Council::schedulingFixtures(){
         auto admission=live.time;
         if(!pendingTurn.advance(live,true) || live.time!=admission+1 || live.turnActor()!=0 ||
            live.people[1].pos.x<=100. || live.people[0].pos.x!=100.) return false;
-        if(!pendingTurn.advance(live,true) || live.time!=admission+2 || pendingTurn.Waiting[1] ||
-           pendingTurn.Calls!=(scenario==Outcome::Missing?0:1)) return false;
+        // Missing models create an immediate, already-fulfilled denial. The
+        // second pass consumes rules without charging another world second.
+        bool missing=scenario==Outcome::Missing;
+        if(!pendingTurn.advance(live,true) || live.time!=admission+(missing?1:2) || pendingTurn.Waiting[1] ||
+           pendingTurn.Calls!=(missing?0:1)) return false;
+        if(missing && (pendingTurn.Failed!=1 || live.stance.empty() || pendingTurn.Arrivals!=1)) return false;
         if(scenario==Outcome::Restored){
             if(!live.restore(live.snapshot())) return false;
             // Exercise identity rejection before the usual load-time invalidation.
@@ -641,8 +645,8 @@ bool Council::schedulingFixtures(){
         } else if(scenario==Outcome::Displaced) live.beasts[0].pos.x+=.25;
         else if(scenario==Outcome::Invalid) answer.Action={"drink",0};
         delayed.SetValue(MoveTemp(answer));
-        pendingTurn.advance(live,true);
-        int expected=scenario==Outcome::Missing?0:1;
+        if(!missing && !pendingTurn.advance(live,true)) return false;
+        int expected=missing?0:1;
         if(pendingTurn.Calls!=expected || live.modelDecisions!=(scenario==Outcome::Valid?1:0) ||
            pendingTurn.Waiting[0] || live.beasts[0].opponent!=0) return false;
         if(scenario==Outcome::Valid){
