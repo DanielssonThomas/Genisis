@@ -64,6 +64,8 @@ if(FParse::Param(args,TEXT("BraceStudy"))){
     const auto& host=s.people[0];
     const auto& project=host.project;
     int braces=0,walls=0,roofs=0,damage=0;
+    int fullBraces=0,cutBraces=0;
+    double braceTop=0;
     bool seated=true;
     TInlineComponentArray<UInstancedStaticMeshComponent*> batches(Grove);
     for(auto* mesh:batches){
@@ -73,12 +75,20 @@ if(FParse::Param(args,TEXT("BraceStudy"))){
         if(part==TEXT("LodgeWall")) walls+=count;
         if(part==TEXT("LodgeRoof")) roofs+=count;
         if(part==TEXT("Damage")) damage+=count;
-        if(part!=TEXT("Brace")) continue;
+        if(part==TEXT("Brace")) fullBraces+=count;
+        else if(part==TEXT("BraceCut")) cutBraces+=count;
+        else continue;
         if(count && !mesh->IsVisible()) seated=false;
         braces+=count;
         for(int j=0;j<count;++j){
             FTransform pose;
-            seated &= mesh->GetInstanceTransform(j,pose) && pose.GetLocation().Equals(Grove->Ground(site),1.);
+            if(!mesh->GetInstanceTransform(j,pose)){
+                seated=false;
+                continue;
+            }
+            seated &= pose.GetLocation().Equals(Grove->Ground(site),1.);
+            const auto box=mesh->GetStaticMesh()->GetBoundingBox().TransformBy(pose);
+            braceTop=FMath::Max(braceTop,box.Max.Z-Grove->Ground(site).Z);
         }
     }
     // A restoration retains both paid fittings in one visual kit. Only
@@ -92,6 +102,19 @@ if(FParse::Param(args,TEXT("BraceStudy"))){
        (phase<4 && host.sticks!=(2-fitted)*project.plan().patch) ||
        (phase==4 && (project.claimed() || host.work || host.wood)) || owner.Minds.Calls){
         UE_LOG(LogTemp,Error,TEXT("Brace state mismatch panel=%d"),panel);
+        quit();return;
+    }
+    // Floor.inl ends the revealed posts 97 cm above the Lodge deck. The
+    // exterior upper wraps reach 217.806 cm in the reopened LOD0 asset.
+    const double postTop=FHomeRoom{0,false}.deck(host)+97.;
+    const bool abovePosts=cutaway && braceTop>postTop+.01;
+    UE_LOG(LogTemp,Display,TEXT("Brace fit panel=%d full=%d cut=%d topCm=%.3f postCm=%.3f"),
+        panel,fullBraces,cutBraces,braceTop,postTop);
+    const double expectedTop=cutaway?postTop:217.806;
+    if(s.time!=360 || fullBraces!=int(fitted && !cutaway) || cutBraces!=int(fitted && cutaway) ||
+       (fitted && !FMath::IsNearlyEqual(braceTop,expectedTop,.01))){
+        UE_LOG(LogTemp,Error,TEXT("Brace fit failed panel=%d abovePosts=%d full=%d cut=%d topCm=%.3f postCm=%.3f"),
+            panel,int(abovePosts),fullBraces,cutBraces,braceTop,postTop);
         quit();return;
     }
     if(phase==4){
