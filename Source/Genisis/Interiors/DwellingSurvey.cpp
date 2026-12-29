@@ -1,6 +1,8 @@
 // Fresh editor-game observation only. The survey never participates in layout or collision.
 #if WITH_EDITOR
 #include "../StormView.h"
+#include "Camera/CameraActor.h"
+#include "Camera/CameraComponent.h"
 #include "../Grove.h"
 #include "../Motion/Intent.h"
 #include "Components/InstancedStaticMeshComponent.h"
@@ -165,6 +167,8 @@ struct Session {
     int design=0;
     bool extra=false;
     FString path;
+    TWeakObjectPtr<ACameraActor> exterior;
+    TWeakObjectPtr<AActor> normalView;
 
     void setup(AStormMode& mode){
         mode.Setup=false;
@@ -262,12 +266,31 @@ struct Session {
         };
         if(extra) press(5,EKeys::RightBracket);
         press(14,EKeys::F);
-        for(int at=16;at<=36;at+=2) press(at,EKeys::MouseScrollUp);
+        for(int at=16;at<=28;at+=2) press(at,EKeys::MouseScrollUp);
         press(188,EKeys::F);
         if(frame>=10){
             TActorIterator<AGrove> it(&world);
             if(!it || !it->FitsRoster(s)) return false;
             if(!sample(mode,**it)) return false;
+            if(frame==195){
+                // F has been released. Frame the doorway in its own coordinates
+                // for every orientation, even when the subject is still indoors.
+                const Site site(**it,s,extra);
+                const FVector aim=site.deck.TransformPosition(FVector(-245,0,62));
+                const FVector eye=site.deck.TransformPosition(FVector(-905,-215,355));
+                auto* camera=world.SpawnActor<ACameraActor>(eye,(aim-eye).Rotation());
+                if(!camera) return false;
+                camera->GetCameraComponent()->SetFieldOfView(53.f);
+                normalView=player->GetViewTarget();
+                exterior=camera;
+                player->SetViewTarget(camera);
+            }
+            if(frame==216 && player->GetViewTarget()!=exterior.Get()) return false;
+            if(frame==343){
+                if(!normalView.IsValid() || !exterior.IsValid()) return false;
+                player->SetViewTarget(normalView.Get());
+                exterior->Destroy();
+            }
         }
         // Render at 1x, while only explicit offline steps advance the world.
         mode.Seconds=0;

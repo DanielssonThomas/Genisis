@@ -117,6 +117,61 @@ shells was −7 cm relative to the nominal deck. Interiors/Room.h references the
 Workshop floorboard radius while the submitted vertices establish the actual
 offset. No deck height is adjusted in the study.
 
+## House217D measured baseline
+
+The retained study at 59a2b73 produced six numeric reports. Inspect
+`Saved/House217D-run.txt` and `Saved/Validation/House217D/rooms.json`. Use the
+room key in that file to find the corresponding subdirectory, including
+`poses.csv`, `anchors.csv`, `shell.csv`, `inside.csv`, `load.csv`, `tool.csv`,
+`skin-<frame>-<slot>.xyz` and `.tri`. Seed 731, resident 1 = host (slot 0),
+resident 2 = visitor (slot 1). Coordinates below use the sampled room frame.
+The JSON keeps the exact point, faces, part number, room, resident, clip,
+location, frame and second. Share only aggregate measurements externally.
+
+| Room | Envelope findings | Strict witnesses by timer frame | Lateral order exchanged |
+| --- | ---: | --- | --- |
+| bough-main | 448 | 165 × 1 | No |
+| byre-main | 455 | 84 × 6, 165 × 7, 337 × 1 | Yes |
+| lodge-main | 634 | 84 × 8, 165 × 9, 337 × 17 | No |
+| lodge-bay | 208 | 165 × 1, 337 × 20 | Yes |
+| stilt-main | 564 | 84 × 8, 165 × 9 | Yes |
+| stilt-bay | 158 | 165 × 1 | Yes |
+
+Of 2,467 envelope findings, many describe the same moving actor near multiple
+pieces. Count the 88 strict witnesses separately. Each records one crossing
+per sampled subject and obstacle piece. The cutaway can hide an assembled
+wall. These counts cannot estimate the number of real-time collisions.
+
+- At second 3, frame 84, Finn's sleep transition pierced posts and walls
+  in byre, lodge and stilt main rooms. LodgeWall.54 intersects at approximately
+  (−91.19, −77.78, 144.00) cm. At second 5, frame 165, main sleepers crossed
+  the assembled frames in every family and walls in byre, lodge and stilt.
+  BoughFrame.20 crosses at (−101.1, −68.0, 165.3). Bed support contact needs
+  separate review. Both bay sleepers intersect a pillow at 165 without an
+  observed bay wall crossing at that sample.
+- At second 9, frame 337, the staged axe crossed the lodge post and walls in
+  the main and bay rooms. The post witnesses were near (−88.1, 124.3, 41.4)
+  and (−88.1, 124.2, 48.6) cm. The evaluated scene combines the assembled
+  shell with cutaway fittings. Inspect each obstacle in its submitted state.
+  In byre-main the two resident skins crossed at (−224.03, 56.63, 50.41)
+  during the equipment comparison. This was outside the passing trial.
+- All six cases had zero strict crossings at departure 208, passing 251 and
+  delivery 309. No sampled timber crossing appeared. The two actors exchanged
+  order in four cases by 293. The other two retain their original order.
+  Navigation and displayed order agreed at that endpoint. A sampled gap
+  cannot establish a clear continuous passage.
+
+All six recorded a rendered bed assignment, negative offline approach and
+departure deltas, stable pause and reload, a submitted pole and axe. The
+contact sheet at `Intermediate/House217D-contact-sheet.png` shows why these
+captures fail visual review. The closed roof dominates the exterior views.
+Preserve the raw D directory. Use a fresh label for the camera revision.
+Follow and cutaway keep the HUD camera. For the exterior sequence the editor
+survey switches to a separate camera in the selected room's coordinates,
+aimed at the approach from outside the opening. It restores the prior camera
+before replacing the fixture. Verify both walkers and the held props against
+the new pictures before accepting the visual handoff.
+
 ## Reading the evidence
 
 Seed 731 starts two summer adults with distinct rigs in an offline settled
