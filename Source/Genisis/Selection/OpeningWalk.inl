@@ -364,7 +364,7 @@ void AStormView::OpeningWalkCamera(){
         walk.Failure=TEXT("lost followed resident");
         return;
     }
-    const auto& s=owner.Sim;
+    auto& s=owner.Sim;
     auto* pc=GetOwningPlayerController();
     FVector2D resident;
     if(!pc->ProjectWorldLocationToScreen(Grove->Character(actor),resident) ||
