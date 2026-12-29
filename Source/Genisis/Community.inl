@@ -431,6 +431,18 @@ bool canTry(const Person& p,int k) const {
     return !p.skills[k] && p.clues[k] && p.ready(k);
 }
 static constexpr Item fixtureOrder[]={Screen,Privy,Roll,Hearth,Hut,Cabin,Hanging,Mat,Rack,Post,Pot};
+bool fitSpareEntrance(int i,int item){
+    const auto& p=people[i];
+    const auto& fitting=kit[item];
+    // Keep gathered inputs for a known trial, even while another input or study is pending.
+    for(int k=Rope;k<Footings;k++){
+        if(p.skills[k] || !p.clues[k]) continue;
+        const auto& trial=recipes[k];
+        if(fitting.fibre && p.fibre<fitting.fibre+trial.fibre) return false;
+        if(fitting.wood && p.sticks<fitting.wood+trial.sticks) return false;
+    }
+    return upgrade(i,item);
+}
 bool pursue(int i){
     if(!adult(i)) return false;
     auto& p=people[i];
@@ -480,7 +492,8 @@ bool pursue(int i){
         }
     }
     // A ready trial gets first use of supplies. Fitting needs no study or gathering trip.
-    if(p.work==180 && !controlled[i] && p.consent && !urgent(p) && (upgrade(i,PivotDoor) || upgrade(i,WovenFlap)))
+    if(p.work==180 && !controlled[i] && p.consent && !urgent(p) &&
+       (fitSpareEntrance(i,PivotDoor) || fitSpareEntrance(i,WovenFlap)))
         return true;
     if(deferStudy) return false;
     if(p.work<180 && p.clues[Rope]) return false;
