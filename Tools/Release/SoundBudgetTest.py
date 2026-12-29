@@ -59,7 +59,93 @@ def stress(mix):
     mix.update(rejected=4, completed_voices=12)
 
 
+CROSSINGS_MS = (45003, 90006, 135009, 180152)
+
+
+def crossing_pair():
+    control, mix = capture(False), capture(True)
+    stress(mix)
+    # One fewer game frame after dispatch, with the same world and decision timeline.
+    frames = mix['frames']
+    del frames[200]
+    for i, frame in enumerate(frames[200:], 200):
+        frame['id'] = i
+    for leg, wall_ms in enumerate(CROSSINGS_MS, 1):
+        frames[4500*leg-1]['wall'] = wall_ms/1000
+
+    # The final 162 ms hitch still needs a complete last mixer block.
+    control['block_size'] = mix['block_size'] = 1024
+    samples = CROSSINGS_MS[-1] * 48
+    mix['blocks'] = [dict(mix['blocks'][0], index=index) for index in range(0, samples, 1024)]
+    return control, mix
+
+
 class SoundBudgetTest(unittest.TestCase):
+    def test_first_crossings(self):
+        from SoundBudget import report
+
+        control, mix = crossing_pair()
+        rows = report(control, mix)
+        # Assign whole blocks by first sample. One starts at 90.005333... s.
+        windows = list(zip(VIEWS, (0, *CROSSINGS_MS), CROSSINGS_MS))
+        windows.append(('route', 0, CROSSINGS_MS[-1]))
+        for view, start, end in windows:
+            with self.subTest(view=view):
+                baseline, measured = rows[view]['control'], rows[view]['mix']
+                frames = 18000 if view == 'route' else 4500
+                count = frames - int(start == 0)
+                self.assertEqual(baseline['frames'], frames)
+                self.assertEqual(baseline['seconds'], 180 if view == 'route' else 45)
+                self.assertEqual(measured['frames'], count)
+                elapsed = (end - start)/1000
+                self.assertAlmostEqual(measured['seconds'], elapsed)
+                self.assertAlmostEqual(measured['fps'], count/elapsed)
+                self.assertAlmostEqual(measured['speed'], baseline['seconds']/elapsed)
+                blocks = len(range(0, end*48, 1024)) - len(range(0, start*48, 1024))
+                self.assertAlmostEqual(measured['render_ms'], blocks*.5/count)
+                self.assertAlmostEqual(measured['audio_cpu_ms_per_s'], (blocks*.5 + count*.25)/elapsed)
+                hitch = view in ('overview', 'route')
+                self.assertEqual(measured['hitches'], int(hitch))
+                self.assertEqual(measured['max_ms'], max(20 if start == 0 else 10, end % 1000 + 10))
+
+    def test_incomplete_crossings(self):
+        from SoundBudget import report
+
+        control, mix = crossing_pair()
+        frames, blocks = mix['frames'], mix['blocks']
+
+        def reject(record, **changes):
+            with self.subTest(fields=tuple(changes)), patch.dict(record, changes):
+                with self.assertRaises(ValueError):
+                    report(control, mix)
+
+        reject(frames[4498], wall=45.001)
+        reject(frames[4499], view='follow')
+        reject(frames[4500], view='close')
+        reject(mix, frames=[frame for frame in frames if frame.get('view') != 'town'])
+        reject(mix, frames=frames[:-1])
+        extra = dict(frames[-1], id=len(frames), wall=180.153)
+        reject(mix, frames=[*frames, extra])
+        reject(mix, blocks=blocks[:-1])
+        reject(mix, blocks=[*blocks, dict(blocks[-1], index=len(blocks)*1024)])
+        reject(mix, blocks=blocks[:2500] + blocks[2501:])
+        reject(frames[-1], wall=180.003)
+        reject(blocks[5], mixed_sources=13)
+        # A category snapshot can reserve less than the protocol ceiling.
+        with patch.dict(mix, admissions=[item for item in mix['admissions']
+                                         if item['category'] in ('fire', 'external')]):
+            reject(blocks[5], mixed_sources=2)
+        reject(control['frames'][0], world=164)
+        reject(control['frames'][0], wall=.001)
+        reject(control['frames'][0], requests=1)
+        reject(control['frames'][0], decisions=1)
+        for view, start, end in zip(VIEWS, (0, *CROSSINGS_MS), CROSSINGS_MS):
+            with self.subTest(view=view):
+                silent = [dict(block, peak=0, energy=0, mixed_sources=0)
+                          if start*48 <= block['index'] < end*48 else block
+                          for block in blocks]
+                reject(mix, blocks=silent)
+
     def test_matched_budget(self):
         from SoundBudget import report
 
