@@ -28,6 +28,91 @@ if(FParse::Param(args,TEXT("BraceStudy"))){
     const int elapsed=f-100;
     constexpr int interval=44; // Allow the 0.9 s room transition to settle at 30 fps.
     const int panel=FMath::Max(0,elapsed)/interval;
+    // Keep the Lodge receipts and pictures separate from the raised-room measurements.
+    constexpr int lodgePanels=16;
+    if(panel>lodgePanels){
+        const int sample=panel-lodgePanels-1;
+        auto& resident=s.people[0];
+        auto& stilt=resident.project;
+        const FHomeRoom reveal=sample==1 || sample==3?FHomeRoom{0,sample==3}:FHomeRoom{};
+        Focus=site;EnteredRoom=reveal;
+        if(elapsed%interval==0 && sample==0){
+            // Same completed extension as InteriorCheck. Pay an ordinary repair
+            // at each doorway so both fittings belong to the simulation.
+            resident.site=site;
+            resident.work=stilt.extension.work=180;
+            resident.wood=stilt.extension.wood=6;
+            resident.house=Cabin;
+            resident.furniture[Roll]=true;
+            stilt.design=Construction::Stilt;
+            stilt.extension.side=1;
+            resident.sticks=2*stilt.plan().patch;
+            resident.packWood={};
+            resident.packWood.add(Oak,resident.sticks);
+            for(bool bay:{false,true}){
+                (bay?stilt.extension.supports:stilt.supports).condition=.55;
+                resident.pos=stilt.entry(resident.workSite());
+                resident.task=Build;
+                const int ticks=stilt.effort();
+                for(int tick=0;tick<ticks;++tick) s.advanceBuild(0);
+            }
+            resident.pos={3.5,9.5};
+        }
+        if(elapsed%interval==0 && sample==4) s.retireSite(0,false);
+        if(elapsed%interval!=interval-5) return;
+
+        const bool retired=sample==4;
+        bool valid=s.time==360 && !owner.Minds.Calls && CameraRoom==reveal;
+        if(retired) valid &= !stilt.claimed() && !resident.work && !resident.wood;
+        else valid &= stilt.design==Construction::Stilt && stilt.braces==1 &&
+            stilt.extension.braces==1 && !resident.sticks && stilt.validRepair(resident.work);
+        TInlineComponentArray<UInstancedStaticMeshComponent*> raised(Grove);
+        int submitted=0;
+        for(auto* mesh:raised){
+            if(!mesh->IsRegistered() || !mesh->GetStaticMesh()) continue;
+            const auto part=mesh->GetStaticMesh()->GetName();
+            if(part==TEXT("Boards") || part==TEXT("Brace") || part==TEXT("BraceCut"))
+                submitted+=mesh->GetInstanceCount();
+        }
+        valid &= submitted==(retired?0:4);
+        if(!retired) for(bool bay:{false,true}){
+            const FHomeRoom room{0,bay};
+            const FVector ground=Grove->Ground(room.center(s));
+            const FVector pivot=ground+FVector(0,0,46);
+            int boards=0,full=0,cut=0;
+            double lift=0,top=0;
+            for(auto* mesh:raised){
+                if(!mesh->IsRegistered() || !mesh->GetStaticMesh()) continue;
+                const auto part=mesh->GetStaticMesh()->GetName();
+                if(part!=TEXT("Boards") && part!=TEXT("Brace") && part!=TEXT("BraceCut")) continue;
+                for(int j=0;j<mesh->GetInstanceCount();++j){
+                    FTransform pose;
+                    if(!mesh->GetInstanceTransform(j,pose) || !pose.GetLocation().Equals(pivot,.01)) continue;
+                    valid &= mesh->IsVisible();
+                    if(part==TEXT("Boards")){++boards;continue;}
+                    if(part==TEXT("Brace")) ++full;
+                    else ++cut;
+                    lift=pose.GetLocation().Z-ground.Z;
+                    top=mesh->GetStaticMesh()->GetBoundingBox().TransformBy(pose).Max.Z-ground.Z;
+                }
+            }
+            const bool open=room==reveal;
+            valid &= boards==1 && full==int(!open) && cut==int(open) &&
+                FMath::IsNearlyEqual(top,open?room.deck(resident)+97.:46.+217.806,.01);
+            UE_LOG(LogTemp,Display,TEXT("Stilt sample=%d bay=%d boards=%d full=%d cut=%d liftCm=%.3f topCm=%.3f"),
+                sample,int(bay),boards,full,cut,lift,top);
+        }
+        if(!valid){
+            UE_LOG(LogTemp,Error,TEXT("Stilt support mismatch sample=%d submitted=%d"),sample,submitted);
+            quit();return;
+        }
+        if(retired){
+            UE_LOG(LogTemp,Display,TEXT("Stilt retirement PASS submitted=%d"),submitted);
+            UE_LOG(LogTemp,Display,TEXT("Brace study PASS tier=%d panels=%d calls=0"),Fidelity,lodgePanels);
+            quit();
+        }
+        return;
+    }
     const int phase=panel/4;
     const bool cutaway=panel%4>=2;
     if(elapsed>=0 && elapsed%(4*interval)==0){
@@ -119,8 +204,7 @@ if(FParse::Param(args,TEXT("BraceStudy"))){
     }
     if(phase==4){
         UE_LOG(LogTemp,Display,TEXT("Brace retirement PASS"));
-        UE_LOG(LogTemp,Display,TEXT("Brace study PASS tier=%d panels=%d calls=0"),Fidelity,panel);
-        quit();return;
+        return;
     }
     const TCHAR* states[]={TEXT("Intact"),TEXT("Damaged"),TEXT("Shored"),TEXT("Restored")};
     shot(FString::Printf(TEXT("%s_%s_%s"),states[phase],cutaway?TEXT("Cut"):TEXT("Exterior"),

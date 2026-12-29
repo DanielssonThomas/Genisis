@@ -191,5 +191,22 @@ for each repair stage. The other three views follow scene reconstruction.
 Require both `Brace reload PASS` entries for phases 2 and 3, slots 0 and 1
 in Observations/Checkpoints/Manual, panel receipts 0 through 16 and
 `Brace retirement PASS`. Panel 16 checks removal without taking another
-picture. The final `Brace study PASS` must report the requested tier,
-16 panels and zero calls. A clean process exit alone is insufficient.
+picture. Let the same run continue for the raised-room measurements.
+
+The study then sets up a completed Stilt with one sleeping bay and pays
+for one repair at each doorway. It records no additional pictures. Require
+eight `Stilt sample=` rows, one per room per sample. Bay 0 is the main room
+and bay 1 is the extension. Each must show one deck and exactly one support.
+
+| Sample | Main room | Sleeping bay |
+| --- | --- | --- |
+| 0 | Full | Full |
+| 1 | Cut | Full |
+| 2 | Full | Full |
+| 3 | Full | Cut |
+
+Both the Boards and support pivots must sit 46 cm above that room's local
+ground. Expect `topCm` of 263.806 for Brace and 176.000 for BraceCut within
+0.01 cm. Require `Stilt retirement PASS submitted=0` after site retirement.
+The final `Brace study PASS` must report the requested tier, 16 panels and
+zero calls. A clean process exit alone is insufficient.
