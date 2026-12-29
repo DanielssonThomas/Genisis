@@ -343,7 +343,25 @@ Startup reported a disconnected writer, Frame and Cpu enabled and 96.76 MiB trac
 
 The editor reported 4,308.82 MB free physical RAM at control startup and 9,257.64 MB at E startup. Peak sampled process RSS / board use in MiB was 2,699 / 6,786 in the control, 2,761 / 7,697 in B and 2,821 / 9,824 in E. E’s three adjacent readings each showed 2,795 MiB RSS. These samples cannot establish continuous available RAM or paging at the stall.
 
-**Alignment pending.** Verify unique draw-to-frame alignment and coverage before inspecting game, render and RHI thread intervals, waits, tasks and presentation around line 19744. Record gaps and the largest covered draw if the stall falls outside the retained tails. Dedicated GPU, task and scheduler channels were absent. Draw, simulation and GPU counters overlap and cannot identify the cause by subtraction. A repair requires direct attribution.
+### Where the snapshots overlap the route
+
+**E’s only stall falls after the last snapshot.** The final retained `CampStep` started at trace second 147.638802, about 80.777 s into measurement. Line 19744 spans 88.563576–88.669349 s. Its neighbours and unchanged world, path and decision counts appear above. Neither the historical stalls nor the control had matching traces.
+
+To reproduce the private Insights comparison, export all GameThread `CampStep` events in each snapshot by increasing start time. Compare their durations in ms against consecutive E `gamems` readings at every zero-based offset that fits the entire sequence. Exclude two events at each end from fitting and require at least four steps lasting ≥0.1 ms. On those steps require median absolute error ≤0.05 ms and a runner-up more than 0.05 ms worse. The 15,000 tail spans warmup and measurement (41.754573–74.794770 trace s). Its best two errors were 0.1381 and 0.1385 ms. Leave that partial overlap unresolved.
+
+For each unique fit, subtract step start from measured draw time and take the median over all fitted positions including short steps. Exclude one further event at each edge when selecting the maximum so both draw endpoints are interior. CSV line numbers include the header.
+
+| Trigger | Row offset | Best / next error ms | Median draw minus trace s | Interior lines | Peak line | Previous / peak / next draw ms | Step start spacing at peak ms |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 23,000 | 2,270 | 0.00030 / 0.11155 | −66.86188125 | 2275–9808 | 5625 | 4.4378 / 71.2724 / 8.5148 | 71.4779 |
+| 31,000 | 10,351 | 0.00050 / 0.12320 | −66.861815 | 10356–17808 | 13223 | 38.8732 / 48.1745 / 5.4119 | 47.5600 |
+
+Lines 9809–10355 lie between the interiors. Coverage before 2275 and after 17808 also remains unverified. For each peak, subtract the median offset from both draw timestamps and export CPU events with 30 ms padding on both sides. The private window exports cover 91.93405525–92.06532725 and 126.916306–127.024480 trace seconds. These scopes overlap across threads and nest within each other.
+
+- **Line 5625 at 25.173446 s.** The 71.4809 ms game tick included 69.1280 ms in `GameThreadWaitForTask`. Render spent 67.7801 ms in `WaitForVisibilityTasks`. Background Worker #4 recorded 67.7341 ms in the occlusion query GPU wait inside `OcclusionCullPipe`, including 67.7295 ms in `SyncPoint_Wait`. RHI recorded 67.3061 ms in `WaitForTasks`.
+- **Line 13223 at 60.132665 s.** The 47.6161 ms game tick included 43.6025 ms in `GameThreadWaitForTask`. Render recorded 45.4580 ms in `WaitForTasks` under `LaunchVisibilityTasks`. RHI recorded 44.5449 ms in `RHI_SubmitToGPU`, including 44.4949 ms in `DeleteRHIResources`. The preceding tick already included a 34.2987 ms game thread wait.
+
+Both windows contain viewport drawing but no explicit Present or swap-chain timer. Neither shows when the image reached the display. CPU wait names alone cannot measure GPU execution, task dependencies or time descheduled. Dedicated GPU, task and scheduler channels were absent. The two shorter draws cannot explain the missed stall. Keep the 30-adult cap, offline parity and strict waits. The next diagnostic should trigger a bounded snapshot immediately after a draw exceeds 100 ms, retain the preceding draw and align both endpoints before correlating CPU waits with GPU completion, presentation and scheduler events. Require direct attribution before proposing a repair.
 
 ## Growth gates
 
