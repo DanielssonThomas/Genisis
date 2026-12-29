@@ -18,6 +18,14 @@ static void assistance(){
     Storm loaded;
     assert(loaded.restore(world.snapshot()));
     assert(Motion::work(loaded,2)==Motion::Action::Tend);
+    // A prior second of treatment survives an interruption. Neither that
+    // history nor a close bond with a patient is an active offer of help.
+    auto interrupted=loaded;
+    interrupted.controlled.fill(true);
+    interrupted.people[2].task=Think;
+    assert(interrupted.people[0].careSeconds && interrupted.household(0)==interrupted.household(2));
+    assert(Motion::appearance(interrupted,2).patient<0);
+    assert(Motion::work(interrupted,2)==Motion::Action::Idle);
     loaded.controlled=world.controlled;
     for(int tick=0;tick<18;++tick) loaded.step();
     assert(!loaded.people[0].collapse && Motion::work(loaded,2)!=Motion::Action::Tend);
