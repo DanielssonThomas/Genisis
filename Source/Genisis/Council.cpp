@@ -2,6 +2,9 @@
 #include "Async/Async.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
+#include "HAL/PlatformProcess.h"
 
 namespace Clearing {
 static int requestTimeout(const FString& model){
@@ -159,6 +162,7 @@ bool Council::fixtures(){
     live.advance(walking,true);
     if(live.Arrivals!=1) return false;
     if(!schedulingFixtures() || !walkingFixtures() || !groupFixture()) return false;
+    if(FParse::Param(FCommandLine::Get(),TEXT("EncounterStudy")) && !encounterStudy()) return false;
     // A slow decision must not turn into endless emergency trips while the model is queued.
     Storm delayed(731,false,1);
     delayed.settle();delayed.turns=0;
@@ -337,6 +341,85 @@ bool Council::groupFixture(){
     return world.groupPlan.members.empty() && offline.groupPlan.members.empty() && world.modelDecisions==offline.modelDecisions;
 }
 
+bool Council::encounterStudy(){
+    // Optional real-time trace. The transport stays unresolved through fallback.
+    for(int rate:{1,25}) for(int approach=0;approach<2;++approach){
+        Storm camp(731,false,3);
+        camp.settle();camp.turns=0;camp.leader=-1;
+        for(int i=0;i<camp.size();++i){
+            auto& p=camp.people[i];
+            p.pos={100.,double(i)*20};
+            p.hunger=p.thirst=p.tired=.1;
+            p.task=Walk;
+            camp.destination[i]={190.,p.pos.y};
+        }
+        auto& builder=camp.people[2];
+        builder.task=Build;builder.site=builder.pos;builder.wood=6;
+        camp.beasts={{{101,0},Storm::Bear}};
+        camp.beginEncounter(0,0,-1);
+        if(camp.turnActor()!=0 || camp.helper>=0 || !camp.ready(builder)) return false;
+        Council study;
+        study.Locked=false;study.Global=TEXT("fixture");
+        study.Models.Add(study.Global);
+        study.UnreservedTrace=approach==0;
+        study.Schedule.turn.limit=approach?DecisionSchedule::Turn::CandidateLimit:0;
+        TPromise<Reply> delayed;
+        Reply answer;
+        int transports=0;
+        study.FixtureTransport=[&](int actor,int serial){
+            ++transports;
+            answer.Serial=serial;answer.Actor=actor+1;answer.Action={"guard",0};
+            return delayed.GetFuture();
+        };
+        auto initial=camp.menu(0);
+        const auto initialResolve=camp.beasts[0].resolve;
+        const auto began=camp.time;
+        const auto work=builder.work;
+        const double start=FPlatformTime::Seconds();
+        study.Measurement.sample(camp,study.Waiting,study.Queued,start);
+        bool eligible=false,unchanged=false;
+        int peakWaiting=0;
+        const int originalActor=camp.turnActor();
+        const int slot=camp.adversary;
+        double waited=0;
+        while(camp.turnActor()==0){
+            if(FPlatformTime::Seconds()-start>18. || !study.advance(camp,true)) return false;
+            if(study.Calls!=1 || transports!=1 || study.Arrivals!=1) return false;
+            waited=FPlatformTime::Seconds()-study.Queued[0];
+            if(!study.Waiting[0]) break;
+            eligible=study.Schedule.turn.eligible(camp);
+            unchanged=initial==camp.menu(0);
+            peakWaiting=FMath::Max(peakWaiting,study.Blocked);
+            // Pace only this opt-in offline study, never the scheduler's clock.
+            double delay=start+double(camp.time-began)/rate-FPlatformTime::Seconds();
+            if(delay>0.) FPlatformProcess::SleepNoStats(float(delay));
+        }
+        const double stop=FPlatformTime::Seconds();
+        auto measured=study.Measurement.sample(camp,study.Waiting,study.Queued,stop);
+        const double elapsed=stop-start;
+        if(camp.beasts.empty() || !peakWaiting || elapsed<=0 || camp.stance.empty()) return false;
+        const auto choice=camp.stance;
+        const double defenderX=camp.people[0].pos.x;
+        const double scoutX=camp.people[1].pos.x;
+        const double threatX=camp.beasts[0].pos.x;
+        const int seconds=camp.time-began;
+        if(camp.combatant!=originalActor || camp.adversary!=slot || study.Schedule.turn.actor!=originalActor ||
+           study.Queued[originalActor]<start || measured.peak<=0 || camp.modelDecisions) return false;
+        const int ageCutoff=study.Schedule.turn.limit;
+        delayed.SetValue(MoveTemp(answer));
+        if(!study.advance(camp,true) || camp.modelDecisions || study.Calls!=1 || study.Waiting[0] ||
+           !camp.stance.empty() || camp.turnRound!=2 || builder.work<=work || camp.people[1].pos.x<=100. ||
+           camp.beasts[0].resolve>=initialResolve || study.Failed!=1) return false;
+        UE_LOG(LogTemp,Display,TEXT("Encounter study local=%d rate=%d elapsed_s=%.4f age_s=%.4f peak_queue_s=%.4f world_s=%d actual_rate=%.3f actor=%d calls=%d arrivals=%d max_waiting=%d choices=%d unchanged=%d eligible=%d defender_x=%.3f scout_x=%.3f threat_x=%.3f work_delta=%d fallback=%s validated=%d resolve=%d world_limit=%d provider_wall_s=%d"),
+            approach,rate,elapsed,waited,measured.peak,seconds,seconds/elapsed,study.Schedule.turn.actor,study.Calls,
+            study.Arrivals,peakWaiting,int(initial.size()),int(unchanged),int(eligible),defenderX,
+            scoutX,threatX,builder.work-work,UTF8_TO_TCHAR(choice.c_str()),
+            camp.modelDecisions,camp.beasts[0].resolve,ageCutoff,study.Timeout);
+        if(approach && (seconds!=ageCutoff || !eligible || !unchanged ||
+           defenderX!=100. || threatX!=101.)) return false;
+    }
+    return true;
+}
 bool Council::schedulingFixtures(){
     for(int limit:{1,2}){
         Storm camp(731,false,2);
@@ -550,21 +633,20 @@ bool Council::schedulingFixtures(){
            pendingTurn.Calls!=(scenario==Outcome::Missing?0:1)) return false;
         if(scenario==Outcome::Restored){
             if(!live.restore(live.snapshot())) return false;
-            // Keep the old flight to exercise identity rejection even when the
-            // normal load-time provider invalidation is deliberately omitted.
+            // Exercise identity rejection before the usual load-time invalidation.
             pendingTurn.Global.Empty();
         } else if(scenario==Outcome::Timeout){
             for(int tick=2;tick<DecisionSchedule::Turn::CandidateLimit;++tick)
                 if(!pendingTurn.advance(live,true) || pendingTurn.Calls!=1 || !live.stance.empty()) return false;
         } else if(scenario==Outcome::Displaced) live.beasts[0].pos.x+=.25;
         else if(scenario==Outcome::Invalid) answer.Action={"drink",0};
-        if(scenario!=Outcome::Missing) delayed.SetValue(MoveTemp(answer));
+        delayed.SetValue(MoveTemp(answer));
         pendingTurn.advance(live,true);
         int expected=scenario==Outcome::Missing?0:1;
         if(pendingTurn.Calls!=expected || live.modelDecisions!=(scenario==Outcome::Valid?1:0) ||
            pendingTurn.Waiting[0] || live.beasts[0].opponent!=0) return false;
         if(scenario==Outcome::Valid){
-            if(live.stance.size() || live.turnRound!=2) return false;
+            if(!live.stance.empty() || live.turnRound!=2) return false;
         } else if(live.stance.empty() || live.beasts[0].resolve!=6) return false;
         UE_LOG(LogTemp,Display,TEXT("Tactical fixture case=%d calls=%d actor=%d world_s=%d validated=%d rules=%d"),
             int(scenario),pendingTurn.Calls,live.combatant,live.time-admission,live.modelDecisions,int(!live.stance.empty()));
@@ -702,9 +784,9 @@ bool Council::advance(Storm& world,bool running){
     }
     promote();
     if(!running) return false;
-    // A provider error still pauses new remote work. First consume the one
-    // recorded tactical fallback so an unavailable model cannot own a turn.
-    if(ProviderPaused && (world.turnActor()<0 || !Fallback[world.turnActor()])) return false;
+    // Finish the one rejected turn before the UI pauses. The dispatch gate
+    // below still forbids new remote work during the pause.
+    if(ProviderPaused && (Strict || world.turnActor()<0 || !Fallback[world.turnActor()])) return false;
     Blocked=0;
     Age=0;
     Storm::DeferredWitnesses deferred{};
@@ -782,7 +864,7 @@ bool Council::advance(Storm& world,bool running){
         if(busy(i)) continue;
         if(next<0 || Schedule.priority(world,i)>Schedule.priority(world,next)) next=i;
     }
-    if(next>=0 && Retired.IsEmpty() && now>=Next){
+    if(!ProviderPaused && next>=0 && Retired.IsEmpty() && now>=Next){
         auto model=effective(next);
         bool online=model.StartsWith(TEXT("ChatGPT / "));
         bool full=Pending.IsValid() && (Active<0 || !OnlineRequest || !online || Queue.Num()+1>=Parallelism ||
@@ -831,7 +913,8 @@ bool Council::advance(Storm& world,bool running){
     }
     StepRequested=false;
     Tape.step(world,deferred);
-    world.step(deferred);
+    if(UnreservedTrace && FixtureTransport && world.tactical() && Blocked) world.advanceWorld(deferred,{});
+    else world.step(deferred);
     return true;
 }
 }

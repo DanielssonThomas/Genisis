@@ -33,7 +33,7 @@ void interruptEncounter(){
     instinct="Encounter interrupted";
 }
 bool helperAvailable() const {
-    if(helper<0 || !readyForTurn(helper)) return false;
+    if(helper<0 || !readyForTurn(helper) || adversary<0 || adversary>=int(beasts.size())) return false;
     auto& q=people[helper];
     auto& b=beasts[adversary];
     double distance=q.pos.distance(b.pos);
@@ -47,6 +47,7 @@ void beginEncounter(int i,int beastIndex,int aggressor){
     if(tactical() || !adult(i) || (aggressor>=0 && (!adult(aggressor) || aggressor==i))) return;
     if(aggressor<0 && (beastIndex<0 || beastIndex>=int(beasts.size()))) return;
     if(aggressor>=0 && beastIndex>=0) return;
+    if(encounterGeneration==~0ULL) return;
     ++encounterGeneration;
     combatant=i;
     rival=aggressor;
