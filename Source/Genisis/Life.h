@@ -146,7 +146,7 @@ struct Life : Identity, Inventory::Stock {
     // Birth links are one-based permanent IDs. Care assignments can change.
     struct FamilyAttempt {
         int at=-1,peer=0,roll=-1,odds=0;
-        bool started=false,pending=false,lost=false;
+        bool femaleAtAttempt=false,started=false,pending=false,lost=false;
         int shelter=0,helper=0,review=-1;
     } gestation;
     // Derived on clock changes and reload, never an independent save field.

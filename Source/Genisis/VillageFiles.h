@@ -493,7 +493,7 @@ public:
     static bool gestationCheckpoint(){
         Storm world;
         if(!Households::familyOpening(world) || !world.tryFamily(0,2,true,true,0,0)) return false;
-        int due=world.time+3*Storm::term;
+        int due=world.time+3*Storm::gestationStageSeconds;
         world.time=due-1;
         world.people[2].consent=false;
         world.people[0].project.condition=.1;

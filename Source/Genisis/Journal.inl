@@ -116,7 +116,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         r(p.bornAt,p.parents[0],p.parents[1],p.generation,p.carer,p.lastHelper,p.lastCare,p.unmet);
     if(schema>=36){
         auto& f=p.gestation;
-        r(f.at,f.peer,f.roll,f.odds,f.started,f.pending,f.lost,f.shelter,f.helper,f.review);
+        r(f.at,f.peer,f.roll,f.odds,f.femaleAtAttempt,f.started,f.pending,f.lost,f.shelter,f.helper,f.review);
     }
     for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
 }

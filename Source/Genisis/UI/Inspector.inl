@@ -74,7 +74,7 @@ void AStormView::Details(float w,float h){
             else if(stage) phase=FString::Printf(TEXT("Stage %d"),stage);
             else phase=TEXT("Birth pending");
             field(TEXT("Pregnancy"),phase);
-            field(TEXT("Due"),FString::Printf(TEXT("%lld s"),1LL*attempt.at+3*Storm::term));
+            field(TEXT("Due"),FString::Printf(TEXT("%lld s"),1LL*attempt.at+3*Storm::gestationStageSeconds));
             field(TEXT("Population"),TEXT("1 place reserved"),Mint);
             field(TEXT("Work"),s.restrictedWork(Selected)?TEXT("Light duties"):TEXT("Usual duties"));
             field(TEXT("Bed"),attempt.shelter?resident(attempt.shelter-1):TEXT("Seeking shelter"),attempt.shelter?Mint:Gold);

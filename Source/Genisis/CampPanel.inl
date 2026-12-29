@@ -316,9 +316,7 @@ void AStormView::Observer(float width,float height,bool gate){
     if(editable){
         if(!Setup && (key(EKeys::V)||key(EKeys::Comma)||key(EKeys::Period))) Minds.invalidate(Sim);
         auto old=p.style;
-        // Keep the biological inputs to an outstanding controlled attempt stable.
-        bool recorded=p.gestation.at>=0;
-        if(key(EKeys::V) && !recorded){
+        if(key(EKeys::V)){
             ++p.rolls;
             p.randomize(Sim.seed,Selected,Sim.equal);
             Sim.uniqueNames(Selected);
@@ -332,7 +330,7 @@ void AStormView::Observer(float width,float height,bool gate){
             if(EditorRow==0){
                 Sim.changeName(Selected,direction);
             }
-            if(EditorRow==1 && !recorded){p.female=!p.female;p.assignVoice(p.voiceId);p.style^=1;Sim.changeName(Selected);}
+            if(EditorRow==1){p.female=!p.female;p.assignVoice(p.voiceId);p.style^=1;Sim.changeName(Selected);}
             if(EditorRow==2) p.style=(p.style+8+direction*2)%8;
             if(EditorRow>=3 && EditorRow<=6){
                 int* stats[]={&p.strength,&p.dexterity,&p.stamina,&p.skill};

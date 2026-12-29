@@ -197,7 +197,7 @@ void AStormView::InspectionCheck(){
     }
     if(CheckFrame==239){
         expect(Households::familyOpening(s) && s.tryFamily(0,2,true,true,0,0),TEXT("controlled family opening"));
-        s.time+=2*Storm::term;
+        s.time+=2*Storm::gestationStageSeconds;
         s.people[0].project.condition=.1;
         for(int j:{1,2,3}) s.people[j].consent=false;
         s.reviewFamilies();

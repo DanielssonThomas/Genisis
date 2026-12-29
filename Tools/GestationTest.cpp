@@ -247,7 +247,7 @@ static void changes(Storm& world){
     assert(volunteer.water==1 && !helper.modelDecisions);
     auto gate=opening();
     assert(gate.tryFamily(0,2,true,true,0,0));
-    gate.time+=2*Storm::term;
+    gate.time+=2*Storm::gestationStageSeconds;
     assert(!gate.canAssign(0,1));
     assert(!gate.canTrade(2,0,"hire-wood"));
     gate.controlled.fill(true);
@@ -298,6 +298,56 @@ static void changes(Storm& world){
     assert(world.size()==PublicPopulation-1 && world.reservations()==1);
 }
 
+static bool supportRegressions(){
+    auto camp=opening();
+    assert(camp.tryFamily(0,2,true,true,0,0));
+    auto lesson=camp;
+    lesson.time+=2*Storm::gestationStageSeconds-1;
+    lesson.people[2].skills.reset(Rope);
+    lesson.people[2].fibre=4;
+    assert(lesson.beginLesson(0,2,Rope));
+    lesson.step();
+    bool interrupted=lesson.people[0].job.type!=Lesson && lesson.people[2].job.type!=Lesson;
+    if(!interrupted) puts("FAIL joint lesson continued into stage three");
+
+    auto edit=[](Person& p){
+        p.female=!p.female;
+        p.style^=1;
+        p.assignVoice(p.voiceId);
+    };
+    auto edited=camp;
+    for(int actor:{0,2}) edit(edited.people[actor]);
+    Storm restored;
+    bool retained=restored.restore(edited.snapshot()) && restored.snapshot()==edited.snapshot();
+    edited.people[2].gestation.femaleAtAttempt=true;
+    assert(!restored.restore(edited.snapshot()));
+    auto failed=opening();
+    failed.people[0].bornAt=failed.time-45*Storm::yearSeconds;
+    assert(!failed.tryFamily(0,2,true,true,15,0));
+    edit(failed.people[0]);
+    bool preservedOdds=restored.restore(failed.snapshot()) && restored.people[0].gestation.odds==10 &&
+        !restored.reservations() && restored.fertility(0)==40;
+    if(!retained || !preservedOdds) puts("FAIL profile changes invalidated an existing family record");
+
+    auto& host=camp.people[3];
+    host.project=camp.people[0].project;
+    host.work=180;
+    host.house=Hut;
+    host.site=camp.people[0].site;
+    host.pos=camp.people[0].pos;
+    host.furniture[Roll]=true;
+    camp.people[0].project.condition=.1;
+    camp.reviewFamilies();
+    auto& attempt=camp.people[0].gestation;
+    assert(camp.place(0)<0 && attempt.shelter==4 && attempt.helper==3);
+    auto willing=camp;
+    assert(willing.arrangeHousing(3,0));
+    camp.step();
+    bool housed=camp.place(0)==3;
+    if(!housed) puts("FAIL selected shelter provider never invited the parent");
+    return interrupted && housed && retained && preservedOdds;
+}
+
 int main(){
     auto camp=opening();
     eligibility(camp);
@@ -305,5 +355,6 @@ int main(){
     changes(camp);
     auto schedule=opening();
     boundaries(schedule);
+    if(!supportRegressions()) return 1;
     puts("PASS gestation eligibility, draws, migration, support, capacity and offline boundaries");
 }
