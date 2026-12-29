@@ -317,10 +317,7 @@ void AStormView::Observer(float width,float height,bool gate){
         if(!Setup && (key(EKeys::V)||key(EKeys::Comma)||key(EKeys::Period))) Minds.invalidate(Sim);
         auto old=p.style;
         if(key(EKeys::V)){
-            ++p.rolls;
-            p.randomize(Sim.seed,Selected,Sim.equal);
-            Sim.uniqueNames(Selected);
-            p.social=p.giving;
+            Sim.rerollProfile(Selected);
             Sim.note(Selected,"rerolled personal traits");
         }
         if(key(EKeys::Up)) EditorRow=(EditorRow+14)%15;

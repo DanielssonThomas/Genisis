@@ -56,6 +56,33 @@ void AStormView::InspectionCheck(){
         if(CheckFrame==frame+6) expect(Inspect && Inspected==expected && InspectorHeight>90,TEXT("selection and panel"));
     };
     // WorldOverview stays paused after Recreate, so history checks must run without Grove.
+    if(CheckFrame>=392){
+        if(CheckFrame==392){
+            WorldOpen=false;
+            bool ready=Households::siblingOpening(s);
+            expect(ready,TEXT("two siblings after offline reload"));
+            if(ready){
+                Recreate();
+                Inspect=true;
+                Inspected=Subject::Resident;
+                Selected=4;
+                Page=1;
+                DetailOffset=0;
+            }
+        }
+        if(CheckFrame==402 || CheckFrame==414 || CheckFrame==426){
+            int slot=CheckFrame==402?4:CheckFrame==414?5:0;
+            expect(Inspect && Selected==slot && Page==1 && !owner.Minds.Calls,TEXT("offline family Body after reload"));
+            FScreenshotRequest::RequestScreenshot(slot==4?TEXT("OlderSibling.png"):slot==5?TEXT("YoungerSibling.png"):TEXT("RenamedParent.png"),false,false);
+        }
+        if(CheckFrame==404 && s.size()==6) Selected=5;
+        if(CheckFrame==416) Selected=0;
+        if(CheckFrame==432){
+            UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
+            UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
+        }
+        return;
+    }
     if(CheckFrame>=361){
         if(CheckFrame==361){
             Inspect=false;
@@ -82,10 +109,6 @@ void AStormView::InspectionCheck(){
             expect(WorldOpen && WorldTab==2 && s.history.bronzeSeconds(s.time)>0 &&
                 !s.history.suspended(Storm::History::Supplies) && !owner.Minds.Calls,TEXT("Bronze recovery"));
             FScreenshotRequest::RequestScreenshot(TEXT("BronzeHistory.png"),false,false);
-        }
-        if(CheckFrame==392){
-            UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
-            UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
         }
         return;
     }

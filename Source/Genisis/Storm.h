@@ -223,8 +223,22 @@ struct Storm : Watershed {
         uniqueNames();
         rebuild();
     }
+    bool pendingName(const Person& p) const {
+        return p.nameRecord && std::any_of(nameTalks.begin(),nameTalks.end(),[&](const NameTalk& talk){
+            return talk.child==p.nameRecord && !talk.agreed();
+        });
+    }
+    void rerollProfile(int i){
+        auto& p=people[i];
+        const bool keepName=pendingName(p);
+        ++p.rolls;
+        p.randomize(seed,i,equal,keepName);
+        if(!keepName) uniqueNames(i);
+        p.social=p.giving;
+    }
     void changeName(int i,int direction=1){
         auto& p=people[i];
+        if(pendingName(p)) return;
         int n=int(std::size(Identity::men)),index=0;
         while(index<n && p.name!=p.givenName(index)) ++index;
         for(int step=1;step<=n;step++){
@@ -516,6 +530,7 @@ struct Storm : Watershed {
             for(int i=0;i<size();++i) if(people[i].deathCause && time%5==0) shareLosses(i);
         }
         reviewFamilies();
+        if(controlledBirths) deliverDue();
         if(trackSupplies() && time%720==0) closeSupplyDay();
         // Thirty residents can each need one drink per ~90 seconds.
         // Leave headroom for carrying, irrigation and temporary demand spikes.

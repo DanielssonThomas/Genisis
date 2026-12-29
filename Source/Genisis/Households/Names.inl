@@ -1,5 +1,5 @@
 // Home ID is a permanent agreement ID. Child record IDs have a separate
-// namespace until roster admission exists. No name here allocates a resident.
+// namespace. Only a due event connects a record to a permanent person ID.
 bool replayBeforeNames=false;
 std::vector<NameTalk> nameTalks;
 
@@ -25,6 +25,38 @@ bool startChildName(int home,int child,int parentA,int parentB){
     if(records>=RosterReadLimit) return false;
     nameTalks.push_back({home,child});
     return true;
+}
+void applyChildName(Person& p,const NameTalk& talk){
+    if(!talk.agreed()){
+        p.name="Pending";
+        p.family="Name";
+        return;
+    }
+    if(!p.family.empty()) p.formerName=p.fullName();
+    p.name=talk.offers[0].first;
+    p.family=talk.offers[0].second;
+}
+void bindChildName(int child){
+    auto& p=people[child];
+    for(auto& talk:nameTalks){
+        if(!talk.child) continue;
+        auto* pair=fact(talk.home);
+        if(!pair || !((pair->from+1==p.parents[0] && pair->to+1==p.parents[1]) ||
+                      (pair->from+1==p.parents[1] && pair->to+1==p.parents[0]))) continue;
+        if(std::any_of(people.begin(),people.end(),[&](auto& q){return q.nameRecord==talk.child;})) continue;
+        p.nameRecord=talk.child;
+        applyChildName(p,talk);
+        return;
+    }
+    // With no prior discussion, leave a stable record for a later choice.
+    auto* pair=household(p.parents[0]-1);
+    if(!pair || household(p.parents[1]-1)!=pair) return;
+    int record=RosterReadLimit+1;
+    while(std::any_of(nameTalks.begin(),nameTalks.end(),[&](auto& talk){return talk.child==record;})) ++record;
+    if(startChildName(pair->id,record,p.parents[0],p.parents[1])){
+        p.nameRecord=record;
+        applyChildName(p,nameTalks.back());
+    }
 }
 bool proposeName(int home,int actor,NameOffer offer,int child=0,bool automatic=false){
     auto* pair=fact(home);
@@ -52,6 +84,9 @@ bool proposeName(int home,int actor,NameOffer offer,int child=0,bool automatic=f
     auto& p=people[actor-1];
     p.remember(std::string(child?"Child #"+std::to_string(child):"Household #"+std::to_string(home))+
         (talk.declined?" declined a name":" proposed "+offer.first+" / "+offer.second));
+    if(talk.agreed() && child){
+        for(auto& person:people) if(person.nameRecord==child) applyChildName(person,talk);
+    }
     if(talk.agreed() && !child){
         auto rename=[](Person& person,const std::string& family){
             if(person.surname()!=family) person.formerName=person.fullName();
@@ -132,6 +167,16 @@ bool validNames(){
            people[pair->to].surname()!=talk.offers[0].second)) return false;
     }
     if(children.size()>RosterReadLimit) return false;
+    for(auto& p:people) if(p.nameRecord){
+        if(!children.erase(p.nameRecord)) return false;
+        for(auto& talk:nameTalks) if(talk.child==p.nameRecord){
+            auto* pair=fact(talk.home);
+            if(!p.parents[0] || !pair ||
+               (p.parents[0]!=pair->from+1 && p.parents[0]!=pair->to+1) ||
+               (p.parents[1]!=pair->from+1 && p.parents[1]!=pair->to+1) ||
+               (!talk.agreed() && p.fullName()!="Pending Name")) return false;
+        }
+    }
     for(auto& p:people){
         if(!p.family.empty() && !NameOffer{p.family,p.family}.valid()) return false;
         if(p.formerName.empty()) continue;

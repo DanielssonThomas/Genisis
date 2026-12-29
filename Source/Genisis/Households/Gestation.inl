@@ -9,7 +9,8 @@ void limitWork(int i){
     }
     if(p.job.type>=100 || masonryJob(p.job.type) || metalJob(p.job.type) || p.job.type==77 || p.job.type==Design || p.job.type==Lesson) cancelJob(i);
 }
-// A controlled plan owns a single place through the pending birth handoff.
+// Host-only permission for the controlled family check. Never serialized.
+bool controlledBirths=false;
 // Only the gestating parent's successful attempt can own a reservation.
 static constexpr int gestationStageSeconds=3*720;
 int familyStage(int i) const {
@@ -23,12 +24,12 @@ static bool lightTask(Task work){
 }
 int reservations() const {
     return int(std::count_if(people.begin(),people.end(),[](auto& p){
-        return p.gestation.started && !p.gestation.lost;
+        return p.gestation.started && !p.gestation.lost && !p.gestation.delivered;
     }));
 }
 bool admissionOpen(int limit) const {
     int reserved=reservations();
-    return size()+reserved<(reserved?std::min(limit,PublicPopulation):limit);
+    return size()+reserved<(reserved || controlledBirths?std::min(limit,PublicPopulation):limit);
 }
 
 static int fertilityAt(int bornAt,int instant,bool female){
@@ -109,7 +110,7 @@ void reviewSupport(int i){
 void dispatchSupport(DecisionFlags& busy){
     for(int i=0;i<size();++i){
         auto& f=people[i].gestation;
-        if(!f.started || f.lost || !member(i) || !familyStage(i)) continue;
+        if(!f.started || f.lost || f.delivered || !member(i) || !familyStage(i)) continue;
         if(busy[i] || !freeForHome(i)) continue;
         int host=f.shelter-1;
         if(host>=0 && host!=i && place(i)<0 && !busy[host] && freeForHome(host) &&
@@ -133,9 +134,9 @@ void dispatchSupport(DecisionFlags& busy){
 bool canAttempt(int i) const {
     auto& f=people[i].gestation;
     if(f.at<0) return true;
-    if(time-f.at<yearSeconds || (f.started && !f.lost)) return false;
+    if(time-f.at<yearSeconds || (f.started && !f.lost && !f.delivered)) return false;
     auto& other=people[f.peer-1].gestation;
-    return !other.started || other.lost || other.peer!=i+1;
+    return !other.started || other.lost || other.delivered || other.peer!=i+1;
 }
 // Direct fixture input only. These are fresh individual answers and percentile
 // samples, separate from general willingness to help or share a home.
@@ -175,20 +176,50 @@ void reviewFamilies(){
         auto& p=people[i];
         auto& f=p.gestation;
         if(!f.started || f.lost) continue;
+        p.familyDemand=1+.05*std::min(3,familyStage(i));
+        if(f.delivered){
+            if(member(i)) limitWork(i);
+            continue;
+        }
         if(!member(i) && (!f.pending || p.deathCause)){
             f.pending=false;
             f.lost=true;
             f.helper=f.shelter=0;
             p.remember("Family loss / place released");
         }else if(member(i)){
-            if(!f.pending && time-f.at>=3*gestationStageSeconds){
+            auto elapsed=time-f.at;
+            if(!f.pending && elapsed>=3*gestationStageSeconds && (!controlledBirths || elapsed!=3*gestationStageSeconds)){
                 f.pending=true;
                 logEvent(i,Needs,"Birth pending / place reserved",f.peer-1);
             }
             reviewSupport(i);
         }
-        p.familyDemand=1+.05*std::min(3,familyStage(i));
+        if(f.lost) p.familyDemand=1;
         if(member(i)) limitWork(i);
+    }
+}
+
+// Run after the adult review, before dependent care sizes its action flags.
+// Reacquire by slot after append because roster growth can move every person.
+void deliverDue(){
+    if(!controlledBirths || !publicRoster() || size()+reservations()>PublicPopulation) return;
+    const int residents=size();
+    for(int i=0;i<residents;++i){
+        const auto& attempt=people[i].gestation;
+        if(!attempt.started || attempt.lost || attempt.delivered || attempt.pending ||
+           time-attempt.at!=3*gestationStageSeconds || !member(i)) continue;
+        int peer=attempt.peer-1;
+        people[i].gestation.delivered=size()+1;
+        int child=appendDependent(i,peer);
+        if(child<0){
+            auto& f=people[i].gestation;
+            f.delivered=0;
+            f.pending=true;
+            logEvent(i,Needs,"Birth pending / place reserved",peer);
+            continue;
+        }
+        bindChildName(child);
+        logEvent(i,Needs,"Birth / care review",child);
     }
 }
 
@@ -197,6 +228,12 @@ bool validFamilies() const {
     for(int i=0;i<size();++i){
         auto& p=people[i];
         auto& f=p.gestation;
+        if(f.delivered){
+            if(!f.started || f.pending || f.lost || f.delivered<=i+1 || f.delivered>size()) return false;
+            auto& child=people[f.delivered-1];
+            if(child.parents[0]!=p.id || child.parents[1]!=f.peer ||
+               1LL*child.bornAt-f.at!=3*gestationStageSeconds) return false;
+        }
         if(f.at==-1){
             if(f.roll!=-1 || f.peer || f.odds || f.femaleAtAttempt || f.started || f.pending || f.lost ||
                f.shelter || f.helper || f.review!=-1) return false;
@@ -218,8 +255,11 @@ bool validFamilies() const {
             if(f.pending || f.lost || f.shelter || f.helper || f.review!=-1) return false;
             continue;
         }
-        if(!f.femaleAtAttempt || other.at!=f.at || f.pending!=(!f.lost && time-f.at>=3*gestationStageSeconds) ||
-           (!f.lost && !f.pending && p.departed) || (f.lost && (!p.departed || f.shelter || f.helper)) ||
+        // A later attempt can replace the peer's record after delivery.
+        // The child's permanent links and due time were checked above.
+        if(!f.femaleAtAttempt || f.roll>=f.odds || (!f.delivered && other.at!=f.at) ||
+           f.pending!=(!f.lost && !f.delivered && time-f.at>=3*gestationStageSeconds) ||
+           (!f.lost && !f.delivered && !f.pending && p.departed) || (f.lost && (!p.departed || f.shelter || f.helper)) ||
            f.review<f.at || f.review>time || f.shelter<0 || f.shelter>size() ||
            (f.shelter && ageSeconds(f.shelter-1)<18*yearSeconds) ||
            f.helper<0 || f.helper>size() || f.helper==p.id ||

@@ -117,14 +117,14 @@ struct Identity {
         "Nils","Noah","Omar","Oren","Oscar","Otto","Ravi","Reed","Rowan","Theo","Tomas","Victor"};
     static_assert(std::size(women)==std::size(men));
     const char* givenName(int index) const {return (female?women:men)[index%std::size(men)];}
-    void randomize(unsigned seed,int index,bool equal){
+    void randomize(unsigned seed,int index,bool equal,bool keepName=false){
         id=index+1;
         auto draw=[&](unsigned channel){
             std::mt19937 stream(seed+id*73471u+channel*3121u+rolls*7927u);
             return stream()%10000/10000.;
         };
         female=draw(2)<.5;
-        name=givenName(int(draw(1)*std::size(men)));
+        if(!keepName) name=givenName(int(draw(1)*std::size(men)));
         assignVoice(seed*2654435761u+rolls*7927u);
         style=int(draw(3)*4)*2+int(female);
         auto initial=[&](unsigned channel){return equal?23:10+int((startingMax-9)*draw(channel));};
@@ -148,11 +148,11 @@ struct Life : Identity, Inventory::Stock {
     struct FamilyAttempt {
         int at=-1,peer=0,roll=-1,odds=0;
         bool femaleAtAttempt=false,started=false,pending=false,lost=false;
-        int shelter=0,helper=0,review=-1;
+        int shelter=0,helper=0,review=-1,delivered=0;
     } gestation;
     // Derived on clock changes and reload, never an independent save field.
     double familyDemand=1;
-    int bornAt=0,generation=0;
+    int bornAt=0,generation=0,nameRecord=0;
     std::array<int,2> parents{};
     int carer=0,lastHelper=0,lastCare=-1,unmet=-1;
     int careSeconds=0;

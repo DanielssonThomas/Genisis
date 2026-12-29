@@ -30,6 +30,10 @@ bool canWork(int i,Task task,int mentor=-1) const {
 // Controlled admission only. No ordinary action schedules a pregnancy or birth.
 int admitDependent(int a,int b){
     if(!adult(a) || !adult(b) || a==b || !admissionOpen(PublicPopulation) || !publicRoster()) return -1;
+    return appendDependent(a,b);
+}
+private:
+int appendDependent(int a,int b){
     int i=appendResident(false);
     if(i<0) return -1;
     auto& p=people[i];
@@ -45,6 +49,7 @@ int admitDependent(int a,int b){
     return i;
 }
 
+public:
 bool demonstrate(int mentor,int child,int technique){
     if(!member(child) || adult(child) || !canWork(child,Study,mentor) || !readyForHome(mentor) ||
        (technique!=Branches && technique!=Rope && technique!=Farming) || !people[mentor].skills[technique]) return false;
@@ -54,6 +59,21 @@ bool demonstrate(int mentor,int child,int technique){
     pupil.discover(technique,mentor);
     rememberFinding(pupil.id-1,technique);
     return true;
+}
+
+// An independent work order has no mentor. Keep the existing worker gate
+// authoritative even when neither parent is available to speak.
+void challengeChildWork(int child){
+    if(!member(child) || adult(child)) return;
+    auto& pupil=people[child];
+    for(int id:pupil.parents){
+        int parent=id-1;
+        if(id<=0 || !adult(parent) || people[parent].collapse || !people[parent].consent) continue;
+        auto message="Unsafe work for "+pupil.fullName()+" / my care duty requires supervision";
+        people[parent].remember(message);
+        logEvent(parent,Refused,message,child);
+        return;
+    }
 }
 
 struct Support {

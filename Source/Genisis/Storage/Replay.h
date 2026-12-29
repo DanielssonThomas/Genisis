@@ -66,7 +66,7 @@ struct Replay {
         out.close();
         return out.good();
     }
-    static bool play(std::istream& in,Storm& s,bool internal=false){
+    static bool play(std::istream& in,Storm& s,bool internal=false,bool births=false){
         int version=0;
         std::string text;
         if(!(in>>text>>version) || text!="ClearingReplay") return false;
@@ -77,11 +77,13 @@ struct Replay {
         int schema=0;
         if((version<2 || version>7) || !(in>>std::quoted(text)) ||
            !s.loadRoster(text,&schema,internal?RosterReadLimit:PublicPopulation,true) || (version<7 && !s.publicRoster())) return false;
+        s.controlledBirths=births;
         // Historical tapes require every byte of their original projection.
         const bool previous=schema==19;
         struct ReplayGuard {
             Storm& world;
             ~ReplayGuard(){
+                world.controlledBirths=false;
                 world.replayBeforeMasonry=world.replayBeforeSanitation=world.replayBeforeBronze=false;
                 world.replayBeforeProfessions=world.replayBeforeMortality=false;
                 world.replayBeforePlans=world.replayBeforeBays=false;

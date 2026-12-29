@@ -5,7 +5,7 @@
 #include "Inventory/ProfessionReview.h"
 #include "Civilization/HistoryReview.h"
 #include "Construction/MasonryReview.h"
-#include "Households/GestationReview.h"
+#include "Households/BirthReview.h"
 #include "Storage/Slots.h"
 #include "Async/Async.h"
 #include "HAL/FileManager.h"
@@ -639,6 +639,29 @@ public:
         UE_LOG(LogTemp,Display,TEXT("Gestation gate: PASS due %d / offline disk reload / pending once / one reservation / 4 residents"),due);
         return true;
     }
+    static bool birthCheckpoint(){
+        Storm world;
+        if(!Households::familyOpening(world) || !world.tryFamily(0,2,true,true,0,0)) return false;
+        int due=world.time+3*Storm::gestationStageSeconds;
+        world.time=due-1;
+        world.reviewFamilies();
+        if(save(world)!=TEXT("Camp saved")) return false;
+        Storm copy;
+        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=world.snapshot() || copy.controlledBirths) return false;
+        world.controlledBirths=copy.controlledBirths=true;
+        world.step();
+        copy.step();
+        if(world.time!=due || world.size()!=5 || world.reservations() || !world.support(4).caregiver ||
+           world.snapshot()!=copy.snapshot() || save(copy)!=TEXT("Camp saved") ||
+           load(world)!=TEXT("Camp restored") || world.controlledBirths || world.snapshot()!=copy.snapshot()) return false;
+        world.step();
+        copy.step();
+        if(world.snapshot()!=copy.snapshot() || world.modelDecisions || world.people[4].lastCare!=due) return false;
+        if(!Households::siblingOpening(world) || save(world)!=TEXT("Camp saved") ||
+           load(copy)!=TEXT("Camp restored") || copy.snapshot()!=world.snapshot()) return false;
+        UE_LOG(LogTemp,Display,TEXT("Birth gate: PASS due %d / disk before and after / siblings / care / no reservation"),due);
+        return true;
+    }
     static bool cohortCheckpoint(){
         Storm world(731,false,4);
         world.settle();
@@ -689,7 +712,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return masonryCheckpoint() && bronzeCheckpoint() && historyCheckpoint() && restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && professionCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && sanitationCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && mortalityCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && professionCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && sanitationCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && birthCheckpoint() && mortalityCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);

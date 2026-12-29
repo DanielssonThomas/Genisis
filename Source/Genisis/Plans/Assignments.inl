@@ -85,7 +85,14 @@ bool planCovered() const {
 }
 bool proposePlan(int i,GroupPlan proposal){
     if(!authorizedPlanner(i) || planCovered() || proposal.members.empty() ||
-       proposal.planner!=people[i].id || !validPlan(proposal)) return false;
+       proposal.planner!=people[i].id) return false;
+    if(!validPlan(proposal)){
+        for(auto& a:proposal.members) if(a.actor>0 && a.actor<=size() && a.kind>=1 && a.kind<=4 && !adult(a.actor-1)){
+            challengeChildWork(a.actor-1);
+            break;
+        }
+        return false;
+    }
     for(auto& a:proposal.members){
         int j=workerIndex(a.actor);
         if(a.start<time || a.running || a.paused || a.finished) return false;
