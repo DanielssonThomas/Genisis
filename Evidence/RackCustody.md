@@ -30,7 +30,7 @@ The schema 45 writer starts resident 1 at the finished hut with an empty rack. I
 | Indoor shelf, visible bundles, covered outdoor timber | Project the existing resident rack once across views. Schema 26 onward stores counts and species on the resident. No position split is recorded. Keep unsorted units unsorted. |
 | Withdrawal, carried basket or pack (#117) | Resident's carried stock after capacity check. Held offers remain with the contributor. |
 | Private or shared container (#118) | Existing rack until an authorized handoff exists. #82 title and #35 planning supply context. Guest beds and site access grant no withdrawal. |
-| Aging and preservation (#119?120) | Current batch holder until a real job consumes it. The rack has no food batch, deadline, cellar or processing slot. |
+| Aging and preservation (#119 and #120) | Current batch holder until a real job consumes it. The rack has no food batch, deadline, cellar or processing slot. |
 | Granary (#121), cold storage study (#122) | Contributor retains custody pending an agreed deposit. The study has no inventory. No sharing, spoilage or cooling rule is inferred. |
 | Construction and recovery | Project deliveries and fittings stay separate. Collapse returns minerals and fibre to the person and timber to the site pile. Unclaimed legacy sites have no retirement operation here. |
 
