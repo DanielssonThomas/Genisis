@@ -5,6 +5,7 @@ if(FParse::Param(args,TEXT("LakeFamily")) && FParse::Param(args,TEXT("OfflineLoc
     StoryRate=1;
     const bool cost=FParse::Param(args,TEXT("FamilyCost"));
     const bool generated=FParse::Param(args,TEXT("FamilyGenerated"));
+#include "../Motion/FamilyReview.inl"
     if(f==1){
         if(!Households::familyOpening(s) || !s.tryFamily(0,2,true,true,0,0)){
             UE_LOG(LogTemp,Error,TEXT("Family opening failed"));

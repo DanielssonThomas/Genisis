@@ -137,6 +137,10 @@ try {
     if($LASTEXITCODE){throw "FamilyMotionTest compile failed"}
     & ./Intermediate/FamilyMotionTest.exe
     if($LASTEXITCODE){throw "FamilyMotionTest failed"}
+    if(Test-Path $blender){
+        & $blender -b --factory-startup --python-exit-code 1 --python "$PSScriptRoot/Lakeside/Stages/VerifyGrowth.py"
+        if($LASTEXITCODE){throw "Family variant integrity failed"}
+    } else {Write-Warning 'Blender unavailable. Run Tools/Lakeside/Stages/VerifyGrowth.py before visual sign-off.'}
 } finally {
     Pop-Location
 }
