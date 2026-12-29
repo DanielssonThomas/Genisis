@@ -283,6 +283,136 @@ static void carryingGear(){
     assert(!resumed.people[1].pack && resumed.people[1].stone==25);
 }
 
+static void knownPackTrial(){
+    Storm world(97,false,3);
+    auto& maker=world.people[0];
+    maker.skills.set(Rope);
+    maker.discover(Pack,1);
+    maker.clues.set(Pack);
+    maker.fibre=2;
+    assert(!maker.pack && maker.ready(Pack));
+    assert(world.canTry(maker,Pack) && "Knowing Pack must allow crafting a missing pack");
+}
+
+// Basket knowledge is independent of historical technique indices.
+// Keep this fixture buildable before the portable gear operations arrive.
+template<class World>
+static void craftedGear(World world){
+    auto& maker=world.people[0];
+    if constexpr(requires { maker.gear(); }){
+        using Gear=decltype(maker.gear());
+        const auto basket=Gear::Basket;
+        const double empty=maker.mass();
+        maker.fibre=1;
+
+        maker.skills.reset(Rope);
+        assert(!world.canTryGear(maker,basket));
+        maker.skills.set(Rope);
+        assert(world.canTryGear(maker,basket));
+        // Select a failing first roll using the simulation's own odds.
+        bool found=false;
+        auto roll=world.trialsRng;
+        for(int draw=0;draw<1000;++draw){
+            if(int(roll()%100)>=world.trialOdds(maker)){
+                found=true;
+                break;
+            }
+            world.trialsRng();
+            roll=world.trialsRng;
+        }
+        assert(found);
+        assert(world.startGearTrial(maker,basket));
+        assert(!maker.fibre && maker.job.remaining==12);
+        for(int tick=0;tick<12;++tick) assert(world.advanceJob(0));
+        assert(!maker.fibre && !maker.knowsGear(basket));
+        assert(!maker.gearCount(Gear::Basket) && !world.canTryGear(maker,basket));
+        maker.fibre=1;
+        assert(world.startGearTrial(maker,basket));
+        for(int tick=0;tick<12;++tick) assert(world.advanceJob(0));
+        assert(maker.knowsGear(basket) && !maker.fibre && maker.gearCount(Gear::Basket)==1);
+        assert(world.equipGear(1,Gear::Basket));
+        assert(maker.capacityLitres()==9 && std::abs(maker.mass()-empty-.6)<1e-8);
+
+        maker.discover(Pack,1);
+        assert(maker.skills[Pack] && !maker.gearCount(Gear::Pack));
+        maker.fibre=1;
+        assert(!world.canTry(maker,Pack));
+        maker.fibre=2;
+        assert(world.canTry(maker,Pack));
+        maker.trials[Pack]=1; // The repeat attempt has guaranteed success.
+        world.startTrial(maker,Pack);
+        assert(!maker.fibre && maker.job.remaining==20);
+        for(int tick=0;tick<20;++tick) assert(world.advanceJob(0));
+        assert(maker.gearCount(Gear::Pack)==1 && maker.gearCount(Gear::Basket)==1);
+        assert(world.equipGear(1,Gear::Pack));
+        assert(maker.capacityLitres()==15 && std::abs(maker.mass()-empty-1.2)<1e-8);
+
+        // Compare equal cargo with the same walker and route.
+        maker.stone=10;
+        maker.tired=0;
+        world.legacy=false;
+        auto trip=[&](Gear gear){
+            World copy=world;
+            auto& walker=copy.people[0];
+            walker.pos={};
+            if(walker.gear()!=gear) assert(copy.equipGear(1,gear));
+            copy.legacyExposure(walker,true);
+            assert(!copy.travel(walker,{10,0},1.));
+            assert(walker.stone==10);
+            return walker;
+        };
+        auto pockets=trip(Gear::Pockets);
+        auto basketTrip=trip(Gear::Basket);
+        auto packTrip=trip(Gear::Pack);
+        assert(pockets.pos.x>0 && pockets.pos.x<.75*basketTrip.pos.x);
+        assert(basketTrip.pos.x==packTrip.pos.x);
+        assert(pockets.tired<basketTrip.tired && basketTrip.tired<packTrip.tired);
+        assert(pockets.risk(0,0,false)>basketTrip.risk(0,0,false));
+
+        for(auto& person:world.people) person.pos={};
+        maker.stone=25;
+        assert(world.offerStock(1,{2},Good::Stone,1));
+        assert(world.reserveStock(2,1));
+        assert(world.equipGear(1,Gear::Pockets));
+        assert(maker.overloaded() && maker.stone==24 && world.ownedStock(1,Good::Stone)==25);
+        assert(!world.dropStock(1,Good::Stone,25));
+        assert(maker.offer.claimant==2 && maker.stone==24);
+        auto& receiver=world.people[1];
+        receiver.stone=6;
+        assert(!world.collectStock(2,1));
+        assert(!world.collectStock(3,1,true));
+        assert(receiver.stone==6 && maker.offer.claimant==2);
+        assert(world.collectStock(2,1,true));
+        assert(receiver.overloaded() && receiver.stone==7 && !maker.offer.goods.units);
+        assert(world.ownedStock(1,Good::Stone)==24);
+        assert(!world.travel(receiver,{10,0},1.));
+        assert(receiver.pos.x>0 && receiver.pos.x<.75 && receiver.stone==7);
+        assert(world.dropStock(2,Good::Stone,1));
+        assert(receiver.stone==6 && !receiver.overloaded() && world.placedStock(2,Good::Stone)==1);
+
+        // Exercise the extension separately while Journal still emits 45.
+        Record writer;
+        world.recordGear(writer);
+        assert(writer.data && !writer.data.str().empty());
+        World restored;
+        assert(restored.restore(world.snapshot(45)));
+        Record reader(writer.data.str());
+        restored.recordGear(reader);
+        assert(reader.data && restored.placedStock(2,Good::Stone)==1);
+        auto& owner=restored.people[0];
+        assert(owner.gear()==Gear::Pockets && owner.stone==24 && owner.overloaded());
+        assert(owner.gearCount(Gear::Basket)==1 && owner.gearCount(Gear::Pack)==1);
+        auto placement=restored.people[1].pos;
+        restored.people[1].pos={60,60};
+        assert(!restored.pickUpStock(2,Good::Stone,1,true));
+        restored.people[1].pos=placement;
+        assert(restored.people[1].stone==6 && restored.pickUpStock(2,Good::Stone,1,true));
+        assert(restored.people[1].stone==7 && !restored.placedStock(2,Good::Stone));
+    }else{
+        assert(false && "Missing portable carrying gear operations");
+    }
+}
+
 int main(){
     pendingGift();
     voluntaryGift();
@@ -291,5 +421,7 @@ int main(){
     departure();
     timeoutReplay();
     carryingGear();
+    knownPackTrial();
+    craftedGear(Storm(97,false,3));
     std::cout<<"Shared pack inventory passed\n";
 }
