@@ -57,11 +57,15 @@ double sleepRecovery(int i,int host) const {
 // Visiting cooks must already be on site. Only a personal hearth starts a trip.
 int cookingSite(int i) const {
     auto& cook=people[i];
-    for(auto& [site,title]:titles){
+    auto canVisit=[&](int site){
         auto& room=people[site];
-        if(site!=i && atFitting(cook,room) && permits(site,i,UseSite) &&
-           installed(room,Hearth) && !flooded(fittingSite(room))) return site;
-    }
+        return site!=i && atFitting(cook,room) && permits(site,i,UseSite) &&
+               installed(room,Hearth) && !flooded(fittingSite(room));
+    };
+    for(auto& [site,title]:titles)
+        if(canVisit(site)) return site;
+    // An invitation can grant use before the host has a title record.
+    if(cook.bed>=0 && cook.bed<size() && !titles.count(cook.bed) && canVisit(cook.bed)) return cook.bed;
     return permits(i,i,UseSite) && installed(cook,Hearth) && !flooded(fittingSite(cook))?i:-1;
 }
 bool canCook(const Person& p) const {
