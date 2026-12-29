@@ -18,11 +18,9 @@ The Chronicle lists the village’s choices from Day 1. At 00:02 on Day 2, Anika
 
 All three offline, offscreen captures at a fixed 30 fps retain the full 1920 × 1080 frame. JPEG quality is 90 for the village and street and 94 for the interface. All names and events come from the simulation.
 
-| Source PNG | Start | PNG bytes | JPEG bytes |
-| --- | --- | ---: | ---: |
-| Day · Village | 15:37:02 | 3,808,476 | 527,946 |
-| Early · Street | 15:50:03 | 3,177,709 | 337,791 |
-| ObserverCheck · Chronicle | 15:46:22 | 2,290,060 | 336,918 |
+- **Day · Village** at 15:37:02 UTC. PNG 3,808,476 bytes, JPEG 527,946 bytes.
+- **Early · Street** at 15:50:03 UTC. PNG 3,177,709 bytes, JPEG 337,791 bytes.
+- **ObserverCheck · Chronicle** at 15:46:22 UTC. PNG 2,290,060 bytes, JPEG 336,918 bytes.
 
 The [album camera](../../Source/Genisis/Release/FieldTrial.inl) pauses the simulation after the lead-in.
 

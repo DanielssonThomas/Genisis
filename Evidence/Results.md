@@ -6,7 +6,7 @@ Tested on 24 December 2026 using Win64 Development builds 5188339 for rules and 
 
 ## Continuous play
 
-Each cell gives the median of three trials followed by the least favorable measurement. Different columns can have different worst trials. The [full per-run table](Runs.csv) includes maximum frame time, path requests, resident memory, decision rates, queue depth, backlog and achieved speed. See the [procedure](../README.md#milestone-4-procedure) for commands, sampling and route.
+Each cell gives the median of three trials followed by the least favorable measurement. Different columns can have different worst trials. The [full per-run table](Runs.csv) includes maximum frame time, path requests, resident memory, decision rates, queue depth, backlog and achieved speed. See the [procedure](../docs/validation.md#packaged-matrix-and-profiles) for commands, sampling and route.
 
 | Mode | Average FPS | p95 frame ms | p99 frame ms | p95 sim ms | Mean GPU ms | Peak game MiB | Peak device MiB |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -80,6 +80,6 @@ Event 28 recorded joint design by 1 and 7. Event 29 recorded a kept commitment a
 
 The [disk audit](Footprint.txt) measured 833,239,682 bytes of cooked payload including the Development binaries. Build intermediates used 5.05 GB. The 6.59 GB Ollama blob store and shared Unreal caches were measured in place. The project keeps [selected timer statistics](Timers.csv), raw route measurements under Saved/Routes and small [gate excerpts](Checks.txt). The two temporary profiling traces and verbose server diagnostics were removed after export. The 1.05 GB of traces still in Saved predates this milestone. The cleanup preview in the launch guide excludes those traces.
 
-Use the [launch guide](../README.md#playing-the-windows-build) and start the eight-person demo with D. The packaged launcher passed the scripted selection test. At second 600 the selected helper still remembered the other settler and the delivery at second 25. The 30-person wetland trial reached second 1,200 with 136 flood diversions. The final package repeated the decision and storage checks offline after the local model server was stopped. Host firewall isolation remains unverified.
+Use the [launch guide](../docs/play.md#watch-your-first-settlement) and start the eight-person demo with D. The packaged launcher passed the scripted selection test. At second 600 the selected helper still remembered the other settler and the delivery at second 25. The 30-person wetland trial reached second 1,200 with 136 flood diversions. The final package repeated the decision and storage checks offline after the local model server was stopped. Host firewall isolation remains unverified.
 
 The in-engine PNGs live in the local workspace at Saved/Milestone4. Observer12 shows the unbuilt starting clearing. Weather360 shows the storm, Observer10008 shows the selected helper and Chronicle shows the inspector. VillageDay shows the 30-person settlement at second 1,140. These captures used 5188339 before the local provider changes. The wetland shot shows some heads clipping through roof panels and regular spacing between homes. No change to the approved art direction was attempted here.
