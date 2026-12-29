@@ -52,6 +52,7 @@ bool demonstrate(int mentor,int child,int technique){
     if(pupil.skills[technique]) return false;
     note(mentor,std::string("Demonstrated ")+recipes[technique].name+" for "+pupil.name);
     pupil.discover(technique,mentor);
+    rememberFinding(pupil.id-1,technique);
     return true;
 }
 

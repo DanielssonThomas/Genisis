@@ -3,7 +3,7 @@
 #include "Storm.h"
 #include "Inventory/DisputeReview.h"
 #include "Inventory/ProfessionReview.h"
-#include "Civilization/BronzeReview.h"
+#include "Civilization/HistoryReview.h"
 #include "Construction/MasonryReview.h"
 #include "Households/GestationReview.h"
 #include "Storage/Slots.h"
@@ -370,6 +370,19 @@ public:
             world.freshBatches,worker+1,world.people[worker].bronzeCourses);
         return true;
     }
+    static bool historyCheckpoint(){
+        Storm world,loaded;
+        if(!historyLoss(world) || save(world)!=TEXT("Camp saved") ||
+           load(loaded)!=TEXT("Camp restored") || loaded.snapshot()!=world.snapshot()) return false;
+        if(!historyRecovery(loaded) || !historyRecovery(world) || loaded.snapshot()!=world.snapshot()) return false;
+        const FString path=root()/TEXT("Bronze97.txt");
+        Storm recorded;
+        if(!write(path,world.snapshot()) || !recorded.restore(read(path)) ||
+           recorded.snapshot()!=world.snapshot() || recorded.history.discoveries.empty()) return false;
+        UE_LOG(LogTemp,Display,TEXT("History gate: PASS seed 97 / controlled intake / Bronze %d / supply loss %d / recovery %d / %s"),
+            world.history.bronzeAt,world.history.setbacks.front().lostAt,world.time,*path);
+        return true;
+    }
     static bool professionCheckpoint(){
         auto world=professionClearing();
         for(int tick=0;tick<6;++tick) world.step();
@@ -674,7 +687,7 @@ public:
         bool repaired=write(file,before);
         if(!repaired || !error.Contains(TEXT("social"))) return false;
         for(int t=0;t<40;t++) restored.step();
-        return masonryCheckpoint() && bronzeCheckpoint() && restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
+        return masonryCheckpoint() && bronzeCheckpoint() && historyCheckpoint() && restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
              !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && professionCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && sanitationCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && mortalityCheckpoint();
     }

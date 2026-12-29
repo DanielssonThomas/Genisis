@@ -176,7 +176,7 @@ class AStormView : public AHUD
     void NewCamp();
     void WeatherInput(FKey Key);
     bool WorldOpen=false;
-    int WorldTab=0,RankOffset=0,ChartDay=-1;
+    int WorldTab=0,RankOffset=0,ChartDay=-1,HistoryOffset=0;
     void WorldOverview();
     void Interface();
     void SettlementMark(CampUI::Sheet& UI);

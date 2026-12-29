@@ -29,7 +29,8 @@ void AStormView::WorldOverview(){
         return;
     }
     ui.text(frame.x+18,top+24,frame.rail-36,TEXT("World"),Paper,Section,true);
-    for(int tab=0;tab<2;tab++){
+    const TCHAR* headings[]={TEXT("World status"),TEXT("World tree"),TEXT("Age history")};
+    for(int tab=0;tab<3;tab++){
         float left=frame.x+12,y=top+46+tab*34,w=frame.rail-24;
         bool active=WorldTab==tab;
         if(ui.focus(left,y,w,30) || ui.hit(left,y,w,30)) WorldTab=tab;
@@ -38,7 +39,10 @@ void AStormView::WorldOverview(){
             ui.box(left+1,y+1,w-2,28,Hovered,Corner);
         }
         auto color=active?Mint:Paper;
-        if(tab){
+        if(tab==2){
+            ui.line(left+12,y+15,left+28,y+15,color,1);
+            for(float dx:{12.f,19.f,26.f}) ui.box(left+dx,y+13,4,4,color,2);
+        } else if(tab){
             for(float dx:{-6.f,6.f}){
                 ui.line(left+20,y+11,left+20+dx,y+19,color,1);
                 ui.box(left+18+dx,y+17,4,4,color,2);
@@ -47,10 +51,14 @@ void AStormView::WorldOverview(){
         } else {
             for(int i=0;i<3;i++) ui.box(left+13+i*5,y+16-i*3,3,5+i*3,color,1);
         }
-        ui.text(left+38,y+15,w-42,tab?TEXT("World tree"):TEXT("World status"),Paper,Body,active);
+        ui.text(left+38,y+15,w-42,headings[tab],Paper,Body,active);
     }
-    ui.text(x,top+22,width,WorldTab?TEXT("World tree"):TEXT("World status"),Paper,18,true);
+    ui.text(x,top+22,width,headings[WorldTab],Paper,18,true);
     ui.box(x,top+46,width,1,Rule);
+    if(WorldTab==2){
+        #include "History.inl"
+        return;
+    }
     if(WorldTab){
         ui.text(x,top+65,width,number(int(unlocked.count()))+TEXT(" of ")+number(TechniqueCount)+TEXT(" discoveries     /     Hover over a technique to see who knows it."),Muted,Body);
         TArray<FString> branches;

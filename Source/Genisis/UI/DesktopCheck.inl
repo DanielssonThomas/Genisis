@@ -291,6 +291,32 @@ void AStormView::InspectionCheck(){
         FScreenshotRequest::RequestScreenshot(TEXT("MasonrySite.png"),false,false);
     }
     if(CheckFrame==361){
+        Inspect=false;
+        s=Storm(97,false,8);
+        s.settle();
+        Recreate();
+        WorldOpen=true;
+        WorldTab=2;
+    }
+    if(CheckFrame==369){
+        expect(WorldOpen && WorldTab==2 && !s.time && s.history.bronzeAt<0,TEXT("opening Stone Age"));
+        FScreenshotRequest::RequestScreenshot(TEXT("StoneHistory.png"),false,false);
+    }
+    if(CheckFrame==376){
+        Storm trial;
+        bool passed=historyLoss(trial) && historyRecovery(trial);
+        expect(passed,TEXT("controlled supplies with offline Bronze work"));
+        if(passed){
+            s=std::move(trial);
+            Recreate();
+        }
+    }
+    if(CheckFrame==385){
+        expect(WorldOpen && WorldTab==2 && s.history.bronzeSeconds(s.time)>0 &&
+            !s.history.suspended(Storm::History::Supplies) && !owner.Minds.Calls,TEXT("Bronze recovery"));
+        FScreenshotRequest::RequestScreenshot(TEXT("BronzeHistory.png"),false,false);
+    }
+    if(CheckFrame==392){
         UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
         UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
     }

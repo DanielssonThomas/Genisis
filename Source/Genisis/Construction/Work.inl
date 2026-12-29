@@ -84,8 +84,10 @@ void advanceBuild(int i){
         ++a.practice;
         if(bronze){
             ++p.bronzeCourses;
+            bronzeJob(i,k);
             logEvent(i,Shelter,std::string("Bronze axe / completed ")+course.name);
         }
+        else if(course.tool==Tool::Axe) stoneJob(i,k,1);
         if(k==Drain && a.prepare){
             a.reinforced=true;
             logEvent(i,Shelter,"Compacted and drained the footing bed");

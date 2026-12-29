@@ -1,4 +1,62 @@
-static constexpr int CurrentSchema=41;
+static constexpr int CurrentSchema=42;
+void archiveHistory(Record& r){
+    auto& h=history;
+    auto work=[&](History::Work& w){r(w.at,w.worker,w.job,w.result);};
+    work(h.stone);
+    work(h.bronze);
+    r(h.bronzeAt);
+    r.list(h.discoveries,[&](History::Finding& d){r(d.at,d.worker,d.technique);},TechniqueCount+1);
+    r.list(h.batches,[&](History::Batch& b){r(b.at,b.worker);},oreLots);
+    r.list(h.setbacks,[&](History::Setback& s){r(s.lostAt,s.capability,s.restoredAt);});
+    if(!r.reading || !r.data) return;
+    h.stoneAt=h.stone.at;
+    auto invalid=[&](){r.data.setstate(std::ios::failbit);};
+    auto validJob=[&](const History::Work& w,bool metal){
+        if(w.at==-1) return w.worker==-1 && !w.job && !w.result;
+        if(w.at<0 || w.at>time || w.worker<0 || w.worker>=size() || w.result<1) return false;
+        auto& p=people[w.worker];
+        if(metal && !p.bronzeCourses && w.job!=History::Brace && w.job!=History::Block) return false;
+        if(!metal && !p.skills[StoneAxe]) return false;
+        if(w.job>=0 && w.job<Construction::Occupied)
+            return Construction::sequence[w.job].tool==Construction::Tool::Axe && w.result==1;
+        if(metal) return w.result==1 && (w.job==History::Brace || w.job==History::Block ||
+            (w.job>=100 && w.job<100+ItemCount && kit[w.job-100].wood));
+        return (w.job==History::Logs && w.result==2) || (w.job==History::Sticks && w.result<=3) ||
+            (w.job==History::Reeds && w.result<=4);
+    };
+    if(!validJob(h.stone,false) || !validJob(h.bronze,true)) return invalid();
+    int prior=0;
+    for(auto& d:h.discoveries){
+        if(d.at<prior || d.at>time || d.worker<0 || d.worker>=size() || d.technique<0 ||
+           d.technique>TechniqueCount || h.known[d.technique]) return invalid();
+        auto& inventor=people[d.worker];
+        bool learned=d.technique==TechniqueCount?inventor.metalworking:inventor.skills[d.technique];
+        if(!learned) return invalid();
+        h.known.set(d.technique);
+        prior=d.at;
+    }
+    prior=0;
+    std::vector<int> counts(size());
+    for(auto& b:h.batches){
+        if(b.at<prior || b.at>time || b.worker<0 || b.worker>=size() ||
+           ++counts[b.worker]>people[b.worker].smelts) return invalid();
+        prior=b.at;
+    }
+    if(h.bronzeAt < -1 || h.bronzeAt>time || (h.bronzeAt>=0 &&
+       (h.batches.size()<2 || h.batches[1].at>h.bronzeAt || h.bronze.at<0 ||
+        h.bronze.at>h.bronzeAt || h.bronzeAt<4*720))) return invalid();
+    int last[History::Capabilities]={};
+    prior=h.bronzeAt;
+    for(auto& s:h.setbacks){
+        if(h.bronzeAt<0 || s.capability<0 || s.capability>=History::Capabilities ||
+           s.lostAt<prior || s.lostAt>time || last[s.capability]<0 || s.lostAt<last[s.capability] ||
+           (s.restoredAt!=-1 && (s.restoredAt<s.lostAt || s.restoredAt>time))) return invalid();
+        prior=s.lostAt;
+        last[s.capability]=s.restoredAt;
+        if(s.restoredAt<0) h.open[s.capability]=int(&s-h.setbacks.data());
+    }
+}
+
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -248,6 +306,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         for(auto& e:events) if(e.at>=0 && e.topic>=0 && e.topic<8) countReport(e.at,e.topic,e.count);
         trimReports();
     }
+    if(schema>=42) archiveHistory(r);
     if(schema>=39) r(deposits[0].units,deposits[1].units,freshBatches);
     if(schema>=20){
         r(groupPlan.planner,groupPlan.goal,nextParty);

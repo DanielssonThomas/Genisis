@@ -109,6 +109,10 @@ try {
     if($LASTEXITCODE){throw 'MasonryTest compile failed'}
     & ./Intermediate/MasonryTest.exe
     if($LASTEXITCODE){throw 'MasonryTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/HistoryTest.cpp /Fo:Intermediate/HistoryTest.obj /Fe:Intermediate/HistoryTest.exe
+    if($LASTEXITCODE){throw 'HistoryTest compile failed'}
+    & ./Intermediate/HistoryTest.exe
+    if($LASTEXITCODE){throw 'HistoryTest failed'}
 } finally {
     Pop-Location
 }
