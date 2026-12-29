@@ -456,7 +456,7 @@ static void craftedGear(World world){
         assert(world.dropStock(2,Good::Stone,1));
         assert(receiver.stone==6 && !receiver.overloaded() && world.placedStock(2,Good::Stone)==1);
 
-        // Exercise the extension separately while Journal still emits 45.
+        // Keep the extension-only check alongside the public checkpoint.
         Record writer;
         world.recordGear(writer);
         assert(writer.data && !writer.data.str().empty());
@@ -532,7 +532,7 @@ static void carrierCheckpoint(Storm& trial){
     assert(loaded.people[0].job.remaining==11 && loaded.people[1].offer.claimant==3);
     assert(loaded.people[1].basket && loaded.placedStock(2,Good::Stone)==1);
     auto malformed=saved;
-    auto suffix=trial.snapshot(46);
+    const auto suffix=trial.snapshot(46);
     const auto offset=suffix.rfind(" EndOfCamp");
     assert(offset!=std::string::npos && malformed.substr(offset).starts_with("3 1 0 0 1 "));
     malformed[offset+2]='2';
@@ -549,7 +549,7 @@ static void carrierCheckpoint(Storm& trial){
 
 template<class World>
 static void gearChoices(World world){
-    if constexpr(requires { world.gearChoicesEnabled=true; }){
+    if constexpr(requires { world.gearMenuActive(); }){
         using Gear=typename World::Gear;
         using Choice=typename World::Choice;
         for(auto& p:world.people) p.pos={};
@@ -565,7 +565,7 @@ static void gearChoices(World world){
         maker.fibre=1;
         maker.skills.set(Rope);
         const Choice weave{"weave-basket"};
-        assert(world.gearChoicesEnabled && listed(world,0,weave));
+        assert(world.gearMenuActive() && listed(world,0,weave));
         maker.skills.reset(Rope);
         assert(!listed(world,0,weave));
         maker.skills.set(Rope);
@@ -616,7 +616,7 @@ static void gearChoices(World world){
         assert(carrier.stone==6 && carrier.overloaded() && !world.placedStock(2,Good::Stone));
         assert(carrier.offer.claimant==3 && carrier.offer.goods.units==1);
     }else{
-        assert(false && "Missing opt-in carrying choices");
+        assert(false && "Missing carrying choices");
     }
 }
 

@@ -1,6 +1,4 @@
-// Portable opt-in until gear actions and active trials have a save format.
-bool gearChoicesEnabled=false;
-bool gearMenuActive() const {return gearChoicesEnabled && !replayBeforeGear;}
+bool gearMenuActive() const {return !replayBeforeGear;}
 
 void appendGearChoices(const Person& p,std::vector<Choice>& result) const {
     if(!gearMenuActive() || !p.consent || p.collapse || restrictedWork(p.id-1)) return;

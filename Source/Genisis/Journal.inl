@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=46;
+static constexpr int CurrentSchema=47;
 bool validJob(const History::Work& w,bool metal) const {
     if(w.at==-1) return w.worker==-1 && !w.job && !w.result;
     if(w.at<0 || w.at>time || w.worker<0 || w.worker>=size() || w.result<1) return false;
@@ -373,6 +373,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=46) archiveCamps(r);
     if(schema>=39) r(deposits[0].units,deposits[1].units,freshBatches);
     if(schema>=20) archiveParty(r,*this);
+    if(schema>=47) recordGear(r);
 }
 std::string snapshot(int schema=CurrentSchema){
     if(schema<46 && campCount()>1) return {};
@@ -383,7 +384,7 @@ std::string snapshot(int schema=CurrentSchema){
     return out.data.str()+" EndOfCamp";
 }
 // Check cross-references only after all indices are known to be safe.
-bool validWork(int i) {
+bool validWork(int i,int schema) {
     auto& p=people[i];
     auto& job=p.job;
     if(!validHearthFire(p)) return false;
@@ -440,6 +441,8 @@ bool validWork(int i) {
             (job.type==Design?job.skill==Footings:job.skill>=Branches && job.skill<Footings);
     }
     if(job.type==77) return job.skill>=Rope && job.skill<Footings && job.remaining<=recipes[job.skill].seconds;
+    // recordGear validates the trial count, prerequisite and remaining time.
+    if(job.type==WeaveBasket) return schema>=47;
     if(job.type==79) return job.skill==0 && job.remaining<=4;
     if(masonryJob(job.type)) return p.task==Think && !job.skill && job.remaining<=masonrySeconds(job.type) &&
         adult(i) && !restrictedWork(i) && !p.payer && !p.obligation;
@@ -693,6 +696,6 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     if(next.tactical() && (!next.adult(next.combatant) || (next.helper>=0 && !next.adult(next.helper)) ||
        (next.rival>=0 && !next.adult(next.rival)))) return false;
     if(!next.validFamilies() || !next.validOffers()) return false;
-    for(int i=0;i<next.size();i++) if(!next.validWork(i) || !validRack(next.people[i])) return false;
+    for(int i=0;i<next.size();i++) if(!next.validWork(i,schema) || !validRack(next.people[i])) return false;
     return true;
 }

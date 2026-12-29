@@ -121,7 +121,7 @@ struct Replay {
         s.replayBeforeHouseholds=schema<22;
         s.replayBeforeSections=schema<23;
         s.replayBeforePayments=schema<45;
-        // Reserved gear boundary. Journal still validates supported schemas.
+        // Schema 47 first records gear choices and their physical consequences.
         s.replayBeforeGear.active=schema<47;
         s.replayBeforeStock=schema<25;
         s.replayBeforeFurnishings=schema<26;
