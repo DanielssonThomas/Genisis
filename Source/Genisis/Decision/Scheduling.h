@@ -6,10 +6,10 @@ namespace Clearing {
 // an animal, never a shared prompt, response or instruction to other witnesses.
 struct DecisionSchedule {
     // Only one encounter can own the tactical slot. Reserve at admission,
-    // before waiting for a provider, so queue time counts toward the limit.
+    // before dispatch, so the reservation also protects queued participants.
     struct Turn {
         static constexpr int CandidateLimit=8;
-        int limit=0; // Wall deadlines only until the accelerated study is reviewed.
+        int limit=0; // Gameplay uses wall deadlines only. The study opts into a world limit.
         unsigned long long generation=0;
         int actor=-1,round=-1,defender=-1,opponent=-1,assistant=-1,animal=-1,start=0;
         int species=-1,resolve=0,keeper=-1;

@@ -600,8 +600,8 @@ bool Council::schedulingFixtures(){
     if(!recovered) UE_LOG(LogTemp,Error,TEXT("Tactical cancellation fixture calls=%d failures=%d"),stale.Calls,stale.Failed);
     // Deferred transport through real Council admission and answer processing.
     // The test advances game ticks; the provider is deliberately unresolved.
-    enum class Outcome { Valid, Invalid, Displaced, Timeout, Missing, Restored };
-    for(auto scenario:{Outcome::Valid,Outcome::Invalid,Outcome::Displaced,Outcome::Timeout,Outcome::Missing,Outcome::Restored}){
+    enum class Outcome { Valid, Invalid, Displaced, Timeout, Missing, Restored, WallOnly };
+    for(auto scenario:{Outcome::Valid,Outcome::Invalid,Outcome::Displaced,Outcome::Timeout,Outcome::Missing,Outcome::Restored,Outcome::WallOnly}){
         Storm live(731,false,2);
         live.settle();live.turns=0;live.leader=-1;
         live.people[0].pos={100.,0};
@@ -625,6 +625,28 @@ bool Council::schedulingFixtures(){
             answer.Action={"guard",0};
             return delayed.GetFuture();
         };
+        if(scenario==Outcome::WallOnly){
+            // Keep production defaults and let the world pass the study cutoff
+            // while the actual provider clock stays inside its local deadline.
+            const int began=live.time;
+            const auto& turn=pendingTurn.Schedule.turn;
+            if(turn.limit!=0 || pendingTurn.Strict) return false;
+            for(int tick=1;tick<=9;++tick){
+                if(!pendingTurn.advance(live,true) || live.time!=began+tick || !pendingTurn.Waiting[0] ||
+                   pendingTurn.Active!=0 || pendingTurn.Calls!=1 || pendingTurn.Arrivals!=1 ||
+                   turn.start!=began || !turn.eligible(live) || turn.due(live) || live.modelDecisions ||
+                   !live.stance.empty() || pendingTurn.Failed) return false;
+            }
+            if(live.people[1].pos.x<=100. || FPlatformTime::Seconds()-pendingTurn.Sent>=pendingTurn.Timeout) return false;
+            delayed.SetValue(MoveTemp(answer));
+            if(!pendingTurn.advance(live,true) || pendingTurn.Latency>=pendingTurn.Timeout ||
+               pendingTurn.Waiting[0] || pendingTurn.Pending.IsValid() || pendingTurn.Calls!=1 ||
+               pendingTurn.Completed!=1 || pendingTurn.Failed || live.modelDecisions!=1 ||
+               live.turnRound!=2 || !live.stance.empty() || live.time!=began+9) return false;
+            UE_LOG(LogTemp,Display,TEXT("Encounter wall deadlines PASS world_s=%d provider_age_s=%.6f provider_wall_s=%d calls=%d validated=%d"),
+                live.time-began,pendingTurn.Latency,pendingTurn.Timeout,pendingTurn.Calls,live.modelDecisions);
+            continue;
+        }
         pendingTurn.Schedule.turn.limit=DecisionSchedule::Turn::CandidateLimit;
         auto admission=live.time;
         if(!pendingTurn.advance(live,true) || live.time!=admission+1 || live.turnActor()!=0 ||

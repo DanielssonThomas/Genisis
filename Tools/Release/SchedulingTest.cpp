@@ -151,6 +151,27 @@ static Storm pendingTurn(){
     world.controlled[0]=world.waiting[0]=true;
     return world;
 }
+static void verifyDefaultTurnTiming(){
+    auto camp=pendingTurn();
+    DecisionSchedule schedule;
+    camp.waiting[0]=false;
+    assert(schedule.admit(camp,0,false,false));
+    assert(schedule.turn.limit==0);
+    camp.waiting[0]=true;
+    const auto start=camp.time;
+    const auto prompt=camp.options(0);
+    for(int tick=1;tick<=9;++tick){
+        camp.step();
+        assert(camp.time==start+tick && schedule.turn.start==start);
+        assert(schedule.turn.eligible(camp) && !schedule.turn.due(camp));
+        assert(!schedule.admit(camp,0,true,false));
+    }
+    assert(!schedule.queueExpired(camp,7.99) && schedule.queueExpired(camp,8.));
+    camp.waiting[0]=false;
+    assert(camp.commit(0,{"guard",0},prompt));
+    assert(!schedule.turn.current(camp));
+}
+
 static void verifyTurnReservation(){
     auto world=pendingTurn();
     int actor=world.turnActor();
@@ -439,6 +460,7 @@ int main(){
     assert(!schedule.queueExpired(world,7.99));
     assert(schedule.queueExpired(world,8.));
     stalledEncounter();
+    verifyDefaultTurnTiming();
     verifyTurnReservation();
     verifySupportTurn();
     verifySight();
