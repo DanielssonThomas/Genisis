@@ -23,13 +23,15 @@ bool FOpeningWalk::Configure(){
     // Verify the effective engine path, including any override or saved directory suffix.
     auto& files=IFileManager::Get();
     const auto root=FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()/TEXT("Saved/OpeningWalk/Runs"));
+    FString saved=FPaths::ProjectSavedDir();
+    FPaths::NormalizeDirectoryName(saved);
     FPaths::NormalizeDirectoryName(profile);
     FPaths::NormalizeDirectoryName(Output);
     const FString label=FPaths::GetCleanFilename(Output);
     if(label.IsEmpty() || label.Contains(TEXT("..")) || FPaths::MakeValidFileName(label)!=label ||
        !FPaths::IsSamePath(FPaths::GetPath(Output),root) ||
        !FPaths::IsSamePath(profile,Output/TEXT("Profile")) ||
-       !FPaths::IsSamePath(FPaths::ProjectSavedDir(),profile/TEXT("Saved")) ||
+       !FPaths::IsSamePath(saved,profile/TEXT("Saved")) ||
        files.DirectoryExists(*(FPaths::ProjectSavedDir()/TEXT("Worlds"))) ||
        files.DirectoryExists(*(FPaths::ProjectSavedDir()/TEXT("Replays")))) return false;
     Output/=TEXT("Evidence");
