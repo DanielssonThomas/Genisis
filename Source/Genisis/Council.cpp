@@ -26,6 +26,7 @@ void Council::invalidate(Storm& world){
     Active=-1;
     Blocked=0;
     Schedule={};
+    Measurement={};
     for(int i=0;i<int(Override.size());i++){
         if(i<world.size()) world.controlled[i]=false;
         Waiting[i]=Fallback[i]=false;
@@ -362,6 +363,11 @@ bool Council::schedulingFixtures(){
             test.Next=0;
             test.advance(camp,true);
         }
+        // Use the fixture's real delayed flight and a deterministic age across two draws.
+        double start=test.Queued[0];
+        auto entry=test.Measurement.sample(camp,test.Waiting,test.Queued,start+7.999);
+        auto flight=test.Measurement.sample(camp,test.Waiting,test.Queued,start+8.02);
+        if(entry.eligible!=3 || entry.age>=8 || flight.age<=8 || test.Age>=8) return false;
         bool ordered=test.Calls==limit && !camp.modelDecisions && test.Active==0;
         auto isolated=[](const Flight& job,int actor){
             return job.Active==actor && job.Snapshot.find("PRIVATE_ACTOR_"+std::to_string(actor+1))!=std::string::npos &&
@@ -418,8 +424,11 @@ bool Council::schedulingFixtures(){
     };
     double witnessStartX=village.people[3].pos.x;
     double observer=village.people[2].pos.x;
+    continuous.Measurement.sample(village,continuous.Waiting,continuous.Queued,FPlatformTime::Seconds());
     continuous.Next=0;
     continuous.advance(village,true);
+    auto witnesses=continuous.Measurement.sample(village,continuous.Waiting,continuous.Queued,FPlatformTime::Seconds());
+    if(witnesses.eligible!=15) return false;
     bool prioritized=continuous.Active==2 && continuous.Waiting[0] && continuous.Calls==1 &&
         !continuous.Waiting[3] && continuous.Arrivals==3;
     bool witnessed=village.time==2 && !village.tactical() && village.people[3].pos.x>witnessStartX &&
@@ -449,9 +458,13 @@ bool Council::schedulingFixtures(){
     turns.FixtureTransport=[&](int,int){return slow.GetFuture();};
     int before=encounter.time;
     bool held=!turns.advance(encounter,true) && turns.Calls==1 && encounter.stance.empty();
+    turns.Measurement.sample(encounter,turns.Waiting,turns.Queued,turns.Sent);
+    turns.Queued[0]-=9;
     turns.Sent-=20;
     turns.advance(encounter,true);
     slow.SetValue(Reply{});
+    auto expired=turns.Measurement.sample(encounter,turns.Waiting,turns.Queued,FPlatformTime::Seconds());
+    if(expired.peak<9 || expired.age) return false;
     if(!held || turns.Failed!=1 || encounter.stance.empty() || encounter.time!=before){
         UE_LOG(LogTemp,Error,TEXT("Tactical timeout fixture / held=%d failures=%d"),int(held),turns.Failed);
         return false;
@@ -467,9 +480,12 @@ bool Council::schedulingFixtures(){
     interrupted.beasts={{interrupted.people[0].pos,Storm::Bear}};
     interrupted.beginEncounter(0,0,-1);
     stale.advance(interrupted,true);
+    stale.Measurement.sample(interrupted,stale.Waiting,stale.Queued,FPlatformTime::Seconds());
     stale.Queued[0]-=9;
     stale.advance(interrupted,true);
     orphan.SetValue(Reply{});
+    auto cancelled=stale.Measurement.sample(interrupted,stale.Waiting,stale.Queued,FPlatformTime::Seconds());
+    if(cancelled.peak<9 || cancelled.age) return false;
     bool recovered=stale.Calls==1 && stale.Failed==1 && !interrupted.stance.empty();
     if(!recovered) UE_LOG(LogTemp,Error,TEXT("Tactical cancellation fixture calls=%d failures=%d"),stale.Calls,stale.Failed);
     return recovered;
@@ -477,6 +493,7 @@ bool Council::schedulingFixtures(){
 bool Council::advance(Storm& world,bool running){
     ensureSlots(world.size());
     double now=FPlatformTime::Seconds();
+    Measurement.beforeUpdate(Waiting,Queued,now);
     Retired.RemoveAll([](const TFuture<Reply>& future){return future.IsReady();});
     promote();
     Timeout=requestTimeout(Pinned);
@@ -607,6 +624,7 @@ bool Council::advance(Storm& world,bool running){
         auto& p=world.people[i];
 
         bool preview=FixturePreview && !world.tactical() && world.previewWalk(i);
+        Measurement.boundary(world,i);
         bool held=!Waiting[i] && !busy(i) && !Fallback[i] && Correction[i].empty() &&
             !world.urgent(p) && !world.reconsider(i) && world.inbox[i].sender<0 &&
             i!=world.leader && std::find(reserved.begin(),reserved.end(),i)!=reserved.end();

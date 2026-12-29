@@ -72,7 +72,8 @@ class AStormView : public AHUD
     struct Sample {
         double Seconds,Frame,Sim,Gpu,Backlog;
         int Time,Paths,Memory,Arrivals,Calls,Completed,Validated,Decisions,Failed,Queue,Roofs,Leg;
-        double QueueAge;
+        double QueueAge,QueuePeak;
+        int64 EligibleMask;
     };
     TArray<Sample> Samples;
     FString SamplePath;

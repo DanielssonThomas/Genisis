@@ -1,7 +1,7 @@
 """Summarize packaged measurements. Does not launch a game or change the captures."""
 from pathlib import Path
 from statistics import median, fmean
-from math import ceil
+from math import ceil, isfinite
 import csv
 import json
 import re
@@ -18,28 +18,79 @@ def percentile(values, fraction):
     return ordered[ceil(len(values) * fraction) - 1]
 
 
-def provider_metrics(path, log, data):
+def route_window(data, accepted, adults):
+    """Match the first/last counter slice to the eligible seats at each draw."""
+    counts = data['validated']
+    masks = data.get('eligible_mask', ())
+    eligible = participants = pct = 'NA'
+    if type(adults) is not int or adults != 30 or len(masks) != len(counts):
+        return eligible, participants, pct, False
+    previous = 0
+    for value in masks:
+        if not value.is_integer() or not 0 <= value < 1 << adults or previous & ~int(value):
+            return eligible, participants, pct, False
+        previous = int(value)
+    eligible = previous.bit_count()
+    if len(accepted) != counts[-1] or counts[0] < 0 or not all(n.is_integer() for n in counts):
+        return eligible, participants, pct, False
+    seen = set()
+    for before, after, mask in zip(counts, counts[1:], masks[1:]):
+        if after < before:
+            return eligible, participants, pct, False
+        for actor, _ in accepted[int(before):int(after)]:
+            seat = int(actor) - 1
+            if not 0 <= seat < adults or not int(mask) & (1 << seat):
+                return eligible, participants, pct, False
+            seen.add(seat)
+    return eligible, len(seen), 100 * len(seen) / eligible if eligible else 'NA', True
+
+
+def provider_metrics(path, log, data, adults):
     """Council logs each validated actor once. Replay usage covers the complete launch."""
     first, last = int(data['validated'][0]), int(data['validated'][-1])
     accepted = re.findall(r'Local validated #\d+ actor (\d+) .*? tok/s ([\d.]+)s action=', log)
-    actors = latency = tokens = 'NA'
+    actors = latency = tokens = eligible = pct = 'NA'
+    valid = True
+    age = max(data.get('queue_age_s', ()), default='NA')
     if len(accepted) == last and last > first:
         rows = accepted[first:last]
         actors = len({actor for actor, _ in rows})
         latency = percentile([float(seconds) for _, seconds in rows], .95)
+    if 'eligible_mask' in data or 'queue_peak_s' in data:
+        eligible, actors, pct, valid = route_window(data, accepted, adults)
+        ages, peaks = data.get('queue_age_s', ()), data.get('queue_peak_s', ())
+        if len(ages) == len(peaks) == len(data['seconds']) and all(
+                isfinite(peak) and 0 <= age <= peak for age, peak in zip(ages, peaks)):
+            age = max(peaks)
+        else:
+            age = 'NA'
+            valid = False
     if path.exists():
         with path.open('rb') as stream:
             usage = [int(line.split()[9]) for line in stream if line.startswith(b'T ')]
         if usage and min(usage) > 0:
             tokens = sum(usage)
-    return dict(participants=actors, latency95_s=latency, tokens=tokens, queue_age_s=max(data.get('queue_age_s', ()), default='NA'))
+    return dict(participants=actors, latency95_s=latency, tokens=tokens, queue_age_s=age,
+                eligible=eligible, participation_pct=pct), valid
 
 
 def measure(name):
     with (folder / (name + '.csv')).open() as stream:
         reader = csv.reader(stream)
         columns = next(reader)
-        data = dict(zip(columns, zip(*(map(float, row) for row in reader))))
+        # A short row must not silently truncate the actor history.
+        data = {col: [] for col in columns}
+        window = 'eligible_mask' in columns or 'queue_peak_s' in columns
+        for row in reader:
+            for i, col in enumerate(columns):
+                if window and col in ('queue_age_s', 'queue_peak_s', 'eligible_mask'):
+                    try:
+                        value = float(row[i])
+                    except (IndexError, ValueError):
+                        value = float('nan')
+                else:
+                    value = float(row[i])
+                data[col].append(value)
     sec = data['seconds']
     duration = sec[-1] - sec[0]
     frame = data['frame'][1:]
@@ -71,7 +122,8 @@ def measure(name):
                 not any(max(data[col]) for col in ('calls', 'completed', 'validated', 'arrivals')))
     if local and meta:
         provider = provider and meta.get('model', 'NA') != 'NA' and f"rate={rate} {meta['model']} " in log
-    valid = (screen and mode in ('offline', 'continuous', 'strict')
+    metrics, window_valid = provider_metrics(path.with_suffix('.replay'), log, data, meta.get('adults'))
+    valid = (screen and window_valid and mode in ('offline', 'continuous', 'strict')
              and set(data['leg']) == set(range(5)) and (not full or duration >= 179.9)
              and rate == meta.get('rate', rate) and provider and min(gpu) >= 0 and max(gpu) > 0)
     # Only the historical packaged matrix used a fixed 12,282 MiB reference board.
@@ -89,7 +141,7 @@ def measure(name):
                 requested=rate, world_s=change('time'), mode=mode,
                 **{col: meta.get(col, 'NA') for col in ('revision', 'utc', 'os', 'adults', 'cpu', 'ram_mib',
                                                        'gpu', 'model', 'quant', 'digest')},
-                **provider_metrics(path.with_suffix('.replay'), log, data),
+                **metrics,
                 result='INVALID' if not valid else 'PROFILE' if meta or name not in matrix else 'PASS' if budget else 'REVIEW')
 
 
@@ -107,7 +159,7 @@ def groups(rows):
                     if not all(isinstance(value, (int, float)) for value in values):
                         row[col] = values[0] if len(set(values)) == 1 else 'NA'
                         continue
-                    reduce = min if key == 'worst' and col in ('fps', 'speed', 'applied', 'applied_s') else func
+                    reduce = min if key == 'worst' and col in ('fps', 'speed', 'applied', 'applied_s', 'participation_pct') else func
                     row[col] = reduce(values)
                 row['result'] = 'PASS' if all(x['result'] == 'PASS' for x in group) else 'REVIEW'
                 yield row
