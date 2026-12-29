@@ -123,6 +123,49 @@ $scene = "$pwd/Art/Architecture/Workshop.blend"
 & $blender -b --factory-startup $scene --python-exit-code 1 --python Tools/Construction/BraceExport.py -- $original
 ```
 
+### Cutaway support
+
+The original cutaway hid the crossbeam and left its upper lashings suspended
+over the beds. At bb8819b, shored panel 10 after reload showed a full brace
+reaching 217.806 cm beside a 130 cm post. [BraceCut.blend](BraceCut.blend)
+keeps the exterior pivot, tapered shafts and six lower cord turns. Its two
+flat end-grain faces meet the cut plane at 33 cm of deck height plus 97 cm
+of exposed post. This separate presentation mesh represents the same paid
+support. Keep the full Brace for exterior views.
+
+Use Blender 5.3.1 and a separate staging checkout of 955053c, which contains
+the generator and fitted Workshop but no generated cutaway. Start with an
+empty `Saved/M4/FBX` directory. The generator refuses to replace an existing
+scene. To check a supplied scene and its matching FBX, skip generation.
+
+```powershell
+$cut = "$pwd/Art/Architecture/BraceCut.blend"
+& $blender -b --factory-startup --python-exit-code 1 --python Art/Architecture/BraceCut.py
+& $blender -b --factory-startup $cut --python-exit-code 1 --python Tools/Construction/BraceCut.py -- --controls
+& $blender -b --factory-startup $cut --python-exit-code 1 --python Tools/Construction/BraceCut.py
+```
+
+The controls rejected the full brace, a low cut, doorway and deck intrusions,
+and a shifted pivot. The reopened scene and FBX matched at 408 vertices,
+808 triangles and zero pivot with identical corner UVs and paint. The scene
+uses 99,963 bytes, the FBX 26,956 bytes and the Unreal asset 33,233 bytes.
+
+The first Unreal import stopped at `assert files` before importing anything.
+With `-UserDir`, the legacy importer looks in that directory's
+`Saved/M4/FBX`. Stage only the verified `BraceCut.fbx` there and check its
+SHA-256 against the source before running [Import.py](../../Tools/Construction/Import.py).
+The isolated retry reported `M4 verified 1` and wrote only `BraceCut.uasset`.
+
+The first read-only reopen probe expected positive Z from a right-handed
+cross product. Unreal uses the reverse edge order for its face normals.
+A corrected probe in a fresh process confirmed negative raw crosses and
+engine normals of +1 on Z for all 12 cap triangles, six per side. The
+asset stayed unchanged. LOD0 had 1,360 render vertices, 808 triangles,
+one section and one M_WoodPaint slot. No triangle crossed the centre plane.
+Minimum absolute Y was 90.362 cm and minimum Z was 36.243 cm. The 130 cm
+top becomes 176 cm with the 46 cm Stilt lift. That calculation checks the
+assembly transform. Live room and bay placement require separate review.
+
 ### Inspect repair states in the editor
 
 Use a fresh Development editor. For each fidelity tier from 0 to 3, start
