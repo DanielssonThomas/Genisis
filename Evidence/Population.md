@@ -22,6 +22,24 @@ The first draw starts the window. Each CSV row reports the current age of the ol
 
 `eligible_mask` accumulates one bit per adult seat, starting with bit zero for actor 1. Count pending choices and open controlled boundaries at entry. Then count controlled decision boundaries before party reservations, deferrals and fallback. The report counts each seat once. It excludes validations through the first row and includes those through the final row. Each accepted actor must be eligible by the draw that records the decision. With no eligible adults the percentage is `NA`. Earlier routes keep their recorded ages and accepted actor counts. The eligible count and percentage are unavailable for those runs.
 
+### Same workload, fresh measurements
+
+One 1× run per policy on 30 adults at [`b424370`](https://github.com/DanielssonThomas/Genisis/commit/b4243708b16b34c64ee551bc468a35677bdd33bc) on 29 December 2026. A fresh UE 5.7 Development editor used the #200 machine and model, cloud disabled on loopback. Run `./Tools/Route.ps1 population -Label Window206A` and report `Window206A/offline Window206A/continuous Window206A/strict` as in the [capture procedure](../README.md#measuring-a-settlement). Keep each policy’s raw files together.
+
+| Policy | World s / wall s | FPS | Frame p95 / p99 / max ms | Sim p95 ms | Board reserve MiB | Requests / decoded / applied | Participants / eligible | Accepted p95 s | Peak pending / oldest s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Offline | 180 / 180.002 | 229.66 | 6.10 / 6.93 / 28.35 | 0.004 | 6,946 | 0 / 0 / 0 | 0 / 0 (NA) | NA | 0 / 0 |
+| Continuous | 180 / 180.001 | 118.24 | 9.68 / 11.80 / 27.24 | 0.010 | 1,667 | 26 / 26 / 12 | 10 / 29 (34.48%) | 6.01 | 11 / 12.998 |
+| Strict | 14 / 179.998 | 117.94 | 9.80 / 11.87 / 24.72 | 0.028 | 1,523 | 30 / 30 / 30 | 12 / 13 (92.31%) | 5.95 | 5 / 34.484 |
+
+**Keep the limit at 30.** Both local policies exceeded eight seconds. Continuous missed 90% participation. Strict reached only 7.78% speed against 99%. Two strict board readings left less than 1,536 MiB free, with the lowest 13 MiB short. The offline run recorded no provider traffic. No frame exceeded 100 ms. Each profile covers one repetition. This comparison lacks the full repeat set, host memory coverage and separate interaction checks.
+
+The time between completed replies while work was pending stayed below the 30 s stop condition. Count from entry or the first occupied row until the next increment of `completed`, a cleared queue or sample exit, then restart if work remains. The longest observed gaps were 7.006 s continuous and 6.111 s strict. A single actor can wait through several replies. On 71 continuous and 10 strict draws the current age was at most eight seconds but the interval peak exceeded eight.
+
+Across 20,984 continuous and 19,515 strict occupied frame pairs with unchanged clock and counters, the change in age agreed with elapsed wall time to within 2.5 µs. A separate count of validation log actors matched all replay decisions, including two continuous and nine strict warmup decisions excluded from participation.
+
+All three tapes replayed exactly. An independent check replayed controlled decision boundaries before each step and application, using the same counter slice and the closing snapshot. Strict had 12 distinct eligible actors across those events. At sample second 177.238, actor 7 entered the queue at world second 180. Requests and arrivals rose from 39 to 40 and completions stayed at 39. This pending decision adds the thirteenth eligible adult. Continuous reconstructed all 29. The actor sets matched the exported masks.
+
 ## Local waits at 30 adults • #200
 
 **Keep the cap at 30.** Both local queues again exceeded eight seconds. Strict advanced 13 world seconds in three minutes, down from 21 in the [previous sample](https://github.com/DanielssonThomas/Genisis/issues/6#issuecomment-8177957474). The game spent 163 seconds waiting on dispatched strict requests. Starting a fresh model runner took over half of the HTTP time. Several people needed decisions at the same world second and shared one local worker.
