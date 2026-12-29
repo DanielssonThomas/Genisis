@@ -100,6 +100,7 @@ struct Storm : Watershed {
     // Append-only stand IDs. Dropped stock is indexed as soon as it lands.
     std::map<std::pair<int,int>,std::vector<int>> cells;
     int stockRevision=0;
+    #include "Civilization/History.inl"
     #include "Civilization/Supplies.inl"
     static int cell(double value){return int(std::floor(value/26.));}
     void indexStand(int k){
@@ -704,6 +705,7 @@ struct Storm : Watershed {
                 p.cargo=tree.species;
                 extract(tree,p.load,p);
                 if(!legacy && haulFailed(i)) break;
+                if(p.load==2 && p.stock()<=4 && p.skills[StoneAxe]) stoneJob(i,History::Logs,p.load);
                 note(i,p.load==3?"lifted pole":p.load==2?"cut two logs":"picked branch");
                 break;
             }
@@ -756,6 +758,7 @@ struct Storm : Watershed {
             }
         }
         finishPlan();
+        if(history.bronzeAt>=0) reviewAge();
     }
 };
 }

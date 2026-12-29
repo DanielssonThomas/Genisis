@@ -86,6 +86,7 @@ bool advanceMetal(int i){
         if(kind==ExperimentBronze){
             ++p.metalTrials;
             p.metalworking=p.metalTrials>1 || int(trialsRng()%100)<trialOdds(p);
+            if(p.metalworking) rememberFinding(i,TechniqueCount);
             note(i,p.metalworking?"Discovered bronzeworking":"Alloy trial failed / retained clue");
         }else if(kind==SmeltBronze){
             p.takeStock(Good::Copper,9);
@@ -94,12 +95,15 @@ bool advanceMetal(int i){
             p.receiveStock({Good::Bronze,10});
             ++p.smelts;
             ++freshBatches;
+            history.batches.push_back({time,i});
+            reviewAge();
             logEvent(i,Learning,"Fresh batch #"+std::to_string(freshBatches)+" / 9 copper + 1 tin + 1 stick -> 10 bronze");
         }else{
             p.takeStock(Good::Bronze,5);
             p.spendSticks(1);
             p.receiveStock({Good::BronzeAxe,1});
             ++p.axesMade;
+            reviewAge();
             logEvent(i,Learning,"5 bronze + 1 wooden handle -> 1 bronze axe");
         }
     }

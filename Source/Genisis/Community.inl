@@ -329,6 +329,7 @@ bool advanceJob(int i){
         --p.job.remaining;
         if(p.job.remaining==13){
             ++p.bronzeCourses;
+            bronzeJob(i,job.type);
             logEvent(i,Shelter,"Bronze axe / shaped timber for "+kit[job.type-100].id);
         }
     }
@@ -344,6 +345,7 @@ bool advanceJob(int i){
         q.nextTalk=p.nextTalk=time+120;
         if(job.type==Design){
             p.discover(Footings);q.discover(Footings);
+            rememberFinding(i,Footings);
             note(i,"joint design / raised cabin");
             note(job.other,"joint design / raised cabin");
         } else {
@@ -356,6 +358,7 @@ bool advanceJob(int i){
                 return true;
             }
             q.discover(k,i);
+            rememberFinding(job.other,k);
             note(job.other,"supervised success");
         }
         closePromise(i,1);
@@ -392,6 +395,7 @@ bool advanceJob(int i){
             ++p.failures[k];note(i,"trial failed / try again");
         } else {
             p.discover(k);
+            rememberFinding(i,k);
             note(i,std::string("discovered ")+recipes[k].name);
         }
     }
@@ -683,6 +687,7 @@ bool live(int i){
                 }else{
                     int cut=p.skills[StoneAxe]?std::min({3,tree.stock,int(p.spaceLeft()/.9)}):1;
                     extract(tree,cut,p);
+                    if(cut>0) stoneJob(i,History::Sticks,cut);
                     p.sticks+=cut;
                     p.packWood.add(tree.species,cut);
                 }
@@ -697,6 +702,7 @@ bool live(int i){
                     ++stockRevision;
                 }
                 p.fibre+=picked;
+                if(picked>0) stoneJob(i,History::Reeds,picked);
                 if(!p.clues[Rope]) note(i,recipes[Rope].clue);
                 p.clues.set(Rope);
             } else {

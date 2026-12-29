@@ -1,6 +1,6 @@
 # Settlement capabilities
 
-The [owner decision for #20](https://github.com/DanielssonThomas/Genisis/issues/20#issuecomment-8147378077) sets the Bronze and survival requirements below. The examples describe expected outcomes for review. The owner refined [daily eligibility and Stone](https://github.com/DanielssonThomas/Genisis/issues/20), [food and water](https://github.com/DanielssonThomas/Genisis/issues/22) and [fresh production](https://github.com/DanielssonThomas/Genisis/issues/38). Recognition and sanitation checks describe targets for later work.
+The [owner decision for #20](https://github.com/DanielssonThomas/Genisis/issues/20#issuecomment-8147378077) sets the Bronze and survival requirements below. The examples describe expected outcomes for review. The owner refined [daily eligibility and Stone](https://github.com/DanielssonThomas/Genisis/issues/20), [food and water](https://github.com/DanielssonThomas/Genisis/issues/22) and [fresh production](https://github.com/DanielssonThomas/Genisis/issues/38). The [camp record](../Source/Genisis/Civilization/History.inl) records recognition and the supply review checks sanitation.
 
 **Reject any age claim based only on population, elapsed time or both.** A camp of 30 can spend years beside ore without producing or using bronze. Any supply method qualifies. People may share work and supplies. Recognition gives nobody a technique or a recipe.
 
@@ -25,7 +25,7 @@ Use Chronicle's 720-second days. Include each resident from their first full day
 | Water reliability | Count drinks from protected springs, clean rain collection or treated supplies. Flooded or waste-contaminated water needs treatment. | A safe drink from a shared bucket counts. An accessible spring, an undelivered reserve or unsafe water alone fails. |
 | Nutrition | Require 8 g or more from one group and a serving from another group, eaten that day. | Two pulse servings alone fail. Pulses and fruit qualify. One serving each of fruit and fungi fails. Yesterday's second group cannot fill today's gap. |
 | Closing needs | Require hunger and thirst each below 0.96 at day close. | A resident who recovered before close can qualify. Exactly 0.96 for either need fails even during a meal or drink. |
-| Daily coverage | Require at least one eligible resident. Compare whole counts using `10 × covered >= 9 × residents` each day. | 9/10 and 27/30 pass exactly. 8/9 and 26/30 fail. A solo resident must be covered. A better day cannot offset a shortfall. |
+| Daily coverage | Require at least one eligible resident. Compare whole counts using `10 Ã— covered >= 9 Ã— residents` each day. | 9/10 and 27/30 pass exactly. 8/9 and 26/30 fail. A solo resident must be covered. A better day cannot offset a shortfall. |
 | Continuity | Compare each day's uncovered resident IDs with the previous day's. Any overlap fails. | At 9/10 each day, missing Ada twice in succession fails. Missing Ada then Bo passes this check if all others are covered. Check across the start of a candidate streak too. |
 | Sanitation | Check waste locations against water sources, including sources outside the current supply route. | Waste at a spring fails even when everyone gets safe water elsewhere. Keeping waste away from all sources satisfies this check. |
 
@@ -42,8 +42,17 @@ A serving is a game unit. The [implementation interpretation of #22](https://git
 
 Count a gift when the recipient eats it and a hot meal when cooking finishes and the cook eats. Keep the identity of each portion through storage and transfers. Recovered provisions and old stock with unknown contents can ease hunger but supply no evidence of a particular group. Feeding from a tame animal gives no evidence of meat or milk. The examples for identifiable meat ([75 g roast beef](https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/nutrient-data/table-9-meat-poultry-nutrient-value-some-common-foods-2008.html), 24 g protein) and milk ([250 mL whole milk](https://www.canada.ca/en/health-canada/services/food-nutrition/healthy-eating/nutrient-data/table-6-dairy-foods-other-related-products-nutrient-value-some-common-foods-2008.html), 8 g) require a demonstrated source.
 
-## Evidence still needed for recognition
+## Reproducing the Bronze checkpoint
 
-[Life](../Source/Genisis/Life.h) owns individual techniques and [Inventory](../Source/Genisis/Construction/Inventory.inl) shows why haul size alone is ambiguous. [Quartz indicates possible ore](Ecology.md) and supplies no production evidence. The sanitation implementation must define waste separation and report any affected source even if the settlement uses another route.
+Run `./Tools/Check.ps1` for the portable [history test](../Tools/HistoryTest.cpp). Launch a rebuilt editor with `-VillageCheck -OfflineLock` for the mid-loss disk comparison. The gate writes a reloadable format 42 snapshot in `Saved/Worlds/Regression/Bronze97.txt`. Use `Storm::restore` on its contents. Run `-InspectionCheck -OfflineLock` for StoneHistory.png and BronzeHistory.png.
 
-For future offline verification, replay a fixed sequence of supplies and work through the portable rules. Save after the first cycle and a day with a missed resident. Reload and compare with uninterrupted play for cycle count, consecutive misses, day streak, recognition and subsequent suspension and recovery. A reload must preserve evidence without duplicating achievements or sharing discoveries.
+[Seed 97](../Source/Genisis/Civilization/HistoryReview.h) starts with eight adults offline. The ordinary rules produce two batches and a completed bronze axe job at second 3332. The fixture then advances only the daily review clock, replaces daily intake with rainwater, pulses and fruit and sets hunger and thirst to 0.2. The first settler misses the initial review and the review immediately after recognition. Other reviews include everyone. The existing sanitation and coverage checks run each time.
+
+| World second | Recorded result |
+| --- | --- |
+| 7200 | Bronze begins after four consecutive qualifying reviews. |
+| 7920 | Coverage falls to seven of eight. Stable supplies lapse. Save and reload. |
+| 10800 | Four consecutive qualifying reviews restore supply stability. The original age and both smelts remain recorded. |
+| 11520 | After an ordinary offline day from that checkpoint, zero of eight qualify. Stable supplies lapse again. |
+
+This run leaves a measurable need for dependable water and varied nutrition. For #43, compare the next full day from the recorded checkpoint with identical starting stock and terrain. Measure covered residents and supply work in seconds. The first four days of stability came from controlled intake.

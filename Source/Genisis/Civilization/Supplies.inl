@@ -54,6 +54,7 @@ void closeSupplyDay(){
     const bool separated=replayBeforeSanitation || (!exposed && !springWaste);
     if(separated && coverage.eligible && !coverage.repeatedMiss && 10*coverage.covered>=9*coverage.eligible)
         coverage.streak=streak+1;
+    reviewAge();
 }
 
 void supplyHome(int i,bool home){

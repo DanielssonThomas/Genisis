@@ -49,6 +49,7 @@ void mend(int i){
     }
     const int ticks=repairSeconds(p);
     if(++a.mending<ticks) return;
+    if(p.bronzeAxes && !replayBeforeMasonry) bronzeJob(i,History::Brace);
     const bool bay=a.atBay();
     Construction::RoomStructure& room=bay?static_cast<Construction::RoomStructure&>(a.extension):a;
     const int bill=a.plan().patch;

@@ -8,7 +8,7 @@ using namespace Clearing;
 static Storm opening(){
     Storm world;
     assert(Households::familyOpening(world));
-    assert(world.snapshot().starts_with("Genisis 2 41 "));
+    assert(world.snapshot().starts_with("Genisis 2 42 "));
     Storm migrated;
     assert(migrated.restore(world.snapshot(35)));
     assert(migrated.snapshot()==world.snapshot());

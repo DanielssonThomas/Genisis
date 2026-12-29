@@ -54,6 +54,7 @@ bool advanceMasonry(int i){
     if(kind==DressStone){
         p.takeStock(Good::Stone,2);
         ++p.dressedStone;
+        if(p.bronzeAxes) bronzeJob(i,History::Block);
         logEvent(i,Shelter,"Dressed 2 stone into 1 masonry block");
     }else{
         --p.dressedStone;
