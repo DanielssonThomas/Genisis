@@ -35,6 +35,53 @@ static void visitingCook(){
     assert(!cook.project.fire.active() && cook.job.type<0);
 }
 
+static void transferDuringWork(){
+    Storm camp;
+    assert(Construction::fullHousehold(camp));
+    camp.controlled.fill(true);
+    auto& builder=camp.people[0];
+    builder.task=Think;
+    assert(camp.executeOffer(0,1,"share-title",true));
+    assert(camp.executeOffer(0,2,"transfer-title",true));
+    assert(camp.holdsTitle(0,0) && camp.holdsTitle(0,1));
+
+    // The second holder can finish the transfer while the builder is busy.
+    Storm bay=camp;
+    auto& owner=bay.people[0];
+    owner.project.extension.wood=6;
+    owner.task=Build;
+    assert(owner.extending() && bay.ready(owner));
+    assert(bay.executeOffer(1,2,"transfer-title-1",true));
+    assert(!bay.permits(0,0,Storm::Alter));
+    const auto before=owner.project.extension.work;
+    const auto fraction=owner.project.fraction;
+    bay.advanceBuild(0);
+    assert(owner.project.extension.work==before && owner.project.fraction==fraction);
+
+    builder.skills.set(Fire);
+    const auto& bill=camp.kit[Hearth];
+    builder.sticks=bill.wood;
+    builder.stone=bill.stone;
+    builder.packWood.add(Oak,bill.wood);
+    assert(camp.upgrade(0,Hearth));
+    assert(!builder.sticks && !builder.stone && builder.jobWood.count[Oak]==bill.wood);
+    assert(camp.executeOffer(1,2,"transfer-title-1",true));
+    assert(camp.holdsTitle(0,2) && !camp.permits(0,0,Storm::Alter));
+    camp.advanceJob(0);
+    assert(builder.job.type<0 && !builder.furniture[Hearth]);
+    assert(builder.sticks==bill.wood && builder.stone==bill.stone);
+    assert(builder.packWood.count[Oak]==bill.wood && !builder.jobWood.count[Oak]);
+    camp.cancelJob(0);
+    assert(builder.sticks==bill.wood && builder.stone==bill.stone);
+    assert(!camp.upgrade(0,Hearth));
+
+    // A fresh grant allows a new job using the builder's pack.
+    assert(camp.grantSite(0,2,{0},Storm::Alter));
+    assert(camp.upgrade(0,Hearth));
+    for(int tick=0;tick<60 && builder.job.type>=0;++tick) camp.advanceJob(0);
+    assert(builder.furniture[Hearth] && !builder.sticks && !builder.stone);
+}
+
 int main(){
     Storm world(731,false,3,Marsh);
     auto& builder=world.people[0];
@@ -110,6 +157,7 @@ int main(){
         assert(!pending.collectStock(2,1) && pending.ownedStock(1,Storm::Good::Stick)==1);
     }
     visitingCook();
+    transferDuringWork();
     assert(!world.executeOffer(0,2,"transfer-title"));
     assert(world.executeOffer(0,2,"transfer-title",true));
     assert(world.holdsTitle(0,0) && world.holdsTitle(0,1) && !world.holdsTitle(0,2));
