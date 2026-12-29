@@ -95,6 +95,81 @@ static void checkSeam(const Storm& world){
     assert(world.resourceChunk(-1,0).minerals==world.deposits[1].units);
 }
 
+static bool offersTin(const Storm& world,int actor){
+    for(auto& choice:world.menu(actor)) if(choice.action=="mine-tin") return true;
+    return false;
+}
+
+static int remoteTin(const Storm& world){
+    auto known=world.knownDeposits(0,-1,0);
+    return known.empty()?-1:known.front().units;
+}
+
+static void checkPrivateMining(){
+    Storm world(97,false,8);
+    world.settle();
+    world.turns=0;
+    Storm loaded;
+    assert(loaded.restore(world.snapshot(38)));
+    assert(loaded.deposits[1].units==world.deposits[1].units);
+    assert(loaded.people[0].seams.none() && loaded.knownDeposits(0,-1,0).empty());
+
+    world.time=2;
+    auto& seam=world.deposits[1];
+    // Account for earlier extraction in other packs. Mine the final unit through the job.
+    for(int i=3;seam.units>1;++i){
+        assert(i<world.size());
+        int count=std::min(3,seam.units-1);
+        world.people[i].receiveStock({seam.kind,count});
+        seam.units-=count;
+    }
+    for(int i:{0,1,2}){
+        auto& p=world.people[i];
+        p.hunger=p.thirst=p.tired=0;
+        p.discover(Pack);
+        p.discover(StoneAxe);
+        p.pos=i==2?Point{-350,-350}:seam.pos;
+        world.observe(p);
+        assert(world.boundary(i) && world.metalWorker(i));
+        assert(p.seams[1]==(i!=2) && offersTin(world,i)==(i!=2));
+    }
+    auto visible=world.knownDeposits(0,-1,0);
+    assert(visible.size()==1 && visible.front().units==1);
+    world.people[0].pos={-350,-350};
+    world.observe(world.people[0]);
+    assert(!world.sees(world.people[0],seam.pos));
+    int remembered=remoteTin(world);
+    bool offered=offersTin(world,0);
+    assert(world.mineOre(1,1));
+    for(int tick=0;tick<Storm::metalSeconds(Storm::MineTin);++tick)
+        assert(world.advanceMetal(1));
+    assert(world.people[1].job.type<0 && world.people[1].tin==1 && seam.units==0);
+    world.time=90;
+    world.growPlants();
+    assert(world.resourceChunk(-1,0).minerals==0);
+    assert(loaded.restore(world.snapshot()));
+    assert(loaded.snapshot()==world.snapshot());
+    bool privateStock=true;
+    for(Storm* state:{&world,&loaded}){
+        auto& scout=state->people[0];
+        assert(scout.seams[1] && !state->sees(scout,state->deposits[1].pos));
+        assert(state->people[1].tin==1 && state->deposits[1].units==0);
+        auto mined=state->knownDeposits(1,-1,0);
+        assert(mined.size()==1 && mined.front().units==0 && !offersTin(*state,1));
+        assert(!state->people[2].seams[1] && state->knownDeposits(2,-1,0).empty());
+        assert(state->boundary(2) && state->metalWorker(2) && !offersTin(*state,2));
+        int remote=remoteTin(*state);
+        std::fprintf(stderr,"%s distant tin units %d -> %d, mine-tin offered %d -> %d\n",
+                     state==&world?"after mining":"after reload",remembered,remote,offered,offersTin(*state,0));
+        if(remote!=remembered) privateStock=false;
+        scout.pos=state->deposits[1].pos;
+        state->observe(scout);
+        auto revisited=state->knownDeposits(0,-1,0);
+        assert(revisited.size()==1 && revisited.front().units==0 && !offersTin(*state,0));
+    }
+    assert(privateStock && "Distant mining changed the discoverer's observed quantity");
+}
+
 int main(){
     Storm world(97,false,2);
     world.settle();
@@ -145,4 +220,5 @@ int main(){
     survey(loaded);
     checkSeam(loaded);
     assert(loaded.snapshot()==camp.snapshot());
+    checkPrivateMining();
 }
