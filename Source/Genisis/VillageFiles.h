@@ -4,6 +4,7 @@
 #include "Inventory/DisputeReview.h"
 #include "Inventory/ProfessionReview.h"
 #include "Civilization/HistoryReview.h"
+#include "Civilization/CurrencyReview.h"
 #include "Construction/MasonryReview.h"
 #include "Households/BirthReview.h"
 #include "Storage/Slots.h"
@@ -370,6 +371,17 @@ public:
             world.freshBatches,worker+1,world.people[worker].bronzeCourses);
         return true;
     }
+    static bool currencyCheckpoint(){
+        Storm world,loaded;
+        if(!currencyRefusal(world) || save(world)!=TEXT("Camp saved") ||
+           load(loaded)!=TEXT("Camp restored") || loaded.snapshot()!=world.snapshot()) return false;
+        if(!currencyAgreement(loaded) || !currencyAgreement(world) || loaded.snapshot()!=world.snapshot() ||
+           save(world)!=TEXT("Camp saved") || load(loaded)!=TEXT("Camp restored") ||
+           loaded.snapshot()!=world.snapshot()) return false;
+        UE_LOG(LogTemp,Display,TEXT("Currency gate: PASS seed 97 / rejected, bartered, adopted, restored / %s / issuer #%d"),
+            UTF8_TO_TCHAR(loaded.currency.name.c_str()),loaded.currency.issuer);
+        return true;
+    }
     static bool historyCheckpoint(){
         Storm world,loaded;
         if(!historyLoss(world) || save(world)!=TEXT("Camp saved") ||
@@ -710,7 +722,7 @@ public:
         bool repaired=write(file,before);
         if(!repaired || !error.Contains(TEXT("social"))) return false;
         for(int t=0;t<40;t++) restored.step();
-        return masonryCheckpoint() && bronzeCheckpoint() && historyCheckpoint() && restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
+        return masonryCheckpoint() && bronzeCheckpoint() && historyCheckpoint() && currencyCheckpoint() && restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
              !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && professionCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && sanitationCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && birthCheckpoint() && mortalityCheckpoint();
     }

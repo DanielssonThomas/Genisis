@@ -52,6 +52,11 @@ struct Replay {
         input(s,'H');
         out<<i<<' '<<j<<'\n';
     }
+    void currencyProposal(Storm& s){
+        if(!out.is_open()) return;
+        input(s,'P');
+        out<<'\n';
+    }
     void step(Storm& s,const Storm::DeferredWitnesses& deferred={}){
         if(!out.is_open()) return;
         input(s,'S');
@@ -126,6 +131,9 @@ struct Replay {
                 int actor,tokens;bool online;double price;
                 if(!(in>>actor>>tokens>>online>>price) || !s.member(actor) || tokens<0 || !std::isfinite(price)) return false;
                 s.usage.add(time/720,actor,tokens,online,price);
+            } else if(kind=='P'){
+                if(schema<44 || s.currency.adopted() || !s.currencyReady() || s.nominateIssuer()<0) return false;
+                s.proposeCurrency();
             } else if(kind=='H'){
                 int i,j;
                 if(schema<22 || !(in>>i>>j) || !s.askHousehold(i,j)) return false;

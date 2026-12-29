@@ -273,6 +273,7 @@ struct Storm : Watershed {
     #include "Households/Names.inl"
     #include "Inventory/Operations.inl"
     #include "Inventory/Disputes.inl"
+    #include "Civilization/Currency.inl"
     #include "Inventory/Barter.inl"
     #include "Civilization/Bronze.inl"
     #include "Households/Duties.inl"

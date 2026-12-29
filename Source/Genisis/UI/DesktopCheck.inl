@@ -56,6 +56,38 @@ void AStormView::InspectionCheck(){
         if(CheckFrame==frame+6) expect(Inspect && Inspected==expected && InspectorHeight>90,TEXT("selection and panel"));
     };
     // WorldOverview stays paused after Recreate, so history checks must run without Grove.
+    if(CheckFrame>=443){
+        if(CheckFrame==443){
+            Inspect=false;
+            WorldOpen=true;
+            WorldTab=3;
+            bool rejected=currencyRefusal(s);
+            expect(rejected,TEXT("offline currency refusal and continued barter"));
+            Recreate();
+        }
+        if(CheckFrame==451){
+            expect(WorldOpen && WorldTab==3 && !s.currency.adopted() && !owner.Minds.Calls,TEXT("declined charter"));
+            FScreenshotRequest::RequestScreenshot(TEXT("CurrencyRejected.png"),false,false);
+        }
+        if(CheckFrame==457){
+            bool adopted=currencyAgreement(s);
+            Storm restored;
+            expect(adopted && restored.restore(s.snapshot()) && restored.snapshot()==s.snapshot(),TEXT("currency reload"));
+            if(restored.currency.adopted()){
+                s=std::move(restored);
+                Recreate();
+            }
+        }
+        if(CheckFrame==465){
+            expect(WorldOpen && WorldTab==3 && s.currency.adopted() && !owner.Minds.Calls,TEXT("adopted charter"));
+            FScreenshotRequest::RequestScreenshot(TEXT("CurrencyAdopted.png"),false,false);
+        }
+        if(CheckFrame==472){
+            UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
+            UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
+        }
+        return;
+    }
     if(CheckFrame>=392){
         if(CheckFrame==392){
             WorldOpen=false;
@@ -77,10 +109,6 @@ void AStormView::InspectionCheck(){
         }
         if(CheckFrame==404 && s.size()==6) Selected=5;
         if(CheckFrame==416) Selected=0;
-        if(CheckFrame==432){
-            UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
-            UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
-        }
         return;
     }
     if(CheckFrame>=361){
