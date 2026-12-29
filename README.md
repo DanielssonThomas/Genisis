@@ -189,6 +189,8 @@ In an offline generated world, select a settler or animal and press **F** to fol
 
 ### Lakeside graphics review
 
+The [clothed Mara comparison](Evidence/Craft/Stages.md) uses an isolated editor project. Run `./Tools/Lakeside/Stages/Trial.ps1` under the shared lock after building the Editor. Compare the paired summer and winter views under the printed `Views` path.
+
 [Milestone 1 settlers and hare](Evidence/M1-Recovery.md) are the approved visual baseline. Their editable scenes use Blender 5.3.1. The rejected 1.5 character work is archived. The generated camps and review clearing both use the restored cast. **F8 → Rendering** controls quality and draw distance.
 
 New worlds retain the revised hills, forest cover and downhill river. Loading a save written through schema 16 retains its original terrain, including the former repeating geography. Resaving preserves that choice in the current format.

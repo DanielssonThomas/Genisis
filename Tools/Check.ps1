@@ -125,6 +125,10 @@ try {
     if($LASTEXITCODE){throw 'HydrationTest compile failed'}
     & ./Intermediate/HydrationTest.exe
     if($LASTEXITCODE){throw 'HydrationTest failed'}
+    if(Test-Path $blender){
+        & $blender -b --factory-startup --python-exit-code 1 --python "$PSScriptRoot/Lakeside/Stages/Verify.py"
+        if($LASTEXITCODE){throw 'Mara stage fit failed'}
+    }
 } finally {
     Pop-Location
 }

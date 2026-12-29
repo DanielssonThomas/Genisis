@@ -68,6 +68,34 @@ void AGrove::LakeOutfit(int i,const Person& p){
 }
 
 #include "../Motion/Blend.inl"
+#if WITH_EDITOR
+// Paused clearing only. Use the same actor, cord leader and clip sampler as play.
+void AGrove::StagePose(bool late,bool winter,FName clip,double phase){
+    using namespace LakeArt;
+    const TCHAR* folder=late?TEXT("Stages"):TEXT("Lakeside");
+    const FString name=FString(winter?TEXT("MaraWinter"):TEXT("Mara"))+(late?TEXT("Late"):TEXT(""));
+    auto load=[&](FString id){
+        return LoadObject<USkeletalMesh>(nullptr,*FString::Printf(TEXT("/Game/Art/%s/%s.%s"),folder,*id,*id));
+    };
+    auto* body=load(name);
+    auto* cord=load(name+TEXT("Cord"));
+    auto* sequence=Clips.FindRef(clip).Get();
+    if(!body || !cord || !sequence || !Actors[0] || !Cords[0] ||
+       body->GetSkeleton()!=sequence->GetSkeleton() || cord->GetSkeleton()!=body->GetSkeleton()){
+        UE_LOG(LogTemp,Error,TEXT("Stage binding failed %s %s"),*name,*clip.ToString());
+        return;
+    }
+    auto* actor=Actors[0];
+    actor->SetSkinnedAssetAndUpdate(body);
+    Cords[0]->SetSkinnedAssetAndUpdate(cord);
+    Cords[0]->SetLeaderPoseComponent(actor,true);
+    Sample(actor,sequence,phase,actor->BoneSpaceTransforms);
+    actor->RefreshBoneTransforms();
+    UE_LOG(LogTemp,Display,TEXT("Stage %s bones=%d grip=%d leader=%d clip=%s phase=%.2f"),*name,
+        actor->GetNumBones(),actor->DoesSocketExist(TEXT("HandR")),Cords[0]->LeaderPoseComponent.Get()==actor,
+        *clip.ToString(),phase);
+}
+#endif
 #include "../Motion/Conversation.inl"
 #include "../Motion/Settler.inl"
 
