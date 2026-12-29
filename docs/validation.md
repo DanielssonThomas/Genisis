@@ -110,6 +110,8 @@ To check camp setup in a disposable checkout, run the rebuilt editor offscreen.
 
 The check uses the roster and **K** controls to start one, two and three camps at both 8 and 30 settlers. It reloads a separate disk checkpoint during each opening meeting. Look for twelve `disk=PASS` entries and `CampPartition gate: PASS` in the log. Each run uses a fresh directory under `Saved/Validation/CampPartition`.
 
+For the focused 30-settler, three-camp case, append `-CampCouncilCheck` to the command above. This selects only the final setup. Require two `CampCouncil camp=` lines with distinct leaders and goals, the foreign assignment, offer and claim denials, `localCollection=PASS disk=PASS` and `CampPartition gate: PASS`. Review the two leader PNGs against the logged IDs, camp labels, election results and work goals. Check the second camera shows the off-origin circle and the same leader’s Pack shows one reserved stone. The inspector opens directly. The log checks simulation state and capture completion. Review the rendered text and framing in the images.
+
 For interactive review add one switch below to `& $editor $project -game -NoLiveCoding -windowed -ResX=1920 -ResY=1080 -ForceRes -OfflineLock -NoSound`. Keep a focused window for pointer and keyboard checks. Record manual input and visual inspection separately from automated gate results. Look in `Saved/Logs/Genisis.log` and `Saved/Screenshots/WindowsEditor`.
 
 | Switch | Observable outcome |

@@ -1,3 +1,5 @@
+#include "CampCouncilCheck.inl"
+
 // Opt-in offscreen check. Drive the same setup controls as DesktopCheck using
 // in-process key events only. Stop the realtime clock while cycling disk saves.
 void AStormView::CampPartitionCheck(){
@@ -17,7 +19,9 @@ void AStormView::CampPartitionCheck(){
         finish(false,TEXT("requires offline, silent, unattended, offscreen mode"));
         return;
     }
-    const int run=CheckFrame/20,frame=CheckFrame%20;
+    const bool councils=FParse::Param(args,TEXT("CampCouncilCheck"));
+    const int run=councils?5:CheckFrame/20; // Only the 30-person, three-camp setup.
+    const int frame=councils?CheckFrame:CheckFrame%20;
     const int camps=1+run%3,roster=run<3?8:30;
     ++CheckFrame;
     const FString folder=FPaths::ConvertRelativePathToFull(FPaths::GetPath(VillageFiles::worldPath(TEXT("capture"))));
@@ -35,6 +39,19 @@ void AStormView::CampPartitionCheck(){
         }
         UE_LOG(LogTemp,Display,TEXT("CampPartition capture %s"),*path);
         return true;
+    };
+    auto createGrove=[&](){
+        Grove=GetWorld()->SpawnActor<AGrove>();
+        Grove->Create(world,Graphics,EnvironmentEffects);
+        Grove->SetRange(DrawMetres[RenderPreset]);
+    };
+    auto showCircle=[&](int camp){
+        Focus=world.meetingCenter(camp);
+        const FVector target=Grove->Ground(Focus);
+        const FRotator view(-40,0,0);
+        Eye->SetActorLocationAndRotation(target-view.Vector()*2100,view);
+        Grove->ClearSight(Eye->GetActorLocation(),target,true);
+        Grove->Sync(world,UIDelta,target,0);
     };
     if(frame==0){
         if(!IFileManager::Get().MakeDirectory(*folder,true)){finish(false,TEXT("capture directory"));return;}
@@ -72,6 +89,55 @@ void AStormView::CampPartitionCheck(){
     }
     if(frame==12) capture(TEXT("Setup"));
     if(frame==14 && !captured(TEXT("Setup"))){finish(false,TEXT("setup capture"));return;}
+    if(councils && frame>=14){
+        if(frame==14){
+            if(state.Setup || OpeningCamps!=1 || !DesktopPassed || world.speaker()<0){
+                finish(false,TEXT("council setup"));
+                return;
+            }
+            if(const TCHAR* failure=CheckCampCouncils(world)){
+                finish(false,failure);
+                return;
+            }
+            createGrove();
+        }
+        // Move the camera a render frame before recording each inspector.
+        const int camp=frame<16?0:1;
+        if(frame==16 && !captured(TEXT("Camp1Leader"))){finish(false,TEXT("first leader capture"));return;}
+        if(frame==14 || frame==16){
+            showCircle(camp);
+            return;
+        }
+        if(frame==19){
+            if(!captured(TEXT("Camp2Pack"))){finish(false,TEXT("stock capture"));return;}
+            if(world.modelDecisions){finish(false,TEXT("online council decision"));return;}
+            finish(DesktopPassed,TEXT("two councils, isolated stock and disk restore"));
+            return;
+        }
+        if(frame==18 && !captured(TEXT("Camp2Leader"))){finish(false,TEXT("second leader capture"));return;}
+        Selected=world.council(camp).leader;
+        if(Selected<0 || Selected>=roster || world.campOf(Selected)!=camp ||
+           world.people[Selected].pos.distance(Focus)>3 || (camp && Focus.distance({})<5)){
+            finish(false,TEXT("leader outside own meeting circle"));
+            return;
+        }
+        Chronicle=false;
+        LogSlide=0;
+        Inspect=true;
+        Inspected=Subject::Resident;
+        InspectorSlide=1;
+        const int requestedPage=frame==18?2:0;
+        Page=requestedPage;
+        LastPerson=-1;
+        Interface();
+        if(!Inspect || LastPerson!=Selected || LastPage!=requestedPage || Inspected!=Subject::Resident){
+            finish(false,TEXT("council inspector"));
+            return;
+        }
+        const TCHAR* leader=camp?TEXT("Camp2Leader"):TEXT("Camp1Leader");
+        capture(frame==18?TEXT("Camp2Pack"):leader);
+        return;
+    }
     if(frame>=14 && frame<=16){
         if(state.Setup || world.size()!=roster || world.campCount()!=camps || world.speaker()<0 ||
            world.meetingCamp!=0 || world.listener>=0){
@@ -79,15 +145,8 @@ void AStormView::CampPartitionCheck(){
             return;
         }
         if(frame==14){
-            Grove=GetWorld()->SpawnActor<AGrove>();
-            Grove->Create(world,Graphics,EnvironmentEffects);
-            Grove->SetRange(DrawMetres[RenderPreset]);
-            Focus=world.meetingCenter(0);
-            const FVector target=Grove->Ground(Focus);
-            const FRotator view(-40,0,0);
-            Eye->SetActorLocationAndRotation(target-view.Vector()*2100,view);
-            Grove->ClearSight(Eye->GetActorLocation(),target,true);
-            Grove->Sync(world,UIDelta,target,0);
+            createGrove();
+            showCircle(0);
             return;
         }
         if(frame==15){
