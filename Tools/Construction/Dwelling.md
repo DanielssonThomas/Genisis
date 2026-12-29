@@ -81,6 +81,42 @@ orientation, room and actor IDs even for neighboring actors outside the shell.
   sampled pose, assuming rotation about the box centre. The two-body estimate
   sums lateral spans at simultaneous samples. Neither assumption grants movement.
 
+## Retained first-run findings
+
+Keep House217C as a separate incomplete baseline. Reproduce the original timer and
+analysis with 4f10ae7 and its retained raw directory. Keep a fresh label for the
+revised run. Seed 731 started at fatigue .85. In all six captures the resident
+changed from Walk at frame 192 to Rest at 196 while the portable root stayed at
+X = −244 cm through frame 228. Fireside.inl interrupts walks when lowReserves
+is reached (.73 at this revision). The staged exit showed a return from bed to
+the threshold even though the next walk failed. The revised fixture seeds .50
+fatigue before the sleep approach, then uses the same sleep, reload and departure
+controls. An unchanged navigation point still fails the gate.
+
+House217C carried a real timber pole at 279. At 307 the visitor had a Build
+intent but the tool batch was empty in all six captures. In lodge-main the
+rendered root moved from (−238.305, 21.875) at 279 to (−145.965, 81.840) at 307.
+Motion/Settler.inl suppresses a stroke while Grove still interpolates the
+walker toward the work stance. The survey now settles that staged root before
+sampling the live stroke. The equipment gate requires triangles for both props.
+
+House217C lodge-main at 263 had exchanged portable positions (+109.549 and
+−72.547 cm lateral) while the rendered roots had just exchanged order
+(+16.387 and +15.829 cm respectively, only .558 cm apart laterally). Inspect both
+per-slot coordinates in poses.csv. The new timer retains the second complete
+interpolation through 293 and reports the two orders independently. An order
+swap alone cannot prove two bodies cleared each other.
+
+Both bays submitted a central bed board with X from −94 to +40, Y to ±39 and
+Z from +8 to +20 cm. The original furnished approach window ends at X = −76,
+so the bed projects 18 cm into that window. Its underside accounts for the
+measured 0 cm centred width and 8 cm headroom. Keep this finding alongside
+the measured 80 × 146.135 cm shell. The additional threshold_cm section stops
+at X = −96, before the bed. The measured LOD0 board high point on all six
+shells was −7 cm relative to the nominal deck. Interiors/Room.h references the
+Workshop floorboard radius while the submitted vertices establish the actual
+offset. No deck height is adjusted in the study.
+
 ## Reading the evidence
 
 Seed 731 starts two summer adults with distinct rigs in an offline settled
@@ -98,8 +134,8 @@ outfit and component transform. No collision queries are involved.
 | 10–146 | Outside shell, then follow via F. Sleep intent and starting approach are seeded. Offline Storm steps own travel and bed assignment. Compare navigation to rendered root during the transition. |
 | 150–186 | Compare follow, paused cutaway and reload images at the same simulation second. Inspect the selected resident, room boundary and bed position. Snapshot bytes must round trip and the sampled root and body bounds must agree. |
 | 191–228 | Release follow. Provide a walk destination beyond the approach and advance offline. Compare world and drawn movement. Check the exit image and reassembled roof. |
-| 230–263 | Stage two residents on opposite sides outside the entrance and assign opposing destinations. Two real offline steps determine their traversal. Report whether lateral order changed and retain actor findings even if they stop. |
-| 279, 307 | Stage delivery and axe work for the visitor at the entrance. Review pole and tool frames and compare the held triangles to the shell. These comparison poses are excluded from offline trajectory claims. |
+| 230–293 | Stage two residents on opposite sides outside the entrance and assign opposing destinations. Two real offline steps determine their traversal. Report whether lateral order changed and retain actor findings even if they stop. |
+| 309, 337 | Stage delivery and axe work for the visitor at the entrance. Review pole and tool frames and compare the held triangles to the shell. These comparison poses are excluded from offline trajectory claims. |
 
 For every capture inspect the seven PNGs, including camera framing, cutaway
 selection and carried object. A PNG signature verifies file presence only.
@@ -108,7 +144,7 @@ closed. Check the time, body, roof and furniture on pause/reload. Cross-check
 against InteriorCheck for the same offline sleeping and dialogue controls and
 its separate replay. The baseline uses a snapshot round trip in memory.
 
-Use `surface_crossings` first. Six timer samples (84, 165, 208, 251, 279, 307)
+Use `surface_crossings` first. Six timer samples (84, 165, 208, 251, 309, 337)
 store game LOD0 corners as little-endian float32 triples in .xyz and uint32
 triangle indices in .tri. A strict edge piercing through a submitted triangle
 records a point, both faces and the trace. An assembled shell witness can be

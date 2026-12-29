@@ -136,7 +136,7 @@ static bool captureBodies(FString& output,AGrove& grove,const Site& site,const S
             point=FVector3f(cm);
         }
         // Keep six independent vertex/index pairs for exact surface witnesses.
-        if(frame==84 || frame==165 || frame==208 || frame==251 || frame==279 || frame==307){
+        if(frame==84 || frame==165 || frame==208 || frame==251 || frame==309 || frame==337){
             auto stem=path/FString::Printf(TEXT("skin-%d-%d"),frame,i);
             TArray<uint32> indices;
             data->LODRenderData[0].MultiSizeIndexContainer.GetIndexBuffer(indices);
@@ -198,7 +198,9 @@ struct Session {
             resident.outfit=Outfit::Summer;
             resident.task=i && !bay.side?Clearing::Rest:Clearing::Sleep;
             resident.pos=host.project.local(host.sleepSite(i),4.6,i && !bay.side?2.5:0.);
-            resident.tired=.85;
+            // Give the walkers enough reserve to finish their offline routes.
+            // Fireside::reconsider interrupts a walk at the low-reserve threshold.
+            resident.tired=.50;
             resident.thirst=resident.hunger=.05;
         }
         ++mode.Restores;
@@ -227,12 +229,12 @@ struct Session {
         if(frame==165 && !write(path/TEXT("inside.csv"),captureInstances(grove,site,false))) return false;
         const bool capture=(frame>=12 && frame<=228 && frame%4==0) ||
             frame==150 || frame==165 || frame==179 || frame==186 ||
-            (frame>=230 && frame<=263 && frame%3==2) || frame==279 || frame==307;
+            (frame>=230 && frame<=293 && frame%3==2) || frame==309 || frame==337;
         if(!capture) return true;
         FString bodies;
         if(!captureBodies(bodies,grove,site,s,frame,path) || !write(path/TEXT("poses.csv"),bodies,true)) return false;
-        if(frame==279 || frame==307){
-            if(!write(path/(frame==279?TEXT("load.csv"):TEXT("tool.csv")),captureInstances(grove,site,true)))
+        if(frame==309 || frame==337){
+            if(!write(path/(frame==309?TEXT("load.csv"):TEXT("tool.csv")),captureInstances(grove,site,true)))
                 return false;
         }
         return true;
@@ -260,6 +262,7 @@ struct Session {
         };
         if(extra) press(5,EKeys::RightBracket);
         press(14,EKeys::F);
+        for(int at=16;at<=36;at+=2) press(at,EKeys::MouseScrollUp);
         press(188,EKeys::F);
         if(frame>=10){
             TActorIterator<AGrove> it(&world);
@@ -308,7 +311,7 @@ struct Session {
             s.step();
         }
         if(frame==261) s.step();
-        if(frame==265){
+        if(frame==295){
             auto& guest=s.people[1];
             guest.pos=host.project.local(center,2.44,.36);
             guest.task=Deliver;
@@ -316,7 +319,10 @@ struct Session {
             guest.site=center;
             ++s.stockRevision;
         }
-        if(frame==280){
+        if(frame==310){
+            // The work anchor changes the visible root. Submit it paused first:
+            // Settler suppresses tool strokes during the one-second walk blend.
+            mode.Rate=0;
             auto& guest=s.people[1];
             guest.task=Build;
             guest.load=0;
@@ -324,12 +330,16 @@ struct Session {
             guest.site=center;
             ++s.stockRevision;
         }
+        if(frame==312){
+            mode.Rate=1;
+            ++s.stockRevision;
+        }
         for(const auto& shot:TMap<int,FString>{{150,TEXT("follow")},{165,TEXT("paused")},
                 {186,TEXT("reload")},{221,TEXT("exit")},{251,TEXT("passing")},
-                {279,TEXT("load")},{307,TEXT("tool")}}){
+                {309,TEXT("load")},{337,TEXT("tool")}}){
             if(frame==shot.Key) FScreenshotRequest::RequestScreenshot(path/(shot.Value+TEXT(".png")),false,false);
         }
-        if(frame==315){
+        if(frame==345){
             if(mode.Minds.Calls) return false;
             if(!extra && design>=Construction::Lodge) extra=true;
             else {extra=false;++design;}

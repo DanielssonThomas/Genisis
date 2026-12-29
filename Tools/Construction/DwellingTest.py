@@ -1,6 +1,6 @@
 """Synthetic calibration only. These dimensions have no gameplay meaning."""
 import unittest
-from Dwelling import Box, contact, opening, sweep, report_path, crossings
+from Dwelling import Box, contact, opening, sweep, report_path, crossings, capture_gaps
 
 
 def panel(x, left, right, bottom=0, top=210):
@@ -16,6 +16,23 @@ class Calibration(unittest.TestCase):
         self.door = panel(-100, -130, -40) + panel(-100, 40, 130) + panel(-100, -40, 40, 190)
         self.trace = dict(seed=731, frame=18, seconds=3, pose="walk", actor=3,
                           room="0.main", location=[-130, 0, 0])
+
+    def test_reject_stalled_walk_and_missing_axe(self):
+        # House217C. A changed render root alone cannot establish offline movement.
+        seen = dict(sleep_query=True, motion_inside=True, paused_reload=True, matched_poses=True,
+                    offline_approach_cm=-216, offline_departure_cm=0)
+        room = dict(observed=seen, equipment={"pole": {"load": 1}})
+        self.assertEqual(capture_gaps(room), ["offline_departure_cm", "axe"])
+        seen["offline_departure_cm"] = -100
+        self.assertEqual(capture_gaps(room), ["axe"])
+        room["equipment"]["axe"] = {"bounds": vars(self.body)}
+        self.assertEqual(capture_gaps(room), [])
+
+    def test_bay_approach_retains_actual_board(self):
+        board = [((-94, -37.4, 8), (40, 37.4, 8), (40, -37.4, 8)),
+                 ((-94, -37.4, 8), (-94, 37.4, 8), (40, 37.4, 8))]
+        self.assertEqual(opening(self.door + board), (0, 8))
+        self.assertEqual(opening(self.door + board, -96), (80, 190))
 
     def test_clear_path_and_bad_wall(self):
         self.assertEqual(opening(self.door), (80, 190))

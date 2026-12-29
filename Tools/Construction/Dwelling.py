@@ -85,11 +85,11 @@ def report_path(trace, start, end, obstacles):
     return hits
 
 
-def opening(triangles):
+def opening(triangles, inner=-76):
     """Bottleneck on approach, plus centre-line headroom from deck datum."""
     lateral, overhead = [], []
     for tri in triangles:
-        part = clip(clip(tri, 0, -180, 1), 0, -76, -1)
+        part = clip(clip(tri, 0, -180, 1), 0, inner, -1)
         if not part:
             continue
         low = clip(clip(part, 2, 1, 1), 2, 140, -1)
@@ -180,8 +180,13 @@ def measure(path):
         if point:
             overlaps.append(dict(pair=[a, b], witness=point))
     shell_only = opening(structural)
-    furnished = opening(structural + shell.get("rack", []) + inside["inside"])
-    return dict(door_cm=shell_only, furnished_cm=furnished, floor=vars(floor),
+    assembled = structural + shell.get("rack", []) + inside["inside"]
+    furnished = opening(assembled)
+    approach = opening(assembled, -96)
+    blockers = [key for key, group in surfaces.items()
+                if key.startswith(("bed.", "hearth.", "rack.", "pillow.")) and opening(group)[0] == 0]
+    return dict(door_cm=shell_only, furnished_cm=furnished, threshold_cm=approach,
+                approach_blockers=blockers, floor=vars(floor),
                 limits={k: vars(v) for k, v in extents.items()}, furniture=overlaps), surfaces, extents
 
 
@@ -315,6 +320,19 @@ def crossings(trace, subject, obstacles):
     return list(found.values())
 
 
+def capture_gaps(room):
+    seen = room["observed"]
+    missing = [key for key in ("sleep_query", "motion_inside", "paused_reload", "matched_poses")
+               if not seen[key]]
+    for leg in ("offline_approach_cm", "offline_departure_cm"):
+        if seen[leg] >= 0:
+            missing.append(leg)
+    for prop in ("pole", "axe"):
+        if prop not in room["equipment"]:
+            missing.append(prop)
+    return missing
+
+
 def compare(path):
     report, surfaces, limits = measure(path)
     with (path / "anchors.csv").open(encoding="utf-8-sig") as source:
@@ -329,7 +347,7 @@ def compare(path):
                   bed_y_cm=anchors[8], entry_cm=anchors[9:12], service_cm=anchors[12:15])
     report["area"] = floor_grid(surfaces, limits, Box(**report["floor"]))
     frames = pose_rows(path, anchors)
-    required = set(range(12, 229, 4)) | {150, 165, 179, 186, 279, 307} | set(range(230, 264, 3))
+    required = set(range(12, 229, 4)) | {150, 165, 179, 186, 309, 337} | set(range(230, 294, 3))
     if set(frames) != required:
         raise ValueError(f"Missing pose frames: {path} {required.symmetric_difference(frames)}")
     for image in ("follow", "paused", "reload", "exit", "passing", "load", "tool"):
@@ -350,14 +368,14 @@ def compare(path):
     findings, paths, previous, occupied, carried = [], [], {}, [], {}
     report["surface_crossings"] = []
     for frame, pair in sorted(frames.items()):
-        exact = frame in (84, 165, 208, 251, 279, 307)
+        exact = frame in (84, 165, 208, 251, 309, 337)
         if exact:
             skins = {i: skin(path, frame, i) for i in (0, 1)}
-        prior = previous if frame <= 228 or 230 < frame <= 263 else {}
+        prior = previous if frame <= 228 or 230 < frame <= 293 else {}
         for i, (trace, box) in pair.items():
-            if frame in (279, 307) and i == 1:
-                key = "pole" if frame == 279 else "axe"
-                objects = read_mesh(path / ("load.csv" if frame == 279 else "tool.csv"))
+            if frame in (309, 337) and i == 1:
+                key = "pole" if frame == 309 else "axe"
+                objects = read_mesh(path / ("load.csv" if frame == 309 else "tool.csv"))
                 if not objects.get(key):
                     report.setdefault("unmeasured", []).append(key)
                 else:
@@ -409,13 +427,13 @@ def compare(path):
         }
     report["stage_sizes_cm"] = {}
     for phase, lo, hi in (("approach", 12, 65), ("sleep", 65, 186), ("departure", 191, 228),
-                          ("passing", 230, 263), ("delivery", 279, 279), ("tool", 307, 307)):
+                          ("passing", 230, 293), ("delivery", 309, 309), ("tool", 337, 337)):
         samples = [b for t, b in occupied if lo <= t["frame"] <= hi]
         report["stage_sizes_cm"][phase] = dict(
             largest_cm=list(map(max, zip(*(box.span() for box in samples)))),
             turn_cm=max((x*x+y*y)**.5 for box in samples for x, y, _ in [box.span()]))
     report["calculated"] = {
-        "passing_proxy_cm": max(sum(frames[n][i][1].span()[1] for i in (0, 1)) for n in range(230, 264, 3)),
+        "passing_proxy_cm": max(sum(frames[n][i][1].span()[1] for i in (0, 1)) for n in range(230, 294, 3)),
         "entry_to_service_cm": sum((a-b)**2 for a, b in zip(
             report["entry_cm"], report["service_cm"]))**.5,
         "bed_centres_y_cm": slots,
@@ -427,8 +445,11 @@ def compare(path):
         "offline_departure_cm": frames[228][actor][0]["navigation"][0]-frames[192][actor][0]["navigation"][0],
         "paused_reload": report["pause_reload"]["same_bounds"] and len(set(report["pause_reload"]["seconds"])) == 1,
         "passing_order_swapped": (frames[230][0][0]["location"][1] - frames[230][1][0]["location"][1]) *
-                                 (frames[263][0][0]["location"][1] - frames[263][1][0]["location"][1]) < 0,
+                                 (frames[293][0][0]["location"][1] - frames[293][1][0]["location"][1]) < 0,
     }
+    report["observed"]["passing_navigation_swapped"] = (
+        (frames[230][0][0]["navigation"][1] - frames[230][1][0]["navigation"][1]) *
+        (frames[293][0][0]["navigation"][1] - frames[293][1][0]["navigation"][1]) < 0)
     snapshots = {n: frames[n][actor] for n in (150, 165, 179, 186)}
     report["observed"]["matched_poses"] = all(
         pose[0]["location"] == paused[0]["location"] and pose[0]["actor"] == paused[0]["actor"]
@@ -447,9 +468,7 @@ def main(folder):
             print(case, result["door_cm"], result["furnished_cm"], result["area"],
                   len(result["findings"]), result["observed"], result.get("unmeasured", []))
     (root / "rooms.json").write_text(json.dumps(studies, indent=2, allow_nan=False), encoding="utf-8")
-    missing = [case for case, r in studies.items() if r.get("unmeasured") or
-               not all(r["observed"][key] for key in ("sleep_query", "motion_inside", "paused_reload", "matched_poses"))
-               or r["observed"]["offline_approach_cm"] >= 0 or r["observed"]["offline_departure_cm"] >= 0]
+    missing = {case: capture_gaps(r) for case, r in studies.items() if capture_gaps(r)}
     if missing:
         raise SystemExit(f"Capture gaps: {missing}. Keep raw data and inspect rooms.json.")
 
