@@ -5,7 +5,7 @@ namespace Motion {
 // Render-only interpretation of the current simulation second. No phase clock
 // to restore, no inference from a name, a relationship or an inspector label.
 struct Appearance {
-    double scale=1,youth=0,fit=0,hurt=0,fatigue=0,mourning=0;
+    double scale=1,youth=0,curl=0,fit=0,hurt=0,fatigue=0,mourning=0;
     bool child=false,expecting=false,recovering=false,wounded=false,bandaged=false;
     int patient=-1;
     Clearing::Outfit outfit(Clearing::Outfit selected) const {
@@ -19,6 +19,8 @@ inline int attending(const Clearing::Storm& s,int i){
     using namespace Clearing;
     const auto& p=s.people[i];
     if(!s.adult(i) || p.collapse || (p.task!=Think && p.task!=Rest) || p.load || p.job.type>=0) return -1;
+    const int treated=s.treating(i);
+    if(treated>=0) return treated;
     // Require a recorded offer in progress. A household bond or past seconds
     // of treatment alone cannot identify the current helper.
     if(p.task==Rest && s.member(p.helped) && s.time>=p.helpedAt &&
@@ -48,6 +50,7 @@ inline Appearance appearance(const Clearing::Storm& s,int i){
         const double years=double(s.ageSeconds(i))/Storm::yearSeconds;
         a.scale=.38+.62*std::clamp(years/18.,0.,1.);
         a.youth=1-smooth((years-9)/9);
+        a.curl=1-smooth((years-.25)/1.5);
     }
     const int stage=s.familyStage(i);
     if(stage){

@@ -1471,6 +1471,8 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             // Sink the hips as the legs flex so the soles stay close to the ground.
             drop=3-31*Seat[i]-9*Knees[i]-4*FMath::Square(swing/28.);
         }
+        const double push=walking?sin(Stride[i]):.26*sin(Clock*3);
+        if(look.curl) drop=FMath::Lerp(drop,3.,look.curl)-52*(1-cos(.5*PI*look.curl));
         FTransform root=At(Last[i]+V(0,0,drop*look.scale),Heading[i],look.scale);
         if(running && Detail!=3) root.SetRotation(FRotator(-7,Heading[i],0).Quaternion());
         if(speaking){
@@ -1488,7 +1490,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             chest=FTransform(lean,pivot-lean.RotateVector(pivot))*root;
         }
         const double bow=look.mourning*(15+4*sin(Clock*1.6))+look.fatigue*14+look.hurt*6+
-            (look.patient>=0?25+6*sin(Clock*4):0)-look.fit*9;
+            (look.patient>=0?25+6*sin(Clock*4):0)-look.fit*9+look.curl*(10-4*push);
         if(bow){
             FRotator lean(-bow,0,look.hurt*6);
             V pivot(0,0,85);
@@ -1510,6 +1512,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             if(look.patient>=0) reach=40+14*sin(Clock*4+side*.6);
             else if(!walking && !p.load && look.mourning && side<0) reach+=look.mourning*52;
             if(alert) reach=side>0?82:54;
+            if(look.curl) reach=FMath::Lerp(reach,walking?19*side*push:38+9*side*push,look.curl);
             double& pose=Reach[i][(side+1)/2];
             pose=FMath::Lerp(pose,reach,ease);
             if(Detail==3){
@@ -1518,6 +1521,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 bool wield=(p.tool || p.bronzeAxes) && side>0 && !carrying && (alert || crouch || p.task==Build);
                 double bend=carrying?52:rest?42:wield?45+14*sin(Clock*7):alert?61:
                     speaking?36:running?55:12+fabs(swing)*.45;
+                if(look.curl) bend=FMath::Lerp(bend,walking?16.:56.+10*side*push,look.curl);
                 double& flex=Flex[i][index];
                 flex=FMath::Lerp(flex,bend,ease);
                 double pitch=carrying?37:pose-.46*flex;
@@ -1542,6 +1546,10 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 double knee=FMath::Lerp(5+recovery*(running?1.55:1.05),62.,Knees[i]);
                 knee=FMath::Lerp(knee,86.,Seat[i]);
                 double hip=FMath::Lerp(-side*swing+.53*knee,86.,Seat[i]);
+                if(look.curl){
+                    knee=FMath::Lerp(knee,40+7*side*push,look.curl);
+                    hip=FMath::Lerp(hip,103+5*side*push,look.curl);
+                }
                 FTransform thigh(FRotator(hip,0,0),V(0,side*(bare?10.5:11.7),65));
                 FTransform calf=FTransform(FRotator(-knee,0,0),V(0,0,-30))*thigh;
                 legs->UpdateInstanceTransform(index,thigh*root,false,index==1);
@@ -1559,7 +1567,8 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 (look.bandaged?held.wraps:held.marks).Add(LakeArt::Forearm(limb.TransformPosition(V(0,0,-23)),
                     limb.TransformPosition(V(0,0,-46)),10*look.scale));
             }
-            FTransform step=FTransform(FRotator(rest?85:-side*swing,0,0),V(0,side*(legs?10.5:13.),65))*root;
+            const double kick=FMath::Lerp(rest?85.:-side*swing,78+5*side*push,look.curl);
+            FTransform step=FTransform(FRotator(kick,0,0),V(0,side*(legs?10.5:13.),65))*root;
             if(legs) legs->UpdateInstanceTransform((side+1)/2,step,false,side==1);
             else {boots.Add(step); Targets.boots.Add(i);}
         }

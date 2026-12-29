@@ -41,6 +41,7 @@ static void automaticCare(){
     const auto saved=world.snapshot();
     assert(Motion::work(world,2)==Motion::Action::Tend);
     assert(Motion::appearance(world,2).patient==0);
+    assert(world.careActions.size()==1 && world.treating(2)==0);
     assert(Motion::appearance(world,1).patient<0 && Motion::appearance(world,3).patient<0);
     assert(world.snapshot()==saved);
 
@@ -71,6 +72,28 @@ static void automaticCare(){
         assert(world.snapshot()==loaded.snapshot());
     }
     assert(!world.people[0].collapse && Motion::appearance(world,2).patient<0);
+}
+
+static void rescue(){
+    Storm world;
+    assert(Households::careOpening(world));
+    world.controlled.fill(true);
+    world.people[2].consent=false;
+    world.people[0].thirst=1.2;
+    for(int tick=0;tick<36;++tick) world.step();
+    assert(world.people[0].rescue==1);
+    auto& helper=world.people[2];
+    helper.consent=true;
+    helper.skills[Bucket]=true;
+    helper.water=1;
+    helper.drinks.add(Inventory::WaterSource::Protected);
+    assert(world.mayOfferCare(2,0));
+    world.startCare(2,0);
+    world.step();
+    assert(!helper.water && !world.people[0].careSeconds && helper.task==Think);
+    assert(Motion::appearance(world,2).patient==0 && world.careActions.size()==1);
+    world.step();
+    assert(world.member(0) && !world.people[0].collapse && Motion::appearance(world,2).patient<0);
 }
 
 static void progression(){
@@ -118,14 +141,10 @@ static void progression(){
     assert(last==1);
     // At birth the dependent rests low. As the same child learns to move,
     // the pose blends into the ordinary upright gait without a stage jump.
-    auto curled=[](auto look){
-        if constexpr(requires{look.curl;}) return look.curl;
-        else return 0.;
-    };
     double previousCurl=1;
     for(int age=0;age<=3*Storm::yearSeconds;age+=60){
         world.time=birth+age;
-        const double current=curled(Motion::appearance(world,4));
+        const double current=Motion::appearance(world,4).curl;
         if(!age) assert(current==1);
         assert(current>=0 && current<=previousCurl && previousCurl-current<.03);
         previousCurl=current;
@@ -169,6 +188,7 @@ static void wounds(){
 int main(){
     assistance();
     automaticCare();
+    rescue();
     progression();
     losses();
     wounds();

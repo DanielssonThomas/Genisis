@@ -78,6 +78,8 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
         transform.SetRotation(FRotator(86*w,yaw,0).Quaternion());
         transform.AddToTranslation(FRotator(0,yaw,0).RotateVector(V(81,0,24)*(scale*w)));
     }
+    if(look.curl && !sleeping)
+        transform.AddToTranslation(V(0,0,-52*(1-cos(.5*PI*look.curl))*scale));
     actor->SetWorldTransform(transform);
     if(!swapped && !PlaybackRate && !MotionDelta && !m.clip.IsNone() && m.sampled==Clock && !m.stepOver) return true;
     const double sinceSample=FMath::Max(0.,Clock-m.sampled);
@@ -192,6 +194,27 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
             Plant(*this,actor,pose,actor->GetBoneIndex(TEXT("BootR")));
             Plant(*this,actor,pose,actor->GetBoneIndex(TEXT("BootL")));
         }
+    }
+    // Ease from a seated scoot into the ordinary stride. Keep the same
+    // armature and clothing. The push follows distance, even at fast rates.
+    if(look.curl && !sleeping){
+        const double w=look.curl;
+        const double push=moving?sin(m.gait.cycles*2*PI):.26*sin(time*3);
+        const auto& rest=actor->GetSkinnedAsset()->GetRefSkeleton().GetRefBonePose();
+        auto bend=[&](FName joint,double pitch,double roll=0.){
+            int index=actor->GetBoneIndex(joint);
+            pose[index].BlendWith(rest[index],w);
+            Rotate(actor,pose,index,FRotator(w*pitch,0,w*roll).Quaternion());
+        };
+        for(int side:{-1,1}){
+            const double rock=side*push;
+            bend(side<0?TEXT("ThighR"):TEXT("ThighL"),103+5*rock,side*10.);
+            bend(side<0?TEXT("ShinR"):TEXT("ShinL"),-40-7*rock);
+            bend(side<0?TEXT("BootR"):TEXT("BootL"),-18);
+            bend(side<0?TEXT("ArmR"):TEXT("ArmL"),moving?-8+19*rock:14+8*rock,side*11.);
+            bend(side<0?TEXT("ElbowR"):TEXT("ElbowL"),moving?16:56+10*rock);
+        }
+        Rotate(actor,pose,actor->GetBoneIndex(TEXT("Chest")),FRotator((-10+4*push)*w,0,5*w*push).Quaternion());
     }
     Transition(actor,m,pose,base,Clock,PlaybackRate>1?.09:.21);
     actor->RefreshBoneTransforms();
