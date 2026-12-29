@@ -65,3 +65,7 @@ In continuous mode, while the clock runs, a queued local request can start betwe
 Other settlers keep working while a request stalls. If everyone is waiting, the clock holds after eight simulation seconds. Strict mode waits immediately and keeps individual choices.
 
 For a stalled strict session, open **F8** and choose the offline lock or continuous mode to let rules take over. Check a settler’s **Model** page to see how they made a choice.
+
+Each settler’s model uses their own observations and memories. Nearby contacts can include names and relationships, while other settlers’ reasons stay private. Only when rest is available does the prompt describe the settler’s **Rest conditions** before listing choices. It reports whether hunger or thirst interrupts recovery. Otherwise, it describes any remaining fatigue and need for warmth.
+
+In the [earlier comparison](../Evidence/Population.md#local-recovery-information--202), strict mode missed the speed target and both model modes recorded waits over eight seconds. The current wording has yet to be measured.
