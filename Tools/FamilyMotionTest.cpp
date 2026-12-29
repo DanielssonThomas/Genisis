@@ -159,20 +159,15 @@ static void progression(){
     const auto adult=Motion::appearance(world,4);
     // Grove's pre-handoff rule snaps to the new heading (weight 1) for
     // any changed tick while paused. Only the birthday needs to defer it.
-    auto weight=[](auto before,auto after,int rate,double normal){
-        if constexpr(requires{after.turnWeight(before,rate,normal);})
-            return after.turnWeight(before,rate,normal);
-        else return normal;
-    };
     assert(prior.child && !adult.child);
-    assert(weight(prior,adult,0,1.)==0.);
-    assert(weight(adult,adult,0,1.)==1.);
-    assert(weight(prior,prior,0,1.)==1.);
+    assert(adult.turnWeight(prior,0,1.)==0.);
+    assert(adult.turnWeight(adult,0,1.)==1.);
+    assert(prior.turnWeight(prior,0,1.)==1.);
     const double play=1-std::exp(-9./30);
-    assert(weight(prior,adult,1,play)==play);
+    assert(adult.turnWeight(prior,1,play)==play);
     double angle=90.;
     for(int frame=0;frame<15;++frame){
-        const double turn=weight(adult,adult,1,play)*(180-angle);
+        const double turn=adult.turnWeight(adult,1,play)*(180-angle);
         assert(turn>0 && turn<24);
         angle+=turn;
     }

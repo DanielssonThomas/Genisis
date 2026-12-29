@@ -12,6 +12,11 @@ struct Appearance {
         using Clearing::Outfit;
         return variant() && selected==Outfit::Unclothed?Outfit::Summer:selected;
     }
+    // A paused birthday changes the mesh, but the outgoing look toward
+    // the caregiver must ease back to ordinary facing only on playback.
+    double turnWeight(const Appearance& previous,int rate,double normal) const {
+        return !rate && previous.child && !child?0.:normal;
+    }
     bool variant() const {return child || expecting || recovering;}
 };
 

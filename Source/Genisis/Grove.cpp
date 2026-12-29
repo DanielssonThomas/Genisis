@@ -1262,6 +1262,21 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
     };
     const double characters=costs?FPlatformTime::Seconds():0;
     if(costs) costs->Buildings=(characters-buildings)*1000;
+    auto familyPoint=[&](int i){
+        const auto& p=S.people[i];
+        V pos=Ground(p.pos);
+        // Birth and care can share a navigation point. Keep the smaller
+        // silhouette beside its caregiver without changing simulation positions.
+        if(p.carer>0 && !S.adult(i) && S.member(p.carer-1)){
+            V apart=pos-Ground(S.people[p.carer-1].pos);
+            const double gap=apart.Size2D();
+            if(gap<63){
+                pos+=(gap<1?V(0,(i%2?1.:-1.),0):apart.GetSafeNormal2D())*(63-gap);
+                pos.Z=Height(pos.Y*.01,-pos.X*.01);
+            }
+        }
+        return pos;
+    };
     Targets.handheld.Reset();
     const Motion::Visits visits(S);
     for(int i=0;i<S.size();i++){
@@ -1295,17 +1310,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             if(Cords[i]) Cords[i]->SetVisibility(false);
             continue;
         }
-        V pos=Ground(p.pos);
-        // Birth and care can share a navigation point. Keep the smaller
-        // silhouette beside its caregiver without changing simulation positions.
-        if(look.child && p.carer>0 && S.member(p.carer-1)){
-            V apart=pos-Ground(S.people[p.carer-1].pos);
-            const double gap=apart.Size2D();
-            if(gap<63){
-                pos+=(gap<1?V(0,(i%2?1.:-1.),0):apart.GetSafeNormal2D())*(63-gap);
-                pos.Z=Height(pos.Y*.01,-pos.X*.01);
-            }
-        }
+        V pos=familyPoint(i);
         auto bed=FHomeRoom::sleeping(S,i);
         const bool atHearth=!bed && indoorTalk && S.participant(i);
         double bedYaw=0;
@@ -1426,7 +1431,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         if(!walking && !bed && !S.talking() && (look.patient>=0 || (look.child && p.carer))){
             int other=look.patient>=0?look.patient:p.carer-1;
             if(S.member(other)){
-                V toward=Ground(S.people[other].pos)-Last[i];
+                V toward=familyPoint(other)-Last[i];
                 if(toward.Size2D()>8 && toward.Size2D()<320) Heading[i]=toward.Rotation().Yaw;
             }
         }
@@ -1447,7 +1452,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             Heading[i]=(dialogueSpot(partner)-Last[i]).Rotation().Yaw;
         }
         if(resumed) previousYaw=Heading[i];
-        else if(!previous.IsZero()) Heading[i]=previousYaw+ease*FMath::FindDeltaAngleDegrees(previousYaw,Heading[i]);
+        else if(!previous.IsZero()) Heading[i]=previousYaw+look.turnWeight(prior,rate,ease)*FMath::FindDeltaAngleDegrees(previousYaw,Heading[i]);
         bool running=walking && offset.Size2D()>220;
         double length=look.scale*(Actors[i]?(p.female?96.8:103.5):(running?225.:155.));
         Stride[i]+=FVector::Dist2D(previous,Last[i])*2*PI/length;
@@ -1458,6 +1463,13 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             if(!walking || rate!=1) motion.stepOver=false;
             motion.turn=FMath::FindDeltaAngleDegrees(previousYaw,Heading[i])/delta;
             motion.gait.advance(FVector::Dist2D(previous,Last[i]),(look.hurt?84.:speed>142?139.:speed<78?73.:96.)*length*.01,delta,rate);
+        }
+        // A paused clock cannot finish an outgoing transition. Re-sample
+        // the new care state immediately on a stepped simulation second.
+        if(!rate && prior.patient!=look.patient){
+            motion.clip=NAME_None;
+            motion.from.Reset();
+            motion.lastHands.Reset();
         }
         if(bed && !walking && !alert) Heading[i]=bedYaw;
         if(LakePerson(i,S,walking)){
