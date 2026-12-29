@@ -110,6 +110,8 @@ static void titleCheckpoint(){
     const auto legacy=world.snapshot(45);
     assert(!legacy.empty());
     titleReplay(world,45);
+    assert(world.snapshot(45)==legacy);
+    const auto priorEvents=world.events.size();
     const int until=world.time+60;
     assert(world.grantSite(0,0,{2},Storm::Extract,until));
     assert(world.grantSite(0,2,{1},Storm::Extract,until));
@@ -150,8 +152,30 @@ static void titleCheckpoint(){
     assert(!loaded.permits(0,1,Storm::Extract) && !loaded.permits(0,2,Storm::Extract));
     assert(loaded.permits(0,1,Storm::Occupy));
 
+    // Schema 45 keeps the history of the agreements but cannot confer their rights.
+    auto checkEvents=[&](const Storm& camp){
+        assert(camp.events.size()==priorEvents+2);
+        const auto& shared=camp.events[priorEvents];
+        assert(shared.at==world.time && shared.actor==0 && shared.other==1 && shared.count==1);
+        assert(shared.topic==Storm::Cooperation && shared.text=="shared shelter title");
+        const auto& pending=camp.events[priorEvents+1];
+        assert(pending.at==world.time && pending.actor==0 && pending.other==3 && pending.count==1);
+        assert(pending.topic==Storm::Promises && pending.text=="approved shelter title / awaiting other holders");
+    };
+    checkEvents(world);
+    const auto projected=world.snapshot(45);
+    assert(!projected.empty() && projected!=legacy);
+    Storm withoutTitles=world;
+    withoutTitles.titles.clear();
+    assert(projected==withoutTitles.snapshot(45));
+    assert(loaded.restore(projected) && loaded.snapshot(45)==projected);
+    checkEvents(loaded);
+    assert(loaded.titles.empty() && loaded.holdsTitle(0,0) && !loaded.holdsTitle(0,1));
+    assert(loaded.place(1)==0 && loaded.place(3)<0);
+    assert(loaded.siteRights(0,1)==(Storm::Occupy|Storm::Pass|Storm::UseSite));
+    assert(loaded.siteRights(0,2)==0 && loaded.siteRights(0,3)==0);
+
     // Pre-title saves restore the builder and bed without carrying newer approvals.
-    assert(world.snapshot(45)==legacy);
     assert(loaded.restore(legacy) && loaded.snapshot(45)==legacy);
     assert(loaded.titles.empty() && loaded.holdsTitle(0,0) && loaded.place(1)==0);
     assert(!loaded.permits(0,1,Storm::Alter) && !loaded.permits(0,1,Storm::Transfer));
