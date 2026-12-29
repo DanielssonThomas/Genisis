@@ -16,6 +16,21 @@ The [route](../Source/Genisis/Route.inl) starts seed 731 in woodland, takes rule
 - Participants count distinct actors with an accepted decision in the sample. Latency p95 is dispatch to application in wall seconds for those accepted replies, rounded by the game to hundredths. The report slices the ordered validation log by the initial and final validated counters and requires matching totals. Queue age is the oldest pending wait in wall seconds, including active work, sampled each frame since #29. Older traces lack this field. Rejected response latency and distinct eligible actor IDs remain unavailable. Missing counters appear as `NA`.
 - Tokens sum combined prompt and generation usage from replay T records **including warmup**. A missing tape, no usage or an entry without a positive total yields `NA`. The replay lacks wall timestamps, token splits and in-flight work at exit. Keep this count separate from the sampled rates. Offline dispatch and acceptance counts are observable zeros. An idle local run or an offline run with provider traffic is invalid.
 
+## Offline hydration at 30 adults • #178
+
+On `e9d263f`, two early supply trips lost time against fixed obstacles. A legal step around a wall could reverse the previous step. The traveller kept moving, so the crowd counter never requested a detour. The urgent route search eventually found a way out. By then neither traveller could reach the spring before collapse.
+
+| Seed and traveller | Delayed trip | Collapse at world second | Rescue countdown started | Death by thirst |
+| --- | --- | ---: | ---: | --- |
+| 44, Kit #25 | Water, 38.66 m from the spring at 1190 s and a best distance of 38.64 m by 1246 s | 1300, 5.25 m short | 1318 | 1336 s, call 1615 |
+| 473, Leo #17 | Food, 5.51 m from the berries at 1633 s and still over 5.50 m away at 1677 s. Ate at 1692 s before heading to water. | 1733, 6.41 m short | 1751 | 1769 s, call 2013 |
+
+Both had empty water packs and no household partner. The spring held 36 units at each collapse. Each resident spent 18 seconds collapsed and another 18 awaiting rescue. Thirst stayed above 1.18 throughout. Replaying the original version 7 recordings reproduced both losses exactly.
+
+[HydrationTest](../Tools/HydrationTest.cpp) resumes both original approaches, then compares ordinary offline steps, saved continuations and version 8 recordings. Each traveller reached the spring and drank once before the original failing call. Both fresh 30-adult openings also retained all residents through those calls.
+
+The unchanged `./Tools/Release/Population.ps1 -Calls 86400` verified 54 windows per combination, including forward replay and save reload. All four passed. The worst window p95 and longest single step were 141.8 / 1,381.5 µs and 148.7 / 1,573.4 µs for eight adults on seeds 44 and 473 respectively. At 30 adults the figures were 594.6 / 11,021.5 µs and 615.2 / 6,592.9 µs. The cap remains 30. The rendered offline, continuous and strict gates below still apply.
+
 ## Opening construction surveys • #160
 
 The first settlement plans concentrate many [lot surveys](../Source/Genisis/Construction/Sites.inl) into one step. At 30 adults on `2fca5ce`, all four isolated short runs missed once on seed 44 (18.63–21.01 ms maxima). On `5fc5d62` the same workload missed once in twelve runs. Each survey was testing the observer's view of the same neighbouring sites again for every candidate. The revised survey gathers visible neighbours once in roster order. Each new survey checks again, so later builders see earlier claims.

@@ -121,6 +121,10 @@ try {
     if($LASTEXITCODE){throw 'CheckpointTest compile failed'}
     & ./Intermediate/CheckpointTest.exe
     if($LASTEXITCODE){throw 'CheckpointTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/HydrationTest.cpp /Fo:Intermediate/HydrationTest.obj /Fe:Intermediate/HydrationTest.exe
+    if($LASTEXITCODE){throw 'HydrationTest compile failed'}
+    & ./Intermediate/HydrationTest.exe
+    if($LASTEXITCODE){throw 'HydrationTest failed'}
 } finally {
     Pop-Location
 }
