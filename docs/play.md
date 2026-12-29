@@ -43,6 +43,12 @@ Close menus with **Esc** before using world shortcuts. During setup **1**, **2**
 
 Click the stakes to see a reserved lot. Watch the builder bring wood to the pile, then compare stored timber with boards already fitted. Inspect the finished building for beds and check the resident’s **Home** page for a sleeping place. After rain, compare **Damp** on the building with damp clothing and warmth on **Body**.
 
+Open **Home** to see who holds the site title and when a proposal expires. The builder starts as the sole holder. **Invite** offers a guest a bed if the shelter is safe and has room. Holders can offer each permission separately using **grant-passage**, **grant-use**, **grant-alteration** and **grant-extraction**. A visitor with use rights can cook at the hearth with their own food and sticks. The rack stays under its custodian’s control.
+
+Nearby settlers using local rules can propose **share-title** to add a holder or **transfer-title** to replace all holders. The number in **share-title-1** identifies the original builder by person number. The first request starts one 20-second window for the recipient to accept and every holder to approve the same change. All parties must still be present in the community and willing when the change takes effect. A refusal clears the proposal. If time runs out, holders can start again.
+
+After a transfer, the original builder needs **grant-alteration** to resume construction or repairs. Interrupted fittings return reserved materials to the builder’s pack. The transfer leaves pack contents and bed assignments intact. See [camp compatibility](saves.md#camp-compatibility) for the local save format.
+
 Use **Bonds** to see who shares supplies, **Inner thought** to read a settler’s decisions and **Tech tree** to see what they know. Open **World status** to compare the village’s goals and age history. Each settler can accept a job, suggest another or refuse. The Chronicle records how the work unfolds.
 
 ## Optional models and speech
