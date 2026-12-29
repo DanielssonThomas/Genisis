@@ -217,8 +217,25 @@ forward depth and multiply by 960 / tan(FOV / 2). Add the right offset to
 Both eyes are outside the front frame (minimum X −147 cm) and below the
 roof (minimum Z 139.36 cm across both rooms). The nearest body depths are
 about 118 and 136 cm respectively. The shell export omits trees and terrain.
-Inspect both walkers down to their feet in the new PNGs before drawing a
-visibility conclusion. Keep the original measured passage outcomes.
+
+### House217G results
+
+At `3b9be0d` all eight calibration controls passed, the editor build succeeded
+and all six rooms passed the measurement checks. The total stayed at 2,467
+candidate envelope findings. See `Intermediate/House217G-calibration.txt`,
+`Intermediate/House217G-build.txt` and `Intermediate/House217G-survey.txt`.
+
+Both walkers fit in each original 1920 × 1080 frame at 251. Review
+`Saved/Validation/House217G/<room>/passing.png` alongside `poses.csv`.
+
+| Room | Visible at 251 | Lateral order by 293 |
+| --- | --- | --- |
+| byre-main | Both walkers are distinct. Grass and low plants partly cover their feet. | Both navigation points and rendered roots exchanged order. |
+| lodge-main | Hanging leaves obscure much of Mara’s face and the inner edges of both silhouettes. | Navigation points and rendered roots retained their original order. |
+
+G supplements the obstructed E and F views. Use the measured paths for
+movement and the sampled triangles for contact. The images alone cannot
+establish continuous clearance or resolve the hidden portions of either pose.
 
 ## Reading the evidence
 
