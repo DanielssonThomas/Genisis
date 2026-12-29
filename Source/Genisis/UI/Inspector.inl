@@ -163,8 +163,13 @@ void AStormView::Details(float w,float h){
         if(p.seams[1] || p.carriedStock(Good::Tin)) supply(TEXT("Tin"),Good::Tin);
         if(p.seams.any()) field(TEXT("Seams known"),p.seams.all()?TEXT("East Cu / West Sn"):
             p.seams[0]?TEXT("East copper"):TEXT("West tin"));
-        for(int seam=0;seam<int(s.deposits.size());++seam) if(p.seams[seam] && s.sees(p,s.deposits[seam].pos))
-            field(seam?TEXT("Tin left west"):TEXT("Copper left east"),number(s.deposits[seam].units));
+        if(p.seams.any()) for(const auto& site:s.deposits){
+            if(!s.sees(p,site.pos)) continue;
+            for(const auto& vein:s.knownDeposits(Selected,s.resourceCell(site.pos.x),s.resourceCell(site.pos.y))){
+                if(vein.kind==site.kind)
+                    field(vein.kind==Good::Tin?TEXT("Tin left west"):TEXT("Copper left east"),number(vein.units));
+            }
+        }
         if(p.metalworking || p.carriedStock(Good::Bronze)) supply(TEXT("Bronze"),Good::Bronze);
         if(p.carriedStock(Good::BronzeAxe)) supply(TEXT("Bronze axe"),Good::BronzeAxe);
         supply(TEXT("Sticks"),Good::Stick);
