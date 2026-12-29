@@ -57,6 +57,10 @@ try {
     if($LASTEXITCODE){throw 'RosterTest compile failed'}
     & ./Intermediate/RosterTest.exe
     if($LASTEXITCODE){throw 'RosterTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/Release/SoundRouteTest.cpp /Fo:Intermediate/SoundRouteTest.obj /Fe:Intermediate/SoundRouteTest.exe
+    if($LASTEXITCODE){throw 'SoundRouteTest compile failed'}
+    & ./Intermediate/SoundRouteTest.exe
+    if($LASTEXITCODE){throw 'SoundRouteTest failed'}
     if($ReleaseFrames){& "$PSScriptRoot/Release/Playback.ps1" -Frames $ReleaseFrames}
     if($DistanceMeshes){
         & $Editor "$root/Genisis.uproject" "-ExecutePythonScript=$PSScriptRoot/Release/Distance.py" -NullRHI -NoLiveCoding -Unattended -NoP4 -NoSound -NoSplash -NoAnalytics -stdout
