@@ -183,6 +183,16 @@ if(FParse::Value(args,TEXT("FamilyStudy="),study)){
         if(s.familyStage(0)!=expected){fail(TEXT("stage"));return;}
         Angle=62; Focus={4.,0.};
         if(at%24==21){
+            if(Grove && (sample==3 || (sample==2 && at>24))){
+                const auto toward=(Grove->Character(4)-Grove->Character(0)).Rotation().Yaw;
+                const double error=FMath::Abs(FMath::FindDeltaAngleDegrees(toward,Grove->ReviewHeading(0)));
+                const bool visit=Motion::appearance(s,0).patient==4;
+                UE_LOG(LogTemp,Display,TEXT("Family visit stage=%d at=%d visit=%d tending=%d error=%.3f"),
+                    sample,at,int(visit),int(Grove->ReviewTending(0)),error);
+                if(visit!=Grove->ReviewTending(0) || (visit && error>.2)){
+                    fail(TEXT("visit pose"));return;
+                }
+            }
             const TCHAR* labels[]={TEXT("Before"),TEXT("After"),TEXT("Paused"),TEXT("Reload")};
             shot(FString::Printf(TEXT("%02d_%s"),sample,labels[at/24]));
         }

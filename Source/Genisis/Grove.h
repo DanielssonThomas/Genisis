@@ -152,6 +152,7 @@ public:
     void JumpStudy(double phase){JumpPhase=phase;}
 #if WITH_EDITOR
     double ReviewHeading(int i) const {return Heading[i];}
+    bool ReviewTending(int i) const {return Movement[i].clip==TEXT("Tend");}
     void StagePose(bool late,bool winter,FName clip,double phase);
 #endif
     void Isolate(int Subject){IsolatedSubject=Subject;}
