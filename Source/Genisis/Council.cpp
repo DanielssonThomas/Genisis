@@ -1128,6 +1128,8 @@ bool Council::update(Storm& world,Update mode){
     // and reply application. Only look for work when a local slot can open.
     if(!running && (Strict || StepRequested || Locked || ForcedOffline || !Blocked ||
         Pending.IsValid() || !Retired.IsEmpty() || now<Next || Models.IsEmpty())) return false;
+    // A routine wait can predate the encounter. Only a step can reserve its turn.
+    if(!running && world.tactical() && (!Schedule.turn.eligible(world) || Schedule.turn.due(world))) return false;
     if(running){
         Blocked=0;
         Age=0;
