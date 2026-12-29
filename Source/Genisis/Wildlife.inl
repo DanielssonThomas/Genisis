@@ -187,13 +187,12 @@ void forageWild(Beast& b,int index){
     animalMove(b,goal,ecology()?niche.pace*activity:b.kind==Hare?.65:b.kind==Boar?.38:.5);
 }
 void wildlifeStep(){
-    if(tactical()) return;
     for(int i=0;i<size();++i){
-        if(!adult(i)) continue;
+        if(!adult(i) || committedToTurn(i)) continue;
         explore(people[i].pos);
         if(wound[i]) aidWounded(i);
     }
-    if(time>=truceUntil){
+    if(!tactical() && time>=truceUntil){
         for(int i=0;i<size();++i) for(int j=0;j<size();++j){
             if(!adult(i) || !adult(j) || i==j || people[i].ties[j].anger<.45 || people[i].collapse || people[j].collapse) continue;
             if(people[i].pos.distance(people[j].pos)<=2 && sees(people[i],people[j].pos)){
@@ -204,7 +203,7 @@ void wildlifeStep(){
     }
     for(int k=0;k<int(beasts.size());++k){
         auto& b=beasts[k];
-        if(time<b.awayUntil) continue;
+        if(k==adversary || time<b.awayUntil) continue;
         if(b.awayUntil){
             for(int n=0;n<12;n++){
                 double angle=(time+n)*2.39996;
@@ -214,6 +213,7 @@ void wildlifeStep(){
             b.awayUntil=0;
         }
         if(b.keeper>=0){
+            if(committedToTurn(b.keeper)) continue;
             auto& farmer=people[b.keeper];
             if(time%120==0 && farmer.pos.distance(b.pos)<4 && farmer.hunger>.25 && b.hunger<.5){
                 farmer.hunger=0;
@@ -226,7 +226,7 @@ void wildlifeStep(){
         int closest=-1;
         double range=ecology()?niches[b.kind].avoid:b.kind==Bear?8:b.kind==Boar?4:6;
         for(int i=0;i<size();++i){
-            if(!adult(i)) continue;
+            if(!adult(i) || committedToTurn(i)) continue;
             double d=b.pos.distance(people[i].pos);
             if(d<range){closest=i;range=d;}
         }
@@ -252,6 +252,9 @@ void wildlifeStep(){
         } else if(b.prey() || p.collapse || trips[closest].guide>=0 || p.job.other>=0 ||
                   (b.kind==Boar && range>3) || (b.kind==Bear && range>4 && b.hunger<.45)){
             scatter(b,p.pos);
+        } else if(tactical()){
+            // A second threat can approach but cannot take over an occupied turn.
+            if(range>=2) animalMove(b,p.pos,1.8);
         } else if(range<2 || b.kind==Boar){
             beginEncounter(closest,k,-1);
             return;

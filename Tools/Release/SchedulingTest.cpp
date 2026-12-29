@@ -80,6 +80,53 @@ static void stalledWitness(){
 
 // Council publishes waiting only when continuous play admits a tick.
 // A controlled turn without that admission keeps the legacy frozen clock.
+static void compareWait(Storm world,int rate,bool reserve){
+    // One unresolved dispatch, no retries. The trace supplies tick opportunities
+    // at a known rate, never a clock override or a live inference call.
+    DecisionSchedule schedule;
+    schedule.refresh(world);
+    int actor=world.turnActor();
+    assert(actor==0 && world.boundary(actor));
+    schedule.turn.reserve(world);
+    schedule.turn.limit=reserve?DecisionSchedule::Turn::CandidateLimit:0;
+    schedule.dispatched(actor);
+    world.waiting[actor]=true;
+    int start=world.time;
+    int calls=1;
+    auto menu=world.menu(actor);
+    auto work=world.people[2].work;
+    constexpr int localDeadline=12;
+    int frames=0;
+    while(frames<rate*localDeadline && !schedule.turn.due(world) && schedule.turn.eligible(world)){
+        if(reserve) world.step();
+        else world.advanceWorld({},{}); // #29 pending work, no participant reservation.
+        ++frames;
+    }
+    const double age=double(frames)/rate;
+    const auto elapsed=world.time-start;
+    const bool eligible=schedule.turn.eligible(world);
+    const auto available=world.menu(actor);
+    std::cout<<"stalled "<<(reserve?"local":"async")<<" rate="<<rate<<" age_s="<<age
+        <<" world_s="<<elapsed<<" world_s_per_wall_s="<<elapsed/age<<" requests="<<calls
+        <<" defender_x="<<world.people[0].pos.x<<" threat_x="<<world.beasts[0].pos.x
+        <<" scout_x="<<world.people[1].pos.x<<" work_delta="<<world.people[2].work-work
+        <<" eligible="<<eligible<<" choices="<<available.size()<<" same_menu="<<(menu==available)
+        <<" due="<<schedule.turn.due(world)<<std::endl;
+    assert(frames && elapsed==frames && calls==1);
+    assert(world.people[1].pos.x>100. && world.people[2].work>work);
+    if(reserve){
+        assert(eligible && schedule.turn.due(world) && elapsed==8 && menu==available);
+        assert(world.people[0].pos.x==100. && world.beasts[0].pos.x==101.);
+    }
+    if(world.turnActor()==actor){
+        world.waiting[actor]=false;
+        world.fallback[actor]=true;
+        world.step();
+        assert(world.turnActor()!=actor && world.time==start+elapsed);
+        std::cout<<"rules="<<world.stance<<std::endl;
+    }
+}
+
 static void stalledEncounter(){
     Storm world(731,false,3);
     world.settle();
@@ -108,6 +155,10 @@ static void stalledEncounter(){
     DecisionSchedule schedule;
     schedule.refresh(world);
     assert(schedule.priority(world,0)>schedule.priority(world,1));
+    for(int rate:{1,5,25}){
+        compareWait(world,rate,false);
+        compareWait(world,rate,true);
+    }
     world.waiting[0]=true;
     const auto start=world.time;
     const auto hunger=world.people[0].hunger;

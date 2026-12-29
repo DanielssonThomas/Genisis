@@ -5,6 +5,43 @@ namespace Clearing {
 // Scheduling metadata lives only for this provider session. A sighting identifies
 // an animal, never a shared prompt, response or instruction to other witnesses.
 struct DecisionSchedule {
+    // Only one encounter can own the tactical slot. Reserve at admission,
+    // before waiting for a provider, so queue time counts toward the limit.
+    struct Turn {
+        static constexpr int CandidateLimit=8;
+        int limit=0; // Wall deadlines only until the accelerated study is reviewed.
+        unsigned long long generation=0;
+        int actor=-1,round=-1,defender=-1,opponent=-1,assistant=-1,animal=-1,start=0;
+        Point defenderPos,opponentPos,assistantPos;
+        void reserve(const Storm& world){
+            generation=world.encounterGeneration;
+            actor=world.turnActor();
+            round=world.turnRound;
+            defender=world.combatant;
+            opponent=world.rival;
+            assistant=world.helper;
+            animal=world.adversary;
+            start=world.time;
+            defenderPos=world.people[defender].pos;
+            opponentPos=opponent>=0?world.people[opponent].pos:world.beasts[animal].pos;
+            if(assistant>=0) assistantPos=world.people[assistant].pos;
+        }
+        bool current(const Storm& world) const {
+            return actor>=0 && generation==world.encounterGeneration && actor==world.turnActor() &&
+                round==world.turnRound && defender==world.combatant && opponent==world.rival &&
+                assistant==world.helper && animal==world.adversary && world.time>=start;
+        }
+        bool eligible(const Storm& world) const {
+            if(!current(world) || !world.encounterIntact() || !world.readyForTurn(actor)) return false;
+            if(assistant>=0 && (!world.helperAvailable() || assistantPos.distance(world.people[assistant].pos)!=0)) return false;
+            Point target=opponent>=0?world.people[opponent].pos:world.beasts[animal].pos;
+            return defenderPos.distance(world.people[defender].pos)==0 && opponentPos.distance(target)==0;
+        }
+        bool due(const Storm& world) const {
+            return limit>0 && current(world) && world.time-start>=limit;
+        }
+    };
+    Turn turn;
     struct Sighting {
         int observer=-1,until=0;
         bool admitted=false;

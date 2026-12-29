@@ -514,15 +514,34 @@ struct Storm : Watershed {
     // The scheduler supplies only witnesses spared a duplicate call this tick.
     using DeferredWitnesses=DecisionFlags;
     void step(const DeferredWitnesses& deferred={}){
-        if(tactical()){tacticalStep();return;}
+        // Only a published continuous wait admits a world tick. Strict waits,
+        // committed turns, offline rules and old tapes keep atomic resolution.
+        const bool localTurn=tactical();
+        if(localTurn){
+            int actor=turnActor();
+            if(actor<0 || !controlled[actor] || !waiting[actor] || fallback[actor]){
+                tacticalStep();
+                return;
+            }
+        }
+        DecisionFlags reserved;
+        if(localTurn){
+            reserved[combatant]=true;
+            if(rival>=0) reserved[rival]=true;
+            if(helper>=0) reserved[helper]=true;
+        }
+        advanceWorld(deferred,reserved);
+    }
+    void advanceWorld(const DeferredWitnesses& deferred,const DecisionFlags& reserved){
+        const bool localTurn=tactical();
         bool discussion=talking();
         if(discussion){
             // During a model wait only the participants yield their movement.
             bool pending=false;
             for(int i=0;i<size();++i) pending|=waiting[i] && boundary(i);
             if(listener<0 || !pending){conversationStep();return;}
-        } else if(chanceEncounter()) return;
-        if(!time && fireside && leader>=0) organizeSearch();
+        } else if(!localTurn && chanceEncounter()) return;
+        if(!localTurn && !time && fireside && leader>=0) organizeSearch();
         auto engaged=[&](int i){return discussion && (participant(i) || waiting[i] || (approaching.contains(i)));};
         while(phaseIndex<5) sense();
         phaseIndex=0;
@@ -549,7 +568,7 @@ struct Storm : Watershed {
             else people[i].tendStores(time,home);
             if(!engaged(i)){
                 metabolism(i);
-                if(ecology() && adult(i) && !people[i].collapse && time%2==0) gatherNearby(i);
+                if(ecology() && adult(i) && !reserved[i] && !people[i].collapse && time%2==0) gatherNearby(i);
             }
         }
         // Both partners must clear emergencies before either advances shared work.
@@ -557,6 +576,10 @@ struct Storm : Watershed {
         for(int i=0;i<size();++i) deadline[i]=people[i].rescue==1 && !engaged(i);
         DecisionFlags recovering(size());
         for(int i=0;i<size();i++) recovering[i]=!member(i)||engaged(i)||emergency(i);
+        if(localTurn) for(int i=0;i<size();++i){
+            if(reserved[i] || (people[i].partner>=0 && reserved[people[i].partner]))
+                recovering[i]=true;
+        }
         if(!replayBeforeFire) for(int i=0;i<size();++i)
             if((member(i) || people[i].deathCause) && people[i].project.fire.active()) fireResponse(i,recovering);
         for(int i=0;i<size();++i){
@@ -579,7 +602,14 @@ struct Storm : Watershed {
         }
         if(fireside && !discussion){
             wildlifeStep();
-            if(tactical()) return;
+            if(!localTurn && tactical()) return;
+        }
+        if(localTurn){
+            if(!encounterIntact()) interruptEncounter();
+            else if(helper>=0 && !helperAvailable()){
+                helper=-1;
+                assistance.clear();
+            }
         }
         for(int i=0;i<size();i++){
             auto& p=people[i];

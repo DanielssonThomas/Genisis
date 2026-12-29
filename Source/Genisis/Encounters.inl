@@ -1,9 +1,49 @@
-// Participants choose in order. Only resolution changes physical state.
+// A provider reservation is transient. A restored turn gets a new identity
+// even when every saved gameplay field is identical to the dispatched prompt.
+unsigned long long encounterGeneration=0;
+bool committedToTurn(int i) const {
+    return tactical() && (i==combatant || i==rival || i==helper);
+}
+bool readyForTurn(int i) const {
+    return adult(i) && !people[i].collapse && !urgent(people[i]) && !restrictedWork(i);
+}
+bool encounterIntact() const {
+    if(!adult(combatant) || people[combatant].collapse) return false;
+    auto& defender=people[combatant];
+    if(rival>=0) return adult(rival) && !people[rival].collapse &&
+        defender.pos.distance(people[rival].pos)<=2 && sees(people[rival],defender.pos);
+    if(adversary<0 || adversary>=int(beasts.size())) return false;
+    auto& b=beasts[adversary];
+    return b.opponent==combatant && b.resolve>0 && b.awayUntil<=time &&
+        defender.pos.distance(b.pos)<=(b.kind==Boar?3.:2.);
+}
+void interruptEncounter(){
+    if(adversary>=0 && adversary<int(beasts.size())){
+        auto& b=beasts[adversary];
+        b.opponent=-1;
+        b.resolve=0;
+        b.activity="Roaming";
+    }
+    rival=helper=adversary=-1;
+    turnRound=0;
+    stance.clear();
+    assistance.clear();
+    instinct="Encounter interrupted";
+}
+bool helperAvailable() const {
+    if(helper<0 || !readyForTurn(helper)) return false;
+    auto& q=people[helper];
+    auto& b=beasts[adversary];
+    double distance=q.pos.distance(b.pos);
+    return q.partner<0 && !q.load && q.job.other<0 && trips[helper].guide<0 &&
+        distance<5 && (distance<=2 || sees(q,b.pos));
+}
 std::string threatName() const {
     return rival>=0?people[rival].name:beasts[adversary].species();
 }
 void beginEncounter(int i,int beastIndex,int aggressor){
-    if(!adult(i) || (aggressor>=0 && !adult(aggressor))) return;
+    if(tactical() || !adult(i) || (aggressor>=0 && !adult(aggressor))) return;
+    ++encounterGeneration;
     combatant=i;
     rival=aggressor;
     adversary=beastIndex;
@@ -137,11 +177,16 @@ void resolveTactics(){
 }
 void tacticalStep(){
     int i=turnActor();
+    if(i>=0 && fallback[i] && !encounterIntact()){
+        interruptEncounter();
+        return;
+    }
     if(i<0){resolveTactics();return;}
     if(controlled[i] && !fallback[i]) return;
     auto& p=people[i];
     std::string action;
-    if(restrictedWork(i)) action="withdraw";
+    if(fallback[i] && !readyForTurn(i)) action=i==helper?"stand-clear":"withdraw";
+    else if(restrictedWork(i)) action="withdraw";
     else if(rival>=0) action=p.ties[i==combatant?rival:combatant].anger>.45?"strike":"calm";
     else if(i==helper) action=p.assist(combatant)>.45?"cover":"distract";
     else if(urgent(p) || p.injury) action="withdraw";

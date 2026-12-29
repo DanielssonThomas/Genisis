@@ -452,6 +452,7 @@ bool Council::schedulingFixtures(){
     encounter.beasts={{encounter.people[0].pos,Storm::Bear}};
     encounter.beginEncounter(0,0,-1);
     Council turns;
+    turns.Strict=true;
     turns.Locked=false;turns.Global=TEXT("fixture");
     turns.Models.Add(turns.Global);
     TPromise<Reply> slow;
@@ -459,6 +460,7 @@ bool Council::schedulingFixtures(){
     int before=encounter.time;
     bool held=!turns.advance(encounter,true) && turns.Calls==1 && encounter.stance.empty();
     turns.Measurement.sample(encounter,turns.Waiting,turns.Queued,turns.Sent);
+    turns.Strict=false; // Resume continuous fallback after a genuine strict wait.
     turns.Queued[0]-=9;
     turns.Sent-=20;
     turns.advance(encounter,true);
@@ -509,10 +511,21 @@ bool Council::advance(Storm& world,bool running){
         if(!world.member(i)) return false;
         if(ContextSession<0) return true;
         if(Round!=(world.tactical()?world.turnRound:-1)) return false;
+        if(Round>=0 && (!Schedule.turn.current(world) || Schedule.turn.actor!=i)) return false;
         return world.session==ContextSession && world.talking()==Social &&
             (!Social || world.turn==ContextTurn) && world.inbox[i].sender==ContextSender &&
             world.reconsider(i)==Reconsidering && (world.boundary(i) || (Preview && world.previewWalk(i)));
     };
+    // Reject even a ready answer on the deadline tick, before it can commit.
+    if(running && !Strict && Active>=0 && Round>=0 && Waiting[Active] && relevant(Active) &&
+       (!Schedule.turn.eligible(world) || Schedule.turn.due(world) || now-Sent>=Timeout)){
+        Expired=true;
+        Waiting[Active]=false;
+        Fallback[Active]=true;
+        ++Failed;
+        ++PerFailures[Active];
+        report(Active,TEXT("Encounter changed or expired / rules fallback"));
+    }
     if(Active>=0 && (!relevant(Active) || !Waiting[Active])){
         if(!Expired) report(Active,TEXT("Cancelled / situation changed"));
         Waiting[Active]=false;Correction[Active].clear();
@@ -546,7 +559,8 @@ bool Council::advance(Storm& world,bool running){
                 if(!Waiting[i] || effective(i)!=Pinned) answer.Error=TEXT("Superseded");
                 // Movement, weather and normal need drift change the observation string.
                 // Recheck the actual target and feasibility against the live menu.
-                bool live=(!Strict || Parallelism>1) && world.fireside && ContextSession>=0;
+                bool localTurn=Round>=0 && !Strict;
+                bool live=!localTurn && (!Strict || Parallelism>1) && world.fireside && ContextSession>=0;
                 if(answer.Error.IsEmpty() && answer.Actor==i+1){
                     if(!Storm::spokenAction(answer.Action) && !world.talking()) answer.Speech.Empty();
                     else if(answer.FallbackSpeech) answer.Speech=UTF8_TO_TCHAR(world.fallbackSpeech(i,answer.Action).c_str());
@@ -555,7 +569,8 @@ bool Council::advance(Storm& world,bool running){
                         answer.Speech=UTF8_TO_TCHAR(world.fallbackSpeech(i,answer.Action).c_str());
                         issue=world.speechIssue(i,answer.Action,TCHAR_TO_UTF8(*answer.Speech));
                     }
-                    if(!issue.empty() && Correction[i].empty()){
+                    if(localTurn && !issue.empty()) answer.Error=TEXT("Invalid encounter reply");
+                    if(!localTurn && !issue.empty() && Correction[i].empty()){
                         Correction[i]=" | Revise your previous choice and wording. "+issue;
                         Status=TEXT("Checking facts / rephrasing");
                         Waiting[i]=false;Active=-1;Cursor=i;Next=now;
@@ -643,12 +658,22 @@ bool Council::advance(Storm& world,bool running){
             Waiting[i]=false;
             continue;
         }
+        if(world.tactical() && Waiting[i] && !Schedule.turn.current(world)) Waiting[i]=false;
         if(!Waiting[i] && !Fallback[i]){
+            if(world.tactical()) Schedule.turn.reserve(world);
             Waiting[i]=true;
             ++Arrivals;
             Queued[i]=now;
             WaitStart[i]=world.time;
             world.observe(p);
+        }
+        if(world.tactical() && Waiting[i] && !Strict &&
+           (!Schedule.turn.eligible(world) || Schedule.turn.due(world))){
+            Waiting[i]=false;
+            Fallback[i]=true;
+            Status=TEXT("Encounter unavailable / rules fallback");
+            ++Failed;
+            ++PerFailures[i];
         }
         // A cancelled worker still occupies its slot. Only unissued work can
         // fall back here. Flights keep their provider deadlines and usage accounting.
@@ -716,7 +741,7 @@ bool Council::advance(Storm& world,bool running){
     }
     // Pace only when everyone is waiting. Unrelated work still gets a tick.
     Pacing=Pacing && Blocked==world.population();
-    if(Pacing || (world.tactical() && Blocked)) return false;
+    if(Pacing && !world.tactical()) return false;
     if((Strict || (world.talking() && world.listener<0)) && Blocked) return false;
     for(int i=0;i<world.size();i++){
         world.waiting[i]=Waiting[i];

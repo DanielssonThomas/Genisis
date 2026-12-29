@@ -442,6 +442,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
         for(auto& p:next.people) p.intake.firstDay=next.time/720+(next.time%720!=0);
     next.refreshDemand();
     next.rebuildIndices();
+    next.encounterGeneration=encounterGeneration+1;
     *this=std::move(next);
     if(savedSchema) *savedSchema=schema;
     return true;
