@@ -16,11 +16,20 @@ bool corridor(Point q) const {
 Wood speciesAt(Point q) const {
     return woodAt(assessGround(q),.5+.5*terrain().corner(int(q.x*20),int(q.y*20),93));
 }
+void placeStaples(Point origin){
+    // Keep the spring and reeds on the near shore. The southeast berry
+    // walk ends beyond the seasonal stream, inside the founders' sight.
+    resources[0]=lakeEdge(0,1.08);
+    resources[3]=lakeEdge(1.,1.16);
+    double walk=10.+seed%9;
+    double angle=-.8+.12*terrain().corner(0,0,97);
+    resources[1]={origin.x+walk*cos(angle),origin.y+walk*sin(angle)};
+}
 void seedPlants(){
     scree=Loose;
     bankStone=scree+ShelfUnits*Shelves;
     // Keep near-bank staples in sight of the opening camp.
-    resources[3]={-16.,8.};
+    if(terrainVersion==2) resources[3]={-16.,8.};
     for(int k=0;k<ProductCount;++k){
         harvest[k].units=crops[k].capacity;
         if(k<Herbs) continue;
@@ -38,11 +47,13 @@ void seedPlants(){
         auto& tree=trees[i];
         std::mt19937 local(seed+7717+97*i);
         double best=-1;
-        for(int n=0;n<16;++n){
+        // Extend only a failed stand's local search in fresh camps.
+        for(int n=0;n<16 || (terrainVersion==CampTerrain && best<0 && n<64);++n){
             double radius=i<16?7.+local()%15:22.+local()%108;
             double a=local()%6283*.001;
             Point q{radius*cos(a),radius*sin(a)};
             if(!dryTreeSite(q) || corridor(q)) continue;
+            if(terrainVersion==CampTerrain && i==0 && radius>15) continue;
             bool open=true;
             for(int j=0;j<i;++j) if(trees[j].pos.distance(q)<3) open=false;
             for(auto p:patches) if(q.distance(p)<2) open=false;

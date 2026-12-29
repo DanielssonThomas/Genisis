@@ -137,6 +137,10 @@ try {
     if($LASTEXITCODE){throw "CurrencyTest compile failed"}
     & ./Intermediate/CurrencyTest.exe
     if($LASTEXITCODE){throw "CurrencyTest failed"}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/OpeningSeedsTest.cpp /Fo:Intermediate/OpeningSeedsTest.obj /Fe:Intermediate/OpeningSeedsTest.exe
+    if($LASTEXITCODE){throw "OpeningSeedsTest compile failed"}
+    & ./Intermediate/OpeningSeedsTest.exe
+    if($LASTEXITCODE){throw "OpeningSeedsTest failed"}
     cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/FamilyMotionTest.cpp /Fo:Intermediate/FamilyMotionTest.obj /Fe:Intermediate/FamilyMotionTest.exe
     if($LASTEXITCODE){throw "FamilyMotionTest compile failed"}
     & ./Intermediate/FamilyMotionTest.exe

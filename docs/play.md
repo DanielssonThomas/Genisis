@@ -29,6 +29,8 @@ To make a package after a successful editor build, run `.\Tools\Package.ps1` fro
 
 Close menus with **Esc** before using world shortcuts. During setup **1**, **2** and **3** select 1, 8 and 30 settlers. **B** cycles landscapes. Click the seed, type a number and press **Enter** to finish editing it.
 
+Fresh camps use terrain generation 3. Keep the biome, roster and tree density fixed and change the seed with **Left** or **Right** to compare the shoreline, timber stands and walk to berries. **F7** rebuilds the preview from the roster preset. During play **R** starts a new seed with the current biome and tree density. **F9** and **F10** restore the saved layout.
+
 | Goal | During play |
 | --- | --- |
 | Control time | **Space** pauses or resumes at 1×. While paused, **.** advances one step. **1**, **2**, **3** request 1×, 5× and 25×. Dialogue can slow play to 1×. Hover over the clock to check progress. |
@@ -36,6 +38,7 @@ Close menus with **Esc** before using world shortcuts. During setup **1**, **2**
 | Inspect | Left-click a settler, animal, resource or structure. **Z** cycles overlapping targets. Click a settler and press **Tab** to cycle inspector pages. **[** and **]** change settlers. |
 | Track movement | **F** toggles follow for the selected settler or animal. Pan to release. **Home** centres once and ends follow. |
 | Read the village record | **F2** toggles the village panel. **K** opens the Chronicle. Switch between **Events**, **Meetings** and **Group chats**. |
+| Edit a settler | Pause play and select a settler. Press **F4** to start editing and **F4** again to finish. |
 | Save and return | **F5** saves the camp manually. **F9** loads a manual save. **F10** loads a daily autosave once one exists. In **Saves**, select the world and checkpoint before loading. Save before **N** opens fresh setup. |
 | Change the view | **F1** shows help. **F8** opens settings. **F3** toggles debug information. **H** hides or restores the interface. **Esc** closes the current view, then opens the pause menu. |
 

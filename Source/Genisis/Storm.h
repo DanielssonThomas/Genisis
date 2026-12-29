@@ -161,6 +161,7 @@ struct Storm : Watershed {
     void generateWoodland(){
         for(auto& tree:trees) tree.pos={roll()*240-120,roll()*240-120};
     }
+    // Reference trials rely on the implicit generator. Player setup opts in explicitly.
     Storm(unsigned key=731,bool demo=true,int count=8,Biome choice=Forest,bool same=false,int generator=-1,double woodlandDensity=1):rng(key){
         terrainVersion=generator<0?(demo?1:2):generator;
         if(ecology()) density=std::clamp(woodlandDensity,.35,1.65);
@@ -212,7 +213,8 @@ struct Storm : Watershed {
             p.taste=p.social*.1;
             p.thirst=roll()*.6;
             p.hunger=roll()*.6;
-            // All starts and essentials are inside the open bank of the stream.
+            if(i==0 && terrainVersion==CampTerrain) placeStaples(p.pos);
+            // Validate the final gathering sites against every founder.
             for(auto node:resources) if(p.pos.distance(node)>26 || !reachable(node)){
                 regeneration="Starting supplies inaccessible / moved to near bank";
                 resources={{{-16,4},{9,-14},{18,6},{-10,15}}};
