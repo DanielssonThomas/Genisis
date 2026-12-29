@@ -150,3 +150,43 @@ Each cell below shows **Control51 → Release51** for one seven-second window pe
 | Generated 3 | 1493 → 1283 | 4.66 → 5.36 | 5.05 → 7.02 | 8.92 → 9.17 | 2543.29 → 2518.27 | 2607.10 → 2591.65 |
 
 The p95 frame interval rose in every pair. Procedural tier 0 had the largest median increase, 1.04 ms. Cast tier 2 had the largest median working set increase, 136.16 MiB. The runs were hours apart, so the cause remains unresolved. Repeat the pairs close together, alternating which revision runs first. The integrated 30-adult Town run and packaged checks remain pending. Live population growth stays disabled.
+
+### Follow-up at bb4b7db
+
+The [independent review](https://github.com/DanielssonThomas/Genisis/issues/51#issuecomment-8193668898) compared the original `353b3a6` renderer with `bb4b7db`. The stage control tree `9461794fb963455e4c2167abaacb1a272e8f833f` adds only the three comparison fixture files. The isolated Mara pilot (#180, AC4) remains a separate result.
+
+With the HUD hidden, the reviewer ordered the stages **B, A, C** at idle and **A, B, C** walking before checking the key. Both orders were correct. The reviewer had seen earlier sessions and found the first two stages easier to distinguish at desktop size. Review covered the cohort, injury and recovery, loss and care, handling and transitions. At birth and recovery completion, both wrists shifted 0.000 cm on reload. The earlier cosmetic cuff refresh still applies. In matched moving and seasonal views across all four tiers on both renderers, surrounding adults retained their visible poses and outfits. These samples cannot exclude clipping between frames.
+
+#### Alternating stage comparisons
+
+For each of eight pairs, the team alternated which build ran first using the [four-resident procedure](#comparing-graphics-costs) at 1280 × 720. The `Audit51_bb4b7dbStage` comparison below shows control → candidate. No timing sample included a provider request.
+
+| Renderer and tier | Intervals | Mean FPS | Median ms | p95 ms | Max ms | Median MiB | Peak MiB |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Cast 0 | 2000 → 1945 | 285.88 → 278.02 | 3.40 → 3.49 | 5.18 → 5.42 | 9.68 → 9.55 | 2752.72 → 2784.40 | 2771.90 → 2803.39 |
+| Cast 1 | 1851 → 1949 | 264.62 → 278.51 | 3.65 → 3.47 | 5.70 → 5.33 | 7.86 → 7.28 | 2671.41 → 2706.37 | 2787.24 → 2809.04 |
+| Cast 2 | 1498 → 1465 | 214.15 → 209.41 | 4.60 → 4.69 | 6.17 → 6.26 | 8.66 → 9.42 | 2718.01 → 2730.02 | 2829.39 → 2848.02 |
+| Cast 3 | 1031 → 1060 | 147.47 → 151.57 | 6.63 → 6.42 | 8.52 → 8.30 | 47.00 → 178.13 | 2716.76 → 2750.75 | 2854.89 → 2885.75 |
+| Generated 0 | 2871 → 3124 | 410.37 → 446.39 | 2.36 → 2.17 | 3.58 → 3.22 | 6.88 → 6.12 | 2483.87 → 2501.00 | 2502.73 → 2518.47 |
+| Generated 1 | 2687 → 2422 | 384.06 → 346.22 | 2.53 → 2.83 | 3.91 → 4.22 | 6.18 → 6.88 | 2492.73 → 2487.32 | 2509.33 → 2505.27 |
+| Generated 2 | 2293 → 2386 | 327.79 → 341.03 | 2.92 → 2.87 | 4.62 → 4.26 | 6.43 → 5.89 | 2540.85 → 2463.04 | 2559.60 → 2558.66 |
+| Generated 3 | 1290 → 1332 | 184.44 → 190.45 | 5.27 → 5.15 | 7.20 → 6.65 | 10.19 → 8.13 | 2535.08 → 2526.21 | 2596.41 → 2597.31 |
+
+Cast median working set rose at every tier. The largest increase was 34.96 MiB at tier 1. Frame times varied in both directions. Generated tier 1 p95 rose by 0.31 ms. Cast tier 3 p95 fell by 0.22 ms while its longest interval rose from 47.00 to **178.13 ms**.
+
+#### Town at 30 adults
+
+The reviewer inspected all four tiers. The earlier `FamilyBase353b3a6` run (schema 44) and later `FamilyAtbb4b7db` run (schema 45) resumed the same seed 44 town at 1× with the Village camera. Each sample advanced from second 5776 to 5806 with zero provider requests. Values show earlier → later. Memory is process RSS.
+
+| Tier | Frames | Wall s | Mean FPS | p95 ms | Max ms | Median MiB | Peak MiB | Intervals ≥100 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 | 6609 → 6205 | 30.0010 → 30.0026 | 220.29 → 206.82 | 5.39 → 6.42 | 8.55 → 160.73 | 2762 → 2749 | 2892 → 2882 | 0 → 1 |
+| 1 | 5903 → 5804 | 30.0027 → 30.0046 | 196.75 → 193.44 | 6.05 → 6.91 | 11.14 → 11.55 | 2777 → 2783 | 2912 → 2918 | 0 → 0 |
+| 2 | 4041 → 3688 | 30.0067 → 30.0076 | 134.67 → 122.90 | 8.15 → 9.79 | 10.09 → 14.16 | 2916 → 2897 | 3067 → 3036 | 0 → 0 |
+| 3 | 3203 → 2942 | 30.0072 → 30.0014 | 106.74 → 98.06 | 10.10 → 12.01 | 12.86 → 65.38 | 3021 → 3022 | 3189 → 3182 | 0 → 0 |
+
+FPS fell and p95 rose in every Town pair. At tier 0, candidate CSV line 3235 recorded **160.729 ms** with 160.6044 ms in rendering and 0.0424 ms in simulation. The world second, decision count and step count stayed unchanged. The runs were separated in time. Host load and intervening changes limit attribution. Neither study establishes a cause or qualifies population growth.
+
+#### Packaged offline result
+
+At `bb4b7db` all nine editor and nine packaged offline gates passed. The separate five-leg packaged 5× report was **INVALID** after 4,644 intervals, 19.999175 wall seconds, 100 simulated seconds and zero provider requests. UE 5.7 applied shadow group 1 with effective `r.ShadowQuality=3`. The historical report required 1. [#231](https://github.com/DanielssonThomas/Genisis/issues/231) tracks the mismatch and requires a fresh package. This result remains a failure.
