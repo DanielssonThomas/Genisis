@@ -71,7 +71,7 @@ The [existing soak](../Tools/Soak.cpp#L30) catches wood increases, mismatched le
 
 ## Reproduction
 
-Use the [existing launch and benchmark guide](../README.md). From a Visual Studio 2022 x64 Developer PowerShell in the repository root, run the following. The standalone contract executable returns 1 on this baseline. It is intentionally separate from the unchanged acceptance suite.
+Use the [launch guide](../docs/play.md) and [benchmark guide](../docs/validation.md#packaged-matrix-and-profiles). From a Visual Studio 2022 x64 Developer PowerShell in the repository root, run the following. The standalone contract executable returns 1 on this baseline. It is intentionally separate from the unchanged acceptance suite.
 
 ```powershell
 $replays = 'Saved/Package/Windows/Genisis/Saved/Replays'
