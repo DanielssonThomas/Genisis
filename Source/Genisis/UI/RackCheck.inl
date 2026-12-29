@@ -8,6 +8,16 @@ if(!FParse::Value(FCommandLine::Get(),TEXT("RackOutput="),output) || FPaths::IsR
     stopRack(TEXT("expected an absolute diagnostic output directory"));
     return;
 }
+FPaths::NormalizeDirectoryName(output);
+const FString runDirectory=FPaths::GetPath(output);
+FGuid runId;
+const FString validation=FPaths::ConvertRelativePathToFull(FPaths::ProjectDir()/TEXT("Saved/Validation/Rack219"));
+if(!FGuid::ParseExact(FPaths::GetCleanFilename(runDirectory),EGuidFormats::Digits,runId) ||
+   !output.Equals(validation/runId.ToString(EGuidFormats::Digits)/TEXT("Observations"),ESearchCase::IgnoreCase) ||
+   !IFileManager::Get().DirectoryExists(*runDirectory)){
+    stopRack(TEXT("expected a dedicated project validation run"));
+    return;
+}
 if(frame==1){
     owner.Setup=false;
     owner.Rate=0;
@@ -19,7 +29,7 @@ if(frame==1){
         stopRack(TEXT("expected the portable one-resident full camp"));
         return;
     }
-    if(IFileManager::Get().DirectoryExists(*output) || !IFileManager::Get().MakeDirectory(*output,true)){
+    if(IFileManager::Get().DirectoryExists(*output) || !IFileManager::Get().MakeDirectory(*output,false)){
         stopRack(TEXT("expected a fresh observation directory"));
         return;
     }
