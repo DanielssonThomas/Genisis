@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=45;
+static constexpr int CurrentSchema=46;
 void archiveHistory(Record& r){
     auto& h=history;
     auto work=[&](History::Work& w){r(w.at,w.worker,w.job,w.result);};
@@ -326,6 +326,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
             r(a.actor,a.kind,a.node,a.start,a.priority,a.target.x,a.target.y,a.running,a.paused,a.finished);
         },unsigned(size()));
     }
+    if(schema>=46) archiveTitles(r);
 }
 std::string snapshot(int schema=CurrentSchema){
     Record out;

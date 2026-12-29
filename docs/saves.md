@@ -12,7 +12,7 @@ F5 requests a manual save. F9 restores a paused manual checkpoint and F10 loads 
 
 ## Camp compatibility
 
-The packed profile envelope is `CampFiles 1`. [Journal.inl](../Source/Genisis/Journal.inl) writes `Genisis 2 45 0 0`. Container version 1 implies schema 1. Version 2 accepts schemas 1–45 with both feature flags zero. The reader validates the complete record in a candidate world before replacing play. Changing a header cannot convert the body. The public loader applies [PublicPopulation](../Source/Genisis/Roster.h). See the [roster checks](../Evidence/Roster.md) for historical transport limits.
+The packed profile envelope is `CampFiles 1`. On the shelter title branch, [Journal.inl](../Source/Genisis/Journal.inl) writes the provisional header `Genisis 2 46 0 0`. Container version 1 implies schema 1. Version 2 accepts schemas 1–46 with both feature flags zero. The reader validates the complete record in a candidate world before replacing play. Changing a header cannot convert the body. The public loader applies [PublicPopulation](../Source/Genisis/Roster.h). See the [roster checks](../Evidence/Roster.md) for historical transport limits.
 
 | Schema | What to check when crossing the boundary |
 | --- | --- |
@@ -24,6 +24,9 @@ The packed profile envelope is `CampFiles 1`. [Journal.inl](../Source/Genisis/Jo
 | 33–37 | Held payments and timber disputes precede birth times, ancestry, care reviews, fertility draws and reserved places, then rescue, death and grief. Earlier adults receive seeded ages 18–45. Missing attempts, deaths and grief start empty. |
 | 38–41 | Check professions, ore deposits and bronze work, then the privy and masonry. Earlier homes start without the added fitting and with plain walls. |
 | 42–45 | Dated history starts on resume for earlier worlds. Completed attempts can link children to naming discussions from 43. Loading preserves earlier outcomes and cannot enable controlled births. Schema 44 stores currency charter votes and exchange progress. Schema 45 adds deposited bronze, balances and the latest 128 exchange receipts. Earlier worlds start without deposits or units. |
+| 46 (local candidate) | Each recorded site keeps its holders, grants with issuer, recipient, rights and expiry, and pending share or transfer with candidate, deadline and individual approvals. Earlier worlds retain builder title and existing beds without additional grants or approvals. |
+
+After reload, a grant ends at its expiry tick. A proposal remains eligible through its deadline while the candidate and all holders still consent and qualify. A transfer preserves unrelated grants. Bed safety and inventory custody still follow their own rules. Replay version 8 compares the final checkpoint using the opening snapshot’s schema.
 
 See the [migration logic](../Source/Genisis/Storage/Migration.inl), [historical writers](../Tools/Integration/Legacy.ps1) and [migration cases](../Tools/Integration/MigrationTest.cpp). The [integration](../Evidence/Integration.md) and [inventory](../Evidence/Inventory.md) reports cover the revisions they measured.
 
