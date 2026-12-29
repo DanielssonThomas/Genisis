@@ -33,6 +33,30 @@ static void replayOpening(Storm world,int schema){
     assert(played.snapshot(schema)==world.snapshot(schema));
 }
 
+// A silent final commitment closes the floor inside commit, before step runs.
+static void silentCouncilHandoff(){
+    Storm world(731,false,8);
+    world.settle(3);
+    const char* offers[]={"propose-water","propose-food","propose-scout"};
+    int chairs[3]={-1,-1,-1};
+    for(int c=0;c<3;++c){
+        assert(world.talking() && world.listener<0 && world.meetingCamp==c);
+        assert(world.session==c+1 && world.turn==0);
+        chairs[c]=world.speaker();
+        assert(chairs[c]>=0 && world.campOf(chairs[c])==c);
+        for(int turn=0;turn<world.campSize(c);++turn){
+            int actor=world.speaker();
+            assert(actor>=0 && world.campOf(actor)==c && !world.workPlan[actor]);
+            assert(world.commit(actor,{turn?"delegate":offers[c],c+2},
+                                world.options(actor),"",world.people[chairs[c]].id));
+        }
+        world.step();
+    }
+    assert(!world.talking() && world.session==3);
+    for(int c=0;c<3;++c) assert(world.council(c).leader==chairs[c]);
+    for(int i=0;i<world.size();++i) assert(world.workPlan[i]==world.campOf(i)+2);
+}
+
 static void independentPlans(Storm world){
     std::vector<bool> represented(world.size());
     for(int tick=0;world.talking() && tick<200;++tick){
@@ -332,6 +356,7 @@ static void independentCharter(){
 }
 
 int main(){
+    silentCouncilHandoff();
     privateMarket();
     claimRecovery();
     meetingPrivacy();
