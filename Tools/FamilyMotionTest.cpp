@@ -31,6 +31,48 @@ static void assistance(){
     assert(!loaded.people[0].collapse && Motion::work(loaded,2)!=Motion::Action::Tend);
 }
 
+static void automaticCare(){
+    Storm world;
+    assert(Households::careOpening(world));
+    world.controlled[1]=world.controlled[3]=true;
+    world.injureParticipant(0);
+    world.step();
+    assert(world.people[0].careSeconds==1 && world.people[2].task==Think);
+    const auto saved=world.snapshot();
+    assert(Motion::work(world,2)==Motion::Action::Tend);
+    assert(Motion::appearance(world,2).patient==0);
+    assert(Motion::appearance(world,1).patient<0 && Motion::appearance(world,3).patient<0);
+    assert(world.snapshot()==saved);
+
+    // Restore keeps promises, but does not replay a finished second of help.
+    Storm loaded;
+    assert(loaded.restore(saved) && loaded.snapshot()==saved);
+    assert(Motion::appearance(loaded,2).patient<0);
+    auto lost=world;
+    lost.die(0,Person::Trauma);
+    assert(Motion::appearance(lost,2).patient<0);
+    lost=world;
+    lost.die(2,Person::Starvation);
+    assert(Motion::appearance(lost,2).patient<0);
+
+    world.controlled[2]=true;
+    loaded.controlled=world.controlled;
+    world.step();
+    loaded.step();
+    assert(world.snapshot()==loaded.snapshot());
+    assert(world.people[0].careSeconds==1 && Motion::appearance(world,2).patient<0);
+    loaded.controlled[2]=world.controlled[2]=false;
+    world.step();
+    loaded.step();
+    assert(world.snapshot()==loaded.snapshot() && Motion::appearance(loaded,2).patient==0);
+    for(int tick=0;tick<18;++tick){
+        loaded.step();
+        world.step();
+        assert(world.snapshot()==loaded.snapshot());
+    }
+    assert(!world.people[0].collapse && Motion::appearance(world,2).patient<0);
+}
+
 static void progression(){
     Storm world;
     assert(Households::familyOpening(world) && world.tryFamily(0,2,true,true,0,0));
@@ -74,6 +116,21 @@ static void progression(){
         last=look.scale;
     }
     assert(last==1);
+    // At birth the dependent rests low. As the same child learns to move,
+    // the pose blends into the ordinary upright gait without a stage jump.
+    auto curled=[](auto look){
+        if constexpr(requires{look.curl;}) return look.curl;
+        else return 0.;
+    };
+    double previousCurl=1;
+    for(int age=0;age<=3*Storm::yearSeconds;age+=60){
+        world.time=birth+age;
+        const double current=curled(Motion::appearance(world,4));
+        if(!age) assert(current==1);
+        assert(current>=0 && current<=previousCurl && previousCurl-current<.03);
+        previousCurl=current;
+    }
+    assert(previousCurl==0);
 }
 
 static void losses(){
@@ -111,6 +168,7 @@ static void wounds(){
 
 int main(){
     assistance();
+    automaticCare();
     progression();
     losses();
     wounds();
