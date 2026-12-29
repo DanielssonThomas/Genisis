@@ -289,6 +289,7 @@ struct Storm : Watershed {
     #include "Movement.inl"
     #include "Perception.inl"
     #include "Wildlife.inl"
+    #include "Environment/ResourceRegions.inl"
     #include "WorldStats.inl"
     #include "Construction/Sites.inl"
     #include "Construction/Inventory.inl"

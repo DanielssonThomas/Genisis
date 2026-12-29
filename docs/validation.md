@@ -107,6 +107,7 @@ For interactive review add one switch below to `& $editor $project -game -NoLive
 | Switch | Observable outcome |
 | --- | --- |
 | `-DesktopCheck` or `-UIReview` | Desktop gate passes after controller input, preset and camp restore, dirty drafts, synthetic discovery and chart navigation. UIReview tours 21 views including native Slate. Both use the UIReview slot. |
+| `-ResourceCheck` | With the offline helper, require four distinct seed 97 route profiles. Categories 0, 1 and 2 count navigation steps to stocked forage, wildlife and ore at a fixed time. Check seven visible Pack page assertions, the isolated slot restore path and `Resource gate: PASS frame=8 provider calls=0`. A familiar remote seam may lose its mining action. Only a resident in sight can read the remaining quantity. |
 | `-InspectionCheck` | Follow a moving boar, inspect berries, house and dropped timber. Check the three offers, outfits, age, pregnancy and grief. Inspect PackOffer, CohortBody, GestationBody, GriefBody, BronzePack and CurrencyRejected, CurrencyAdopted and CurrencyPaid images. Require Inspection gate PASS. |
 | `-RosterCheck` and separately `-VillageCheck` | Capture setup, then exercise the Regression slot. The latter changes and repairs a test SOUL and starts a seed 731 wetland trial in heavy rain. Inspect Village gate and totals for 30 people at 1,200 seconds and VillageCheck.png. |
 | `-StormCheck` and separately `-ObserverCheck` | Run eight residents to 720 seconds. Check scripted pause, step, follow and previous-day inspection in Observer gate and Chronicle.png. For a manual classic run launch at 1280×720 and press D. |
@@ -158,6 +159,14 @@ Check the result column before comparing runs.
 - **PASS** and **REVIEW** refer to the historical packaged matrix budget. Report the exact device and workload alongside the result. A review needs investigation.
 
 ## Packaged matrix and profiles
+
+For a short offline check, preserve any earlier `after` files first. Run `./Tools/Route.ps1 after` on a fresh UE 5.7 Development package and then `& $python -B Tools/Report.py after`. The driver uses the engine’s Python interpreter for the same checks as the report. Supply `-Engine` for another install. Inspect the log and CSV together. Expect one settings line like this and one `Route adults=30` line.
+
+```text
+Route 1920x1080 scale=100 vsync=0 shadows=3 rate=5 package=v1 sg.ShadowQuality=1 mode=offline quick=1
+```
+
+The Medium shadow group is 1 and its effective `r.ShadowQuality` is 3. The run name determines the expected rate, decision policy and duration. A quick profile spans five legs over 20 wall seconds after a five-second warm-up. Check zero offline requests. A valid tagged package reports **PROFILE**, even for matrix names. These runs stay outside historical budget summaries. Preserve untagged results as recorded. Historical packages require shadows 1. Population measurements use editor metadata and shadows 3. Adding a population JSON file to a tagged package invalidates it.
 
 Use the fresh Development package and cloud-disabled loopback server. [Route.ps1](../Tools/Route.ps1) starts a separate process per repetition. Run each line separately. `matrix -First 7` resumes the six local trials. `extra` adds a 25× offline stress trial and a 5× strict local run.
 
