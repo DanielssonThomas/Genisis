@@ -631,7 +631,8 @@ struct Storm : Watershed {
                p.forgive>.5) interact(p.guest,i,Sorry);
             if(occupied || mourn(i)) continue;
             if(p.partner>=0 && p.source<0) continue;
-            if(p.task==Think && controlled[i] && !waiting[i] && !fallback[i] && (boundary(i) || (discussion && !urgent(p)))) continue;
+            if(p.task==Think && controlled[i] && !waiting[i] && !fallback[i] &&
+               (boundary(i) || ((discussion || localTurn) && !urgent(p)))) continue;
             if(p.task==Think && (waiting[i] || awaitingAnswer(i)) && !urgent(p)) continue;
             if(p.task==Think){
                 if(controlled[i] && urgent(p)){

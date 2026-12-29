@@ -315,6 +315,49 @@ static void verifySupportTurn(){
     assert(!world.commit(1,{"stand-clear",0},assist));
 }
 
+static void idleBystanders(){
+    Storm world(731,false,6);
+    world.settle();
+    world.turns=0;
+    world.leader=-1;
+    for(int i=0;i<world.size();++i){
+        auto& p=world.people[i];
+        p.pos={100.,double(i)*20};
+        p.hunger=p.thirst=.1;
+        p.tired=.4;
+        p.task=Think;
+    }
+    auto& scout=world.people[1];
+    scout.task=Walk;
+    world.destination[1]={190.,scout.pos.y};
+    auto& builder=world.people[2];
+    builder.task=Build;
+    builder.site=builder.pos;
+    builder.wood=6;
+    assert(world.ready(builder));
+    auto& idle=world.people[3];
+    world.controlled[0]=world.controlled[3]=world.controlled[4]=true;
+    world.people[4].tired=.9;
+    assert(world.boundary(3) && world.urgent(world.people[4]) && !world.controlled[5]);
+    world.beasts={{{101,0},Storm::Bear}};
+    world.beginEncounter(0,0,-1);
+    world.waiting[0]=true;
+    assert(world.turnActor()==0 && world.helper<0 && !world.boundary(3));
+    const auto start=world.time;
+    const auto work=builder.work;
+    world.step();
+    std::cout<<"pending defender turn: controlled bystander task="<<int(idle.task)
+        <<" reason="<<idle.reason<<" expected Think="<<int(Think)<<std::endl;
+    assert(world.time==start+1 && world.turnActor()==0 && world.waiting[0]);
+    assert(scout.pos.x>100. && builder.work>work);
+    assert(world.people[4].task==Rest && world.people[5].task!=Think);
+    assert(idle.task==Think && !world.waiting[3] && !world.fallback[3]);
+    world.waiting[0]=false;
+    world.interruptEncounter();
+    assert(world.boundary(3));
+    assert(world.commit(3,{"rest",0},world.options(3)) && idle.task==Rest);
+}
+
 static void stalledEncounter(){
     Storm world(731,false,3);
     world.settle();
@@ -460,6 +503,7 @@ int main(){
     assert(!schedule.queueExpired(world,7.99));
     assert(schedule.queueExpired(world,8.));
     stalledEncounter();
+    idleBystanders();
     verifyDefaultTurnTiming();
     verifyTurnReservation();
     verifySupportTurn();
