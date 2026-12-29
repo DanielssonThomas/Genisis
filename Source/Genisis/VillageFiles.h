@@ -1046,10 +1046,12 @@ public:
         auto config=FPaths::ProjectConfigDir()/TEXT("Shelters.txt");
         std::istringstream input(read(config));
         auto updated=s.kit;
-        for(auto& d:updated){
+        // Entrance recipes are fixed. The editable catalogue ends at the privy.
+        for(int item=Lean;item<=Privy;++item){
+            auto& d=updated[item];
             // A complete pre-40 kit ends at the screen. Partial new rows
             // still go through the ordinary definition validation below.
-            if(&d==&updated[Privy]){
+            if(item==Privy){
                 input>>std::ws;
                 if(input.eof()){
                     d=defaults()[Privy];

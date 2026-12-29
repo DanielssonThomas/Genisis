@@ -1,5 +1,9 @@
-static constexpr int CurrentSchema=45;
-void archiveHistory(Record& r){
+static constexpr int EntranceSchema=46;
+static constexpr int CurrentSchema=EntranceSchema;
+static constexpr int fixtureCount(int schema){
+    return schema<40?Privy:schema<EntranceSchema?WovenFlap:ItemCount;
+}
+void archiveHistory(Record& r,int schema){
     auto& h=history;
     auto work=[&](History::Work& w){r(w.at,w.worker,w.job,w.result);};
     work(h.stone);
@@ -20,7 +24,7 @@ void archiveHistory(Record& r){
         if(w.job>=0 && w.job<Construction::Occupied)
             return Construction::sequence[w.job].tool==Construction::Tool::Axe && w.result==1;
         if(metal) return w.result==1 && (w.job==History::Brace || w.job==History::Block ||
-            (w.job>=100 && w.job<100+ItemCount && kit[w.job-100].wood));
+            (w.job>=100 && w.job<100+fixtureCount(schema) && kit[w.job-100].wood));
         return (w.job==History::Logs && w.result==2) || (w.job==History::Sticks && w.result<=3) ||
             (w.job==History::Reeds && w.result<=4);
     };
@@ -162,11 +166,23 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
       p.detours,p.visits,p.house,p.host,p.proposal,p.trip,p.nextTalk,p.nextStudy,p.obligation,
       p.roomTime,p.riverTrips,p.styleRoof,p.styleWall,p.styleFloor,p.styleTrim,p.pack,p.tool,
       p.consent,p.localRain,p.mood,p.comfort,p.protection,p.crowding,p.joy);
-    if(schema>=40) r(p.furniture);
-    else {
-        std::bitset<Privy> oldFixtures(p.furniture.to_ulong());
-        r(oldFixtures);
-        if(r.reading) p.furniture=oldFixtures.to_ulong();
+    // A bitset extractor also accepts short fields. Require the exact width
+    // so a changed schema header cannot shift a fixture into a job field.
+    const int width=fixtureCount(schema);
+    if(r.reading){
+        std::string bits;
+        if(!(r.data>>std::setw(width+1)>>bits) || int(bits.size())!=width ||
+           bits.find_first_not_of("01")!=std::string::npos){
+            r.data.setstate(std::ios::failbit);
+            return;
+        }
+        p.furniture=std::bitset<ItemCount>(bits);
+    }else {
+        if(schema<EntranceSchema && (hasEntrance(p) || hasEntranceWork(p))){
+            r.data.setstate(std::ios::failbit);
+            return;
+        }
+        r.data<<p.furniture.to_string().substr(ItemCount-width)<<' ';
     }
     r(p.job.type,p.job.other,p.job.skill,p.job.remaining,p.story,p.status,p.goal,p.symptom);
     if(schema>=33) r(p.payer,p.offer.priced);
@@ -199,7 +215,8 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
 }
 void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology,int slotLimit=PublicPopulation){
     r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
-    int definitions=schema<40?Privy:ItemCount;
+    // Only catalogue rows are editable. Fixed entrance bills come from defaults().
+    const int definitions=std::min(fixtureCount(schema),int(WovenFlap));
     for(int k=0;k<definitions;++k){
         auto& d=kit[k];
         r(d.id,d.wood,d.stone,d.fibre,d.capacity,d.footprint,d.protection,d.comfort,d.tag);
@@ -315,7 +332,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         for(auto& e:events) if(e.at>=0 && e.topic>=0 && e.topic<8) countReport(e.at,e.topic,e.count);
         trimReports();
     }
-    if(schema>=42) archiveHistory(r);
+    if(schema>=42) archiveHistory(r,schema);
     if(schema>=44) r(currency.exchanges,currency.proposedAt,currency.issuer,currency.name,
                      currency.accepted,currency.supporters,currency.opponents);
     if(schema>=45) archivePayments(r);
@@ -603,7 +620,8 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(p.trip<0||p.trip>4 || (p.trip==4 && p.task==Study && p.source<0)) return false;
         if(p.job.other>=0 && (p.obligation<=0 || next.people[p.job.other].job.other!=i)) return false;
         if(p.job.type==MakeAxe && (schema<38 || !p.ready(StoneAxe))) return false;
-        if(p.job.type>=100+(schema<40?Privy:ItemCount) || p.job.skill< -1 || p.job.skill>=TechniqueCount) return false;
+        if(p.job.type>=100+fixtureCount(schema) || p.job.skill< -1 || p.job.skill>=TechniqueCount) return false;
+        if(!next.validEntrance(p)) return false;
         int committed=p.job.type>=100?next.kit[p.job.type-100].wood:0;
         if(p.cargo<Oak || p.cargo>Unsorted || (!p.load && p.cargo!=Unsorted) ||
            !p.packWood.valid(p.sticks) || !p.jobWood.valid(committed) || !a.fittings.valid(a.fitted)) return false;

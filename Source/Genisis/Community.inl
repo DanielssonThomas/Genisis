@@ -262,6 +262,7 @@ bool canUpgrade(int i,int item) const {
     if(item<=Cabin && p.extending()) return false;
     if(item<=Cabin && item<=p.house) return false;
     if(item==Cabin && !p.skills[Footings]) return false;
+    if(entranceItem(item) && !entranceReady(i,item)) return false;
     if(item==Privy && !privySiteReady(p)) return false;
     if(item==Hearth && !p.skills[Fire]) return false;
     if(item==Hut && !p.skills[Timber]) return false;
@@ -274,7 +275,7 @@ bool upgrade(int i,int item){
     auto& p=people[i];
     auto& d=kit[item];
     p.jobWood=p.spendMaterials(d.wood,d.stone,d.fibre,Construction::fittingWood(item));
-    p.job={100+item,-1,0,12+d.wood*4};
+    p.job={100+item,-1,0,d.fittingSeconds()};
     p.reason="Improve home / "+d.id;
     return true;
 }
@@ -313,7 +314,8 @@ bool advanceJob(int i){
         if(fact(p.obligation)->from!=i) return true;
         q.job.remaining--;
     }
-    if(job.type==100+Privy && !privySiteReady(p)){
+    if((job.type==100+Privy && !privySiteReady(p)) ||
+       (hasEntranceWork(p) && !entranceReady(i,job.type-100))){
         cancelJob(i);
         return true;
     }
@@ -460,6 +462,9 @@ bool pursue(int i){
             if(item==Hanging && p.colour<0) continue;
             if(upgrade(i,item)) return true;
         }
+        // Consider spare materials only. An optional entrance never schedules a gathering trip.
+        if(!controlled[i] && p.consent && !urgent(p) && (upgrade(i,PivotDoor) || upgrade(i,WovenFlap)))
+            return true;
         if(p.nextStudy>time || p.thirst>.48 || p.hunger>.48) return false;
         if(p.bed>=0 && p.roomTime>120 && p.joy<0 && p.mood<.38){
             leaveBed(i);
