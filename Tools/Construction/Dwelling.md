@@ -4,8 +4,12 @@ Use a fresh editor game for each baseline. Keep raw meshes and PNGs in Saved. Th
 private reference images are outside this procedure. In PowerShell 7 from the
 worktree root, the designated verifier runs the calibration before the real scene.
 
-    python -B Tools/Construction/DwellingTest.py
+Use one machine lock. When already in a lock job with `$engine` and `$project`
+in scope, run only the indented body. The survey inherits both paths.
+
     ./Tools/Construction/Exclusive.ps1 House217 {
+        & "$engine/Binaries/ThirdParty/Python3/Win64/python.exe" -B Tools/Construction/DwellingTest.py
+        if($LASTEXITCODE){throw 'Survey calibration failed'}
         Build-Editor
         ./Tools/Construction/Dwelling.ps1 -Label House217A
     }
@@ -13,9 +17,9 @@ worktree root, the designated verifier runs the calibration before the real scen
 Choose a fresh label for every attempt. Run Tools/Check.ps1 and the existing
 Tools/Integration/Gates.ps1 -Checks Interior separately under the integration
 owner's machine lock. Keep the interior replay and gate result with the study.
-To regenerate just the report, use Python 3.10+ and the retained directory.
+To regenerate just the report, use the same engine path and the retained directory.
 
-    python -B Tools/Construction/Dwelling.py Saved/Validation/House217A
+    & "$engine/Binaries/ThirdParty/Python3/Win64/python.exe" -B Tools/Construction/Dwelling.py Saved/Validation/House217A
 
 The editor command is available in WITH_EDITOR builds. It requires an offline
 editor game, the two survey arguments and an unused output directory. It changes

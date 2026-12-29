@@ -1,11 +1,14 @@
-# Invoke inside the existing Construction/Exclusive.ps1 job after Build-Editor.
+# Invoke inside the existing machine lock after Build-Editor.
 param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label)
 $ErrorActionPreference='Stop'
-if(!$engine -or !$project){throw 'Use Tools/Construction/Exclusive.ps1 from the project root'}
-$folder="$pwd/Saved/Validation/$Label"
+if(!$engine -or !$project){throw 'Invoke within the machine lock with $engine and $project set'}
+$python="$engine/Binaries/ThirdParty/Python3/Win64/python.exe"
+if(!(Test-Path -LiteralPath $python -PathType Leaf)){throw "Engine Python missing: $python"}
+$root=Split-Path -LiteralPath $project
+$folder="$root/Saved/Validation/$Label"
 if(Test-Path -LiteralPath $folder){throw 'Choose a new survey label'}
 $executable="$engine/Binaries/Win64/UnrealEditor.exe"
-$log="$pwd/Saved/Validation/$Label.log"
+$log="$root/Saved/Validation/$Label.log"
 if(Test-Path -LiteralPath $log){throw 'Choose a new survey label'}
 $flags=@("`"$project`"",'-game','-NoLiveCoding','-NoSound','-NoSplash','-NoAnalytics','-unattended',
     '-OfflineLock','-UseFixedTimeStep','-fps=30','-Fidelity=3','-RenderOffscreen',
@@ -20,5 +23,5 @@ if($process.ExitCode -or !(Select-String -LiteralPath $log -SimpleMatch 'Dwellin
    (Select-String -LiteralPath $log -Pattern 'Fatal error|LogTemp: Error|Ensure condition failed|Failed to compile Material' -Quiet)){
     throw "Missing or failed offline survey, see $log"
 }
-python -B Tools/Construction/Dwelling.py $folder
+& $python -B "$PSScriptRoot/Dwelling.py" $folder
 if($LASTEXITCODE){throw "Incomplete report in $folder"}
