@@ -544,6 +544,7 @@ struct Storm : Watershed {
         }
         reviewFamilies();
         if(controlledBirths) deliverDue();
+        stockExposure.assign(size(),0.);
         if(trackSupplies() && time%720==0) closeSupplyDay();
         // Thirty residents can each need one drink per ~90 seconds.
         // Leave headroom for carrying, irrigation and temporary demand spikes.
@@ -589,7 +590,10 @@ struct Storm : Watershed {
         }
         if(fireside && !discussion){
             wildlifeStep();
-            if(tactical()) return;
+            if(tactical()){
+                resolveStockStrain();
+                return;
+            }
         }
         for(int i=0;i<size();i++){
             auto& p=people[i];
@@ -785,6 +789,7 @@ struct Storm : Watershed {
             default: break;
             }
         }
+        resolveStockStrain();
         finishPlan();
         if(history.bronzeAt>=0) reviewAge();
     }
