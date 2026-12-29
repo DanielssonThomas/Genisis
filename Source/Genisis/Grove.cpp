@@ -1281,7 +1281,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             const V local=frame.UnrotateVector(pos-site);
             const bool rear=local.X>0 && p.work>30;
             const V post=site+frame.RotateVector(V(rear?106:-109,local.Y<0?-156:156,0));
-            const bool tool=p.tool || p.skills[StoneAxe];
+            const bool tool=p.bronzeAxes || p.tool || p.skills[StoneAxe];
             const V reach=V(tool?75:52,35,0)*(p.female?1.:1.065);
             if(local.Size2D()>=30) workYaw=(post-pos).Rotation().Yaw-reach.Rotation().Yaw;
             const V at=post-FRotator(0,workYaw,0).RotateVector(reach+reach.GetSafeNormal()*11.);
@@ -1443,7 +1443,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             if(Detail==3){
                 int index=(side+1)/2;
                 bool carrying=p.load || p.task==Carry;
-                bool wield=p.tool && side>0 && !carrying && (alert || crouch || p.task==Build);
+                bool wield=(p.tool || p.bronzeAxes) && side>0 && !carrying && (alert || crouch || p.task==Build);
                 double bend=carrying?52:rest?42:wield?45+14*sin(Clock*7):alert?61:
                     speaking?36:running?55:12+fabs(swing)*.45;
                 double& flex=Flex[i][index];

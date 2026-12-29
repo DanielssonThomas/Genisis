@@ -259,6 +259,7 @@ struct Storm : Watershed {
     #include "Inventory/Operations.inl"
     #include "Inventory/Disputes.inl"
     #include "Inventory/Barter.inl"
+    #include "Civilization/Bronze.inl"
     #include "Households/Duties.inl"
     #include "Furnishings/Services.inl"
     #include "Community.inl"
@@ -336,6 +337,10 @@ struct Storm : Watershed {
     void observe(Person& p){
         if(!adult(p.id-1)) return;
         auto knownBefore=p.known;
+        // Opening surveys in historical worlds carry only the four base landmarks.
+        if(time>1 && !replayBeforeBronze) for(int k=0;k<int(deposits.size());++k){
+            if(!p.seams[k] && sees(p,deposits[k].pos)) p.seams.set(k);
+        }
         constexpr double sight=sightRange;
         for(int k=0;k<4;k++) if(sees(p,resources[k])) p.known.set(k);
         auto first=p.discovered.size();
@@ -415,7 +420,9 @@ struct Storm : Watershed {
         }
         if(p.work==180 && p.guest>=0 && !p.project.extension.side && (time+i)%45==0 &&
            (!controlled[i] || fallback[i]) && startExtension(i)) return;
-        if(!p.extending() && !legacy && p.hunger<.68 && p.thirst<.68 && p.tired<.72 && pursue(i)) return;
+        if(!p.extending() && !legacy && p.hunger<.68 && p.thirst<.68 && p.tired<.72){
+            if(planBronze(i) || pursue(i)) return;
+        }
         double best=-100;
         auto score=[&](Task task,double value){
             if(value>best && canWork(i,task)){best=value;p.task=task;}

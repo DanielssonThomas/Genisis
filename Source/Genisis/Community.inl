@@ -191,7 +191,8 @@ double successChance(int i) const {
         return learner.trials[job.skill]==1?teachingOdds(teacher?p:q,learner)/1000.:1.;
     }
     if(job.type==77) return p.trials[job.skill]==1?trialOdds(p)/100.:1.;
-    if(job.type==MakeAxe || job.type==79 || (p.task==Think && job.type<0)) return -1;
+    if(job.type==ExperimentBronze) return p.metalTrials?1.:trialOdds(p)/100.;
+    if(metalJob(job.type) || job.type==MakeAxe || job.type==79 || (p.task==Think && job.type<0)) return -1;
     if(!legacy && (p.task==Lift || p.task==Gather)){
         if(p.source<0 && p.partner<0) return -1;
         auto& carrier=p.source>=0?p:people[p.partner];
@@ -298,6 +299,7 @@ bool advanceJob(int i){
     auto job=p.job;
     if(job.type<0) return false;
     if(job.type==MakeAxe) return advanceAxe(i);
+    if(metalJob(job.type)) return advanceMetal(i);
     if(job.other>=0){
         auto& q=people[job.other];
         if(p.pos.distance(q.pos)>3 || !q.consent || !p.consent ||
@@ -314,6 +316,16 @@ bool advanceJob(int i){
         if(p.project.fire.active()){cancelJob(i);return true;}
     }
     if(job.type>=100 && !navigate(p,fittingSite(p),1.1)) return true;
+    // The fitting still needs twelve seconds of assembly. A bronze blade
+    // halves only the four seconds spent shaping each wooden piece.
+    bool bronzeCut=job.type>=100 && p.bronzeAxes && kit[job.type-100].wood && p.job.remaining>12;
+    if(bronzeCut){
+        --p.job.remaining;
+        if(p.job.remaining==13){
+            ++p.bronzeCourses;
+            logEvent(i,Shelter,"Bronze axe / shaped timber for "+kit[job.type-100].id);
+        }
+    }
     if(--p.job.remaining>0) return true;
     p.job={};
     p.task=Think;

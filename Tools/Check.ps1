@@ -97,6 +97,10 @@ try {
     if($LASTEXITCODE){throw 'ProfessionTest compile failed'}
     & ./Intermediate/ProfessionTest.exe
     if($LASTEXITCODE){throw 'ProfessionTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/BronzeTest.cpp /Fo:Intermediate/BronzeTest.obj /Fe:Intermediate/BronzeTest.exe
+    if($LASTEXITCODE){throw 'BronzeTest compile failed'}
+    & ./Intermediate/BronzeTest.exe
+    if($LASTEXITCODE){throw 'BronzeTest failed'}
 } finally {
     Pop-Location
 }

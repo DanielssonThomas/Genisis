@@ -5,7 +5,7 @@
 #include <vector>
 
 namespace Clearing::Inventory {
-enum class Good { Food, Water, Stone, Fibre, Stick };
+enum class Good { Food, Water, Stone, Fibre, Stick, Copper, Tin, Bronze, BronzeAxe };
 
 // Count only positively identified servings. The difference between the
 // physical total and tracked batches is unidentified (including old saves).
@@ -110,6 +110,7 @@ struct DailyCoverage {
 };
 
 struct Stock {
+    int copper=0,tin=0,bronze=0,bronzeAxes=0;
     int stone=0,fibre=0,sticks=0,water=0,provisions=0,foodExpiry=0;
     TimberBatch packWood;
     Portions<FoodGroup> food;
@@ -123,6 +124,10 @@ struct Stock {
             case Good::Stone: return stone;
             case Good::Fibre: return fibre;
             case Good::Stick: return sticks;
+            case Good::Copper: return copper;
+            case Good::Tin: return tin;
+            case Good::Bronze: return bronze;
+            case Good::BronzeAxe: return bronzeAxes;
         }
         return 0;
     }
@@ -130,7 +135,7 @@ struct Stock {
         return availableStock(kind)+(offer.goods.kind==kind?offer.goods.units:0);
     }
     bool validBatch(const Batch& batch) const {
-        if(batch.kind<Good::Food || batch.kind>Good::Stick || batch.units<=0) return false;
+        if(batch.kind<Good::Food || batch.kind>Good::BronzeAxe || batch.units<=0) return false;
         if(batch.expiry<0 || (batch.kind!=Good::Food && batch.expiry)) return false;
         if(!batch.species.valid(batch.kind==Good::Stick?batch.units:0)) return false;
         if(!batch.food.valid(batch.kind==Good::Food?batch.units:0) ||
@@ -143,7 +148,8 @@ struct Stock {
         auto count=[&](Good kind){return carriedStock(kind)+(incoming==kind?units:0);};
         // Water stays in the bucket. Five servings fit in a separate barrel.
         return count(Good::Stone)*.6+count(Good::Fibre)*.6+count(Good::Stick)*.9+
-               .2*std::max(0,count(Good::Food)-(barrel?5:0));
+               .2*std::max(0,count(Good::Food)-(barrel?5:0))+
+               .12*(count(Good::Copper)+count(Good::Tin)+count(Good::Bronze))+.7*count(Good::BronzeAxe);
     }
     TimberBatch spendSticks(int units,Wood preferred=Unsorted){
         if(units<=0 || units>sticks) return {};
@@ -177,6 +183,10 @@ struct Stock {
             case Good::Stone: stone-=units;break;
             case Good::Fibre: fibre-=units;break;
             case Good::Stick: batch.species=spendSticks(units);break;
+            case Good::Copper: copper-=units;break;
+            case Good::Tin: tin-=units;break;
+            case Good::Bronze: bronze-=units;break;
+            case Good::BronzeAxe: bronzeAxes-=units;break;
         }
         return batch;
     }
@@ -197,6 +207,10 @@ struct Stock {
                 sticks+=batch.units;
                 packWood.merge(batch.species);
                 break;
+            case Good::Copper: copper+=batch.units;break;
+            case Good::Tin: tin+=batch.units;break;
+            case Good::Bronze: bronze+=batch.units;break;
+            case Good::BronzeAxe: bronzeAxes+=batch.units;break;
         }
     }
     void returnOffer(){

@@ -162,6 +162,9 @@ struct Life : Identity, Inventory::Stock {
     int house=Lean,host=-1,proposal=-1,trip=0,nextTalk=0,finishedMeal=0;
     int obligation=0,roomTime=0,riverTrips=0,styleRoof=0,styleWall=0,styleFloor=0,styleTrim=0;
     bool pack=false,tool=false,consent=true,localRain=false;
+    bool metalworking=false;
+    std::bitset<2> seams;
+    int metalTrials=0,smelts=0,axesMade=0,bronzeCourses=0;
     double mood=.5,comfort=0,protection=0,crowding=0,joy=0;
     std::bitset<ItemCount> furniture;
     Job job;
@@ -261,6 +264,7 @@ struct Life : Identity, Inventory::Stock {
     int hands() const {return load==3?2:load;}
     double mass() const {
         return 6.*load+pack*1.2+tool*1.4+carriedStock(Good::Stone)*1.5+
+               .2*(carriedStock(Good::Copper)+carriedStock(Good::Tin)+carriedStock(Good::Bronze))+1.55*carriedStock(Good::BronzeAxe)+
                carriedStock(Good::Fibre)*.15+carriedStock(Good::Stick)*.55+
                .25*carriedStock(Good::Food)+.5*carriedStock(Good::Water)+.4*skills[Bucket]+.8*skills[Barrel];
     }

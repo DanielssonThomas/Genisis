@@ -247,6 +247,26 @@ void AStormView::InspectionCheck(){
         FScreenshotRequest::RequestScreenshot(TEXT("ToolmakerPack.png"),false,false);
     }
     if(CheckFrame==308){
+        Storm trial;
+        bool started=beforeBronze(trial);
+        int maker=started?afterBronze(trial):-1;
+        expect(maker>=0 && !trial.modelDecisions,TEXT("offline bronze production and use"));
+        if(maker>=0){
+            s=std::move(trial);
+            Recreate();
+            Inspect=true;
+            Inspected=Subject::Resident;
+            Selected=maker;
+            Page=2;
+            DetailOffset=0;
+        }
+    }
+    if(CheckFrame==329){
+        expect(Inspect && Page==2 && !owner.Minds.Calls && s.freshBatches>=2 &&
+            s.people[Selected].bronzeAxes && s.people[Selected].bronzeCourses,TEXT("offline bronze Pack inspector"));
+        FScreenshotRequest::RequestScreenshot(TEXT("BronzePack.png"),false,false);
+    }
+    if(CheckFrame==335){
         UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
         UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
     }
