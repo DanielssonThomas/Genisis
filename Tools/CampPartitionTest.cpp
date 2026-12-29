@@ -84,7 +84,95 @@ static void independentPlans(Storm world){
     }
 }
 
+// Keep the opening independent of later movement and encounters. Check the
+// actual occupied seats, not a second copy of the centre-placement algorithm.
+static void openingSeats(){
+    for(auto biome:{Forest,Marsh,Ridge}) for(unsigned seed:{4u,97u,731u,1907u}){
+        Storm world(seed,false,30,biome,false,2);
+        world.settle(3);
+        for(int i=0;i<world.size();++i){
+            auto pos=world.people[i].pos;
+            assert(world.reachable(pos) && world.lakeBank(pos)>0 && !world.low(pos));
+            for(int j=0;j<i;++j){
+                assert(pos.distance(world.people[j].pos)>.01);
+                if(!world.sameCamp(i,j)) assert(!world.hears(i,j) && !world.canChat(i,j));
+            }
+        }
+    }
+}
+
+static void meetingPrivacy(){
+    Storm world(731,false,30,Forest,false,2);
+    world.settle(3);
+    int seen=0;
+    for(int tick=0;world.talking() && tick<400;++tick){
+        if(int actor=world.speaker();actor>=0){
+            int camp=world.meetingCamp;
+            assert(world.listener<0 && world.campOf(actor)==camp);
+            if(camp) assert(world.options(actor).find("campfire")==std::string::npos);
+            seen|=1<<camp;
+            for(int j=0;j<world.size();++j)
+                assert(world.participant(j)==world.sameCamp(actor,j));
+        }
+        world.step();
+        for(auto& line:world.transcript)
+            for(int j=0;j<world.size();++j)
+                if(line.audience.contains(j)) assert(world.sameCamp(line.actor,j));
+    }
+    assert(seen==7 && !world.talking());
+    // Move everyone into sight. Foreign residents must still be excluded
+    // when an actual party is assembled, even if they precede a local ally.
+    for(auto& p:world.people){
+        if(p.source>=0) world.release(p.id-1);
+        p.task=Think;
+        p.pos={};
+        p.hunger=p.thirst=p.tired=0;
+    }
+    for(int c=0;c<3;++c){
+        int chair=0;
+        while(world.campOf(chair)!=c) ++chair;
+        auto& board=world.council(c);
+        board.leader=chair;
+        board.nextParty=0;
+        board.groupPlan={};
+        auto crew=world.workParty(chair);
+        assert(crew.size()>1);
+        for(int j:crew) assert(world.sameCamp(chair,j));
+    }
+}
+
+static void claimRecovery(){
+    Storm world(731,false,8);
+    world.settle(3);
+    int ally=1,other=1;
+    while(!world.sameCamp(0,ally)) ++ally;
+    while(world.sameCamp(0,other)) ++other;
+    world.people[0].stone=1;
+    assert(world.offerStock(1,{ally+1},Storm::Good::Stone,1));
+    assert(world.reserveStock(ally+1,1));
+    auto saved=world.snapshot();
+    Storm loaded;
+    assert(loaded.restore(saved) && loaded.snapshot()==saved);
+    for(int revoked:{0,ally}){
+        auto invalid=world;
+        invalid.people[revoked].consent=false;
+        assert(!loaded.restore(invalid.snapshot()) && loaded.snapshot()==saved);
+    }
+    for(int claimant:{-1,0,other+1,world.size()+1}){
+        auto invalid=world;
+        auto& offer=invalid.people[0].offer;
+        offer.permitted={claimant};
+        offer.claimant=claimant;
+        assert(!loaded.restore(invalid.snapshot()) && loaded.snapshot()==saved);
+    }
+    for(int bad:{-1,world.size()})
+        assert(!world.sameCamp(bad,0) && !world.sameCamp(0,bad));
+}
+
 int main(){
+    claimRecovery();
+    meetingPrivacy();
+    openingSeats();
     Storm original(731,false,8);
     original.settle();
     assert(openingGroup(original).size()==8);
