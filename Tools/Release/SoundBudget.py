@@ -1,4 +1,5 @@
 """Compare one offline NoSound / diagnostic pair. PROFILE carries no rollout approval."""
+from bisect import bisect_right
 from collections import defaultdict, deque
 from math import fsum, isfinite
 from re import fullmatch
@@ -105,7 +106,11 @@ def intervals(capture, enabled):
     base = frames[0]
     if number(base, 'id', True) or number(base, 'wall') or number(base, 'world') != 165:
         raise ValueError('Invalid route boundary')
-    start = 0
+    # Boundary counters are optional, but the offline route starts at zero.
+    for key in (*COUNTERS, 'decisions', 'eligible_mask', 'queue_age_s'):
+        if key in base and number(base, key, key != 'queue_age_s'):
+            raise ValueError(f'Unexpected boundary {key}')
+    leg = 0
     previous = base
     metrics = ['game_ms', 'simulation_ms', 'rss_mib', 'available_mib', 'board_free_mib']
     if enabled:
@@ -125,35 +130,40 @@ def intervals(capture, enabled):
             raise ValueError(f'Unexpected NoSound counters at {i}')
         for key in metrics:
             number(frame, key)
-        leg = start // SECONDS
-        if leg >= len(VIEWS) or frame['view'] != VIEWS[leg] or wall > start + SECONDS:
+        if leg >= len(VIEWS) or frame['view'] != VIEWS[leg]:
             raise ValueError(f'Unexpected view or duration at {i}')
-        if wall == start + SECONDS:
+        # Switch views after the first crossing. Charge the entire hitch to this view.
+        if wall >= (leg + 1) * SECONDS:
             yield frame['view'], base, frames[base['id'] + 1:i + 1]
-            start += SECONDS
+            leg += 1
             base = frame
         previous = frame
-    if start != SECONDS * len(VIEWS):
+    if leg != len(VIEWS):
         raise ValueError('Incomplete route')
     yield 'route', frames[0], frames[1:]
 
 
-def render_cost(capture):
+def render_cost(capture, crossings, reserved):
     rate, size = capture['sample_rate'], capture['block_size']
+    # Compare first samples to observed crossings in integer sample-nanoseconds.
+    ends = [round(wall * NS) * rate for wall in crossings]
     costs = {view: [] for view in VIEWS}
     audible = set()
     for i, block in enumerate(capture['blocks']):
         index = number(block, 'index', True)
-        if index != i * size or index >= rate * SECONDS * len(VIEWS):
+        leg = bisect_right(ends, index * NS)
+        if index != i * size or leg >= len(VIEWS):
             raise ValueError(f'Unexpected render index at block {i}')
-        view = VIEWS[index // (rate * SECONDS)]
+        view = VIEWS[leg]
         costs[view].append(number(block, 'render_ms'))
         sources = number(block, 'mixed_sources', True)
+        if sources > reserved:
+            raise ValueError(f'Mix exceeds UE reservation at block {i}')
         peak = number(block, 'peak')
         energy = number(block, 'energy')
         if sources and peak and energy:
             audible.add(view)
-    if len(capture['blocks']) * size != rate * SECONDS * len(VIEWS) or audible != set(VIEWS):
+    if len(capture['blocks']) * size * NS < ends[-1] or audible != set(VIEWS):
         raise ValueError('Incomplete or silent render coverage')
     costs['route'] = [cost for view in VIEWS for cost in costs[view]]
     return costs
@@ -173,7 +183,7 @@ def summarize(base, frames, costs):
         eligible |= frame['eligible_mask']
     durations.sort()
     simulation = sorted(frame['simulation_ms'] for frame in frames)
-    result = dict(frames=n, fps=n / elapsed, speed=(frames[-1]['world'] - base['world']) / elapsed,
+    result = dict(frames=n, seconds=elapsed, fps=n / elapsed, speed=(frames[-1]['world'] - base['world']) / elapsed,
                   p95_ms=durations[(95*n-1)//100], p99_ms=durations[(99*n-1)//100],
                   max_ms=durations[-1], hitches=sum(t > 100 for t in durations),
                   game_ms=fsum(f['game_ms'] for f in frames) / n,
@@ -210,13 +220,19 @@ def report(control, mix):
                     'sample_rate', 'channels', 'block_size'):
             if not control[key] or control[key] != mix[key]:
                 raise ValueError(f'Unmatched {key}')
-        costs = render_cost(mix)
+        control_windows = list(intervals(control, False))
+        mix_windows = list(intervals(mix, True))
+        crossings = [frames[-1]['wall'] for view, _, frames in mix_windows if view != 'route']
+        peaks = budget(mix)
+        costs = render_cost(mix, crossings, peaks['ue'][1])
         rows = {}
-        for enabled, capture in ((False, control), (True, mix)):
-            for view, base, frames in intervals(capture, enabled):
-                row = rows.setdefault(view, dict(result='PROFILE', frames=len(frames)))
+        for enabled, windows in ((False, control_windows), (True, mix_windows)):
+            for view, base, frames in windows:
+                row = rows.setdefault(view, dict(result='PROFILE'))
                 row['mix' if enabled else 'control'] = summarize(base, frames, costs.get(view) if enabled else None)
         for row in rows.values():
+            if row['control']['frames'] == row['mix']['frames']:
+                row['frames'] = row['control']['frames']
             delta, relative = {}, {}
             for key, value in row['control'].items():
                 if key in ('breaches', 'eligible_mask'):
@@ -224,7 +240,7 @@ def report(control, mix):
                 delta[key] = row['mix'][key] - value if value is not None else None
                 relative[key] = 100 * delta[key] / value if value else None
             row.update(delta=delta, relative_pct=relative)
-        rows['route'].update(peaks=budget(mix), storage_bytes=mix['storage_bytes'].copy(),
+        rows['route'].update(peaks=peaks, storage_bytes=mix['storage_bytes'].copy(),
                              rejected=mix['rejected'], completed_voices=mix['completed_voices'])
         return rows
     except (KeyError, IndexError, TypeError, OverflowError) as error:
