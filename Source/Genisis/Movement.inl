@@ -65,14 +65,14 @@ static bool misses(Point a,Point b,Point center,double radius){
 // Scratch for one simulation step. Direct path queries outside it carry no exposure.
 std::vector<double> stockExposure;
 bool travel(Person& p,Point goal,double speed){
-    const Point start=p.pos;
+    const Point tripOrigin=p.pos;
     const bool arrived=travelRoute(p,goal,speed);
     if(!stockExposure.empty() && !replayBeforeGear && !p.load && p.partner<0 && p.overloaded()){
-        const double metres=start.distance(p.pos);
+        const double metres=tripOrigin.distance(p.pos);
         const int i=workerIndex(p.id);
         if(metres>0 && i>=0){
             auto& exposure=stockExposure[i];
-            exposure=std::min(1.,exposure+metres*p.risk(0,sin(start.x*.14)*.16,false));
+            exposure=std::min(1.,exposure+metres*p.risk(0,sin(tripOrigin.x*.14)*.16,false));
         }
     }
     return arrived;
