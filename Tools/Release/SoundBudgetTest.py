@@ -1,4 +1,6 @@
 """Synthetic #183 arithmetic and evidence checks. No devices, providers or audio data."""
+from pathlib import Path
+import re
 import unittest
 from unittest.mock import patch
 
@@ -32,6 +34,11 @@ def capture(enabled):
                                energy=1, render_ms=.5))
         frames.append(frame)
 
+    renderer = {}
+    if enabled:
+        renderer.update(deterministic=True, module='NonRealtimeAudioRenderer',
+                        platform='NonRealtime', initialized=True, writer=False,
+                        submitted_frames=len(blocks) * 480)
     return dict(revision='a'*40, build='Development-1', host='fixture', pair=1,
                 route='sound-views', camera='fixed-path-1', roster='initial-30',
                 seed=731, adults=30, settings='1920x1080-medium-100-vsync0',
@@ -42,7 +49,7 @@ def capture(enabled):
                 channels=2, block_size=480, frames=frames, blocks=blocks,
                 storage_bytes=dict(loose=128, staged=96, compressed=64,
                                    diagnostic=32, external=None),
-                admissions=[], rejected=0, completed_voices=0, final_active=0)
+                admissions=[], rejected=0, completed_voices=0, final_active=0, **renderer)
 
 
 def stress(mix):
@@ -77,10 +84,59 @@ def crossing_pair():
     control['block_size'] = mix['block_size'] = 1024
     samples = CROSSINGS_MS[-1] * 48
     mix['blocks'] = [dict(mix['blocks'][0], index=index) for index in range(0, samples, 1024)]
+    mix['submitted_frames'] = len(mix['blocks']) * mix['block_size']
     return control, mix
 
 
 class SoundBudgetTest(unittest.TestCase):
+    def test_speech_isolation(self):
+        # Speech runs outside the UE mixer. Check both entry points even when
+        # the route never starts or the user toggles voices after startup.
+        source = Path(__file__).resolve().parents[2] / 'Source' / 'Genisis'
+        storm = (source / 'StormView.cpp').read_text(encoding='utf-8')
+        code = re.sub(r'//[^\n]*|/\*.*?\*/', '', storm, flags=re.S)
+        code = re.sub(r'\s+', '', code)
+        guard = re.escape('if(FParse::Param(FCommandLine::Get(),TEXT("SoundBudget")))')
+        startup = code.split('voidAStormMode::BeginPlay(){', 1)[1].split('voidAStormMode::Tick(', 1)[0]
+        self.assertRegex(startup, guard + r'\{?Voices=false;')
+        speech = code.split('boolAStormMode::SpeechBusy(){', 1)[1]
+        before_job = re.split(r'VoiceJob|Voice\.py|CreateTempFilename|CreateProc', speech, 1)[0]
+        self.assertRegex(before_job, '^' + guard + r'(?:returnfalse;|\{(?:StopSpeech\(\);)?returnfalse;\})')
+        self.assertIn('FParse::Param(FCommandLine::Get(),TEXT("NoSound"))', before_job)
+
+    def test_isolated_renderer(self):
+        from SoundBudget import report
+
+        control, mix = crossing_pair()
+        # Evidence from the running backend is required even if every admission
+        # and every scheduled block looks valid. Unknown status must fail closed.
+        for field, invalid in dict(deterministic=False, module='AudioMixerXAudio2',
+                                   platform='XAudio2', initialized=False, writer=True,
+                                   physical_streams=1, fallback=True, device='default',
+                                   submitted_frames=0).items():
+            with self.subTest(field=field), patch.dict(mix):
+                for value in (invalid, None):
+                    mix[field] = value
+                    with self.assertRaises(ValueError, msg=f'{field}={value!r}'):
+                        report(control, mix)
+                del mix[field]
+                with self.assertRaises(ValueError, msg=f'missing {field}'):
+                    report(control, mix)
+
+        # A stale sink can still have a complete sequence of mix requests.
+        for delta in (-mix['block_size'], -1, 1, mix['block_size']):
+            with self.subTest(delta=delta), patch.dict(mix, submitted_frames=mix['submitted_frames'] + delta):
+                with self.assertRaises(ValueError):
+                    report(control, mix)
+        for field in ('render_ms', 'mixed_sources', 'peak', 'energy'):
+            with self.subTest(block=field), patch.dict(mix['blocks'][42]):
+                del mix['blocks'][42][field]
+                with self.assertRaises(ValueError):
+                    report(control, mix)
+        with patch.dict(mix['blocks'][42], render_ms=0):
+            with self.assertRaises(ValueError):
+                report(control, mix)
+
     def test_first_crossings(self):
         from SoundBudget import report
 
