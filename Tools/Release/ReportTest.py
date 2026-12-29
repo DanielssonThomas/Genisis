@@ -122,6 +122,94 @@ class ReportTest(unittest.TestCase):
                     if name == 'test' and size == '30':
                         self.assertEqual((row['eligible'], row['participants']), ('4', '3'))
 
+    def packaged_capture(self, name='after', duration=19.999175, intervals=4644):
+        # Reconstruct the #51 offline window from its summary. Only the settings
+        # and totals are observed. Intermediate samples and the new tag are synthetic.
+        root = self.path.parent
+        report = root / 'Tools' / 'Report.py'
+        report.parent.mkdir(exist_ok=True)
+        copyfile(self.report, report)
+        path = root / 'Saved' / 'Routes' / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.with_suffix('.vram').write_text('100\n')
+        with path.with_suffix('.csv').open('w', newline='') as stream:
+            writer = csv.writer(stream)
+            writer.writerow(self.path.with_suffix('.csv').read_text().splitlines()[0].split(',')
+                            + ['queue_age_s', 'queue_peak_s', 'eligible_mask'])
+            for i in range(intervals + 1):
+                seconds = duration * i / intervals
+                writer.writerow([f'{seconds:.6f}', 4.3 if i else 0, 1, 2, 0,
+                                 168 + round(seconds * 5), i, 500, 0, 0, 0, 0, i, 0, 0, 1,
+                                 min(4, int(seconds * 5 / duration)), 0, 0, 0])
+        return path
+
+    def packaged_result(self, path, log):
+        path.with_suffix('.log').write_text(log)
+        report = self.path.parent / 'Tools' / 'Report.py'
+        run = subprocess.run([sys.executable, '-B', report, path.name],
+                             check=True, text=True, capture_output=True)
+        return next(csv.DictReader(run.stdout.splitlines()))
+
+    settings = 'Route 1920x1080 scale=100 vsync=0 shadows=3 rate=5 '
+    identity = 'package=v1 sg.ShadowQuality=1 mode=offline quick=1'
+    roster = 'Route adults=30\n'
+
+    def test_medium_package(self):
+        path = self.packaged_capture()
+        original = self.settings + ' \n' + self.roster
+        self.assertEqual(self.packaged_result(path, original)['result'], 'INVALID')
+        log = self.settings + self.identity + '  \n' + self.roster
+        row = self.packaged_result(path, log)
+        self.assertEqual(row['result'], 'PROFILE')
+        self.assertEqual((row['frames'], row['requested'], row['world_s'], row['requests']),
+                         ('4644', '5', '100', '0'))
+        self.assertAlmostEqual(float(row['seconds']), 19.999175, delta=.0000051)
+        self.assertFalse(path.with_suffix('.json').exists())
+
+    def test_package_identity_conflicts(self):
+        path = self.packaged_capture(intervals=5)
+        route = self.settings + self.identity + '  \n'
+        log = route + self.roster
+        for field, wrong in [('1920x1080', '1280x720'), ('scale=100', 'scale=1000'),
+                             ('vsync=0', 'vsync=1'), ('rate=5', 'rate=50'),
+                             ('shadows=3', 'shadows=1'), ('shadows=3', 'shadows=30'),
+                             ('package=v1', ''), ('package=v1', 'package=v1 package=v1'),
+                             ('package=v1', 'package=v2'), ('sg.ShadowQuality=1', ''),
+                             ('sg.ShadowQuality=1', 'sg.ShadowQuality=2'),
+                             ('mode=offline', 'mode=continuous'), ('quick=1', 'quick=0'),
+                             (self.roster, ''), (self.roster, self.roster * 2),
+                             (self.roster, self.roster + 'Route adults=unknown\n'),
+                             ('adults=30', 'adults=30x'), ('adults=30', 'adults=31'),
+                             (route, route * 2), (route, route + 'Route 1920x1080 scale=100 vsync=0 shadows=1 rate=5  \n')]:
+            with self.subTest(field=field, wrong=wrong):
+                self.assertEqual(self.packaged_result(path, log.replace(field, wrong))['result'], 'INVALID')
+        path.with_suffix('.json').write_text(json.dumps(dict(mode='offline', adults=30, rate=5)))
+        self.assertEqual(self.packaged_result(path, log)['result'], 'INVALID')
+
+    def test_current_matrix_has_no_budget_result(self):
+        log = self.settings + self.identity.replace('quick=1', 'quick=0') + '  \n' + self.roster
+        path = self.packaged_capture('rules-5-1', duration=180, intervals=10800)
+        self.assertEqual(self.packaged_result(path, log)['result'], 'PROFILE')
+        legacy = self.settings.replace('shadows=3', 'shadows=1') + ' \n' + self.roster
+        self.assertEqual(self.packaged_result(path, legacy)['result'], 'PASS')
+
+    def test_package_measurement_conditions(self):
+        path = self.packaged_capture(intervals=5)
+        log = self.settings + self.identity + '  \n' + self.roster
+        capture = path.with_suffix('.csv')
+        with capture.open() as stream:
+            rows = list(csv.DictReader(stream))
+        for column, value in [('seconds', '10'), ('leg', '3'), ('calls', '1'), ('arrivals', '1'),
+                              ('completed', '1'), ('validated', '1'), ('queue_peak_s', '-1'),
+                              ('eligible_mask', '-1')]:
+            with self.subTest(column=column):
+                with capture.open('w', newline='') as stream:
+                    writer = csv.DictWriter(stream, fieldnames=rows[0].keys())
+                    writer.writeheader()
+                    writer.writerows(rows[:-1])
+                    writer.writerow({**rows[-1], column: value})
+                self.assertEqual(self.packaged_result(path, log)['result'], 'INVALID')
+
     def test_incomplete_window(self):
         self.record_window([1, 3, 7, 7, 15], (20, 1, 2))
         row = self.run_report('strict')
