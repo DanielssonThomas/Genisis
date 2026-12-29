@@ -154,7 +154,10 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     PoseBuffer pose;
     Sample(actor,Clips.FindRef(base),phase,pose);
     if(m.hands!=accent.hands){
-        m.lastHands=actor->BoneSpaceTransforms;
+        // A paused rebuild (or a stepped visit reset) has no outgoing
+        // pose to fade from. Capturing it would freeze the old reach.
+        if(!PlaybackRate && m.clip.IsNone()) m.lastHands.Reset();
+        else m.lastHands=actor->BoneSpaceTransforms;
         m.hands=accent.hands;
         m.handChange=Clock;
     }
