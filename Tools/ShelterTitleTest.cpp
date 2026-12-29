@@ -1,4 +1,5 @@
 #include "../Source/Genisis/Construction/ExtensionReview.h"
+#include "../Source/Genisis/Storage/Replay.h"
 #include <cassert>
 #include <iostream>
 
@@ -80,6 +81,80 @@ static void transferDuringWork(){
     assert(camp.upgrade(0,Hearth));
     for(int tick=0;tick<60 && builder.job.type>=0;++tick) camp.advanceJob(0);
     assert(builder.furniture[Hearth] && !builder.sticks && !builder.stone);
+}
+
+static void titleReplay(Storm world,int schema){
+    std::stringstream tape;
+    tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(world.snapshot(schema))<<'\n';
+    auto input=[&](char verb){
+        tape<<verb<<' '<<world.time<<' '<<world.start<<' '<<world.end<<' '<<int(world.weather)
+            <<' '<<world.intensity<<' '<<world.phaseIndex<<' '<<Replay::mask(world.controlled)<<' ';
+    };
+    input('S');
+    tape<<Replay::mask(world.waiting)<<' '<<Replay::mask(world.fallback)<<" 0\n";
+    world.step();
+    input('E');
+    tape<<std::quoted(world.snapshot(schema));
+    Storm played;
+    assert(Replay::play(tape,played));
+    assert(played.snapshot(schema)==world.snapshot(schema));
+    if(schema==45) assert(played.titles.empty() && played.holdsTitle(0,0));
+    else assert(played.holdsTitle(0,1) && played.pendingTitle(played.titles.at(0)));
+}
+
+static void titleCheckpoint(){
+    Storm world;
+    assert(Construction::fullHousehold(world));
+    world.people[0].sticks++;
+    world.people[0].packWood.add(Oak,1);
+    const auto legacy=world.snapshot(45);
+    assert(!legacy.empty());
+    titleReplay(world,45);
+    const int until=world.time+60;
+    assert(world.grantSite(0,0,{2},Storm::Extract,until));
+    assert(world.grantSite(0,2,{1},Storm::Extract,until));
+    assert(world.approveTitle(0,0,1,false,true));
+    assert(world.approveTitle(0,0,3,true,true));
+    const auto saved=world.snapshot();
+    assert(!saved.empty());
+    Storm loaded;
+    assert(loaded.restore(saved));
+    assert(loaded.holdsTitle(0,0) && loaded.holdsTitle(0,1) && !loaded.holdsTitle(0,3));
+    assert(loaded.permits(0,2,Storm::Extract) && !loaded.permits(0,2,Storm::Alter));
+    assert(loaded.snapshot()==saved);
+    const auto& proposal=loaded.titles.at(0);
+    assert(proposal.candidate==3 && proposal.replace && proposal.expires==world.time+Storm::offerWindow);
+    assert(proposal.approvals==std::vector<int>{0});
+    assert(!loaded.approveTitle(0,0,3,true,true));
+    assert(!loaded.grantSite(0,2,{3},Storm::Alter,until));
+    assert(!loaded.grantSite(0,2,{3},Storm::Extract,until+1));
+    assert(!loaded.grantSite(0,2,{3},Storm::Extract));
+    assert(loaded.siteRights(0,3)==0);
+    titleReplay(loaded,Storm::CurrentSchema);
+
+    Storm withdrawn=loaded;
+    withdrawn.people[0].consent=false;
+    assert(!withdrawn.approveTitle(0,1,3,true,true));
+    assert(withdrawn.holdsTitle(0,0) && withdrawn.holdsTitle(0,1));
+    assert(loaded.approveTitle(0,1,3,true,true));
+    assert(loaded.holdsTitle(0,3) && !loaded.holdsTitle(0,0) && !loaded.holdsTitle(0,1));
+    assert(loaded.place(1)==0 && loaded.place(3)<0);
+    assert(!loaded.collectStock(4,1));
+    assert(loaded.ownedStock(1,Storm::Good::Stick)==world.ownedStock(1,Storm::Good::Stick));
+    assert(loaded.permits(0,1,Storm::Occupy|Storm::Extract));
+    assert(!loaded.permits(0,1,Storm::Alter) && !loaded.permits(0,1,Storm::Transfer));
+    assert(loaded.restore(loaded.snapshot()) && loaded.holdsTitle(0,3));
+    loaded.time=until-1;
+    assert(loaded.permits(0,1,Storm::Extract) && loaded.permits(0,2,Storm::Extract));
+    loaded.time=until;
+    assert(!loaded.permits(0,1,Storm::Extract) && !loaded.permits(0,2,Storm::Extract));
+    assert(loaded.permits(0,1,Storm::Occupy));
+
+    // Pre-title saves restore the builder and bed without carrying newer approvals.
+    assert(world.snapshot(45)==legacy);
+    assert(loaded.restore(legacy) && loaded.snapshot(45)==legacy);
+    assert(loaded.titles.empty() && loaded.holdsTitle(0,0) && loaded.place(1)==0);
+    assert(!loaded.permits(0,1,Storm::Alter) && !loaded.permits(0,1,Storm::Transfer));
 }
 
 int main(){
@@ -205,5 +280,6 @@ int main(){
     world.stormNow();
     assert(world.flooded(builder.site) && world.place(1)<0 && world.place(0)<0);
     assert(world.holdsTitle(0,1));
+    titleCheckpoint();
     std::cout<<"Shelter title checks passed\n";
 }
