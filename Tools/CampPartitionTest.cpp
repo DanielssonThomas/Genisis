@@ -1,3 +1,4 @@
+#include "../Source/Genisis/Civilization/CurrencyReview.h"
 #include "../Source/Genisis/Storage/Replay.h"
 #include <cassert>
 #include <cstdio>
@@ -169,7 +170,30 @@ static void claimRecovery(){
         assert(!world.sameCamp(bad,0) && !world.sameCamp(0,bad));
 }
 
+static void privateMarket(){
+    Storm world;
+    assert(currencyRefusal(world));
+    Storm market;
+    assert(market.restore(world.snapshot()));
+    assert(currencyAgreement(market) && paymentMarket(market));
+    int issuer=market.currency.issuer-1;
+    int seller=issuer==0?1:0;
+    assert(market.settleUnit(market.unitRequest(Storm::DepositUnit,issuer,issuer)));
+    auto sale=market.unitRequest(Storm::OfferUnit,issuer,seller);
+    assert(market.canRequestUnit(sale) && market.acceptsUnitOffer(issuer,seller));
+    market.partitionCamps(2);
+    if(market.sameCamp(issuer,seller)){
+        int other=0;
+        while(market.sameCamp(issuer,other)) ++other;
+        std::swap(market.homeCamp[seller],market.homeCamp[other]);
+    }
+    assert(!market.sameCamp(issuer,seller));
+    auto saved=market.snapshot();
+    assert(!market.settleUnit(sale) && market.snapshot()==saved);
+}
+
 int main(){
+    privateMarket();
     claimRecovery();
     meetingPrivacy();
     openingSeats();
