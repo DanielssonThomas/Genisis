@@ -359,7 +359,7 @@ bool advanceJob(int i){
                 note(job.other,"supervised trial failed / retained clue");
                 return true;
             }
-            q.discover(k,i);
+            q.completeTrial(k,i);
             rememberFinding(job.other,k);
             note(job.other,"supervised success");
         }
@@ -396,7 +396,7 @@ bool advanceJob(int i){
         if(p.trials[k]==1 && int(trialsRng()%100)>=trialOdds(p)){
             ++p.failures[k];note(i,"trial failed / try again");
         } else {
-            p.discover(k);
+            p.completeTrial(k);
             rememberFinding(i,k);
             note(i,std::string("discovered ")+recipes[k].name);
         }

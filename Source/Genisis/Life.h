@@ -203,10 +203,11 @@ struct Life : Identity, Inventory::Stock {
             foodExpiry=now+600;
         }
     }
+    double capacityLitres() const {return pack?15.:4.;}
     bool canCarry(Good kind,int units) const {
         if(units<=0) return false;
         if(kind==Good::Water) return skills[Bucket] && units<=2-carriedStock(kind);
-        return occupiedSpace(skills[Barrel],kind,units)<=(pack?15.:4.)+1e-9;
+        return occupiedSpace(skills[Barrel],kind,units)<=capacityLitres()+1e-9;
     }
     bool canStoreFood() const {return canCarry(Good::Food,1);}
     bool stale(int now) const {return foodExpiry>0 && foodExpiry-now<=120;}
@@ -244,7 +245,8 @@ struct Life : Identity, Inventory::Stock {
     int nextStudy=0,slowUntil=0;
     bool divert=false;
     int bankSide=0;
-    double spaceLeft() const {return std::max(0.,(pack?15.:4.)-volume()+1e-9);}
+    double spaceLeft() const {return std::max(0.,capacityLitres()-volume()+1e-9);}
+    bool overloaded() const {return volume()>capacityLitres()+1e-9;}
     // This text is assembled exclusively from the speaker's own observations.
     std::string brief(const Identity& addressed,const std::string& request) const {
         std::ostringstream s;
@@ -264,7 +266,7 @@ struct Life : Identity, Inventory::Stock {
     }
     int hands() const {return load==3?2:load;}
     double mass() const {
-        return 6.*load+pack*1.2+tool*1.4+carriedStock(Good::Stone)*1.5+
+        return 6.*load+pack*1.2+tool*1.4+carriedStock(Good::Stone)*1.5+dressedStone*3.+
                .2*(carriedStock(Good::Copper)+carriedStock(Good::Tin)+carriedStock(Good::Bronze))+1.55*carriedStock(Good::BronzeAxe)+
                carriedStock(Good::Fibre)*.15+carriedStock(Good::Stick)*.55+
                .25*carriedStock(Good::Food)+.5*carriedStock(Good::Water)+.4*skills[Bucket]+.8*skills[Barrel];
@@ -298,8 +300,11 @@ struct Life : Identity, Inventory::Stock {
         remember(std::string("Learned ")+recipes[k].name);
         for(int next=Rope;next<Footings;next++)
             if(recipes[next].prerequisite==k) clues.set(next);
-        if(k==Pack) pack=true;
         if(k==StoneAxe) tool=true;
+    }
+    void completeTrial(int k,int mentor=-1){
+        discover(k,mentor);
+        if(k==Pack) pack=true;
     }
 };
 }
