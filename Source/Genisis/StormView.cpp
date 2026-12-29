@@ -634,7 +634,7 @@ void AStormView::DrawHUD(){
         LoadCamp(key(EKeys::F10));
     }
     if(!SettingsPage && (key(EKeys::R)||key(EKeys::D))){
-        Sim=key(EKeys::R)?Storm(FMath::Rand(),false,Sim.size(),Sim.biome,Sim.equal):Storm();
+        Sim=key(EKeys::R)?Storm(FMath::Rand(),false,Sim.size(),Sim.biome,Sim.equal,Storm::CampTerrain,Sim.density):Storm();
         Message=VillageFiles::definitions(Sim);
         if(!Sim.legacy) Sim.settle();
         Focus={};

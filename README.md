@@ -73,6 +73,8 @@ After the meeting, the elected leader can propose a shared goal. A plan records 
 
 ## Campfire worlds
 
+Fresh camps use terrain generation 3. Keep the biome, roster and tree density fixed and change the seed with **Left** or **Right** to compare the shoreline, timber stands and walk to berries. **F7** rebuilds the preview from the roster preset. During play **R** starts a new seed with the current biome and tree density. **F9** and **F10** restore the saved layout. Route benchmarks and reference trials still use generation 2.
+
 Run `.\Play.cmd -FromSource` to use these changes when an older Windows package is installed. See the [expansion plan](PLAN.md) and [development contract](AGENTS.md).
 
 **World** previews the selected forecast without advancing time. Click the seed, type a number and press Enter. Shuffle uses R. Use 1, 2 or 3 for 1, 8 or 30 settlers and the minus and plus buttons for individual changes. Scroll the portrait strip or select **Edit roster**. In setup, Tab and Shift+Tab move between controls and Space activates the focused control. Use arrows, Enter and Esc in dropdowns. The launch option `-UIScale=1.1` enlarges the interface within the viewport limits.

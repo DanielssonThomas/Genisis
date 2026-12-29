@@ -18,7 +18,8 @@ struct Watershed {
     unsigned seed=731;
     int terrainVersion=1;
     Terrain terrain() const {return {seed};}
-    bool ecology() const {return terrainVersion==2;}
+    static constexpr int CampTerrain=3;
+    bool ecology() const {return terrainVersion==2 || terrainVersion==CampTerrain;}
     GroundAssessment assessGround(Point q) const {
         if(terrainVersion) return ground(terrain(),q.x,q.y,lakeBank(q));
         // Generation zero predates the terrain sampler. Use its saved landscape
@@ -71,9 +72,28 @@ struct Watershed {
         double taper=std::min({1.,(y+9)*.35,(7-y)*.34});
         return std::max(0.,taper*(2.25+.29*sin(y*1.6)+.19*cos(y*2.9)));
     }
-    static double lakeBank(Point a){
-        double t=atan2(a.y-4,a.x+21);
-        return std::hypot((a.x+21)*.82,a.y-4)-4.5-.46*sin(3*t)-.22*cos(7*t);
+    Point lakeCenter() const {
+        if(terrainVersion!=CampTerrain) return {-21,4};
+        return {-21+1.5*terrain().corner(0,0,94),5*terrain().corner(0,0,95)};
+    }
+    double lakeRadius(double t) const {
+        if(terrainVersion!=CampTerrain) return 4.5+.46*sin(3*t)+.22*cos(7*t);
+        double phaseShift=3.14*terrain().corner(0,0,96);
+        return 4.5+.46*sin(3*t+phaseShift)+.22*cos(7*t-phaseShift);
+    }
+    Point lakeEdge(double t,double scale=1) const {
+        auto center=lakeCenter();
+        double radius=lakeRadius(t)*scale;
+        return {center.x+cos(t)*radius/.82,center.y+sin(t)*radius};
+    }
+    double lakeBank(Point a) const {
+        if(terrainVersion!=CampTerrain){
+            double t=atan2(a.y-4,a.x+21);
+            return std::hypot((a.x+21)*.82,a.y-4)-4.5-.46*sin(3*t)-.22*cos(7*t);
+        }
+        auto center=lakeCenter();
+        double x=(a.x-center.x)*.82,y=a.y-center.y;
+        return std::hypot(x,y)-lakeRadius(atan2(y,x));
     }
     bool dryTreeSite(Point a) const {
         // Include the lake's outer rim, river crossings and the full seasonal flood mesh.
