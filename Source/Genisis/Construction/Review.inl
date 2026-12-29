@@ -1,3 +1,7 @@
+#if WITH_EDITOR
+#include "BraceStudy.inl"
+#endif
+
 // A full, surveyed home is the opening condition. After the initial local
 // choice the observer only advances the offline clock, reloads and films it.
 if(FParse::Param(args,TEXT("ExtensionRun"))){

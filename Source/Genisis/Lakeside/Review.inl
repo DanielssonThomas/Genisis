@@ -30,6 +30,7 @@ void AStormView::LakeReview(){
 #include "EcologyBench.inl"
 #include "EcologyReview.inl"
 #if WITH_EDITOR
+#include "Stages.inl"
     if(FParse::Param(args,TEXT("LakeStages"))){
         owner.Rate=0;
         if(f<120 || !Grove) return;

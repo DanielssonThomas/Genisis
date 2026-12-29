@@ -202,6 +202,18 @@ Use a focused desktop and fresh captures. The [authoring guides](architecture.md
 - **Costume and motion.** Run `./Tools/Lakeside/Stages/Trial.ps1` for paired summer and winter Views. Follow a worker and inspect ordinary meetings. Use [motion procedures](../Evidence/Motion-3.md) and [expression checks](../Evidence/Expression-3.1.md) to assemble the local players. In Expression.html use Space to play and arrows to step at 30 fps.
 - **Weather and scale.** Run `./Tools/Captures.ps1 -Environment` and `./Tools/Captures.ps1 -CompareGraphics` separately. Use `-GroveReview` on the standalone game to capture sun and rain at three distances, HUD and debug. Add `-CharacterGallery -Fidelity=3 -windowed -ForceRes -ResX=1200 -ResY=1440` for six angles per design. `-StormCheck` runs the moving review. See the [original conditions](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#recreate-the-visual-review) and [release handover](../Evidence/Craft/Release.md).
 
+### Family motion
+
+Use a fresh editor build and the [shared machine lock](../Evidence/Ecology.md#reproduction) for each [offline study](../Evidence/Craft/Stages.md#family-motion). Run each command separately. Choose a fresh label when repeating a study.
+
+```powershell
+./Tools/Lakeside/Stages/Compare.ps1 -Study Cohort -Label Family1
+./Tools/Lakeside/Stages/Compare.ps1 -Study Cohort -Generated -Label Family1
+./Tools/Lakeside/Stages/Compare.ps1 -Study Boundaries -Label Family1
+```
+
+In `Saved/Lake`, compare the same child at birth and ages 6, 13 and 18 on the cast and procedural figures. **Boundaries** uses the cast only. Check both three-day stage changes, birth and recovery completion before and after pause and disk reload. A change of shelter or caregiver must preserve the fit. Compare the [HUD-free recordings](../Evidence/Craft/Stages.md#source-review-at-23977bc) and [graphics tiers](../Evidence/Craft/Stages.md#comparing-graphics-costs). These controlled scenes leave population growth disabled in ordinary play.
+
 ## Optional local checks
 
 Run `-LocalCheck` in a separate process with the offline lock removed only for this check. With a verified, cloud-disabled local model expect three validated actions and zero failures in strict mode. With the server stopped check disconnected discovery and zero generation calls. Record each condition separately. See [inference evidence](../Evidence/Inference.md) for what the historical probe covered.
