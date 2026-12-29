@@ -45,4 +45,32 @@ inline bool currencyAgreement(Storm& world){
     return world.proposeCurrency() && world.currency.adopted() && world.currency.opponents &&
            !world.modelDecisions;
 }
+
+// Controlled market opening. The seed supplies the bronze and the ballot.
+// Only the meeting, willingness and one identified stick each are staged.
+inline bool paymentMarket(Storm& s){
+    if(!s.currency.adopted()) return false;
+    int issuer=s.currency.issuer-1;
+    int seller=issuer==0?1:0;
+    int outsider=(issuer+1)%s.size();
+    if(outsider==seller || !s.currency.accepts(seller+1) || !s.currency.opponents.contains(outsider)) return false;
+    if(s.talking()) s.closeChat("Meeting at the timber market");
+    for(int i:{issuer,seller,outsider}){
+        auto& p=s.people[i];
+        s.revokeStock(p.id);
+        s.cancelJob(i);
+        s.release(i);
+        p.pos={10,0};
+        p.hunger=p.thirst=p.tired=.2;
+        p.consent=p.pack=true;
+        s.controlled[i]=true;
+        if(i!=issuer){
+            if(p.sticks) p.takeStock(Inventory::Good::Stick,p.sticks);
+            Inventory::Batch stick{Inventory::Good::Stick,1};
+            stick.species.add(Oak,1);
+            p.receiveStock(stick);
+        }
+    }
+    return s.paymentParticipant(issuer) && s.paymentParticipant(seller) && s.paymentParticipant(outsider);
+}
 }
