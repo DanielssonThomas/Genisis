@@ -20,7 +20,7 @@ Construction::Anchor constructionAnchor(int i) const {
     using namespace Construction;
     auto& p=people[i];
     auto& a=p.project;
-    if(!a.claimed() || p.collapse || tactical() || talking() ||
+    if(!a.claimed() || !canAlterProject(i) || p.collapse || tactical() || talking() ||
        p.load || p.partner>=0 || p.pos.distance(a.entry(p.workSite()))>.38) return {};
     const bool upgrade=p.job.type>=100 && p.job.type<100+ItemCount;
     if(upgrade){
@@ -56,7 +56,7 @@ void advanceBuild(int i){
     using namespace Construction;
     auto& p=people[i];
     auto& a=p.project;
-    if(!canWork(i,Build)){p.task=Think;return;}
+    if(!canWork(i,Build) || !canAlterProject(i)){p.task=Think;return;}
     if(!a.claimed()){
         p.work=std::min(180,p.work+1+int(!legacy && p.skill>60 && time%4==0));
     }else{

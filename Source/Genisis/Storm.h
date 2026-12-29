@@ -435,7 +435,7 @@ struct Storm : Watershed {
         if(tryOfflineRepayment(i) || tryUnitTrade(i) || tryAxeOrder(i) || tryOfflineTrade(i)) return;
         if(seekCover(i)) return;
         if(canWork(i,Build) && fireside && p.work<180 && place(i)<0 && !urgent(p)) chooseSite(i);
-        if(canWork(i,Build) && p.patching() && !urgent(p)){
+        if(canWork(i,Build) && canAlterProject(i) && p.patching() && !urgent(p)){
             if(ready(p)){p.task=Build;return;}
             if(study(i,4,nearestWood(i))) return;
         }
@@ -457,7 +457,7 @@ struct Storm : Watershed {
             if(best<0) p.task=Rest;
             return;
         }
-        if(!p.extending() && housed) return;
+        if((!p.extending() && housed) || !canAlterProject(i)) return;
         if(p.progress()==180 || bayPaused(p)) score(Rest,.4);
         else if(ready(p)) score(Build,1.4);
         else {
@@ -709,6 +709,7 @@ struct Storm : Watershed {
             case Gather:
             case Lift:{
                 auto& tree=trees[p.source];
+                if(!canAlterProject(i)){release(i);break;}
                 bool ready=arrive(tree.pos);
                 if(p.partner>=0){
                     auto& q=people[p.partner];
@@ -731,6 +732,7 @@ struct Storm : Watershed {
             }
             case Deliver:
             case Carry:{
+                if(!canAlterProject(i)){release(i);break;}
                 Point pile=p.project.claimed()?p.project.pile(p.site):p.site;
                 bool done=navigate(p,pile,speed*(p.partner>=0?.9:.65));
                 if(p.partner>=0){
@@ -771,7 +773,7 @@ struct Storm : Watershed {
                 break;
             }
             case Build:
-                if(!ready(p)){p.task=Think;break;}
+                if(!canAlterProject(i) || !ready(p)){p.task=Think;break;}
                 if(arrive(p.project.claimed()?p.project.entry(p.workSite()):p.site)) advanceBuild(i);
                 break;
             default: break;

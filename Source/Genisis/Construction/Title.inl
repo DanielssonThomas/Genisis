@@ -43,6 +43,10 @@ int siteRights(int site,int actor) const {
 bool permits(int site,int actor,int rights) const {
     return rights && (siteRights(site,actor)&rights)==rights;
 }
+// A transfer changes authority over the project without changing its builder slot.
+bool canAlterProject(int builder) const {
+    return !builtSite(builder) || permits(builder,builder,Alter);
+}
 // Household and communal agreements name their participants at assent. Joining
 // later never silently grants rights. A delegate cannot extend the original term.
 bool grantSite(int site,int issuer,const std::vector<int>& parties,int rights,int until=0){

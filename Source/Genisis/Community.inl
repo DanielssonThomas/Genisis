@@ -315,7 +315,7 @@ bool advanceJob(int i){
         cancelJob(i);
         return true;
     }
-    if(job.type>=100 && !p.project.safe()){cancelJob(i);return true;}
+    if(job.type>=100 && (!permits(i,i,Alter) || !p.project.safe())){cancelJob(i);return true;}
     if(job.type==80){
         int site;
         if(!workAtHearth(i,site)) return true;

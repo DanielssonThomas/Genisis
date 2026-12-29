@@ -157,7 +157,7 @@ bool visibleStock(const Person& p,int k) const {
         reachable(stand.pos) && !flooded(stand.pos);
 }
 bool reserveDelivery(int i,int k){
-    return canWork(i,Gather) && k>=0 && chooseSite(i) && reserveWood(i,k);
+    return canWork(i,Gather) && k>=0 && canAlterProject(i) && chooseSite(i) && reserveWood(i,k);
 }
 bool reserveWood(int i,int k){
     auto& p=people[i];
@@ -276,10 +276,10 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     if((!fireside || p.hunger>=.2) && (p.provisions || (p.known[1] && clearPath(resources[1])))) add("eat",1);
     if(int home=place(i);home>=0 && clearPath(people[home].sleepSite(i))) add("sleep",home+1);
     if(canWork(i,Build) && extensionSide(i)) add("extend");
-    if(canWork(i,Build) && ready(p) && clearPath(p.workSite())) add("build");
+    if(canWork(i,Build) && canAlterProject(i) && ready(p) && clearPath(p.workSite())) add("build");
     int id=nearestWood(i);
     if(id>=0 && clearPath(trees[id].pos)){
-        if(canWork(i,Gather) && needsDelivery(p) && clearPath(p.site)) add("gather",id);
+        if(canWork(i,Gather) && canAlterProject(i) && needsDelivery(p) && clearPath(p.site)) add("gather",id);
         if(mayStudy(p,4)) add("sticks",id);
     }
     for(int k=2;k<4;k++) if(mayStudy(p,k))
