@@ -2,7 +2,7 @@
 
 Keep rules as the baseline. Instruct returned legal actions quickly, but chose water with little thirst and continued a timber search despite low reserves. Switching to the other installed variant exhausted every generation budget. Neither model selected the action that would immediately address hunger. These six synthetic boundaries give no reason to switch models for interruptions.
 
-**Hosted comparison blocked.** The tracked Evidence reports and CSVs contain no matched hosted decisions with these prompts and counters. The documented [ChatGPT route](../README.md#local-decisions) consumes account quota. No authorized free hosted endpoint was available. No subscription calls were made. The question of higher quality from a stronger hosted judge remains open.
+**The original trial stopped at local models.** The [ChatGPT route](../docs/play.md#optional-models-and-speech) uses account quota. No authorized free hosted endpoint was available, so the trial made no subscription calls. The owner later authorized a bounded Luna comparison. No matched hosted results are available yet. The question of higher quality from a stronger hosted judge remains open.
 
 ## Matched observations
 

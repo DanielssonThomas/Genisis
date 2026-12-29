@@ -124,7 +124,7 @@ StormTest covers First Storm. CampTrial compares one, eight and thirty people wi
 
 ## Measuring a settlement
 
-Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Local decisions](../README.md#local-decisions). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
+Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Optional models and speech](play.md#optional-models-and-speech). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
 
 ```powershell
 ./Tools/Release/Population.ps1
@@ -194,6 +194,12 @@ Use a focused desktop and fresh captures. The [authoring guides](architecture.md
 ## Optional local checks
 
 Run `-LocalCheck` in a separate process with the offline lock removed only for this check. With a verified, cloud-disabled local model expect three validated actions and zero failures in strict mode. With the server stopped check disconnected discovery and zero generation calls. Record each condition separately. See [inference evidence](../Evidence/Inference.md) for what the historical probe covered.
+
+## Matched decision trials
+
+After `./Tools/Check.ps1` builds `Intermediate/Scenario.exe`, run `python -B Tools/Routing/Compare.py` offline. Expect six rules records, one routine and one interrupt decision for each seed from 731 through 733.
+
+The [matched trial](../Evidence/Routing.md#repeat) explains how to add both local models with `--local`. Only with separate authorization, add `--hosted-luna` to the same command for up to six serial requests after local shutdown. This uses ChatGPT plan quota.
 
 ## Record the result
 
