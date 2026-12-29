@@ -1098,17 +1098,17 @@ void AStormMode::BeginPlay(){
     GConfig->GetBool(TEXT("Genisis.Playback"),TEXT("PaceDialogue"),PaceDialogue,GGameUserSettingsIni);
     if(FParse::Param(FCommandLine::Get(),TEXT("FieldTrial"))) PaceDialogue=FParse::Param(FCommandLine::Get(),TEXT("PaceDialogue"));
     Minds.ForcedOffline=FParse::Param(FCommandLine::Get(),TEXT("OfflineLock"));
-    if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))){
-        Minds.ForcedOffline=true;
-        Voices=false;
-        Rate=0;
-        return;
-    }
     if(FParse::Param(FCommandLine::Get(),TEXT("OpeningWalk"))){
         Minds.ForcedOffline=true;
         Voices=false;
         Opening.Emplace();
         if(!Opening->Configure()) Opening->Finish(*this,TEXT("invalid flags or non-isolated output"));
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))){
+        Minds.ForcedOffline=true;
+        Voices=false;
+        Rate=0;
         return;
     }
     if(FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))){
