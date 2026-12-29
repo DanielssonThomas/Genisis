@@ -437,6 +437,38 @@ bool Council::handoffFixtures(){
     test.advance(world,true);
     if(test.Completed!=2 || world.modelDecisions!=1 || world.usage.lifetime.local!=34) return false;
 
+    // A cancelled local reply still occupies the provider until collection.
+    // Keep a second eligible settler queued to expose a same-frame dispatch.
+    Council cancelled;
+    if(!queuedFixture(world,cancelled)) return false;
+    world.sense();
+    cancelled.Next=0;
+    cancelled.serviceLocalQueue(world);
+    if(cancelled.Active!=0 || cancelled.Calls!=1 || !cancelled.Pending.IsValid() ||
+       !cancelled.Pending.IsReady() || !cancelled.Waiting[1]) return false;
+    world.people[0].task=Rest;
+    auto otherQueued=cancelled.Queued[1];
+    double collected=FPlatformTime::Seconds();
+    cancelled.serviceLocalQueue(world);
+    if(cancelled.Calls!=1 || cancelled.Pending.IsValid() || cancelled.Next<collected+.15-1e-6){
+        UE_LOG(LogTemp,Error,TEXT("Cancelled local reply: expected 150 ms before actor 2, calls=%d active=%d gap=%.6f"),
+            cancelled.Calls,cancelled.Active,cancelled.Next-collected);
+        return false;
+    }
+    if(cancelled.Waiting[0] || !cancelled.Waiting[1] || cancelled.Queued[1]!=otherQueued ||
+       cancelled.Arrivals!=2 || cancelled.Completed!=1 || cancelled.Failed || world.time!=1 ||
+       world.modelDecisions || world.usage.lifetime.local!=17 || world.usage.bySettler[0]!=17) return false;
+
+    cancelled.Next=0;
+    cancelled.serviceLocalQueue(world);
+    cancelled.serviceLocalQueue(world);
+    if(cancelled.Active!=1 || cancelled.Calls!=2 || cancelled.PerCalls[1]!=1 || !cancelled.Pending.IsValid() ||
+       cancelled.Completed!=1 || cancelled.Arrivals!=2 || cancelled.Queued[1]!=otherQueued ||
+       world.time!=1 || world.modelDecisions || world.usage.lifetime.local!=17) return false;
+    cancelled.advance(world,true);
+    if(cancelled.Completed!=2 || cancelled.Calls!=2 || cancelled.Failed || world.modelDecisions!=1 ||
+       world.usage.lifetime.local!=34 || world.usage.bySettler[0]!=17 || world.usage.bySettler[1]!=17) return false;
+
     Council expired;
     if(!queuedFixture(world,expired)) return false;
     expired.Next=0;
