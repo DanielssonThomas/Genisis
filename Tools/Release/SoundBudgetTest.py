@@ -104,6 +104,30 @@ class SoundBudgetTest(unittest.TestCase):
         self.assertRegex(before_job, '^' + guard + r'(?:returnfalse;|\{(?:StopSpeech\(\);)?returnfalse;\})')
         self.assertIn('FParse::Param(FCommandLine::Get(),TEXT("NoSound"))', before_job)
 
+    def test_renderer_preflight(self):
+        # Structural guard only. No device is opened or queried by this test.
+        source = Path(__file__).resolve().parents[2] / 'Source' / 'Genisis'
+        probe = (source / 'Release' / 'SoundBudget.inl').read_text(encoding='utf-8')
+        code = re.sub(r'//[^\n]*|/\*.*?\*/', '', probe, flags=re.S)
+        code = re.sub(r'\s+', '', code)
+        self.assertIn('GetModulePtr<IAudioDeviceModule>(TEXT("NonRealtimeAudioRenderer"))', code)
+        self.assertIn('AudioDeviceHandle', code)
+        for method in ('GetAudioDeviceModule', 'IsAudioMixerModule', 'GetAudioDevice',
+                       'IsNonRealtime', 'GetAudioMixerPlatform', 'GetPlatformApi',
+                       'IsInitialized', 'GetPlatformDeviceInfo', 'GetSampleRate',
+                       'GetNumDeviceChannels', 'GetNumOutputFrames'):
+            with self.subTest(method=method):
+                self.assertIn(method + '()', code)
+        self.assertRegex(code, r'GetMainAudioDevice(?:Handle|Raw)\(\)')
+        self.assertIn('TEXT("NonRealtime")', code)
+        self.assertNotRegex(code, r'(?:LoadModule\w*(?:<[^>]+>)?|RequestAudioDevice|OpenAudioStream|'
+                                  r'OpenFileToWriteAudioTo|RenderAudio|SubmitBuffer)\(')
+        # Even a healthy platform cannot certify the stock sink.
+        self.assertIn('SoundBudgetBLOCKED:', code)
+        for unknown in ('physicalstreams', 'writer', 'submittedframes'):
+            self.assertIn(unknown, code.lower())
+        self.assertNotIn('returnnullptr;', code)
+
     def test_isolated_renderer(self):
         from SoundBudget import report
 
