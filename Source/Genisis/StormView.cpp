@@ -37,6 +37,7 @@ static void AcceptanceReceipt(const FString& name,bool passed){
 #include "Interiors/Camera.inl"
 #include "UI/WorldInspection.inl"
 #include "UI/Interface.inl"
+#include "UI/ResourceCheck.inl"
 #include "UI/Inspector.inl"
 #include "UI/ModelPicker.inl"
 #include "UI/Roster.inl"
@@ -300,6 +301,7 @@ void AStormView::DrawHUD(){
     if(FParse::Param(FCommandLine::Get(),TEXT("DesktopCheck"))) DesktopCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("DisplayCheck"))) DisplayCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))) InspectionCheck();
+    if(FParse::Param(FCommandLine::Get(),TEXT("ResourceCheck"))) ResourceCheck();
     const bool interiorGate=FParse::Param(FCommandLine::Get(),TEXT("InteriorCheck"));
     if(interiorGate) InteriorCheck();
     const bool lake=FParse::Param(FCommandLine::Get(),TEXT("Lakeside"));

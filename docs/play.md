@@ -51,6 +51,12 @@ Press **F** to follow a settler and **H** to hide the interface. A tired settler
 
 Ordinary play keeps population growth off. In the [controlled family review](validation.md#family-motion), the tunic changes gradually through pregnancy and eases back during recovery. Moving house or changing caregivers preserves that progress. **Body** shows the stage and due time from the simulation clock.
 
+## Scout for ore
+
+In an ecology camp, try seed 97 and follow a settler beyond the opening bank. Compare access to water, plants, animals and rock in mountain passes, valleys, deserts and swamps.
+
+Each settler learns a seam’s location by seeing it and remembers it after walking away. **Pack** shows how much ore remains only while that settler can see the seam. If another miner takes the last unit, the mining option can disappear even while the settler is away. Loading a save preserves who found each seam and how much ore remains.
+
 ## Optional models and speech
 
 Launch again without `-OfflineLock` to allow discovery. Setup can try to start Ollama locally. Select **Offline rules** to keep scripted decisions or click **World model** to choose an available provider. Use **Refresh** to scan again.
