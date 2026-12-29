@@ -72,7 +72,7 @@ static FString captureInstances(AGrove& grove,const Site& site,bool portable){
     TInlineComponentArray<UInstancedStaticMeshComponent*> batches(&grove);
     for(auto* mesh:batches){
         if(!mesh->IsRegistered() || !mesh->IsVisible() || !mesh->GetInstanceCount()) continue;
-        auto* asset=mesh->GetStaticMesh();
+        UStaticMesh* asset=mesh->GetStaticMesh();
         if(!asset || !asset->GetRenderData() || !asset->GetRenderData()->LODResources.Num()) continue;
         const auto& lod=asset->GetRenderData()->LODResources[0];
         const bool shell=asset->GetPathName().StartsWith(TEXT("/Game/Art/Architecture/"));
