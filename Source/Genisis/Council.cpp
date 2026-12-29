@@ -448,8 +448,14 @@ bool Council::queuedFixture(Storm& world,Council& test){
     test.Global=TEXT("fixture");
     test.Models.Add(test.Global);
     test.Next=FPlatformTime::Seconds()+3600;
-    return test.advance(world,true) && world.time==1 && test.Waiting[0] && test.Waiting[1] &&
+    const bool advanced=test.advance(world,true);
+    const bool ready=advanced && world.time==1 && test.Waiting[0] && test.Waiting[1] &&
         test.Arrivals==2 && !test.Calls && !test.Pending.IsValid();
+    if(!ready){
+        UE_LOG(LogTemp,Error,TEXT("Queue setup advanced=%d time=%d waiting=%d/%d arrivals=%d calls=%d pending=%d"),
+            int(advanced),world.time,int(test.Waiting[0]),int(test.Waiting[1]),test.Arrivals,test.Calls,int(test.Pending.IsValid()));
+    }
+    return ready;
 }
 
 bool Council::handoffFixtures(){
@@ -458,7 +464,11 @@ bool Council::handoffFixtures(){
     if(!queuedFixture(world,test)) return false;
     auto frame=[&](){test.serviceLocalQueue(world);};
     frame();
-    if(test.Calls) return false;
+    if(test.Calls){
+        UE_LOG(LogTemp,Error,TEXT("Local spacing calls=%d next=%.6f"),
+            test.Calls,test.Next);
+        return false;
+    }
     test.Next=0;
     test.Strict=true;
     frame();
@@ -482,33 +492,56 @@ bool Council::handoffFixtures(){
     test.Models.Add(test.Global);
     frame();
     test.Global=TEXT("fixture");
-    if(test.Calls || test.Issued || test.Failed) return false;
+    if(test.Calls || test.Issued || test.Failed){
+        UE_LOG(LogTemp,Error,TEXT("Local gates calls=%d issued=%d failed=%d"),
+            test.Calls,test.Issued,test.Failed);
+        return false;
+    }
 
     // Let just the first resident see the world. The second keeps the exact
     // menu and memories already present, without an extra perception update.
     world.sense();
     test.Cursor=1;
     auto before=world.snapshot();
-    if(before.empty()) return false;
+    if(before.empty()){
+        UE_LOG(LogTemp,Error,TEXT("Local snapshot empty time=%d phase=%d"),
+            world.time,world.phaseIndex);
+        return false;
+    }
     auto queued=test.Queued;
     frame();
     if(test.Calls!=1 || test.Active!=1 || !test.Pending.IsValid() || test.Snapshot!=world.options(1) ||
        test.Snapshot.find("PRIVATE_ACTOR_1")!=std::string::npos || test.Snapshot.find("PRIVATE_ACTOR_2")==std::string::npos){
-        UE_LOG(LogTemp,Error,TEXT("Local handoff: expected queued actor 2 before next step, calls=%d active=%d"),test.Calls,test.Active);
+        UE_LOG(LogTemp,Error,TEXT("Local handoff: expected queued actor 2 before next step, calls=%d active=%d pending=%d menu_match=%d foreign_memory=%d own_memory=%d"),
+            test.Calls,test.Active,int(test.Pending.IsValid()),int(test.Snapshot==world.options(1)),
+            int(test.Snapshot.find("PRIVATE_ACTOR_1")!=std::string::npos),int(test.Snapshot.find("PRIVATE_ACTOR_2")!=std::string::npos));
         return false;
     }
     for(int i=0;i<5;i++) frame();
     if(test.Calls!=1 || test.Completed || test.Tokens || test.Arrivals!=2 || test.Queued!=queued ||
-       world.snapshot()!=before || world.phaseIndex!=1 || world.time!=1 || world.modelDecisions) return false;
+       world.snapshot()!=before || world.phaseIndex!=1 || world.time!=1 || world.modelDecisions){
+        UE_LOG(LogTemp,Error,TEXT("Local idle calls=%d completed=%d tokens=%d arrivals=%d queue_changed=%d snapshot_changed=%d phase=%d time=%d decisions=%d"),
+            test.Calls,test.Completed,test.Tokens,test.Arrivals,int(test.Queued!=queued),int(world.snapshot()!=before),
+            world.phaseIndex,world.time,world.modelDecisions);
+        return false;
+    }
     test.advance(world,true);
     if(world.modelDecisions!=1 || world.usage.bySettler[1]!=17 || test.Completed!=1 || test.Calls!=1 ||
-       test.Next<test.Sent+.15 || test.PerTokens[1]!=17) return false;
+       test.Next<test.Sent+.15 || test.PerTokens[1]!=17){
+        UE_LOG(LogTemp,Error,TEXT("Local apply decisions=%d actor_tokens=%lld completed=%d calls=%d gap=%.9f per_tokens=%d"),
+            world.modelDecisions,world.usage.bySettler[1],test.Completed,test.Calls,test.Next-test.Sent,test.PerTokens[1]);
+        return false;
+    }
 
     // A changed active actor can lose its wait between draws. Keep the peak
     // and the original denominator even when no decision was applied.
     test.Next=0;
     frame();
-    if(test.Active!=0 || test.Calls!=2) return false;
+    if(test.Active!=0 || test.Calls!=2){
+        UE_LOG(LogTemp,Error,TEXT("Local second dispatch active=%d calls=%d"),
+            test.Active,test.Calls);
+        return false;
+    }
     double now=FPlatformTime::Seconds();
     test.Queued[0]=now-9;
     auto start=test.Measurement.sample(world,test.Waiting,test.Queued,now);
@@ -517,9 +550,18 @@ bool Council::handoffFixtures(){
     auto end=test.Measurement.sample(world,test.Waiting,test.Queued,FPlatformTime::Seconds());
     if(test.Waiting[0] || start.eligible!=end.eligible || end.peak<9 || end.age>=9 ||
        test.Completed!=2 || test.Pending.IsValid() || test.Calls!=2 ||
-       world.modelDecisions!=1 || world.usage.lifetime.local!=34 || world.usage.bySettler[0]!=17) return false;
+       world.modelDecisions!=1 || world.usage.lifetime.local!=34 || world.usage.bySettler[0]!=17){
+        UE_LOG(LogTemp,Error,TEXT("Local changed actor waiting=%d eligible=%d/%d peak=%.6f age=%.6f completed=%d pending=%d calls=%d decisions=%d local=%lld actor_tokens=%lld"),
+            int(test.Waiting[0]),int(start.eligible),int(end.eligible),double(end.peak),double(end.age),test.Completed,
+            int(test.Pending.IsValid()),test.Calls,world.modelDecisions,world.usage.lifetime.local,world.usage.bySettler[0]);
+        return false;
+    }
     test.advance(world,true);
-    if(test.Completed!=2 || world.modelDecisions!=1 || world.usage.lifetime.local!=34) return false;
+    if(test.Completed!=2 || world.modelDecisions!=1 || world.usage.lifetime.local!=34){
+        UE_LOG(LogTemp,Error,TEXT("Local follow-up completed=%d decisions=%d local=%lld"),
+            test.Completed,world.modelDecisions,world.usage.lifetime.local);
+        return false;
+    }
 
     // A cancelled local reply still occupies the provider until collection.
     // Keep a second eligible settler queued to expose a same-frame dispatch.
@@ -529,41 +571,69 @@ bool Council::handoffFixtures(){
     cancelled.Next=0;
     cancelled.serviceLocalQueue(world);
     if(cancelled.Active!=0 || cancelled.Calls!=1 || !cancelled.Pending.IsValid() ||
-       !cancelled.Pending.IsReady() || !cancelled.Waiting[1]) return false;
+       !cancelled.Pending.IsReady() || !cancelled.Waiting[1]){
+        UE_LOG(LogTemp,Error,TEXT("Cancellation setup active=%d calls=%d pending=%d ready=%d waiting_second=%d"),
+            cancelled.Active,cancelled.Calls,int(cancelled.Pending.IsValid()),
+            int(cancelled.Pending.IsValid() && cancelled.Pending.IsReady()),int(cancelled.Waiting[1]));
+        return false;
+    }
     world.people[0].task=Rest;
     auto otherQueued=cancelled.Queued[1];
     double collected=FPlatformTime::Seconds();
     cancelled.serviceLocalQueue(world);
     if(cancelled.Calls!=1 || cancelled.Pending.IsValid() || cancelled.Next<collected+.15-1e-6){
-        UE_LOG(LogTemp,Error,TEXT("Cancelled local reply: expected 150 ms before actor 2, calls=%d active=%d gap=%.6f"),
-            cancelled.Calls,cancelled.Active,cancelled.Next-collected);
+        UE_LOG(LogTemp,Error,TEXT("Cancelled local reply: expected 150 ms before actor 2, calls=%d active=%d pending=%d gap=%.9f"),
+            cancelled.Calls,cancelled.Active,int(cancelled.Pending.IsValid()),cancelled.Next-collected);
         return false;
     }
     if(cancelled.Waiting[0] || !cancelled.Waiting[1] || cancelled.Queued[1]!=otherQueued ||
        cancelled.Arrivals!=2 || cancelled.Completed!=1 || cancelled.Failed || world.time!=1 ||
-       world.modelDecisions || world.usage.lifetime.local!=17 || world.usage.bySettler[0]!=17) return false;
+       world.modelDecisions || world.usage.lifetime.local!=17 || world.usage.bySettler[0]!=17){
+        UE_LOG(LogTemp,Error,TEXT("Cancellation collection waiting=%d/%d queue_changed=%d arrivals=%d completed=%d failed=%d time=%d decisions=%d local=%lld actor_tokens=%lld"),
+            int(cancelled.Waiting[0]),int(cancelled.Waiting[1]),int(cancelled.Queued[1]!=otherQueued),cancelled.Arrivals,
+            cancelled.Completed,cancelled.Failed,world.time,world.modelDecisions,world.usage.lifetime.local,world.usage.bySettler[0]);
+        return false;
+    }
 
     cancelled.Next=0;
     cancelled.serviceLocalQueue(world);
     cancelled.serviceLocalQueue(world);
     if(cancelled.Active!=1 || cancelled.Calls!=2 || cancelled.PerCalls[1]!=1 || !cancelled.Pending.IsValid() ||
        cancelled.Completed!=1 || cancelled.Arrivals!=2 || cancelled.Queued[1]!=otherQueued ||
-       world.time!=1 || world.modelDecisions || world.usage.lifetime.local!=17) return false;
+       world.time!=1 || world.modelDecisions || world.usage.lifetime.local!=17){
+        UE_LOG(LogTemp,Error,TEXT("Cancellation redispatch active=%d calls=%d actor_calls=%d pending=%d completed=%d arrivals=%d queue_changed=%d time=%d decisions=%d local=%lld"),
+            cancelled.Active,cancelled.Calls,cancelled.PerCalls[1],int(cancelled.Pending.IsValid()),cancelled.Completed,
+            cancelled.Arrivals,int(cancelled.Queued[1]!=otherQueued),world.time,world.modelDecisions,world.usage.lifetime.local);
+        return false;
+    }
     cancelled.advance(world,true);
     if(cancelled.Completed!=2 || cancelled.Calls!=2 || cancelled.Failed || world.modelDecisions!=1 ||
-       world.usage.lifetime.local!=34 || world.usage.bySettler[0]!=17 || world.usage.bySettler[1]!=17) return false;
+       world.usage.lifetime.local!=34 || world.usage.bySettler[0]!=17 || world.usage.bySettler[1]!=17){
+        UE_LOG(LogTemp,Error,TEXT("Cancellation apply completed=%d calls=%d failed=%d decisions=%d local=%lld actor_tokens=%lld/%lld"),
+            cancelled.Completed,cancelled.Calls,cancelled.Failed,world.modelDecisions,world.usage.lifetime.local,
+            world.usage.bySettler[0],world.usage.bySettler[1]);
+        return false;
+    }
 
     // The defender already has a routine queue entry when the bear attacks.
     // Only a simulation step can admit the new turn and reserve its participants.
     enum class Handoff { BeforeAdmission, Admitted, Displaced };
     for(auto stage:{Handoff::BeforeAdmission,Handoff::Admitted,Handoff::Displaced}){
         Council encounter;
-        if(!queuedFixture(world,encounter)) return false;
+        if(!queuedFixture(world,encounter)){
+            UE_LOG(LogTemp,Error,TEXT("Encounter queue setup stage=%d"),
+                int(stage));
+            return false;
+        }
         world.people[0].pos={100.,0};
         world.people[1].pos={100.,20};
         world.beasts={{{101,0},Storm::Bear}};
         world.beginEncounter(0,0,-1);
-        if(world.turnActor()!=0 || world.helper>=0 || !world.encounterIntact()) return false;
+        if(world.turnActor()!=0 || world.helper>=0 || !world.encounterIntact()){
+            UE_LOG(LogTemp,Error,TEXT("Encounter setup stage=%d actor=%d helper=%d intact=%d"),
+                int(stage),world.turnActor(),world.helper,int(world.encounterIntact()));
+            return false;
+        }
         int transports=0;
         encounter.FixtureTransport=[&](int actor,int token){
             ++transports;
@@ -574,12 +644,22 @@ bool Council::handoffFixtures(){
             return MakeFulfilledPromise<Reply>(MoveTemp(answer)).GetFuture();
         };
         auto& turn=encounter.Schedule.turn;
+        auto reportAdmission=[&](bool advanced){
+            UE_LOG(LogTemp,Error,TEXT("Encounter admission stage=%d advanced=%d time=%d arrivals=%d eligible=%d waiting=%d calls=%d transports=%d"),
+                int(stage),int(advanced),world.time,encounter.Arrivals,int(turn.eligible(world)),int(encounter.Waiting[0]),encounter.Calls,transports);
+            return false;
+        };
         if(stage!=Handoff::BeforeAdmission){
-            if(!encounter.advance(world,true) || world.time!=2 || encounter.Arrivals!=3 ||
-               !turn.eligible(world) || !encounter.Waiting[0] || encounter.Calls || transports) return false;
+            const bool advanced=encounter.advance(world,true);
+            if(!advanced || world.time!=2 || encounter.Arrivals!=3 ||
+               !turn.eligible(world) || !encounter.Waiting[0] || encounter.Calls || transports) return reportAdmission(advanced);
             if(stage==Handoff::Displaced){
                 world.beasts[0].pos.x+=.25;
-                if(turn.eligible(world)) return false;
+                if(turn.eligible(world)){
+                    UE_LOG(LogTemp,Error,TEXT("Encounter displacement stage=%d eligible=1 x=%.3f"),
+                        int(stage),double(world.beasts[0].pos.x));
+                    return false;
+                }
             }
         }
         auto beforeFrame=world.snapshot();
@@ -587,21 +667,37 @@ bool Council::handoffFixtures(){
         encounter.Next=0;
         for(int frameIndex=0;frameIndex<4;++frameIndex) encounter.serviceLocalQueue(world);
         if(beforeFrame.empty() || world.snapshot()!=beforeFrame || encounter.Arrivals!=arrivals ||
-           encounter.Completed || world.modelDecisions || !world.stance.empty()) return false;
+           encounter.Completed || world.modelDecisions || !world.stance.empty()){
+            UE_LOG(LogTemp,Error,TEXT("Encounter frames stage=%d empty_snapshot=%d snapshot_changed=%d arrivals=%d/%d completed=%d decisions=%d stance=%d"),
+                int(stage),int(beforeFrame.empty()),int(world.snapshot()!=beforeFrame),encounter.Arrivals,arrivals,
+                encounter.Completed,world.modelDecisions,int(!world.stance.empty()));
+            return false;
+        }
         if(stage!=Handoff::Admitted){
             if(encounter.Calls || transports || encounter.Pending.IsValid()){
-                UE_LOG(LogTemp,Error,TEXT("Encounter handoff: unexpected dispatch before admission or after displacement, stage=%d actor=%d calls=%d arrivals=%d"),
-                    int(stage),encounter.Active,encounter.Calls,encounter.Arrivals);
+                UE_LOG(LogTemp,Error,TEXT("Encounter handoff: unexpected dispatch before admission or after displacement, stage=%d actor=%d calls=%d arrivals=%d transports=%d pending=%d"),
+                    int(stage),encounter.Active,encounter.Calls,encounter.Arrivals,transports,int(encounter.Pending.IsValid()));
                 return false;
             }
             if(stage==Handoff::Displaced) continue;
-            if(!encounter.advance(world,true) || world.time!=2 || encounter.Arrivals!=3 ||
-               !turn.eligible(world)) return false;
+            const bool advanced=encounter.advance(world,true);
+            if(!advanced || world.time!=2 || encounter.Arrivals!=3 ||
+               !turn.eligible(world)) return reportAdmission(advanced);
         }
         if(encounter.Calls!=1 || transports!=1 || encounter.Active!=0 || encounter.Round!=world.turnRound ||
-           !encounter.Pending.IsValid() || encounter.Snapshot!=world.options(0) || world.modelDecisions) return false;
-        if(!encounter.advance(world,true) || world.modelDecisions!=1 || world.turnRound!=2 ||
-           encounter.Completed!=1 || encounter.Failed || encounter.Calls!=1 || encounter.Waiting[0]) return false;
+           !encounter.Pending.IsValid() || encounter.Snapshot!=world.options(0) || world.modelDecisions){
+            UE_LOG(LogTemp,Error,TEXT("Encounter dispatch stage=%d calls=%d transports=%d active=%d round=%d/%d pending=%d menu_match=%d decisions=%d"),
+                int(stage),encounter.Calls,transports,encounter.Active,encounter.Round,world.turnRound,
+                int(encounter.Pending.IsValid()),int(encounter.Snapshot==world.options(0)),world.modelDecisions);
+            return false;
+        }
+        const bool applied=encounter.advance(world,true);
+        if(!applied || world.modelDecisions!=1 || world.turnRound!=2 ||
+           encounter.Completed!=1 || encounter.Failed || encounter.Calls!=1 || encounter.Waiting[0]){
+            UE_LOG(LogTemp,Error,TEXT("Encounter apply stage=%d advanced=%d decisions=%d round=%d completed=%d failed=%d calls=%d waiting=%d"),
+                int(stage),int(applied),world.modelDecisions,world.turnRound,encounter.Completed,encounter.Failed,encounter.Calls,int(encounter.Waiting[0]));
+            return false;
+        }
     }
 
     Council expired;
@@ -610,8 +706,15 @@ bool Council::handoffFixtures(){
     expired.Queued[0]-=9;
     expired.Override[1]=TEXT("");
     expired.serviceLocalQueue(world);
-    if(expired.Calls || expired.Failed || !expired.Waiting[0] || expired.Fallback[0]) return false;
+    if(expired.Calls || expired.Failed || !expired.Waiting[0] || expired.Fallback[0]){
+        UE_LOG(LogTemp,Error,TEXT("Expired queue calls=%d failed=%d waiting=%d fallback=%d"),
+            expired.Calls,expired.Failed,int(expired.Waiting[0]),int(expired.Fallback[0]));
+        return false;
+    }
     expired.advance(world,true);
+    if(expired.Failed!=1 || expired.Calls){
+        UE_LOG(LogTemp,Error,TEXT("Expired queue apply failed=%d calls=%d"),expired.Failed,expired.Calls);
+    }
     return expired.Failed==1 && !expired.Calls;
 }
 
