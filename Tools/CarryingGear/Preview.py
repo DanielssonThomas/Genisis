@@ -14,13 +14,13 @@ def surface(mesh, matrix, faces=None):
     return BVHTree.FromPolygons([matrix @ v.co for v in mesh.vertices], faces)
 
 
-def fit(rig, body, basket, load, depth):
+def fit(rig, body, gear, load, depth):
     chest = rig.pose.bones['Chest']
     rest = chest.bone.matrix_local.copy()
     assert (rest.translation - Vector((0, 0, 92))).length < .01
     mount = rest.translation + Vector((-30 - depth, 0, 24))
-    shell = basket.data
-    bindings = basket.vertex_groups['Bindings'].index
+    shell = gear.data
+    bindings = gear.vertex_groups['Bindings'].index
     anchor = {v.index for v in shell.vertices if any(g.group == bindings for g in v.groups)}
     walls = [p.vertices[:] for p in shell.polygons if p.vertices[0] not in anchor]
     loops = [[p.vertices[:] for p in shell.polygons if p.vertices[0] in anchor
@@ -44,19 +44,19 @@ def fit(rig, body, basket, load, depth):
         cast = surface(model.data, transform.inverted() @ model.matrix_world)
         contacts = [len(cast.overlap(loop)) for loop in straps]
         assert all(contacts), (body.name, action, frame, 'loose binding', contacts)
-        assert not cast.overlap(wall), (body.name, action, frame, 'basket crosses body')
+        assert not cast.overlap(wall), (body.name, action, frame, gear.name, 'crosses body')
         for state, lining in loads.items():
             assert not cast.overlap(lining), (body.name, action, frame, state)
         samples[f'{action}-{frame}'] = contacts
     return transform, samples
 
 
-def board(path, people, basket, load, transform):
+def board(path, people, gear, load, transform):
     # Snapshot one pose. Only the diagnostic scene receives the copies.
     graph = bpy.context.evaluated_depsgraph_get()
     models = [(bpy.data.meshes.new_from_object(o.evaluated_get(graph),
                preserve_all_data_layers=True, depsgraph=graph), o.matrix_world.copy()) for o in people]
-    scene = bpy.data.scenes.new('Basket fit')
+    scene = bpy.data.scenes.new(gear.name + ' fit')
     scene.render.engine = 'BLENDER_WORKBENCH'
     scene.render.resolution_x = 1280
     scene.render.resolution_y = 1600
@@ -86,7 +86,7 @@ def board(path, people, basket, load, transform):
         for col, dz in enumerate(HEIGHTS.values()):
             cell = Matrix.Translation(((col - 1.5) * 220, 0, (2 - row) * 220))
             pose = cell @ scale @ rotation @ Matrix.Translation((0, 0, -96))
-            parts = models + [(basket.data, transform)]
+            parts = models + [(gear.data, transform)]
             if dz is not None:
                 parts.append((load.data, transform @ Matrix.Translation((0, 0, dz))))
             for mesh, matrix in parts:
@@ -97,17 +97,17 @@ def board(path, people, basket, load, transform):
     bpy.ops.render.render(scene=scene.name, write_still=True)
 
 
-def preview(out, cast, fits):
+def preview(out, cast, fits, parts):
     results = {}
     for name, depth in fits.items():
         bpy.ops.wm.open_mainfile(filepath=str(cast / (name + '.blend')), load_ui=False,
                                  use_scripts=False)
         people = [o for o in bpy.context.scene.objects if o.type == 'MESH']
-        with bpy.data.libraries.load(str(out / 'Basket.blend')) as (_, dst):
-            dst.objects = ['Basket', 'Load']
-        basket, load = dst.objects
+        with bpy.data.libraries.load(str(out / (parts[0] + '.blend'))) as (_, dst):
+            dst.objects = list(parts)
+        gear, load = dst.objects
         transform, samples = fit(bpy.data.objects['Armature'], bpy.data.objects[name],
-                                 basket, load, depth)
-        board(out / (name + '.png'), people, basket, load, transform)
+                                 gear, load, depth)
+        board(out / (name + '.png'), people, gear, load, transform)
         results[name] = dict(depth_cm=depth, binding_face_pairs=samples)
     return dict(states_cm=HEIGHTS, pose=POSES[-1], fits=results)

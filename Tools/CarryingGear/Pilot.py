@@ -13,7 +13,7 @@ ROOT = HERE.parents[1]
 ART = ROOT / 'Art'
 CAST = ART / 'Lakeside'
 GEAR = ART / 'CarryingGear'
-PARTS = ('Basket', 'Load')
+SHELLS = ('Basket', 'Pack')
 FITS = {'Mara': 0, 'MaraWinter': 1, 'Finn': 4, 'FinnWinter': 5}
 STAGES = ('create', 'export', 'audit', 'preview')
 
@@ -28,21 +28,26 @@ def digest(path):
     return hashlib.sha256(guard(path).read_bytes()).hexdigest()
 
 
-def create(out):
-    from basket import shell, load
+def create(out, gear):
+    from basket import load
+    if gear == 'Pack':
+        from pack import shell
+    else:
+        from basket import shell
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.preferences.filepaths.save_version = 0
     scene = bpy.context.scene
     scene.unit_settings.system = 'METRIC'
     scene.unit_settings.scale_length = .01
-    shell()
-    load()
+    body = shell()
+    insert = load()
+    assert body.name == gear and insert.name == 'Load'
     bpy.data.materials['Paint'].node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .85
-    bpy.ops.wm.save_as_mainfile(filepath=str(out / 'Basket.blend'), compress=True)
+    bpy.ops.wm.save_as_mainfile(filepath=str(out / (gear + '.blend')), compress=True)
 
 
-def export(out):
-    for name in PARTS:
+def export(out, parts):
+    for name in parts:
         bpy.ops.object.select_all(action='DESELECT')
         obj = bpy.data.objects[name]
         obj.select_set(True)
@@ -56,7 +61,11 @@ def export(out):
 
 
 def main():
-    stage, label = sys.argv[sys.argv.index('--') + 1:]
+    args = sys.argv[sys.argv.index('--') + 1:]
+    stage, label, gear = [*args, 'Basket'] if len(args) == 2 else args
+    if gear not in SHELLS:
+        raise ValueError('Expected Basket or Pack')
+    parts = (gear, 'Load')
     if not bpy.app.background or bpy.app.version != (5, 3, 1) or not __debug__:
         raise RuntimeError('Use Blender 5.3.1 background with Python checks enabled')
     if stage not in STAGES or not re.fullmatch('[a-zA-Z0-9_-]{1,32}', label):
@@ -67,22 +76,25 @@ def main():
         raise ValueError('Unexpected project layout')
     sys.path[:0] = [str(HERE), str(GEAR), str(CAST)]
     parent = guard(guard(ROOT / 'Saved') / 'CarryingGear')
-    out = guard(parent / ('Basket-' + label))
+    out = guard(parent / (gear + '-' + label))
     if stage == 'create':
         parent.mkdir(parents=True, exist_ok=True)
         out.mkdir(exist_ok=False)
     guard(out)
     sources = [HERE / name for name in ('Pilot.py', 'Audit.py', 'Preview.py')]
     sources.extend([GEAR / 'basket.py', CAST / 'forms.py'])
+    if gear == 'Pack':
+        sources.append(GEAR / 'pack.py')
     sources.extend(CAST / (name + '.blend') for name in FITS)
     inputs = {str(p.relative_to(ROOT)): digest(p) for p in sources}
-    files = {'create': ['Basket.blend'], 'export': [n + '.fbx' for n in PARTS],
+    files = {'create': [gear + '.blend'], 'export': [n + '.fbx' for n in parts],
              'audit': [], 'preview': [n + '.png' for n in FITS]}
     expected = set()
     for previous in STAGES[:STAGES.index(stage)]:
         receipt = previous + '.json'
         data = json.loads(guard(out / receipt).read_text(encoding='utf-8'))
         assert data['inputs'] == inputs and data['stage'] == previous
+        assert data['gear'] == gear and data['blender'] == bpy.app.version_string
         expected.add(receipt)
         assert set(data['outputs']) == set(files[previous])
         for name in files[previous]:
@@ -95,25 +107,25 @@ def main():
             raise FileExistsError(name)
     evidence = {}
     if stage == 'create':
-        create(out)
+        create(out, gear)
     else:
-        bpy.ops.wm.open_mainfile(filepath=str(out / 'Basket.blend'), load_ui=False,
+        bpy.ops.wm.open_mainfile(filepath=str(out / (gear + '.blend')), load_ui=False,
                                  use_scripts=False)
         if stage == 'export':
-            export(out)
+            export(out, parts)
         elif stage == 'audit':
             from Audit import audit
-            evidence = audit(out, PARTS)
+            evidence = audit(out, parts)
         else:
             from Preview import preview
-            evidence = preview(out, CAST, FITS)
+            evidence = preview(out, CAST, FITS, parts)
     assert inputs == {str(p.relative_to(ROOT)): digest(p) for p in sources}
     outputs = {name: digest(out / name) for name in files[stage]}
     assert all((out / name).stat().st_size for name in outputs)
     with (out / (stage + '.json')).open('x', encoding='utf-8') as log:
-        json.dump(dict(stage=stage, blender=bpy.app.version_string, inputs=inputs,
+        json.dump(dict(stage=stage, gear=gear, blender=bpy.app.version_string, inputs=inputs,
                        outputs=outputs, evidence=evidence), log, indent=2)
-    print('BASKET', stage, 'complete', out)
+    print(gear.upper(), stage, 'complete', out)
 
 
 main()
