@@ -278,7 +278,14 @@ class SoundBudgetTest(unittest.TestCase):
         reject(control, backend='nonrealtime')
         reject(control['frames'][42], requests=1)
         reject(mix['frames'][42], id=41)
-        reject(mix['frames'][42], wall=.4)
+        # At 400 ms the control has already reached 410 ms, while the
+        # perturbed mix brackets frame 42 with 382 ms and 402 ms.
+        reject(control['frames'][42], wall=.4)
+        previous = mix['frames'][41]['wall']
+        reject(mix['frames'][42], wall=previous)
+        reject(mix['frames'][42], wall=previous-.001)
+        with patch.dict(mix['frames'][42], wall=.4):
+            self.assertEqual(report(control, mix)['route']['mix']['frames'], 18000)
         reject(mix['frames'][42], audio_ms=float('nan'))
         reject(mix['frames'][42], view='unknown')
         reject(mix['blocks'][42], index=0)
