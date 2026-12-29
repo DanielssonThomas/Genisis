@@ -80,13 +80,20 @@ bool revokeStock(int owner){
     people[i].returnOffer();
     return true;
 }
-bool collectStock(int actor,int owner,bool acceptExcess=false){
+bool canCollectStock(int actor,int owner,bool acceptExcess=false) const {
     if(!canClaimStock(actor,owner)) return false;
     auto& contributor=people[workerIndex(owner)];
     auto& recipient=people[workerIndex(actor)];
     auto& a=contributor.offer;
     if(a.claimant!=actor || contributor.pos.distance(recipient.pos)>(fireside?3:12) ||
        !recipient.canCarry(a.goods.kind,a.goods.units,acceptExcess && !replayBeforeGear)) return false;
+    return true;
+}
+bool collectStock(int actor,int owner,bool acceptExcess=false){
+    if(!canCollectStock(actor,owner,acceptExcess)) return false;
+    auto& contributor=people[workerIndex(owner)];
+    auto& recipient=people[workerIndex(actor)];
+    auto& a=contributor.offer;
     recipient.receiveStock(a.goods);
     clearGiftPrompt(contributor);
     a={};

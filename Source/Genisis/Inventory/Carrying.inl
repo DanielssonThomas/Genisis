@@ -36,20 +36,27 @@ bool startGearTrial(Person& p,Gear item){
 }
 // A swap leaves the previous item at the actor's feet. Its cargo remains
 // in the actor's custody, including any batch promised to another resident.
-bool equipGear(int actor,Gear item){
+auto nearbyGear(const Person& p,Gear item) const {
+    return std::find_if(p.equipment.begin(),p.equipment.end(),[&](const Person::PlacedGear& placed){
+        return placed.item==item && placed.pos.distance(p.pos)<=gearReach;
+    });
+}
+bool canEquipGear(int actor,Gear item) const {
     int i=workerIndex(actor);
     if(i<0 || replayBeforeGear) return false;
     auto& p=people[i];
     if(!p.consent || p.collapse || p.gear()==item) return false;
+    if(item==Gear::Pockets) return p.equipment.size()<maxPlacements;
+    return nearbyGear(p,item)!=p.equipment.end();
+}
+bool equipGear(int actor,Gear item){
+    if(!canEquipGear(actor,item)) return false;
+    auto& p=people[workerIndex(actor)];
     auto previous=p.gear();
     if(item==Gear::Pockets){
-        if(p.equipment.size()>=maxPlacements) return false;
         p.equipment.push_back({previous,p.pos});
     }else{
-        auto found=std::find_if(p.equipment.begin(),p.equipment.end(),[&](const Person::PlacedGear& placed){
-            return placed.item==item && placed.pos.distance(p.pos)<=gearReach;
-        });
-        if(found==p.equipment.end()) return false;
+        auto found=nearbyGear(p,item);
         if(previous==Gear::Pockets) p.equipment.erase(found);
         else *found={previous,p.pos};
     }
@@ -64,31 +71,40 @@ int placedStock(int actor,Good kind) const {
     for(auto& d:people[i].deposits) if(d.goods.kind==kind) total+=d.goods.units;
     return total;
 }
-bool dropStock(int actor,Good kind,int units){
+bool canDropStock(int actor,Good kind,int units) const {
     int i=workerIndex(actor);
     if(i<0 || replayBeforeGear) return false;
     auto& p=people[i];
     if(!p.consent || p.collapse || units<=0 || units>p.availableStock(kind) ||
        p.deposits.size()>=maxPlacements || units>std::numeric_limits<int>::max()-placedStock(actor,kind)) return false;
     if(kind==Good::Food && p.foodExpiry && p.foodExpiry<=time) return false;
+    return true;
+}
+bool dropStock(int actor,Good kind,int units){
+    if(!canDropStock(actor,kind,units)) return false;
+    auto& p=people[workerIndex(actor)];
     p.deposits.push_back({p.takeStock(kind,units),p.pos});
     return true;
 }
-bool pickUpStock(int actor,Good kind,int units,bool acceptExcess=false){
+bool nearbyDeposit(const Person& p,const Person::PlacedGoods& d,Good kind) const {
+    return d.goods.kind==kind && (!d.goods.expiry || d.goods.expiry>time) &&
+           d.pos.distance(p.pos)<=gearReach;
+}
+bool canPickUpStock(int actor,Good kind,int units,bool acceptExcess=false) const {
     int i=workerIndex(actor);
     if(i<0 || replayBeforeGear) return false;
     auto& p=people[i];
     if(!p.consent || p.collapse || !p.canCarry(kind,units,acceptExcess)) return false;
     // Preflight the entire request, then take nearby batches in placement order.
-    auto nearby=[&](const Person::PlacedGoods& d){
-        return d.goods.kind==kind && (!d.goods.expiry || d.goods.expiry>time) &&
-               d.pos.distance(p.pos)<=gearReach;
-    };
     int left=units;
-    for(auto& d:p.deposits) if(nearby(d)) left-=std::min(left,d.goods.units);
-    if(left) return false;
+    for(auto& d:p.deposits) if(nearbyDeposit(p,d,kind)) left-=std::min(left,d.goods.units);
+    return left==0;
+}
+bool pickUpStock(int actor,Good kind,int units,bool acceptExcess=false){
+    if(!canPickUpStock(actor,kind,units,acceptExcess)) return false;
+    auto& p=people[workerIndex(actor)];
     for(auto& d:p.deposits){
-        if(!nearby(d)) continue;
+        if(!nearbyDeposit(p,d,kind)) continue;
         auto& b=d.goods;
         int n=std::min(units,b.units);
         Inventory::Batch part{kind,n,b.expiry};
