@@ -83,5 +83,5 @@ bool validCurrency() const {
         if((c.supporters.contains(i) || c.opponents.contains(i)) &&
            static_cast<long long>(c.proposedAt)-people[i].bornAt<18*yearSeconds) return false;
     }
-    return c.accepted==yes && (c.accepts(c.issuer) || c.opponents.contains(c.issuer));
+    return c.accepted==yes && (c.accepts(c.issuer) || c.opponents.contains(c.issuer-1));
 }

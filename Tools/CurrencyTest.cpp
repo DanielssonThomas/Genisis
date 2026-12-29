@@ -26,6 +26,24 @@ static void earlyCamp(){
     assert(!camp.currency.adopted() && !camp.freshBatches);
 }
 
+static void issuerDissent(){
+    Storm world;
+    assert(currencyRefusal(world));
+    int issuer=world.currency.issuer-1;
+    int next=issuer+1;
+    assert(issuer>=0 && next<world.size());
+    world.people[next].consent=false;
+    assert(!world.proposeCurrency());
+    assert(world.currency.opponents.contains(issuer));
+    assert(!world.currency.opponents.contains(next) && !world.currency.supporters.contains(next));
+    Storm resumed;
+    assert(resumed.restore(world.snapshot()) && resumed.snapshot()==world.snapshot());
+
+    world.currency.opponents.remove(issuer);
+    world.currency.opponents.add(next);
+    assert(!resumed.restore(world.snapshot()));
+}
+
 static void ballot(){
     Storm world;
     assert(beforeBronze(world));
@@ -78,6 +96,7 @@ static void ballot(){
 int main(){
     earlyCamp();
     ballot();
+    issuerDissent();
     Storm review;
     assert(currencyRefusal(review));
     Storm resumed;
