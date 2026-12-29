@@ -124,7 +124,7 @@ StormTest covers First Storm. CampTrial compares one, eight and thirty people wi
 
 ## Measuring a settlement
 
-Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Local decisions](../README.md#local-decisions). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
+Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Optional models and speech](play.md#optional-models-and-speech). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
 
 ```powershell
 ./Tools/Release/Population.ps1
@@ -190,6 +190,18 @@ Use a focused desktop and fresh captures. The [authoring guides](architecture.md
 - **Terrain.** Run `./Tools/Lakeside/Capture.ps1 -Mode Field`, then switch to `-Mode Orbit` or `-Mode Atlas -Seed 731 -Layers`. Add `-M1Light` for historical light. Use `.\Play.cmd -FromSource -GameArgs "-Lakeside -OfflineLock -Fidelity=3"` for the paused scene. Compare [Lakeside](../Evidence/Lakeside.md), [ecology](../Evidence/Ecology.md) and [craft notes](../Evidence/Craft/Ecology.md).
 - **Costume and motion.** Run `./Tools/Lakeside/Stages/Trial.ps1` for paired summer and winter Views. Follow a worker and inspect ordinary meetings. Use [motion procedures](../Evidence/Motion-3.md) and [expression checks](../Evidence/Expression-3.1.md) to assemble the local players. In Expression.html use Space to play and arrows to step at 30 fps.
 - **Weather and scale.** Run `./Tools/Captures.ps1 -Environment` and `./Tools/Captures.ps1 -CompareGraphics` separately. Use `-GroveReview` on the standalone game to capture sun and rain at three distances, HUD and debug. Add `-CharacterGallery -Fidelity=3 -windowed -ForceRes -ResX=1200 -ResY=1440` for six angles per design. `-StormCheck` runs the moving review. See the [original conditions](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#recreate-the-visual-review) and [release handover](../Evidence/Craft/Release.md).
+
+### Family motion
+
+Use a fresh editor build and the [shared machine lock](../Evidence/Ecology.md#reproduction) for each [offline study](../Evidence/Craft/Stages.md#family-motion). Run each command separately. Choose a fresh label when repeating a study.
+
+```powershell
+./Tools/Lakeside/Stages/Compare.ps1 -Study Cohort -Label Family1
+./Tools/Lakeside/Stages/Compare.ps1 -Study Cohort -Generated -Label Family1
+./Tools/Lakeside/Stages/Compare.ps1 -Study Boundaries -Label Family1
+```
+
+In `Saved/Lake`, compare the same child at birth and ages 6, 13 and 18 on the cast and procedural figures. **Boundaries** uses the cast only. Check both three-day stage changes, birth and recovery completion before and after pause and disk reload. A change of shelter or caregiver must preserve the fit. Compare the [HUD-free recordings](../Evidence/Craft/Stages.md#source-review-at-23977bc) and [graphics tiers](../Evidence/Craft/Stages.md#comparing-graphics-costs). These controlled scenes leave population growth disabled in ordinary play.
 
 ## Optional local checks
 

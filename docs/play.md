@@ -45,6 +45,12 @@ Click the stakes to see a reserved lot. Watch the builder bring wood to the pile
 
 Use **Bonds** to see who shares supplies, **Inner thought** to read a settler’s decisions and **Tech tree** to see what they know. Open **World status** to compare the village’s goals and age history. Each settler can accept a job, suggest another or refuse. The Chronicle records how the work unfolds.
 
+## Read a settler’s posture
+
+Press **F** to follow a settler and **H** to hide the interface. A tired settler lowers their head and shoulders. A rust-coloured cuff marks a wound. Watch the helper crouch during first aid. A linen wrap appears when the wound is dressed and disappears when it clears. The settler may still limp until the injury heals. When relatives learn of a loss, look for a bowed head and a hand drawn toward the chest.
+
+Ordinary play keeps population growth off. In the [controlled family review](validation.md#family-motion), the tunic changes gradually through pregnancy and eases back during recovery. Moving house or changing caregivers preserves that progress. **Body** shows the stage and due time from the simulation clock.
+
 ## Optional models and speech
 
 Launch again without `-OfflineLock` to allow discovery. Setup can try to start Ollama locally. Select **Offline rules** to keep scripted decisions or click **World model** to choose an available provider. Use **Refresh** to scan again.

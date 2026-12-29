@@ -22,7 +22,7 @@ The initial pose for still studies samples the gesture at 42%. Normal play and t
 
 ## Reproduce
 
-PowerShell at the repository root with UE 5.7.4, Visual Studio 2022, Blender 4.3.2 and FFmpeg on PATH for video. Measured on Windows, MSVC 14.44, SDK 10.0.22621 and RTX 4070 SUPER. For a source run with manual controls see [README](../README.md#lakeside-graphics-review).
+PowerShell at the repository root with UE 5.7.4, Visual Studio 2022, Blender 4.3.2 and FFmpeg on PATH for video. Measured on Windows, MSVC 14.44, SDK 10.0.22621 and RTX 4070 SUPER. For a source run with manual controls see [Lakeside review](../docs/validation.md#visual-and-asset-review).
 
 ```powershell
 $e = 'C:/Program Files/Epic Games/UE_5.7/Engine'
