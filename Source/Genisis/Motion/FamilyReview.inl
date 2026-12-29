@@ -98,14 +98,26 @@ if(FParse::Value(args,TEXT("FamilyStudy="),study)){
             s.fireside=!generated;
             rebuild();
         }
-        if(at>=42) StoryRate=0;
+        if(at>=42 && at<=80) StoryRate=0;
         if(at==48){
             ++s.time;
             s.reviewFamilies();
             if((sample && !s.adult(4)) || (!sample && s.familyStage(0))){fail(TEXT("mesh handoff"));return;}
         }
         Angle=generated?-155:11;
-        if(at==46 || at==48 || at==50 || at==80)
+        if(sample && Grove && at>=46){
+            const auto toward=(Grove->Character(0)-Grove->Character(4)).Rotation().Yaw;
+            const double yaw=Grove->ReviewHeading(4);
+            const double turned=FMath::Abs(FMath::FindDeltaAngleDegrees(toward,yaw));
+            const double remaining=FMath::Abs(FMath::FindDeltaAngleDegrees(yaw,90+s.facing[4]*180/PI));
+            UE_LOG(LogTemp,Display,TEXT("Family handoff at=%d yaw=%.3f turned=%.3f remaining=%.3f"),
+                at,yaw,turned,remaining);
+            if(at<=81 && turned>.2){fail(TEXT("paused turn"));return;}
+            if(!generated && ((at==82 && (turned<=0 || turned>24)) || (at==95 && remaining>2))){
+                fail(TEXT("resumed turn"));return;
+            }
+        }
+        if(at==46 || at==48 || at==50 || at==80 || at==83 || at==86 || at==95)
             shot(FString::Printf(TEXT("%s_%02d"),sample?TEXT("Adult"):TEXT("Recovered"),at));
         return;
     }

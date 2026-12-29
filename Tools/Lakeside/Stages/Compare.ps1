@@ -37,7 +37,7 @@ if(Select-String -Quiet -Pattern 'Rendering changed simulation state|Pose valida
 if($Cost){
     if(!(Get-Content "$out/samples.csv" -TotalCount 1)){throw "No frame samples in $out"}
 }else{
-    $count=@{Views=5;Transitions=8;Cohort=18;Order=6;Boundaries=16;Injury=360;Automatic=360;Loss=360;Handling=360}[$mode]
+    $count=@{Views=5;Transitions=14;Cohort=18;Order=6;Boundaries=16;Injury=360;Automatic=360;Loss=360;Handling=360}[$mode]
     if((Get-ChildItem "$out/*.png").Count -ne $count){throw "Check matched captures in $out"}
     if($count -eq 360){
         & ffmpeg -loglevel error -n -framerate 30 -i "$out/Frame%04d.png" -frames:v $count -c:v libx264 -preset fast -crf 15 -pix_fmt yuv420p -movflags +faststart "$out.mp4"

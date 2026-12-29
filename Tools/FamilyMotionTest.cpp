@@ -153,6 +153,30 @@ static void progression(){
         last=look.scale;
     }
     assert(last==1);
+    world.time=birth+18*Storm::yearSeconds-1;
+    const auto prior=Motion::appearance(world,4);
+    ++world.time;
+    const auto adult=Motion::appearance(world,4);
+    // Grove's pre-handoff rule snaps to the new heading (weight 1) for
+    // any changed tick while paused. Only the birthday needs to defer it.
+    auto weight=[](auto before,auto after,int rate,double normal){
+        if constexpr(requires{after.turnWeight(before,rate,normal);})
+            return after.turnWeight(before,rate,normal);
+        else return normal;
+    };
+    assert(prior.child && !adult.child);
+    assert(weight(prior,adult,0,1.)==0.);
+    assert(weight(adult,adult,0,1.)==1.);
+    assert(weight(prior,prior,0,1.)==1.);
+    const double play=1-std::exp(-9./30);
+    assert(weight(prior,adult,1,play)==play);
+    double angle=90.;
+    for(int frame=0;frame<15;++frame){
+        const double turn=weight(adult,adult,1,play)*(180-angle);
+        assert(turn>0 && turn<24);
+        angle+=turn;
+    }
+    assert(angle>178 && angle<180);
     // At birth the dependent rests low. As the same child learns to move,
     // the pose blends into the ordinary upright gait without a stage jump.
     double previousCurl=1;
