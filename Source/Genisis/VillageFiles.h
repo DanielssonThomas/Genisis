@@ -289,24 +289,40 @@ public:
         rules.settle();
         for(int tick=0;tick<2700 && rules.time<1221;tick++) rules.step();
         auto* home=rules.household(1);
-        if(rules.time!=1221 || !home || home!=rules.household(2)) return false;
+        auto failed=[](const TCHAR* check,int time){
+            UE_LOG(LogTemp,Error,TEXT("Household gate: FAIL offline seed 4 time %d / %s"),time,check);
+            return false;
+        };
+        if(rules.time!=1221) return failed(TEXT("formation time"),rules.time);
+        if(!home) return failed(TEXT("formation missing"),rules.time);
+        if(home!=rules.household(2)) return failed(TEXT("formation partner"),rules.time);
         for(int tick=0;tick<300 && rules.time<1245;tick++) rules.step();
         home=rules.household(1);
-        if(!home || home->deliveriesMade!=1) return false;
+        if(!home) return failed(TEXT("delivery household missing"),rules.time);
+        if(home->deliveriesMade!=1) return failed(TEXT("delivery count"),rules.time);
         auto* gift=rules.fact(home->care);
-        if(!gift || !Storm::sharedCare(*gift,1,2) || save(rules)!=TEXT("Camp saved")) return false;
+        if(!gift) return failed(TEXT("care fact missing"),rules.time);
+        if(!Storm::sharedCare(*gift,1,2)) return failed(TEXT("shared care"),rules.time);
+        if(save(rules)!=TEXT("Camp saved")) return failed(TEXT("disk save"),rules.time);
         Storm copy;
-        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=rules.snapshot()) return false;
+        if(load(copy)!=TEXT("Camp restored")) return failed(TEXT("disk restore"),copy.time);
+        if(copy.snapshot()!=rules.snapshot()) return failed(TEXT("restore snapshot"),copy.time);
         auto* restored=copy.household(1);
-        if(!restored || restored!=copy.household(2) || restored->id!=home->id || restored->care!=gift->id) return false;
+        if(!restored) return failed(TEXT("restored household missing"),copy.time);
+        if(restored!=copy.household(2)) return failed(TEXT("restored partner"),copy.time);
+        if(restored->id!=home->id) return failed(TEXT("restored household id"),copy.time);
+        if(restored->care!=gift->id) return failed(TEXT("restored care id"),copy.time);
         int giftId=gift->id;
         for(int tick=0;tick<1200 && copy.time<1568;tick++){
             copy.step();
             rules.step();
         }
         restored=copy.household(1);
-        if(!restored || restored->deliveriesMade!=1 || copy.snapshot()!=rules.snapshot() ||
-           copy.place(1)!=2 || copy.place(2)!=2) return false;
+        if(!restored) return failed(TEXT("continued household missing"),copy.time);
+        if(restored->deliveriesMade!=1) return failed(TEXT("continued delivery count"),copy.time);
+        if(copy.snapshot()!=rules.snapshot()) return failed(TEXT("continued snapshot"),copy.time);
+        if(copy.place(1)!=2) return failed(TEXT("first residence"),copy.time);
+        if(copy.place(2)!=2) return failed(TEXT("second residence"),copy.time);
         UE_LOG(LogTemp,Display,TEXT("Household gate: PASS offline seed 4 time %d / %s and %s / household #%d / gift #%d / disk reload / one delivery / shared roof"),
                copy.time,UTF8_TO_TCHAR(copy.people[1].name.c_str()),UTF8_TO_TCHAR(copy.people[2].name.c_str()),
                restored->id,giftId);
@@ -809,9 +825,37 @@ public:
         bool repaired=write(file,before);
         if(!repaired || !error.Contains(TEXT("social"))) return false;
         for(int t=0;t<40;t++) restored.step();
-        return masonryCheckpoint() && bronzeCheckpoint() && historyCheckpoint() && currencyCheckpoint() && restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
-             !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && professionCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && entranceCheckpoint() && sanitationCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && birthCheckpoint() && mortalityCheckpoint();
+        auto checked=[](bool passed,const TCHAR* stage){
+            if(!passed) UE_LOG(LogTemp,Error,TEXT("Village gate: FAIL at %s"),stage);
+            return passed;
+        };
+        return checked(masonryCheckpoint(),TEXT("masonryCheckpoint")) &&
+               checked(bronzeCheckpoint(),TEXT("bronzeCheckpoint")) &&
+               checked(historyCheckpoint(),TEXT("historyCheckpoint")) &&
+               checked(currencyCheckpoint(),TEXT("currencyCheckpoint")) &&
+               checked(restored.people[0].skills[Footings],TEXT("restored.people[0].skills[Footings]")) &&
+               checked(restored.people[1].skills[Footings],TEXT("restored.people[1].skills[Footings]")) &&
+               checked(!restored.people[0].skills[Masonry],TEXT("!restored.people[0].skills[Masonry]")) &&
+               checked(!restored.people[1].skills[Timber],TEXT("!restored.people[1].skills[Timber]")) &&
+               checked(!restored.people[2].skills[Footings],TEXT("!restored.people[2].skills[Footings]")) &&
+               checked(householdCheckpoint(),TEXT("householdCheckpoint")) &&
+               checked(namesCheckpoint(),TEXT("namesCheckpoint")) &&
+               checked(personalNameCheckpoint(),TEXT("personalNameCheckpoint")) &&
+               checked(careCheckpoint(),TEXT("careCheckpoint")) &&
+               checked(supplyCheckpoint(),TEXT("supplyCheckpoint")) &&
+               checked(packCheckpoint(),TEXT("packCheckpoint")) &&
+               checked(barterCheckpoint(),TEXT("barterCheckpoint")) &&
+               checked(professionCheckpoint(),TEXT("professionCheckpoint")) &&
+               checked(disputeCheckpoint(),TEXT("disputeCheckpoint")) &&
+               checked(furnishingCheckpoint(),TEXT("furnishingCheckpoint")) &&
+               checked(entranceCheckpoint(),TEXT("entranceCheckpoint")) &&
+               checked(sanitationCheckpoint(),TEXT("sanitationCheckpoint")) &&
+               checked(restorationCheckpoint(),TEXT("restorationCheckpoint")) &&
+               checked(fireCheckpoint(),TEXT("fireCheckpoint")) &&
+               checked(cohortCheckpoint(),TEXT("cohortCheckpoint")) &&
+               checked(gestationCheckpoint(),TEXT("gestationCheckpoint")) &&
+               checked(birthCheckpoint(),TEXT("birthCheckpoint")) &&
+               checked(mortalityCheckpoint(),TEXT("mortalityCheckpoint"));
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);
