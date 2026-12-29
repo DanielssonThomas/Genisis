@@ -37,7 +37,8 @@ Construction::Anchor constructionAnchor(int i) const {
     if(upgrade){
         const auto& item=kit[p.job.type-100];
         double effort=12+item.wood*4;
-        return {true,joint,a.out(),1.05,unit(1-p.job.remaining/effort),effort,k,item.id.c_str(),Tool::Hands};
+        auto implement=p.bronzeAxes && item.wood && p.job.remaining>12?Tool::Axe:Tool::Hands;
+        return {true,joint,a.out(),1.05,unit(1-p.job.remaining/effort),effort,k,item.id.c_str(),implement};
     }
     if(k==Occupied){
         double ticks=a.effort();
@@ -48,7 +49,7 @@ Construction::Anchor constructionAnchor(int i) const {
     if(k<Frame) joint=a.local(p.workSite(),a.stakeForward,a.stakeSide);
     if(k==Frame) joint=a.local(p.workSite(),1.10,.54);
     auto tool=c.tool;
-    if(tool==Tool::Axe && !p.tool && !p.skills[StoneAxe]) tool=Tool::Hands;
+    if(tool==Tool::Axe && !p.bronzeAxes && !p.tool && !p.skills[StoneAxe]) tool=Tool::Hands;
     return {true,joint,a.out(),c.height,done,(c.end-begin)*a.plan().effort,k,c.name,tool};
 }
 void advanceBuild(int i){
@@ -70,6 +71,8 @@ void advanceBuild(int i){
             std::swap(p.boards()[board],p.boards()[course.timber-1]);
         double skillScore=aptitude(i,k);
         double speed=(.64+.9*skillScore)/a.plan().effort;
+        bool bronze=course.tool==Tool::Axe && p.bronzeAxes>0;
+        if(bronze) speed*=1.5;
         if(k==Drain) speed*=a.prepare?.68/(1+assessGround(p.workSite()).preparation):2.4;
         a.fraction+=speed;
         int progress=int(a.fraction);
@@ -79,6 +82,10 @@ void advanceBuild(int i){
         if(work<course.end) return;
         a.fraction=0;
         ++a.practice;
+        if(bronze){
+            ++p.bronzeCourses;
+            logEvent(i,Shelter,std::string("Bronze axe / completed ")+course.name);
+        }
         if(k==Drain && a.prepare){
             a.reinforced=true;
             logEvent(i,Shelter,"Compacted and drained the footing bed");

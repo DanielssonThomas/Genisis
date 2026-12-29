@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=38;
+static constexpr int CurrentSchema=39;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -47,6 +47,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         }
     }
     if(schema>=19) r(p.cargo,p.deliveries,p.packWood.count,p.jobWood.count,p.project.fittings.count);
+    if(schema>=39) r(p.copper,p.tin,p.bronze,p.bronzeAxes,p.seams,p.metalworking,p.metalTrials,p.smelts,p.axesMade,p.bronzeCourses);
     r(p.pos.x,p.pos.y,p.site.x,p.site.y,p.wet,p.cold,p.task,p.helped,p.helpedAt,p.wood,
       p.source,p.partner,p.bed,p.until,p.retry,p.memory,p.work,p.seen,p.known,p.discovered,
       p.guest,p.priorityUntil,p.firstUse,p.mealAt,p.taste,p.reason,p.last);
@@ -236,6 +237,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         for(auto& e:events) if(e.at>=0 && e.topic>=0 && e.topic<8) countReport(e.at,e.topic,e.count);
         trimReports();
     }
+    if(schema>=39) r(deposits[0].units,deposits[1].units,freshBatches);
     if(schema>=20){
         r(groupPlan.planner,groupPlan.goal,nextParty);
         r.list(groupPlan.members,[&](Assignment& a){
@@ -309,6 +311,8 @@ bool validWork(int i) {
     }
     if(job.type==77) return job.skill>=Rope && job.skill<Footings && job.remaining<=recipes[job.skill].seconds;
     if(job.type==79) return job.skill==0 && job.remaining<=4;
+    if(metalJob(job.type)) return p.task==Think && !job.skill && job.remaining<=metalSeconds(job.type) &&
+        adult(i) && !restrictedWork(i) && !p.payer && !p.obligation;
     if(job.type==MakeAxe) return p.payer && p.task==Think && job.skill==StoneAxe &&
         p.skills[StoneAxe] && job.remaining<=recipes[StoneAxe].seconds;
     if(job.type==80) return job.skill==Meal && job.remaining<=9;
@@ -378,6 +382,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         for(auto q:next.patches) if(!next.dryTreeSite(q)) return false;
     }
     if(next.bankStone < -1 || next.bankStone > Shelves*ShelfUnits+Loose) return false;
+    if(!next.validBronze(schema)) return false;
     if(schema<12 && next.fireside) next.stockWilds();
     if(!in.data || (!next.population() && std::none_of(next.people.begin(),next.people.end(),[](auto& p){return p.deathCause;})) || (slotLimit==PublicPopulation && !next.publicRoster()) || next.trees.size()<90 ||
        next.biome>Marsh || next.weather>Frost) return false;

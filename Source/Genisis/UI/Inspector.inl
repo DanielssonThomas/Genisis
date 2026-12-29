@@ -132,6 +132,12 @@ void AStormView::Details(float w,float h){
         note(str(p.status),Mint);
     } else if(Page==2){
         field(p.pack?TEXT("Pack"):TEXT("Pockets"),FString::Printf(TEXT("%.1f / %d L"),p.volume(),p.pack?15:4));
+        if(p.metalworking || p.metalTrials || p.carriedStock(Inventory::Good::BronzeAxe)){
+            field(TEXT("Bronzeworking"),p.metalworking?TEXT("Discovered"):p.metalTrials?TEXT("Trial failed"):TEXT("Untrained"),Gold);
+            field(TEXT("Fresh smelts"),number(p.smelts));
+            field(TEXT("Axes made"),number(p.axesMade));
+            field(TEXT("Bronze cuts"),number(p.bronzeCourses),Mint);
+        }
         for(auto& debt:s.agreements) if(debt.kind==TimberDispute && !debt.outcome){
             if(debt.from==Selected) field(TEXT("Owe 1 stick"),str(s.people[debt.to].name),Gold);
             if(debt.to==Selected) field(TEXT("Trade on hold"),str(s.people[debt.from].name),Gold);
@@ -146,6 +152,14 @@ void AStormView::Details(float w,float h){
                 field(label,FString::Printf(TEXT("%d free / %d reserved"),freeUnits,held.units),Gold);
             else field(label,number(freeUnits)+capacity);
         };
+        if(p.seams[0] || p.carriedStock(Good::Copper)) supply(TEXT("Copper"),Good::Copper);
+        if(p.seams[1] || p.carriedStock(Good::Tin)) supply(TEXT("Tin"),Good::Tin);
+        if(p.seams.any()) field(TEXT("Seams known"),p.seams.all()?TEXT("East Cu / West Sn"):
+            p.seams[0]?TEXT("East copper"):TEXT("West tin"));
+        for(int seam=0;seam<int(s.deposits.size());++seam) if(p.seams[seam] && s.sees(p,s.deposits[seam].pos))
+            field(seam?TEXT("Tin left west"):TEXT("Copper left east"),number(s.deposits[seam].units));
+        if(p.metalworking || p.carriedStock(Good::Bronze)) supply(TEXT("Bronze"),Good::Bronze);
+        if(p.carriedStock(Good::BronzeAxe)) supply(TEXT("Bronze axe"),Good::BronzeAxe);
         supply(TEXT("Sticks"),Good::Stick);
         supply(TEXT("Stone"),Good::Stone);
         supply(TEXT("Fibre"),Good::Fibre);
@@ -370,6 +384,7 @@ void AStormView::Details(float w,float h){
     if(p.job.type==Design) action=TEXT("Designing");
     if(p.job.type>=100) action=TEXT("Upgrading home");
     if(p.job.type==80) action=TEXT("Cooking");
+    if(Storm::metalJob(p.job.type)) action=str(Storm::metalAction(p.job.type));
     if(s.trips[Selected].guide>=0) action=s.trips[Selected].guide==Selected?TEXT("Leading"):TEXT("Following guide");
     if(s.talking() && s.participant(Selected)) action=s.exchange?str(s.objective()):TEXT("In discussion");
     ui.text(x+54,y+15,144,str(p.fullName()),Paper,Body,true);

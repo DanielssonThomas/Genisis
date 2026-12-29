@@ -3,6 +3,7 @@
 #include "Storm.h"
 #include "Inventory/DisputeReview.h"
 #include "Inventory/ProfessionReview.h"
+#include "Civilization/BronzeReview.h"
 #include "Households/GestationReview.h"
 #include "Storage/Slots.h"
 #include "Async/Async.h"
@@ -131,6 +132,7 @@ private:
             Storm::individual(state,p);
             skills.data<<"techniques 1 ";
             skills(p.skills,p.clues,p.trials,p.failures,p.teacher);
+            skills(p.seams,p.metalTrials,p.metalworking);
             links.data<<"ties 1 ";
             for(int j=0;j<s.size();j++){
                 auto& b=p.ties[j];
@@ -344,6 +346,17 @@ public:
            world.snapshot()!=copy.snapshot() || world.repayCut(1,0) ||
            world.people[0].sticks!=1 || world.people[1].sticks!=1) return false;
         UE_LOG(LogTemp,Display,TEXT("Dispute gate: PASS seed 97 / unpaid and repaid disk reload / one transfer"));
+        return true;
+    }
+    static bool bronzeCheckpoint(){
+        Storm world,copy;
+        if(!beforeBronze(world) || save(world)!=TEXT("Camp saved") ||
+           load(copy)!=TEXT("Camp restored") || copy.snapshot()!=world.snapshot()) return false;
+        int worker=afterBronze(copy);
+        if(worker<0 || copy.modelDecisions || save(copy)!=TEXT("Camp saved") ||
+           load(world)!=TEXT("Camp restored") || world.snapshot()!=copy.snapshot()) return false;
+        UE_LOG(LogTemp,Display,TEXT("Bronze gate: PASS seed 97 / mid-smelt and tool reload / %d fresh batches / worker #%d / %d bronze cuts"),
+            world.freshBatches,worker+1,world.people[worker].bronzeCourses);
         return true;
     }
     static bool professionCheckpoint(){
@@ -621,7 +634,7 @@ public:
         bool repaired=write(file,before);
         if(!repaired || !error.Contains(TEXT("social"))) return false;
         for(int t=0;t<40;t++) restored.step();
-        return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
+        return bronzeCheckpoint() && restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
              !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && professionCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && mortalityCheckpoint();
     }
