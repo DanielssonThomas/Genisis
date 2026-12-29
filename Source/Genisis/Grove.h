@@ -152,6 +152,8 @@ public:
     void JumpStudy(double phase){JumpPhase=phase;}
 #if WITH_EDITOR
     double ReviewHeading(int i) const {return Heading[i];}
+    FVector ReviewHand(int i,bool right) const;
+    bool ReviewHandBlend(int i) const {return !Movement[i].lastHands.IsEmpty() && Clock-Movement[i].handChange<.16;}
     bool ReviewTending(int i) const {return Movement[i].clip==TEXT("Tend");}
     void StagePose(bool late,bool winter,FName clip,double phase);
 #endif

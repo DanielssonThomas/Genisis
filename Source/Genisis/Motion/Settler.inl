@@ -235,6 +235,11 @@ V Palm(UPoseableMeshComponent* actor,const TCHAR* hand,const TCHAR* elbow){
     return wrist+(wrist-actor->GetSocketLocation(elbow)).GetSafeNormal()*7;
 }
 }
+#if WITH_EDITOR
+FVector AGrove::ReviewHand(int i,bool right) const {
+    return Actors[i]->GetSocketTransform(right?TEXT("HandR"):TEXT("HandL"),RTS_Component).GetLocation();
+}
+#endif
 void AGrove::Props(int i,const Person& p,HandProps& held,const Construction::Anchor& work){
     auto* actor=Actors[i];
     if(!actor->IsVisible()) return;

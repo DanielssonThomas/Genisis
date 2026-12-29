@@ -189,6 +189,20 @@ if(FParse::Value(args,TEXT("FamilyStudy="),study)){
                 const bool visit=Motion::appearance(s,0).patient==4;
                 UE_LOG(LogTemp,Display,TEXT("Family visit stage=%d at=%d visit=%d tending=%d error=%.3f"),
                     sample,at,int(visit),int(Grove->ReviewTending(0)),error);
+                if(Grove->ReviewHandBlend(0))
+                    UE_LOG(LogTemp,Error,TEXT("Family paused visit holds prior arms stage=%d at=%d"),sample,at);
+                // The scene is destroyed on reload. Retain the two local
+                // wrist points only between these paired editor samples.
+                static FVector wrists[2];
+                if(at==69 || at==93) for(int hand=0;hand<2;++hand){
+                    const FVector current=Grove->ReviewHand(0,hand!=0);
+                    if(at==69) wrists[hand]=current;
+                    else{
+                        const double shift=FVector::Distance(wrists[hand],current);
+                        UE_LOG(LogTemp,Display,TEXT("Family restored wrist stage=%d hand=%d shift=%.3f"),sample,hand,shift);
+                        if(shift>.1) UE_LOG(LogTemp,Error,TEXT("Family paused wrist changed on disk restore"));
+                    }
+                }
                 if(visit!=Grove->ReviewTending(0) || (visit && error>.2)){
                     fail(TEXT("visit pose"));return;
                 }
