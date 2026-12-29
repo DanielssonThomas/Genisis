@@ -61,7 +61,7 @@ bool validPayments() {
     for(auto it=receipts.rbegin();it!=receipts.rend();++it){
         auto& a=*it;
         if(a.sequence!=serial-- || a.at<c.proposedAt || a.at>until ||
-           !validParty(a.actor) || !adultAtPayment(a.peer,a.at) || !adultAtPayment(a.actor,a.at) ||
+           !validParty(a.actor) || !sameCamp(a.actor,a.peer) || !adultAtPayment(a.peer,a.at) || !adultAtPayment(a.actor,a.at) ||
            (a.action!=DeclinedUnit && !validParty(a.peer)) || a.action<DepositUnit || a.action>DeclinedUnit ||
            a.species<Oak || a.species>Unsorted || (a.action!=OfferUnit && a.species!=Unsorted)) return false;
         until=a.at;

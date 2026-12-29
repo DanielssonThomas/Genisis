@@ -680,7 +680,7 @@ void AStormView::DrawHUD(){
     // Indoor dialogue uses the room blend over the unchanged exterior pose.
     // Avoid the ordinary dialogue recentre and its one-frame jump on return.
     if(InConversation && !ManualCamera && !FHomeRoom::dialogue(Sim) && !CameraRoom){
-        Point center;
+        Point center=Sim.meetingCenter(Sim.meetingCamp);
         if(Sim.listener>=0){
             auto a=Sim.people[Sim.initiator].pos,b=Sim.people[Sim.listener].pos;
             center={(a.x+b.x)*.5,(a.y+b.y)*.5};

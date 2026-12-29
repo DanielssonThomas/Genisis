@@ -4,7 +4,7 @@ std::vector<CampCouncil> otherCouncils;
 int meetingCamp=0;
 int campCount() const {return 1+int(otherCouncils.size());}
 int campOf(int i) const {return homeCamp.empty()?0:homeCamp[i];}
-bool sameCamp(int i,int j) const {return campOf(i)==campOf(j);}
+bool sameCamp(int i,int j) const {return i>=0 && i<size() && j>=0 && j<size() && campOf(i)==campOf(j);}
 int campSize(int c) const {
     return homeCamp.empty()?size():int(std::count(homeCamp.begin(),homeCamp.end(),c));
 }
@@ -25,6 +25,14 @@ void partitionCamps(int requested){
         homeCamp[i]=i%count;
         std::swap(homeCamp[i],homeCamp[draw()%unsigned(i+1)]);
     }
+}
+// Only the origin has a fire. Keep multi-camp marsh meetings clear of the stream.
+Point meetingCenter(int c) const {
+    if(c==0 && (campCount()==1 || biome!=Marsh)) return {};
+    return {c==1?-14.:c==2?14.:0.,-12.};
+}
+bool meetingAtFire() const {
+    return listener<0 && meetingCenter(meetingCamp).distance({})==0;
 }
 void openMeeting(int c){
     meetingCamp=c;

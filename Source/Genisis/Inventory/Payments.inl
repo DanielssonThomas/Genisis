@@ -10,6 +10,7 @@ const char* unitBlocker(const UnitRequest& q) const {
     int i=q.actor,j=q.peer;
     if(replayBeforePayments || !currency.adopted()) return "No charter";
     if(q.quotedAt!=time || q.sequence!=sequenceNumber() || q.sequence==std::numeric_limits<int>::max()) return "Expired request";
+    if(!sameCamp(i,j)) return "Outside camp";
     if(!paymentParticipant(i)) return "Holder unavailable";
     if(!currency.accepts(i+1)) return "Holder declined charter";
     bool sale=q.action==OfferUnit;
@@ -28,6 +29,7 @@ const char* unitBlocker(const UnitRequest& q) const {
 }
 bool canRequestUnit(const UnitRequest& q) const {return !unitBlocker(q);}
 bool acceptsUnitOffer(int buyer,int seller) const {
+    if(!sameCamp(buyer,seller)) return false;
     auto& vendor=people[seller];
     auto& link=vendor.ties[buyer];
     return currency.accepts(vendor.id) && vendor.trust+link.trust+link.thanks-link.anger>=.4;
@@ -88,7 +90,7 @@ bool settleUnit(UnitRequest q){
 // only for a stick they lack. The seller keeps one for their own work,
 // so both planners cannot keep reselling the same last stick.
 bool tryUnitTrade(int i){
-    if(replayBeforePayments || !currency.adopted() || controlled[i] || people[i].sticks || talking() ||
+    if(i<0 || i>=size() || replayBeforePayments || !currency.adopted() || controlled[i] || people[i].sticks || talking() ||
        !paymentParticipant(i) || !currency.accepts(i+1)) return false;
     int issuer=currency.issuer-1;
     auto deposit=unitRequest(DepositUnit,i,issuer);

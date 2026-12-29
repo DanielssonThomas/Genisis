@@ -57,7 +57,7 @@ bool canOffer(int i,int j,const std::string& verb) const {
     if(verb=="share-home") return willingToShare(i,j) && careTogether(i,j);
     if(verb=="invite") return spareBed(i) && q.bed<0;
     if(verb=="propose-site") return !q.wood && !q.work && q.proposal<0;
-    if(verb!="offer-food" || !q.canStoreFood()) return false;
+    if(verb!="offer-food" || !sameCamp(i,j) || !q.canStoreFood()) return false;
     if(p.offer.awaitingReply)
         return p.offer.claimant==q.id && canClaimStock(q.id,p.id);
     return p.provisions>0 && (!controlled[j] || !p.offer.goods.units);
@@ -348,7 +348,7 @@ std::string options(int i,bool preview=false) const {
              <<". Respond to "<<people[transcript.back().actor].name<<": "<<transcript.back().words
              <<" Choose freely. Refuse preserves your task. Follow means physically walking behind the guide. Accept-order replaces your current task.";
         } else if(talking()){
-            if(listener<0) s<<" | You are standing around a campfire with "<<campSize(meetingCamp)-1
+            if(listener<0) s<<(meetingAtFire()?" | You are standing around a campfire with ":" | You are meeting outdoors with ")<<campSize(meetingCamp)-1
                 <<" other people. You did not know them before this encounter. Decide privately whom to trust. Your only required task is Delegate work. Choose your first job from wood for houses, water, food or scouting. Everyone may gather wood or divide tasks. No invented props or backstory. Names are labels for addressing people, not evidence of familiarity.";
             s<<" Participants:";
             for(int k=0;k<size();k++) if(k!=i && participant(k) && hears(i,k)) s<<" "<<people[k].name<<" #"<<k+1<<(listener<0?std::string(" ")+duty(workPlan[k])+" "+endorsement(ballots[k]):finishedTurn(k)?" (finished)":"");

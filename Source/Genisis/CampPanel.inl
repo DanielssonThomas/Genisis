@@ -270,7 +270,9 @@ void AStormView::Observer(float width,float height,bool gate){
         if(key(EKeys::F7)){
             if(!VillageFiles::preset(Sim,false)){Message=TEXT("Preset missing or incompatible");return;}
             Previewing=false;
-            Count=Sim.size();Region=PreviousRegion=Sim.biome;WorldSeed=Sim.seed;EqualRoster=Sim.equal;
+            Count=Sim.size();
+            OpeningCamps=FMath::Min(OpeningCamps,Count);
+            Region=PreviousRegion=Sim.biome;WorldSeed=Sim.seed;EqualRoster=Sim.equal;
             Message=VillageFiles::definitions(Sim);
         }
         if(key(EKeys::F9)||key(EKeys::F10)){

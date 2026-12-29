@@ -96,6 +96,7 @@ int speaker() const {
     return count?pool[draw()%count]:-1;
 }
 bool hears(int i,int j) const {
+    if(listener<0 && talking() && !sameCamp(i,j)) return false;
     return people[i].pos.distance(people[j].pos)<=(listener<0 && talking()?6.:3.);
 }
 bool openSite(int i,Point point) const {
@@ -112,26 +113,21 @@ void settle(int requestedCamps=1){
     partitionCamps(requestedCamps);
     fireside=true;
     stockWilds();
-    std::array<Point,3> hearths{{{},{-14,-12},{14,-12}}};
-    for(int c=1;c<campCount();++c){
-        auto& center=hearths[c];
-        center.y=std::min(center.y,channel(center.x)-7.);
-    }
     for(auto& tree:trees) for(int c=0;c<campCount();++c)
-        if(tree.pos.distance(hearths[c])<5) tree.pos.x+=10;
+        if(tree.pos.distance(meetingCenter(c))<5) tree.pos.x+=10;
     rebuild();
     for(auto& p:people) p.site={};
     std::array<int,3> placed{};
     for(int i=0;i<size();i++){
         auto& p=people[i];
         int c=campOf(i),seat=placed[c]++,count=campSize(c);
-        auto center=hearths[c];
+        auto center=meetingCenter(c);
         int inner=count>19?11:0;
         double angle=6.28318530718*(seat<inner?double(seat)/inner:double(seat-inner)/(count-inner));
         double radius=seat<inner?1.55:count>12?2.95:2.;
         p.pos={radius*cos(angle),radius*sin(angle)};
         facing[i]=atan2(-p.pos.y,-p.pos.x);
-        if(c){
+        if(campCount()>1){
             p.pos.x+=center.x;
             p.pos.y+=center.y;
         }
@@ -157,6 +153,7 @@ Point waypoint(int i,int k) const {
     return {pos.x+9*cos(angle),pos.y+9*sin(angle)};
 }
 bool canChat(int i,int j) const {
+    if(j<0 || j>=size()) return false;
     auto& q=people[j];
     return adult(i) && adult(j) && fireside && trips[i].guide<0 && trips[j].guide<0 && i!=j && time>=cooldown[i] && time>=cooldown[j] &&
         people[i].consent && q.consent && !q.collapse && q.partner<0 && q.job.type<0 &&

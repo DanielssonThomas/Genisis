@@ -533,7 +533,9 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         auto& line=next.transcript[n];
         if(line.proposal<0 || line.proposal>4 || line.ballot<0 || line.ballot>3*next.size()) return false;
         if(next.campCount()>1 && line.session>0 && line.session<=next.campCount()){
-            if(next.campOf(line.actor)!=line.session-1) return false;
+            if(next.campOf(line.actor)!=line.session-1 ||
+               (line.other>=0 && !next.sameCamp(line.actor,line.other)) ||
+               (line.ballot && !next.sameCamp(line.actor,(line.ballot-1)%next.size()))) return false;
             for(int i=0;i<next.size();++i)
                 if(line.audience.contains(i) && !next.sameCamp(i,line.actor)) return false;
         }

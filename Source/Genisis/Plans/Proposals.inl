@@ -29,7 +29,8 @@ void organizeSearch(int camp=0){
 // Bind every choice to stable resident IDs. A stale response must never
 // substitute a new neighbour for somebody who has moved away.
 std::vector<int> workParty(int i) const {
-    if(!adult(i) || replayBeforePlans || time<councilFor(i).nextParty || !authorizedPlanner(i) || planCovered(campOf(i)) || people[i].task!=Think ||
+    if(replayBeforePlans || !authorizedPlanner(i) || time<councilFor(i).nextParty ||
+       planCovered(campOf(i)) || people[i].task!=Think ||
        !available(i) || urgent(people[i]) || awaitingAnswer(i) || inbox[i].sender>=0) return {};
     std::vector<int> crew{i};
     for(int j=0;j<size() && crew.size()<5;++j){
@@ -56,6 +57,7 @@ std::vector<Choice> planChoices(int i) const {
     return result;
 }
 bool commitPlan(int i,const Choice& choice){
+    if(!authorizedPlanner(i)) return false;
     auto& board=councilFor(i);
     GroupPlan proposal;
     proposal.planner=people[i].id;
