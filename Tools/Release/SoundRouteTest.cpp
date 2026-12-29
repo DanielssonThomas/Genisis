@@ -66,8 +66,12 @@ int main(){
     constexpr long long epoch=start+60*second+7'000'000;
     auto warm=route.draw(start,world,std::nullopt);
     assert(warm.valid && warm.next==Warm && warm.zoom==26 && !warm.storm);
+    // Seed 731's first roll is .0953. The natural shower starts during warmup.
+    assert(!world.rain() && world.start==220 && world.end==460);
     advance(world,224);
-    assert(route.draw(start+60*second-1,world,std::nullopt).next==Warm);
+    auto lateWarm=route.draw(start+60*second-1,world,std::nullopt);
+    assert(lateWarm.valid && lateWarm.next==Warm && !lateWarm.storm);
+    assert(world.rain() && world.start==220 && world.end==460);
     advance(world,225);
     const Point close=world.people[index].pos;
     auto first=route.draw(epoch,world,std::nullopt);
@@ -82,7 +86,10 @@ int main(){
         auto frame=route.draw(epoch+ns,world,shown);
         assert(frame.valid && frame.closed==outgoing && frame.next==incoming);
         assert(frame.storm==(ns==36*second+1));
-        if(frame.storm) world.stormNow();
+        if(frame.storm){
+            assert(world.time==261 && world.rain() && world.start==220 && world.end==460);
+            world.stormNow();
+        }
         if(incoming!=Done){
             assert(frame.tilt==55 && std::abs(frame.angle-30.*ns/second/36.)<1e-8);
             assert(frame.following==(incoming==Follow) && frame.inspect==frame.following);
@@ -90,10 +97,13 @@ int main(){
         return frame;
     };
     auto before=draw(36*second-1,Close,Close);
-    assert(!world.rain() && before.zoom==26);
+    assert(world.time==260 && world.rain() && world.start==220 && world.end==460);
+    assert(before.zoom==26);
     auto rain=draw(36*second+1,Close,Close);
     assert(world.rain() && world.start==261 && world.end==501);
     assert(rain.focus && rain.focus->distance(close)==0);
+    auto repeated=draw(36*second+2,Close,Close);
+    assert(!repeated.storm && world.time==261 && world.start==261 && world.end==501);
     draw(45*second-1,Close,Close);
     const Point shown{2.25,-3.75};
     auto lost=route;

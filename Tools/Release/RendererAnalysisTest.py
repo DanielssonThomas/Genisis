@@ -12,12 +12,12 @@ def witness():
     # Two stereo frames per callback. The first generation is silent pre-roll.
     # A and B have one nonzero scalar each, in the same channel and frame.
     # In the shared generation (.25 + .125)^2 includes their cross term.
-    events = [
-        dict(kind='feet', entity=3, generation=1, ordinal=2, side='left'),
-        dict(kind='work', entity=8, generation=2, ordinal=1, side='right'),
+    voices = [
+        dict(component=11, source_id=4, slot=0, start=41, release=42,
+             event=dict(kind='feet', entity=3, generation=1, ordinal=2, side='left')),
+        dict(component=12, source_id=5, slot=1, start=42, release=44,
+             event=dict(kind='work', entity=8, generation=2, ordinal=1, side='right')),
     ]
-    voices = [dict(component=11+i, source_id=4+i, slot=i, event=event,
-                   start=41+i, release=43+i) for i, event in enumerate(events)]
     blocks = []
     for index, slots in enumerate(((), (0,), (0, 1), (1,), (1,), ())):
         generation = 40 + index
@@ -113,16 +113,17 @@ class RendererAnalysisTest(unittest.TestCase):
 
     def test_missing_and_repeated_callbacks(self):
         for key in ('generations', 'sources', 'children'):
-            rows = self.blocks if key == 'generations' else self.shared[key]
             index = 2 if key == 'generations' else 0
-            with self.subTest(rows=key):
-                row = rows.pop(index)
-                with self.assertRaises(ValueError):
-                    self.analyze(self.record)
-                rows.insert(index, row)
-                rows.insert(index, row.copy())
-                with self.assertRaises(ValueError):
-                    self.analyze(self.record)
+            for duplicate in (False, True):
+                record = witness()
+                blocks = record['generations']
+                rows = blocks if key == 'generations' else blocks[2][key]
+                if duplicate:
+                    rows.insert(index, rows[index].copy())
+                else:
+                    rows.pop(index)
+                with self.subTest(rows=key, duplicate=duplicate), self.assertRaises(ValueError):
+                    self.analyze(record)
         for key in ('main', 'pre', 'post'):
             with self.subTest(missing=key), patch.dict(self.shared):
                 del self.shared[key]
@@ -135,6 +136,7 @@ class RendererAnalysisTest(unittest.TestCase):
         self.reject(source['event'], entity=8, generation=2, side='right', ordinal=3)
         self.reject(self.shared['children'][0], slot=1)
         self.reject(self.record['voices'][0], release=None, start=42)
+        self.reject(self.record['voices'][0], release=43)
         for kind in ('external', 'unknown'):
             record = witness()
             record['voices'][0]['event']['kind'] = kind
