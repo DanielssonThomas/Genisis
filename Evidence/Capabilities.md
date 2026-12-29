@@ -55,4 +55,15 @@ Run `./Tools/Check.ps1` for the portable [history test](../Tools/HistoryTest.cpp
 | 10800 | Four consecutive qualifying reviews restore supply stability. The original age and both smelts remain recorded. |
 | 11520 | After an ordinary offline day from that checkpoint, zero of eight qualify. Stable supplies lapse again. |
 
-This run leaves a measurable need for dependable water and varied nutrition. For #43, compare the next full day from the recorded checkpoint with identical starting stock and terrain. Measure covered residents and supply work in seconds. The first four days of stability came from controlled intake.
+## Proposed next capability for [#43](https://github.com/DanielssonThomas/Genisis/issues/43)
+
+**Daily provisioning.** Can settlers replenish and distribute safe water and varied food on their own? The fixture supplied intake during recovery. The next day's 0/8 leaves open which requirements each resident missed.
+
+Replay seed 97 offline from second 10800 with identical terrain, stock and residents, first under the existing rules and then with the proposed capability. At 11520 compare the number covered and the total worker-seconds spent gathering, preparing and delivering supplies. Trace water and food from collection to consumption by resident. Let the simulation handle intake and needs throughout both runs.
+
+Propose recognition at the fourth consecutive qualifying daily review after recovery if all eight original residents stay covered and each consumes safe water and two qualifying food groups gathered that day. Apply the [daily checks](#check-each-day) to everyone eligible. This would raise first-day coverage from 0/8 to 8/8 and demonstrate that settlers can repeat the work.
+
+- **Qualifies at 13680** if settlers supply all eight this way for four days, even if they share the work.
+- **Still Bronze at 13680** if one resident misses the fourth day's safe drink. Even four perfect reviews from injected intake alone would leave the work unproven.
+
+The next age and its implementation await a separate decision.
