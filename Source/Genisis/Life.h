@@ -245,7 +245,10 @@ struct Life : Identity, Inventory::Stock {
     int nextStudy=0,slowUntil=0;
     bool divert=false;
     int bankSide=0;
-    double spaceLeft() const {return std::max(0.,capacityLitres()-volume()+1e-9);}
+    double spaceLeft() const {
+        const double remaining=capacityLitres()-volume();
+        return remaining>0 ? remaining+1e-9 : 0.;
+    }
     bool overloaded() const {return volume()>capacityLitres()+1e-9;}
     // This text is assembled exclusively from the speaker's own observations.
     std::string brief(const Identity& addressed,const std::string& request) const {
