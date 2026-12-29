@@ -897,6 +897,25 @@ void AGrove::Shelter(int i,int phase,V origin,const Person& p){
     if(auto** old=Batches.Find(key)) (*old)->DestroyComponent();
     FName shelf=*FString::Printf(TEXT("Rack%d"),i);
     if(auto* old=Batches.FindRef(shelf)){old->DestroyComponent(); Batches.Remove(shelf);}
+    FName privyKey=*FString::Printf(TEXT("Privy%d"),i);
+    if(auto* old=Batches.FindRef(privyKey)){old->DestroyComponent();Batches.Remove(privyKey);}
+    if(p.furniture[Privy]){
+        // Timber privacy panels, stone-lined seat and a sloping cap opposite the rack.
+        Shape stall;
+        for(double x:{-174.,-114.}) for(double y:{-66.,6.})
+            stall.Beam({x,y,0},{x,y,142.-y*.14},5,0x765034);
+        for(int j=0;j<7;++j){
+            double z=10.+j*19;
+            stall.Beam({-174,-66,z},{-114,-66,z},11,0x95623c);
+            stall.Beam({-174,-66,z},{-174,6,z},11,0x996c49);
+            stall.Beam({-174,6,z},{-114,6,z},11,0x925c37);
+        }
+        stall.Crown({-145,-30,20},{25,27,19},0x817469);
+        stall.Board({-183,-75,156},{-183,15,143},81,7,0x67452e);
+        auto* mesh=stall.Bake(this,0,Surface());
+        mesh->AddInstance(At(origin,p.project.claimed()?90.*p.project.orientation:(i%3-1)*11.+(i<4?18:158)));
+        Batches.Add(privyKey,mesh);
+    }
     FName hazard=*FString::Printf(TEXT("HouseFire%d"),i);
     if(auto* old=Batches.FindRef(hazard)){old->DestroyComponent(); Batches.Remove(hazard);}
     auto& incident=p.project.fire;

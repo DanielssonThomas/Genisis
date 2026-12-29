@@ -67,12 +67,15 @@ void AStormView::InspectionCheck(){
         p.project.extension.side=1;
         p.project.extension.work=180;
         p.project.extension.wood=6;
+        p.furniture[Privy]=true;
+        p.fibre=2;
         // Exercise all three-digit readouts in the paused, disposable inspector.
         p.project.moisture=p.project.mold=p.project.rot=1;
         p.project.extension.moisture=p.project.extension.mold=p.project.extension.rot=1;
     }
     if(CheckFrame==73){
         expect(Inspect && Inspected==Subject::Site && InspectorSlide==1,TEXT("completed home and bay"));
+        expect(s.privyService(0,0)==Storm::PrivyService::Ready,TEXT("supplied privy"));
         FScreenshotRequest::RequestScreenshot(TEXT("RoomInspection.png"),false,false);
     }
     pick(76,Grove->Ground(s.trees.back().pos)+FVector(0,0,20),Subject::Timber);

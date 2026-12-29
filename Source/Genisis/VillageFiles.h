@@ -487,6 +487,35 @@ public:
         UE_LOG(LogTemp,Display,TEXT("Fire gate: PASS seed 166 / paid meal / active disk reload / escape / sleeping bay damaged"));
         return true;
     }
+    static bool sanitationCheckpoint(){
+        Storm world(731,false,1);
+        auto& p=world.people[0];
+        p.work=180;
+        p.wood=6;
+        p.house=Hut;
+        p.task=Think;
+        p.pos=p.site;
+        p.skills.set(Masonry);
+        p.skills.set(Timber);
+        auto& bill=world.kit[Privy];
+        p.sticks=bill.wood;
+        p.packWood.add(Oak,p.sticks);
+        p.stone=bill.stone;
+        p.fibre=1;
+        if(!world.upgrade(0,Privy)) return false;
+        int ticks=p.job.remaining;
+        for(int tick=0;tick<ticks;++tick) world.advanceJob(0);
+        if(!p.furniture[Privy] || save(world)!=TEXT("Camp saved")) return false;
+        Storm restored;
+        if(load(restored)!=TEXT("Camp restored") || restored.snapshot()!=world.snapshot()) return false;
+        restored.time=719;
+        restored.turns=0;
+        restored.people[0].intake.eat(Inventory::FoodGroup::Roots);
+        restored.step();
+        if(restored.people[0].fibre || restored.usePrivy(0)) return false;
+        UE_LOG(LogTemp,Display,TEXT("Sanitation gate: PASS seed 731 / paid privy / disk reload / daily use exhausted cover"));
+        return true;
+    }
     static bool furnishingCheckpoint(){
         Storm world(731,false,1,Forest);
         auto& p=world.people[0];
@@ -636,7 +665,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return bronzeCheckpoint() && restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && professionCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && mortalityCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && professionCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && sanitationCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && mortalityCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);
@@ -946,6 +975,15 @@ public:
         std::istringstream input(read(config));
         auto updated=s.kit;
         for(auto& d:updated){
+            // A complete pre-40 kit ends at the screen. Partial new rows
+            // still go through the ordinary definition validation below.
+            if(&d==&updated[Privy]){
+                input>>std::ws;
+                if(input.eof()){
+                    d=defaults()[Privy];
+                    break;
+                }
+            }
             std::string id;
             if(!(input>>id>>d.wood>>d.stone>>d.fibre>>d.capacity>>d.footprint>>d.protection>>d.comfort>>d.tag)
                || id!=d.id||d.capacity<0||d.wood<0||d.fibre<0||d.stone<0||d.footprint<=0||

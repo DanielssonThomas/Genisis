@@ -260,6 +260,7 @@ bool canUpgrade(int i,int item) const {
     if(item<=Cabin && p.extending()) return false;
     if(item<=Cabin && item<=p.house) return false;
     if(item==Cabin && !p.skills[Footings]) return false;
+    if(item==Privy && !privySiteReady(p)) return false;
     if(item==Hearth && !p.skills[Fire]) return false;
     if(item==Hut && !p.skills[Timber]) return false;
     if(kit[item].fibre && !p.skills[Rope]) return false;
@@ -308,6 +309,10 @@ bool advanceJob(int i){
         }
         if(fact(p.obligation)->from!=i) return true;
         q.job.remaining--;
+    }
+    if(job.type==100+Privy && !privySiteReady(p)){
+        cancelJob(i);
+        return true;
     }
     if(job.type>=100 && !p.project.safe()){cancelJob(i);return true;}
     if(job.type==80){
@@ -416,6 +421,7 @@ void startTrial(Person& p,int k){
 bool canTry(const Person& p,int k) const {
     return !p.skills[k] && p.clues[k] && p.ready(k);
 }
+static constexpr Item fixtureOrder[]={Screen,Privy,Roll,Hearth,Hut,Cabin,Hanging,Mat,Rack,Post,Pot};
 bool pursue(int i){
     if(!adult(i)) return false;
     auto& p=people[i];
@@ -442,8 +448,8 @@ bool pursue(int i){
             p.reason="Cook gathered roots";
             return true;
         }
-        for(int item:{Screen,Roll,Hearth,Hut,Cabin,Hanging,Mat,Rack,Post,Pot}){
-            if(!p.skills[Meal] && item!=Screen) continue;
+        for(int item:fixtureOrder){
+            if(!p.skills[Meal] && item!=Screen && item!=Privy) continue;
             if(item==Hanging && p.colour<0) continue;
             if(upgrade(i,item)) return true;
         }
@@ -479,11 +485,13 @@ bool pursue(int i){
             }
         }
         int wanted=-1;
-        for(int item:{Screen,Roll,Hearth,Hut,Cabin,Hanging,Mat,Rack,Post,Pot}){
+        for(int item:fixtureOrder){
+            if(item==Privy && !privySiteReady(p)) continue;
             if(p.furniture[item] || (item==Hanging && p.colour<0) || (item==Cabin && !p.skills[Footings])) continue;
             wanted=item;break;
         }
-        if(wanted<0 && p.sticks>=2) return false;
+        if(wanted<0 && p.furniture[Privy] && !p.fibre) resource=3;
+        else if(wanted<0 && p.sticks>=2) return false;
         if(wanted>=0){
             auto& def=kit[wanted];
             resource=p.fibre<def.fibre?3:p.stone<def.stone?2:4;
