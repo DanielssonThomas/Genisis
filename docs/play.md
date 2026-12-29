@@ -14,6 +14,10 @@
 
 Offline rules work without a model, server, subscription or account quota. The [launcher](../Tools/Play.ps1) still checks Ollama on this PC at `127.0.0.1:11434`. You can ignore “Local Ollama unavailable” here. `-OfflineLock` skips in-game discovery and keeps everyone on rules.
 
+In **New clearing**, press **K** to cycle **Camps** from one (the default) to two or three, up to the number of settlers. The seed divides the roster as evenly as possible. All camps share the 30-person limit.
+
+The camera follows each camp's opening meeting. Groups away from the original fire meet outdoors. Click a settler to see their camp. Each camp chooses its own leader and jobs. Only its members can reserve its stock offers, exchange goods or settle payments there.
+
 ## Choose a launch path
 
 Run commands from the repository root. Both Windows launchers use Windows PowerShell.

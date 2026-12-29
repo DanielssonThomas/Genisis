@@ -102,6 +102,14 @@ Keep the Windows tree intact. The wrapper drives `RunUAT.bat BuildCookRun` for C
 
 Use a fresh disposable checkout per series. [Integration gates](../Tools/Integration/Gates.ps1) request a hidden window with rendering. They omit `-RenderOffscreen` and require a graphical session. For an offscreen route, storage or library check use [the offline helper](#offline-route-and-replay). Run `./Tools/Integration/Gates.ps1 -Checks Decision,Tick,Observer,Village,Inspection,Interior,Desktop -Label Source1` with the rebuilt editor. Supply `-Game $game` for the packaged target. Inspect each log under `Saved/Validation/Source1` for its gate marker, failed assertions, missing content and provider counts. Repeated labels can replace prior logs.
 
+To check camp setup in a disposable checkout, run the rebuilt editor offscreen.
+
+```powershell
+& $editor $project -game -NoLiveCoding -RenderOffscreen -NoSound -NoSplash -unattended -OfflineLock -CampPartitionCheck -NoAnalytics -ResX=1920 -ResY=1080 -ForceRes
+```
+
+The check uses the roster and **K** controls to start one, two and three camps at both 8 and 30 settlers. It reloads a separate disk checkpoint during each opening meeting. Look for twelve `disk=PASS` entries and `CampPartition gate: PASS` in the log. Each run uses a fresh directory under `Saved/Validation/CampPartition`.
+
 For interactive review add one switch below to `& $editor $project -game -NoLiveCoding -windowed -ResX=1920 -ResY=1080 -ForceRes -OfflineLock -NoSound`. Keep a focused window for pointer and keyboard checks. Record manual input and visual inspection separately from automated gate results. Look in `Saved/Logs/Genisis.log` and `Saved/Screenshots/WindowsEditor`.
 
 | Switch | Observable outcome |
@@ -124,7 +132,7 @@ StormTest covers First Storm. CampTrial compares one, eight and thirty people wi
 
 ## Measuring a settlement
 
-Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Local decisions](../README.md#local-decisions). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
+Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Optional models and speech](play.md#optional-models-and-speech). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
 
 ```powershell
 ./Tools/Release/Population.ps1
