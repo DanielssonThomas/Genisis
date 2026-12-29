@@ -399,6 +399,30 @@ static void offlinePackTrial(){
     assert(p.fibre==builder.fibre && p.project.cord==builder.project.cord && !camp.hasEntrance(p));
 }
 
+static void deferredPackTrial(){
+    // A short study cooldown or a need can delay the trial after gathering.
+    enum Delay { Cooldown, Thirst, Hunger };
+    for(auto delay:{Cooldown,Thirst,Hunger}){
+        auto camp=openLodge();
+        auto& p=camp.people[0];
+        p.sticks=0;
+        p.packWood={};
+        p.fibre=2;
+        p.skills.reset(Meal);
+        p.clues.set(Pack);
+        p.nextStudy=camp.time;
+        if(delay==Cooldown) p.nextStudy+=3;
+        if(delay==Thirst) p.thirst=.5;
+        if(delay==Hunger) p.hunger=.5;
+        assert(p.consent && !camp.urgent(p) && camp.canTry(p,Pack));
+        assert(offered(camp,"make-flap") && !camp.hasEntrance(p) && p.job.type<0);
+
+        camp.plan(0);
+        assert(p.fibre==2 && camp.canTry(p,Pack));
+        assert(!p.trials[Pack] && !Storm::hasEntranceWork(p) && !camp.hasEntrance(p));
+    }
+}
+
 static void householdWithdrawal(){
     auto camp=openLodge(2);
     auto& p=camp.people[0];
@@ -514,5 +538,6 @@ int main(){
     fitEntrance("make-door",2,20,false);
     fitEntrance("make-door",2,16,true);
     offlinePackTrial();
+    deferredPackTrial();
     puts("Furnishing checks passed");
 }
