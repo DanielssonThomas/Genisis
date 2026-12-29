@@ -1,6 +1,6 @@
 # M6 population comparison
 
-The [route procedure](../README.md#measuring-a-settlement) exercises the 30-adult game. The [portable probes](../Tools/Release/Population.cpp) verify the constructor limit, deterministic stepping and reload. A request above the cap that produces 30 adults is **unsupported**. Only a rendered run with real provider traffic can supply model rates.
+The [route procedure](../docs/validation.md#measuring-a-settlement) exercises the 30-adult game. The [portable probes](../Tools/Release/Population.cpp) verify the constructor limit, deterministic stepping and reload. A request above the cap that produces 30 adults is **unsupported**. Only a rendered run with real provider traffic can supply model rates.
 
 ## Capture contract
 
@@ -13,8 +13,32 @@ The [route](../Source/Genisis/Route.inl) starts seed 731 in woodland, takes rule
 - Each cumulative count is the last sample minus the first. Rates divide by the exact sampled wall interval in seconds. Speed divides advancing world seconds by that same interval. A dialogue or a strict wait can hold time. Count decisions even if the clock stalls. Exclude the zero first frame. Frame, game-thread simulation and GPU timings are milliseconds with nearest-rank tails. Hitches exceed 100 ms. Simulation and GPU measurements can overlap.
 - RSS is peak game working set sampled about once per capture second. VRAM is peak NVIDIA device 0 used MiB, sampled approximately once a second throughout launch across all processes. Short spikes can escape sampling. Metadata includes visible system RAM in MiB, CPU, GPU name, driver, board capacity in MiB, OS version, Git revision, launch UTC and installed model identity.
 - Arrivals count new waits. Requests count provider dispatches. Decoded counts completed replies with a positive actor ID. Applied counts model decisions committed after validation. Decisions includes the simulation's other choices. Errors count scheduling or validation failures. Replies can cross a sample boundary. Subtracting these columns does not measure fallbacks. Queue peak counts simultaneous waiting actors including active work. Backlog is accumulated simulation time in seconds.
-- Participants count distinct actors with an accepted decision in the sample. Latency p95 is dispatch to application in wall seconds for those accepted replies, rounded by the game to hundredths. The report slices the ordered validation log by the initial and final validated counters and requires matching totals. Queue age is the oldest pending wait in wall seconds, including active work, sampled each frame since #29. Older traces lack this field. Rejected response latency and distinct eligible actor IDs remain unavailable. Missing counters appear as `NA`.
+- Participants count distinct actors with an accepted decision in the sample. Latency p95 is dispatch to application in wall seconds for those accepted replies, rounded by the game to hundredths. The report slices the ordered validation log by the initial and final validated counters and requires matching totals. Queue age includes active work. Traces from #29 through #200 sampled the last running update at each draw. Earlier traces lack age. Rejected response latency remains unavailable. Missing counters appear as `NA`.
 - Tokens sum combined prompt and generation usage from replay T records **including warmup**. A missing tape, no usage or an entry without a positive total yields `NA`. The replay lacks wall timestamps, token splits and in-flight work at exit. Keep this count separate from the sampled rates. Offline dispatch and acceptance counts are observable zeros. An idle local run or an offline run with provider traffic is invalid.
+
+## Queue age and participation • #206
+
+The first draw starts the window. Each CSV row reports the current age of the oldest pending choice in `queue_age_s`. This uses the same monotonic clock as admission and includes time in flight. A carried wait retains its original start. A retired wait stops aging. `queue_peak_s` also covers waits that ended after the preceding draw, up to the update that consumed, cancelled or expired them. The first peak equals the first age. The report takes the maximum of these interval peaks for `queue_age_s`.
+
+`eligible_mask` accumulates one bit per adult seat, starting with bit zero for actor 1. Count pending choices and open controlled boundaries at entry. Then count controlled decision boundaries before party reservations, deferrals and fallback. The report counts each seat once. It excludes validations through the first row and includes those through the final row. Each accepted actor must be eligible by the draw that records the decision. With no eligible adults the percentage is `NA`. Earlier routes keep their recorded ages and accepted actor counts. The eligible count and percentage are unavailable for those runs.
+
+### Same workload, fresh measurements
+
+One 1× run per policy on 30 adults at [`b424370`](https://github.com/DanielssonThomas/Genisis/commit/b4243708b16b34c64ee551bc468a35677bdd33bc) on 29 December 2026. A fresh UE 5.7 Development editor used the #200 machine and model, cloud disabled on loopback. Run `./Tools/Route.ps1 population -Label Window206A` and report `Window206A/offline Window206A/continuous Window206A/strict` as in the [capture procedure](../docs/validation.md#measuring-a-settlement). Keep each policy’s raw files together.
+
+| Policy | World s / wall s | FPS | Frame p95 / p99 / max ms | Sim p95 ms | Board reserve MiB | Requests / decoded / applied | Participants / eligible | Accepted p95 s | Peak pending / oldest s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Offline | 180 / 180.002 | 229.66 | 6.10 / 6.93 / 28.35 | 0.004 | 6,946 | 0 / 0 / 0 | 0 / 0 (NA) | NA | 0 / 0 |
+| Continuous | 180 / 180.001 | 118.24 | 9.68 / 11.80 / 27.24 | 0.010 | 1,667 | 26 / 26 / 12 | 10 / 29 (34.48%) | 6.01 | 11 / 12.998 |
+| Strict | 14 / 179.998 | 117.94 | 9.80 / 11.87 / 24.72 | 0.028 | 1,523 | 30 / 30 / 30 | 12 / 13 (92.31%) | 5.95 | 5 / 34.484 |
+
+**Keep the limit at 30.** Both local policies exceeded eight seconds. Continuous missed 90% participation. Strict reached only 7.78% speed against 99%. Two strict board readings left less than 1,536 MiB free, with the lowest 13 MiB short. The offline run recorded no provider traffic. No frame exceeded 100 ms. Each profile covers one repetition. This comparison lacks the full repeat set, host memory coverage and separate interaction checks.
+
+The time between completed replies while work was pending stayed below the 30 s stop condition. Count from entry or the first occupied row until the next increment of `completed`, a cleared queue or sample exit, then restart if work remains. The longest observed gaps were 7.006 s continuous and 6.111 s strict. A single actor can wait through several replies. On 71 continuous and 10 strict draws the current age was at most eight seconds but the interval peak exceeded eight.
+
+Across 20,984 continuous and 19,515 strict occupied frame pairs with unchanged clock and counters, the change in age agreed with elapsed wall time to within 2.5 µs. A separate count of validation log actors matched all replay decisions, including two continuous and nine strict warmup decisions excluded from participation.
+
+All three tapes replayed exactly. An independent check replayed controlled decision boundaries before each step and application, using the same counter slice and the closing snapshot. Strict had 12 distinct eligible actors across those events. At sample second 177.238, actor 7 entered the queue at world second 180. Requests and arrivals rose from 39 to 40 and completions stayed at 39. This pending decision adds the thirteenth eligible adult. Continuous reconstructed all 29. The actor sets matched the exported masks.
 
 ## Local waits at 30 adults • #200
 
@@ -73,11 +97,40 @@ Means in wall seconds. **Load includes startup.** Ollama attributed about 73% of
 
 ### Reproduction and limits
 
-1. Follow the [population procedure](../README.md#measuring-a-settlement) with the same model on a fresh isolated cloud-disabled server. Keep default server stdout and stderr separately. Run `./Tools/Route.ps1 population -Label Waits200`, then `python -B Tools/Report.py Waits200/offline Waits200/continuous Waits200/strict`. Keep the CSV, metadata, logs, board readings and replay private. Run `./Intermediate/Replay.exe` on each tape after the full source checks.
+1. Follow the [population procedure](../docs/validation.md#measuring-a-settlement) with the same model on a fresh isolated cloud-disabled server. Keep default server stdout and stderr separately. Run `./Tools/Route.ps1 population -Label Waits200`, then `python -B Tools/Report.py Waits200/offline Waits200/continuous Waits200/strict`. Keep the CSV, metadata, logs, board readings and replay private. Run `./Intermediate/Replay.exe` on each tape after the full source checks.
 2. Rebuild separately for diagnostics. In `Council::advance` record monotonic time for queue entry, dispatch, expiry, consumption and acceptance. Join by slot and queue timestamp up to dispatch, then by request serial. Track controlled decision boundaries before reservation and deferral, including those open at sample entry. Count the union of eligible slots over the sample. Use the same first/last counter slices for accepted participants. In `Council::invoke` record only numeric durations and token counts on loopback. Keep prompts, replies, identities and private context out of the trace.
 3. Repeat with `./Tools/Route.ps1 population -Label Probe200 -Policy continuous,strict`. Align events to changes in the capture counters within a frame. For the timing means select call ordinals strictly above the initial call count through the final completion count, inclusive (12–44 and 15–53 respectively). Divide response `load_duration`, `prompt_eval_duration`, `eval_duration` and `total_duration` by 10⁹. Other server time is total less the three named components. Client time is dispatch to consumption less total. Check each prompt and generation count against the runner and their sum against replay usage. Restore both files byte for byte and rebuild.
 
 Investigate the zero-fatigue rest cycle in [#202](https://github.com/DanielssonThomas/Genisis/issues/202) and measure continuous handoffs separately in [#203](https://github.com/DanielssonThomas/Genisis/issues/203). The 27 gaps above include 22.957 s beyond the normal spacing. That is a bound for those gaps, with no guaranteed saving. Preserve all legal choices, validation, strict waits and per-call unload. Repeat the same comparison after each reviewed change. Strict generation alone consumed 37.20 s across 39 complete calls on the clean build. [Resident isolation](Inference.md) remains unresolved. Full token budgets, input timing, system headroom and repeatability remain open.
+
+## Discarded continuous replies at 30 adults • #210
+
+These are the existing 1× continuous recordings from [#200](https://github.com/DanielssonThomas/Genisis/issues/200) and [#206](https://github.com/DanielssonThomas/Genisis/issues/206). Counter deltas span 179.9955 and 180.000752 wall seconds after warm-up.
+
+| Capture | Calls | Completed | Applied | Stale or infeasible | Queue expiries | Applied calls / time | Rejected calls / time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Waits200 · `353b3a6` | 33 | 33 | 14 | 19 | 100 | 14 / 60.999 s | 18 / 80.010 s |
+| Window206A · `b424370` | 26 | 26 | 12 | 14 | 114 | 12 / 72.004 s | 13 / 78.013 s |
+
+Warm-up left 12 calls, 11 completions and four applications on the counters in #200 and 8, 7 and 2 in #206. In each sample the first completion was a rejection dispatched before entry. One call remained open at exit. Exclude both from timing. The failure counter rose by 119 and 128. [Council](../Source/Genisis/Council.cpp) also counts queue expiry. In #200 and #206 respectively, seven and nine accepted replies shared a frame with a failure. The sums include transport and polling from dispatch through consumption. They give no estimate of recoverable time.
+
+**The reconstructed actor observation changed on all 31 fully timed rejections.** Across all 57 intervals the actors were still waiting at valid decision boundaries. On all 26 applications the observation matched and the recorded pair was available at both ends. In these non-fireside runs, continuous local decisions pass the dispatch snapshot to [commit](../Source/Genisis/Choices.inl). This check fails before the action and target lookup when the full options string differs.
+
+| Change among rejected requests | #200 calls / seconds | #206 calls / seconds |
+| --- | ---: | ---: |
+| Identical ordered menu, changed actor information | 4 / 18.006 | 4 / 24.005 |
+| Additions only, all original pairs retained | 3 / 15.004 | 2 / 12.001 |
+| At least one pair removed, including replacements | 11 / 47.000 | 7 / 42.007 |
+
+In the eight identical menus the actor's brief changed five times. In the other three the printed need flags, inventory or work changed. Compare the ordinary branch of `options` before its list of allowed pairs, including the brief and all four need flags. The fireside view and its need scores were absent. The [local decoder](../Source/Genisis/Local.cpp) checks the actor, serial and offered pair. For 13 rejections all original pairs survived. The tape records rejected usage without the chosen action. **Zero to 18** could have lost their selected pair. The two replies carried into the samples lack an observed dispatch.
+
+### Reproduce offline
+
+1. Export each metadata revision with `git archive`, compile [Replay.cpp](../Tools/Replay.cpp) and check the continuous tape. Both matched at second 402. Join consecutive log serials 2–45 and 2–34 to usage records (`T`) in order, matching the actor on each immediately following commit (`C`) and the world second on each rejection. Record the first frame of each dispatch and completion increment. Subtract the dispatch timestamp from the completion timestamp for the same call number. Both counters rose one at a time on a separate frame under 10 ms.
+2. In disposable copies of [Replay](../Source/Genisis/Storage/Replay.h), inspect the actor identified by token usage at the dispatch step (`S`) before stepping and at `T` before applying the reply. The simulation second at either event equals the sampled world second minus one. Confirm a single step and the waiting actor at dispatch and match the tape time at completion. Approximate Council's admission observation by calling `observe` when a waiting bit rises. Deferral or expiry followed by readmission can hide an arrival. Observed rises left options unchanged. Compare `options` byte for byte and `menu` by action and target. Both final checkpoints still matched. Keep only aggregate numbers.
+3. On isolated copies at each of the 57 completions, a feasible control passed with fresh options and failed with different options. The same validator rejected an invalid actor index, a member below adult age and a target missing from the current menu. All 26 removed pairs also failed against fresh options. These controls test rejection paths without applying any hypothetical reply to the replay.
+
+Investigate whether less time in service reduces changes before consumption in a matched continuous run. Retain the full authorized observation, every legal choice, exact freshness and live validation, strict waits and all growth gates. The 30-adult wait failures still stand.
 
 ## Offline hydration at 30 adults • #178
 
@@ -153,7 +206,7 @@ The [admission fixture](../Tools/Release/RosterTest.cpp) round-tripped a 30-adul
 
 ### Rendered results at 30 adults
 
-Capture label `Tier45` on 28 December 2026. Fresh Development editor and portable measurements at `43df0a7` (same tree as `cd11c16`, game from `363da75`). Use the [route and report commands](../README.md#measuring-a-settlement) with the three policy names under that label. Windows 10.0.26300, UE 5.7, Core i7-14700K, 32,451 MiB visible RAM, GeForce RTX 4070 SUPER 12,282 MiB, driver 610.88. Local runs used Ollama 0.40.5, cloud disabled, one loopback worker, `qwen3-vl:4b-instruct` digest prefix `ee4b975b58c1`, Q4_K_M, 8,192 context.
+Capture label `Tier45` on 28 December 2026. Fresh Development editor and portable measurements at `43df0a7` (same tree as `cd11c16`, game from `363da75`). Use the [route and report commands](../docs/validation.md#measuring-a-settlement) with the three policy names under that label. Windows 10.0.26300, UE 5.7, Core i7-14700K, 32,451 MiB visible RAM, GeForce RTX 4070 SUPER 12,282 MiB, driver 610.88. Local runs used Ollama 0.40.5, cloud disabled, one loopback worker, `qwen3-vl:4b-instruct` digest prefix `ee4b975b58c1`, Q4_K_M, 8,192 context.
 
 | Policy at 1× | Wall s | World s | Speed × | FPS | Frame p50 / p95 / p99 ms | Worst ms | Sim p95 ms | GPU p95 ms | RSS / board peak MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -193,7 +246,7 @@ One full trial per policy on fresh GenisisEditor Development from `21b5467` with
 
 Both local trials **failed** the 1× speed target. All three met the sampled frame, simulation and board targets with zero hitches. Both local tapes contained usage for every decoded reply through exit, 50 and 47 respectively, with one more dispatch than completion in each launch. Latency omits queueing. Queue age, eligible actor denominator, system RAM headroom, input responsiveness and repeatability remain **unverified**. The first growth probe is **blocked**.
 
-The initial offline trial completed but the legacy packaged guard rejected Medium's `r.ShadowQuality=3`. The source route explicitly applies quality level 1, which resolves to that CVar on this engine. The rerun verified the editor setting while retaining the historical package check. Local discovery used a foreground loopback server and it exited before the repeated offline capture. To reproduce the recorded labels, use the [README commands](../README.md#measuring-a-settlement) with `-Label M6Local -Policy continuous,strict` and `-Label M6Rules -Policy offline` in separate captures. Report `M6Rules/offline M6Local/continuous M6Local/strict`.
+The initial offline trial completed but the legacy packaged guard rejected Medium's `r.ShadowQuality=3`. The source route explicitly applies quality level 1, which resolves to that CVar on this engine. The rerun verified the editor setting while retaining the historical package check. Local discovery used a foreground loopback server and it exited before the repeated offline capture. To reproduce the recorded labels, use the [population commands](../docs/validation.md#measuring-a-settlement) with `-Label M6Local -Policy continuous,strict` and `-Label M6Rules -Policy offline` in separate captures. Report `M6Rules/offline M6Local/continuous M6Local/strict`.
 
 The offline, continuous and strict tapes all reproduced byte-identical final states in `Intermediate/Replay.exe` at world seconds 402, 198 and 179 respectively. Full `./Tools/Check.ps1 -Replay Saved/Routes/M6Local/strict.replay` passed including the portable save and migration suite.
 

@@ -1,5 +1,8 @@
 // The charter records a decision. A pledge never moves metal or creates stock.
 struct Currency {
+    // Wallets use permanent resident slots. The reserve is outside every pack.
+    int issued=0,retired=0,reserve=0,sales=0,declines=0;
+    std::vector<int> wallets;
     int exchanges=0;
     int proposedAt=-1,issuer=0,accepted=0;
     std::string name;

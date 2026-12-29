@@ -1,0 +1,207 @@
+# Verify a source revision
+
+Use PowerShell 7 from the repository root in a disposable, full-history Windows checkout. Close Live Coding and other editor sessions. Reserve one heavy job at a time. Run each build, suite, game process and capture separately. Stop on a nonzero exit, script error or missing completion signal. Keep revision, dirty status, engine version, commands, profiles, logs and outputs together.
+
+## Build the editor
+
+Install UE 5.7, Visual Studio 2022 with Game development with C++ and the Windows SDK. For a custom engine use the lookup in [Play.ps1](../Tools/Play.ps1) and set `$engine` to its Engine directory. Use a checkout with project content and historical Git objects for [Legacy.ps1](../Tools/Integration/Legacy.ps1).
+
+```powershell
+$ErrorActionPreference = 'Stop'
+git rev-parse HEAD
+git status --short
+$engine = 'C:/Program Files/Epic Games/UE_5.7/Engine'
+$project = "$pwd/Genisis.uproject"
+$editor = "$engine/Binaries/Win64/UnrealEditor.exe"
+$python = "$engine/Binaries/ThirdParty/Python3/Win64/python.exe"
+& "$engine/Build/BatchFiles/Build.bat" GenisisEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReloadFromIDE
+if ($LASTEXITCODE) { throw 'Editor build failed' }
+```
+
+For IDE files, run `& "$engine/Build/BatchFiles/Build.bat" -ProjectFiles "-Project=$project" -Game -Engine` before the build. For an interactive editor launch use `& $editor $project -NoLiveCoding`. In Clearing press Alt+P and check the project log for `UEDPIE_0_Clearing` entering play. Close the editor before other checks.
+
+Run the complete [protected suite](../Tools/Check.ps1) on its own. It discovers MSVC x64, compiles the portable tests with C++20 and precise floating point, builds the replay verifier and generates historical saves. Missing historical commits block migration coverage. Record skipped Blender checks separately and run applicable art checks before visual sign-off.
+
+```powershell
+./Tools/Check.ps1
+```
+
+For a nonstandard install supply `-Python $python -Editor "$engine/Binaries/Win64/UnrealEditor-Cmd.exe"`. The suite builds the verifier even when no tape is supplied.
+
+## Offline route and replay
+
+Run the following blocks in order in the same shell after the build and suite. Use the rebuilt editor directly. [Play.ps1](../Tools/Play.ps1) probes loopback even with `-CheckOnly` and launches asynchronously. `-OfflineLock` suppresses in-game discovery. `-RenderOffscreen` still requires a rendering device. Each process gets a fresh user directory. Use a disposable checkout too, since some outputs resolve relative to the project.
+
+```powershell
+$run = (New-Item -ItemType Directory -Path "$pwd/Saved/Validation/Guide-$([guid]::NewGuid().ToString('N'))").FullName
+function Invoke-OfflineGame([string]$name, [string]$flags) {
+    $userDir = (New-Item -ItemType Directory -Path "$run/$name-profile").FullName
+    $argsLine = @(
+        ('"{0}"' -f $project), '-game -NoLiveCoding -RenderOffscreen -OfflineLock'
+        '-windowed -ResX=1920 -ResY=1080 -ForceRes -NoVSync -NoSound -NoAnalytics -unattended -NoSplash'
+        ('-UserDir="{0}"' -f $userDir), ('-abslog="{0}/{1}.log"' -f $run,$name), $flags
+    )
+    $process = Start-Process $editor -ArgumentList $argsLine -PassThru -WindowStyle Hidden
+    if (!$process.WaitForExit(420000)) { throw "$name timed out, close PID $($process.Id) before continuing" }
+    if ($process.ExitCode -ne 0) { throw "$name failed with exit $($process.ExitCode)" }
+    $log = Get-Content -Raw -LiteralPath "$run/$name.log"
+    if ($log -match 'Fatal error|Ensure condition failed|LogTemp: Error|gate: FAIL') { throw "Inspect $run/$name.log" }
+}
+Invoke-OfflineGame route ('-Route=5 -RecordRun -Samples="{0}/route.csv"' -f $run)
+```
+
+Use the [full route](../Source/Genisis/Route.inl) at 1920×1080. It warms up for 60 wall seconds from the first draw, then requests 5× speed for five 36-second camera legs. With `-QuickRoute`, a cold launch can spend the five-second warm-up and entire legs waiting for the next draw. Keep the CSV, log and tape from any failed attempt. Start a fresh run directory for each retry.
+
+Require the first sample within the first second, the last at or beyond 180 seconds, all five legs, advancing simulation time and zero provider activity. Verify only the tape named in this launch's log.
+
+```powershell
+$rows = Import-Csv "$run/route.csv"
+if ([double]$rows[0].seconds -ge 1 -or [double]$rows[-1].seconds -lt 180 -or
+    ($rows.leg | Sort-Object -Unique) -join ',' -ne '0,1,2,3,4' -or
+    [int]$rows[-1].time -le [int]$rows[0].time -or
+    ($rows | Where-Object { $_.calls -ne '0' -or $_.validated -ne '0' })) { throw 'Check offline route' }
+$entries = @(Select-String -Path "$run/route.log" -Pattern 'LogTemp: Display: Replay (.+\.txt)\s*$')
+if ($entries.Count -ne 1) { throw 'Expected one replay path' }
+$tape = (Get-Item -LiteralPath $entries[0].Matches[0].Groups[1].Value).FullName
+& ./Intermediate/Replay.exe $tape
+if ($LASTEXITCODE) { throw 'Replay failed' }
+```
+
+Require `MATCH` with `validated=0`, positive decisions and `t` equal to `time` in the last sample. For `DIVERGED` check matching source, tape completeness and unsupported edits. The [verifier](../Tools/Replay.cpp) makes no model calls. Use `./Tools/Check.ps1 -Replay $tape` to include the same private file in the complete suite. See [format limits](saves.md#replay).
+
+## Current and older saves
+
+Use the same helper for each launch. [StorageCheck](../Source/Genisis/VillageFiles.h) intentionally damages a generation in StorageTest. The full suite must first generate the independent [historical fixtures](../Tools/Integration/Verify.ps1) for schemas 4, 5, 31 and 32. Point the game at that output explicitly.
+
+```powershell
+Invoke-OfflineGame storage ('-StorageCheck -LegacyProof="{0}/Intermediate/Legacy"' -f $pwd)
+```
+
+Require `Storage gate: PASS provider calls=0` and 18 `Migration PASS m*.txt` entries in `$run/storage.log`. The gate checks ten daily snapshots, unchanged saves, damaged-generation recovery and manual restore. Without the fixture argument a storage pass alone cannot establish historical coverage.
+
+```powershell
+Invoke-OfflineGame library '-WorldLibraryCheck'
+```
+
+Expect `Library gate: PASS` in `$run/library.log` for separate worlds and restore. See [checkpoint recovery](saves.md) before touching a real camp. If the graphics backend cannot initialize offscreen, report that mode as blocked. A visible run has different conditions.
+
+
+## Package the game
+
+Use [Package.ps1](../Tools/Package.ps1) after the editor build in a clean checkout. For a fresh archive under Saved choose `./Tools/Package.ps1 -Archive Review1`. For standard paths run the following.
+
+```powershell
+./Tools/Package.ps1
+$game = "$pwd/Saved/Package/Windows/Genisis/Binaries/Win64/Genisis.exe"
+$gameSaved = "$pwd/Saved/Package/Windows/Genisis/Saved"
+```
+
+Keep the Windows tree intact. The wrapper drives `RunUAT.bat BuildCookRun` for Clearing with build, cook, stage, pak and archive. Use the [integration reproduction steps](../Evidence/Integration.md#reproduce) and [original raw invocation](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#milestone-4-procedure) for archive review. Run `./Tools/Integration/Gates.ps1 -Game $game -Checks Storage -Label PackageStorage` against a fresh package after the suite.
+
+## Offline regressions
+
+Use a fresh disposable checkout per series. [Integration gates](../Tools/Integration/Gates.ps1) request a hidden window with rendering. They omit `-RenderOffscreen` and require a graphical session. For an offscreen route, storage or library check use [the offline helper](#offline-route-and-replay). Run `./Tools/Integration/Gates.ps1 -Checks Decision,Tick,Observer,Village,Inspection,Interior,Desktop -Label Source1` with the rebuilt editor. Supply `-Game $game` for the packaged target. Inspect each log under `Saved/Validation/Source1` for its gate marker, failed assertions, missing content and provider counts. Repeated labels can replace prior logs.
+
+For interactive review add one switch below to `& $editor $project -game -NoLiveCoding -windowed -ResX=1920 -ResY=1080 -ForceRes -OfflineLock -NoSound`. Keep a focused window for pointer and keyboard checks. Record manual input and visual inspection separately from automated gate results. Look in `Saved/Logs/Genisis.log` and `Saved/Screenshots/WindowsEditor`.
+
+| Switch | Observable outcome |
+| --- | --- |
+| `-DesktopCheck` or `-UIReview` | Desktop gate passes after controller input, preset and camp restore, dirty drafts, synthetic discovery and chart navigation. UIReview tours 21 views including native Slate. Both use the UIReview slot. |
+| `-InspectionCheck` | Follow a moving boar, inspect berries, house and dropped timber. Check the three offers, outfits, age, pregnancy and grief. Inspect PackOffer, CohortBody, GestationBody, GriefBody, BronzePack and CurrencyRejected, CurrencyAdopted and CurrencyPaid images. Require Inspection gate PASS. |
+| `-RosterCheck` and separately `-VillageCheck` | Capture setup, then exercise the Regression slot. The latter changes and repairs a test SOUL and starts a seed 731 wetland trial in heavy rain. Inspect Village gate and totals for 30 people at 1,200 seconds and VillageCheck.png. |
+| `-StormCheck` and separately `-ObserverCheck` | Run eight residents to 720 seconds. Check scripted pause, step, follow and previous-day inspection in Observer gate and Chronicle.png. For a manual classic run launch at 1280×720 and press D. |
+| `-DecisionCheck` | Require `Decision fixtures: PASS`, Decisions.png and no transport. Fixtures exercise invalid, stale, wrong-actor and disconnected responses. |
+| `-InteriorCheck -UseFixedTimeStep -fps=30` | Require `Interior gate: PASS`, a room reload, roof, mesh, light and tick counts, the Interior screenshots and validation of `Saved/Validation/InteriorReplay.txt`. |
+
+For a single portable case use the VS 2022 x64 developer prompt after building. Run these commands separately with each name substituted for VillageTest as needed. Keep assertions enabled.
+
+```bat
+cl /nologo /EHsc /std:c++20 /O2 /fp:precise Tools\VillageTest.cpp /Fo:Intermediate\VillageTest.obj /Fe:Intermediate\VillageTest.exe
+Intermediate\VillageTest.exe
+```
+
+StormTest covers First Storm. CampTrial compares one, eight and thirty people with a mid-run checkpoint. DecisionTest covers personal context, stale choices and refusals. Use the full suite for construction, household, cohort, gestation, loss, pack ownership, disputes and currency cases. In a separate offline forest with eight adults and varied profiles, inspect seed 4 at simulation seconds 1,221, 1,245 and 1,568 for household #12 and food gift #11 on the Bonds page of the second resident, the first delivery and a shared roof. Use seed 97 for copper, tin and bronze. Check remaining work and materials through reload, then compare votes, metal backing, refusals and paid timber in Events and Payments.
+
+## Measuring a settlement
+
+Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Optional models and speech](play.md#optional-models-and-speech). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
+
+```powershell
+./Tools/Release/Population.ps1
+./Tools/Route.ps1 population -Label M6 -Policy offline
+& $python -B Tools/Report.py M6/offline
+```
+
+[Population.ps1](../Tools/Release/Population.ps1) probes public admission, step times and repeatable reload. Add `-Calls 86400` for longer histories. Keep tests past slot 32 separate from the public 1–30 adult range. See [roster transport](../Evidence/Roster.md) and [population gates](../Evidence/Population.md).
+
+Population runs use the editor offscreen at 1920×1080 with 30 adults. For the complete comparison use a fresh label and one process per policy. Omit `-Policy` for offline, continuous and strict in sequence. `-Speed 5` is an accelerated diagnostic. Keep the CSV, profile, log, metadata and private replay together under `Saved/Routes/<label>`.
+
+```powershell
+./Tools/Route.ps1 population -Label Study1
+& $python -B Tools/Report.py Study1/offline Study1/continuous Study1/strict
+```
+
+[Report.py](../Tools/Report.py) checks viewport, five legs, timing, rate, GPU data and activity. An offline launch should have no arrivals, dispatches, decoded replies or model commits. Look for actual calls and validated decisions with the logged model for local trials. Separate replies from commits and all simulation choices. A held clock can lower achieved speed. A strict wait or idle provider cannot qualify as continuous work.
+
+The [measurement window](../Evidence/Population.md) starts at the first draw and ends at the last.
+
+- **Wait time.** In the CSV, `queue_age_s` measures the oldest pending choice at each draw in wall seconds, including time in flight. A wait already underway keeps its original start time. The first `queue_peak_s` equals that first age. Each later peak covers the whole interval since the preceding draw, including waits up to completion, cancellation or expiry. The report's `queue_age_s` is the maximum of those peaks, including the first. The separate `queue_peak` reports the largest sampled queue length.
+- **Participation.** `participation_pct` is 100 × `participants` / `eligible`. Count distinct adults with a validated decision after the first draw through the last. For the denominator, count each adult once in the final cumulative `eligible_mask`. It includes pending choices and open controlled decision boundaries at entry, then adults reaching a controlled boundary before reservation, deferral or fallback. With no eligible adults, `participation_pct` is `NA`.
+- **Older captures.** When both `queue_peak_s` and `eligible_mask` are absent, the report uses the largest recorded age sample and retained validation logs where available. Eligibility and participation percentage are `NA`. A file with just one of these columns is invalid.
+
+Check the result column before comparing runs.
+
+- **INVALID** means at least one measurement condition failed. Inspect the corresponding log, metadata and CSV before rerunning. Preserve failed attempts.
+- **PROFILE** describes diagnostic data. Use the applicable [release criteria](../Evidence/Release.md) before claiming support.
+- **PASS** and **REVIEW** refer to the historical packaged matrix budget. Report the exact device and workload alongside the result. A review needs investigation.
+
+## Packaged matrix and profiles
+
+Use the fresh Development package and cloud-disabled loopback server. [Route.ps1](../Tools/Route.ps1) starts a separate process per repetition. Run each line separately. `matrix -First 7` resumes the six local trials. `extra` adds a 25× offline stress trial and a 5× strict local run.
+
+```powershell
+./Tools/Route.ps1 matrix
+./Tools/Route.ps1 extra
+& $python Tools/Report.py | Set-Content Saved/Results.csv
+./Tools/Footprint.ps1
+```
+
+Seed 731 starts 30 woodland settlers. The pre-roll reaches 165 simulation seconds. Allow 60 wall seconds of warm-up at 1× and five 36-second legs through trees, rain, building, inspection and distance. Nearest-rank wall percentiles measure DrawHUD intervals. Game-thread timing includes scheduling and snapshot copies. Workers and rendering have separate costs. Paths include detours. Backlog includes partial seconds. Sampled working set covers the process while NVIDIA readings cover the entire device and can miss spikes. Compare [trial data](../Evidence/Runs.csv) with the matching [results and limits](../Evidence/Results.md).
+
+For CPU or GPU investigation use matching driver settings. Run `./Tools/Route.ps1 before` on the isolated `e9995de` baseline package and `./Tools/Route.ps1 after` on the optimized package. Run `./Tools/Profile.ps1 before` and `./Tools/Profile.ps1 after` in the corresponding trees to export Insights timers for seconds 5–25. Preview cleanup with `./Tools/Footprint.ps1 -CleanRoutes -WhatIf`. With the game and Insights closed, `-CleanRoutes` removes only the named generated route files. The project input count includes README and omits docs, Art and Evidence.
+
+For a short local recording run `./Tools/Route.ps1 localtest`. Resolve the Replay line from `Saved/Routes/test.log` using the extraction above and run `./Tools/Check.ps1 -Replay $tape`. Compare applied model choices with the recorded session. `./Tools/Route.ps1 recheck` records a strict run and repeats the six continuous trials. Keep [captures](../Tools/Captures.ps1) separate. `./Tools/Captures.ps1` uses the packaged launcher and target, moves the pointer and writes local outputs under `Saved/Milestone4`.
+
+## Frame timing
+
+```powershell
+./Tools/Release/Capture.ps1 -Label Town1 -Scene Town -Rate 1 -Tier 2 -Board
+& $python -B Tools/Release/FrameReport.py Saved/Release/Town1/frames.csv
+```
+
+Use a fresh label for every editor or packaged run. Add `-Game $game` for the actual packaged binary and omit `-Board` without NVIDIA tooling. **Early** starts with eight adults after 260 steps on seed 473. **Building** and **Town** use thirty adults after 929 and 6,400 steps on seed 44. Select `-Camera Close`, `Village`, `Overview` or `Travel`, rate 1, 5 or 25 and tier 0–3. The private 1080p run defaults offline. Optional `-Local` uses the installed Qwen model specified in [Capture.ps1](../Tools/Release/Capture.ps1) with cloud disabled. Frame percentiles exclude setup and settling. Compare frame intervals, simulation steps and world time separately.
+
+## Visual and asset review
+
+Use a focused desktop and fresh captures. The [authoring guides](architecture.md#authoring-and-measured-history) own the generators. Compare the same camera, weather, lighting and tier. Keep generated players and profiles local.
+
+- **Homes.** Run `./Tools/Construction/Capture.ps1 -label Bay14Live -mode ExtensionRun -n 4` for natural delivery with a reload. `./Tools/Construction/Capture.ps1 -label Bay14 -mode ExtensionStudy -n 1` supplies boards and reloads at the wall. Compare the [construction review](../Evidence/Construction-4.md) and [interior checks](../Evidence/Integration.md). Use the portable fixture to establish material accounting.
+- **Selection.** Run `./Tools/Lakeside/Capture.ps1 -Mode Targets -Tier 0 -LargeUI -DisturbPointer`. Repeat with tiers 1–3 and standard UI. Use `-Mode Track -DisturbPointer` for motion and add `-Walker` for follow. Check hover and click after interference against the [selection study](../Evidence/Expression-3.1.md#selection-follow-up) and [graphics review](../Evidence/Graphics-2.md).
+- **Terrain.** Run `./Tools/Lakeside/Capture.ps1 -Mode Field`, then switch to `-Mode Orbit` or `-Mode Atlas -Seed 731 -Layers`. Add `-M1Light` for historical light. Use `.\Play.cmd -FromSource -GameArgs "-Lakeside -OfflineLock -Fidelity=3"` for the paused scene. Compare [Lakeside](../Evidence/Lakeside.md), [ecology](../Evidence/Ecology.md) and [craft notes](../Evidence/Craft/Ecology.md).
+- **Costume and motion.** Run `./Tools/Lakeside/Stages/Trial.ps1` for paired summer and winter Views. Follow a worker and inspect ordinary meetings. Use [motion procedures](../Evidence/Motion-3.md) and [expression checks](../Evidence/Expression-3.1.md) to assemble the local players. In Expression.html use Space to play and arrows to step at 30 fps.
+- **Weather and scale.** Run `./Tools/Captures.ps1 -Environment` and `./Tools/Captures.ps1 -CompareGraphics` separately. Use `-GroveReview` on the standalone game to capture sun and rain at three distances, HUD and debug. Add `-CharacterGallery -Fidelity=3 -windowed -ForceRes -ResX=1200 -ResY=1440` for six angles per design. `-StormCheck` runs the moving review. See the [original conditions](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#recreate-the-visual-review) and [release handover](../Evidence/Craft/Release.md).
+
+## Optional local checks
+
+Run `-LocalCheck` in a separate process with the offline lock removed only for this check. With a verified, cloud-disabled local model expect three validated actions and zero failures in strict mode. With the server stopped check disconnected discovery and zero generation calls. Record each condition separately. See [inference evidence](../Evidence/Inference.md) for what the historical probe covered.
+
+## Record the result
+
+Keep the exact command, commit and working changes, build target, mode, hardware, flags, provider ID when applicable, observed values and artifact location. Cite the applicable report in [Evidence](../Evidence) with its original revision. Keep profiles, private tapes and local HTML reviews out of public links.
+
+Mark each check **passed** with fresh evidence, **failed** for a reproduced mismatch, **blocked** for a missing prerequisite or **not_run** for a skipped procedure. Explain any **not_applicable** result. A source build cannot certify a package, headless output cannot establish interactive appearance, and an offline run establishes no live provider result. Repeat affected checks on the delivered revision.
+
+
+## Historical reference
+
+Use the [setup record](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#setup-record), [observer baseline](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#observer-regression-and-demo-results) and [original review](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#review-notes) for the recorded toolchain, earlier controls and retired visual criteria. Compare the [release measurements](../Evidence/Release.md) and [storage measurements](../Evidence/Results.md) within each report's revision and workload.
