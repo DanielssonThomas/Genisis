@@ -139,6 +139,7 @@ static void checkPrivateMining(){
     world.observe(world.people[0]);
     assert(!world.sees(world.people[0],seam.pos));
     int remembered=remoteTin(world);
+    assert(world.knownDeposits(0,-1,0).empty());
     bool offered=offersTin(world,0);
     assert(world.mineOre(1,1));
     for(int tick=0;tick<Storm::metalSeconds(Storm::MineTin);++tick)
@@ -161,9 +162,11 @@ static void checkPrivateMining(){
         int remote=remoteTin(*state);
         std::fprintf(stderr,"%s distant tin units %d -> %d, mine-tin offered %d -> %d\n",
                      state==&world?"after mining":"after reload",remembered,remote,offered,offersTin(*state,0));
+        assert(state->knownDeposits(0,-1,0).empty());
         if(remote!=remembered) privateStock=false;
         scout.pos=state->deposits[1].pos;
         state->observe(scout);
+        assert(state->sees(scout,state->deposits[1].pos));
         auto revisited=state->knownDeposits(0,-1,0);
         assert(revisited.size()==1 && revisited.front().units==0 && !offersTin(*state,0));
     }
@@ -186,6 +189,11 @@ int main(){
     world.people[0].seams.reset();
     world.people[0].seams.set(0);
     world.people[1].seams.reset();
+    assert(!world.sees(world.people[0],world.deposits[0].pos));
+    assert(world.knownDeposits(0,0,0).empty());
+    world.people[0].pos=world.deposits[0].pos;
+    world.observe(world.people[0]);
+    assert(world.sees(world.people[0],world.deposits[0].pos));
     checkSeam(world);
     Storm loaded;
     assert(!loaded.restore(world.snapshot()));
