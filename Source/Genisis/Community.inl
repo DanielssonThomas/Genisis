@@ -451,6 +451,7 @@ bool pursue(int i){
             break;
         }
     }
+    bool deferStudy=false;
     if(p.work==180){
         if(canCook(p) && p.hunger>.32 && (p.mealAt==0||time-p.mealAt>380)){
             startMeal(p);
@@ -462,23 +463,26 @@ bool pursue(int i){
             if(item==Hanging && p.colour<0) continue;
             if(upgrade(i,item)) return true;
         }
-        // Consider spare materials only. An optional entrance never schedules a gathering trip.
-        if(!controlled[i] && p.consent && !urgent(p) && (upgrade(i,PivotDoor) || upgrade(i,WovenFlap)))
-            return true;
-        if(p.nextStudy>time || p.thirst>.48 || p.hunger>.48) return false;
-        if(p.bed>=0 && p.roomTime>120 && p.joy<0 && p.mood<.38){
+        deferStudy=p.nextStudy>time || p.thirst>.48 || p.hunger>.48;
+        if(!deferStudy && p.bed>=0 && p.roomTime>120 && p.joy<0 && p.mood<.38){
             leaveBed(i);
             note(i,"left an uncomfortable home");
         }
     }
-    for(int k=Rope;k<Footings;k++){
-        if(canTry(p,k)){
-            startTrial(p,k);
-            p.reason=recipes[k].clue;
-            note(i,"trying a technique");
-            return true;
+    if(!deferStudy){
+        for(int k=Rope;k<Footings;k++){
+            if(canTry(p,k)){
+                startTrial(p,k);
+                p.reason=recipes[k].clue;
+                note(i,"trying a technique");
+                return true;
+            }
         }
     }
+    // A ready trial gets first use of supplies. Fitting needs no study or gathering trip.
+    if(p.work==180 && !controlled[i] && p.consent && !urgent(p) && (upgrade(i,PivotDoor) || upgrade(i,WovenFlap)))
+        return true;
+    if(deferStudy) return false;
     if(p.work<180 && p.clues[Rope]) return false;
     // Reserve room for the next trial before gathering decoration materials.
     int resource=4;
