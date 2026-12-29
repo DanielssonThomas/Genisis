@@ -42,7 +42,7 @@ ManualCamera=true;
 Following=false;
 Angle=-173;
 Tilt=27;
-Zoom=Desired=110;
+Zoom=Desired=81;
 if(frame==100){
     for(auto kind:{Inventory::Good::Stone,Inventory::Good::Fibre,Inventory::Good::Stick}){
         for(int unit=0;unit<2;++unit){
@@ -62,23 +62,56 @@ if(frame==80 || frame==180){
     const bool full=frame==80;
     const FString stage=full?TEXT("Full"):TEXT("Empty");
     const auto site=Grove->Ground(resident.site);
-    const auto boards=site+FRotator(0,7,0).RotateVector(FVector(155,0,56));
+    // Grove places the off-centre shelf vertices in house-local coordinates.
+    // Transform the asset bounds just as the storage picker does. The ISM
+    // component bounds can also include the house origin.
+    FVector boards=FVector::ZeroVector;
+    const FVector expected=site+FRotator(0,7,0).RotateVector(FVector(155,0,56));
     int instances=0;
     TInlineComponentArray<UInstancedStaticMeshComponent*> batches(Grove);
     for(auto* mesh:batches){
-        if(!mesh->IsRegistered() || !mesh->IsVisible() || !mesh->GetStaticMesh() ||
-           !mesh->Bounds.Origin.Equals(boards,12.)) continue;
+        if(!mesh->IsRegistered() || !mesh->GetStaticMesh()) continue;
+        const auto bounds=mesh->GetStaticMesh()->GetBounds();
         for(int index=0;index<mesh->GetInstanceCount();++index){
             FTransform pose;
-            if(mesh->GetInstanceTransform(index,pose,true) && pose.GetLocation().Equals(site,1.)) ++instances;
+            if(!mesh->GetInstanceTransform(index,pose,true) || !pose.GetLocation().Equals(site,1.)) continue;
+            const auto center=pose.TransformPosition(bounds.Origin);
+            UE_LOG(LogTemp,Display,TEXT("Rack219 %s component=%s visible=%d local=%s extent=%s world=%s componentOrigin=%s"),
+                *stage,*mesh->GetName(),int(mesh->IsVisible()),*bounds.Origin.ToString(),*bounds.BoxExtent.ToString(),
+                *center.ToString(),*mesh->Bounds.Origin.ToString());
+            if(!mesh->IsVisible() || !center.Equals(expected,12.)) continue;
+            boards=center;
+            ++instances;
         }
     }
-    FVector2D pixel;
+    if(instances!=1){
+        UE_LOG(LogTemp,Error,TEXT("Rack219 %s site=%s expected=%s batches=%d visible racks=%d"),
+            *stage,*site.ToString(),*expected.ToString(),batches.Num(),instances);
+        stopRack(TEXT("expected one visible exterior rack"));
+        return;
+    }
+    FVector2D pixel=FVector2D::ZeroVector;
     int width=0,height=0;
     player->GetViewportSize(width,height);
-    if(instances!=1 || !player->ProjectWorldLocationToScreen(boards,pixel) ||
+    const bool projected=player->ProjectWorldLocationToScreen(boards,pixel);
+    UE_LOG(LogTemp,Display,TEXT("Rack219 %s eye=%s rotation=%s projected=%d pixel=%s viewport=%dx%d"),
+        *stage,*Eye->GetActorLocation().ToString(),*Eye->GetActorRotation().ToString(),int(projected),*pixel.ToString(),width,height);
+    if(!projected || width<=0 || height<=0 ||
        pixel.X<width*.2 || pixel.X>width*.8 || pixel.Y<height*.2 || pixel.Y>height*.8){
-        stopRack(TEXT("rack instance missing or outside central view"));
+        stopRack(TEXT("rack outside central view"));
+        return;
+    }
+    FVector rayOrigin,rayDirection;
+    if(!player->DeprojectScreenPositionToWorld(pixel.X,pixel.Y,rayOrigin,rayDirection)){
+        stopRack(TEXT("cannot reconstruct rack sightline"));
+        return;
+    }
+    const double focal=width/(2*tan(FMath::DegreesToRadians(Eye->GetCameraComponent()->FieldOfView*.5)));
+    auto hits=Grove->Query(s,rayOrigin,rayDirection,focal,0.,nullptr);
+    if(!hits.ContainsByPredicate([](const Picking::Hit& hit){
+        return hit.direct && hit.target==Picking::Target{Picking::Subject::Storage,0};
+    })){
+        stopRack(TEXT("no direct storage hit at projected rack"));
         return;
     }
     auto& stock=resident.rack;
