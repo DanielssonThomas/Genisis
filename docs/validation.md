@@ -97,9 +97,9 @@ Keep the Windows tree intact. The wrapper drives `RunUAT.bat BuildCookRun` for C
 
 ## Offline regressions
 
-Use a fresh disposable checkout per series. [Integration gates](../Tools/Integration/Gates.ps1) run hidden with rendering. Run `./Tools/Integration/Gates.ps1 -Checks Decision,Tick,Observer,Village,Inspection,Interior,Desktop -Label Source1` with the rebuilt editor. Supply `-Game $game` for the packaged target. Inspect each log under `Saved/Validation/Source1` for its gate marker, failed assertions, missing content and provider counts. Repeated labels can replace prior logs.
+Use a fresh disposable checkout per series. [Integration gates](../Tools/Integration/Gates.ps1) request a hidden window with rendering. They omit `-RenderOffscreen` and require a graphical session. For an offscreen route, storage or library check use [the offline helper](#offline-route-and-replay). Run `./Tools/Integration/Gates.ps1 -Checks Decision,Tick,Observer,Village,Inspection,Interior,Desktop -Label Source1` with the rebuilt editor. Supply `-Game $game` for the packaged target. Inspect each log under `Saved/Validation/Source1` for its gate marker, failed assertions, missing content and provider counts. Repeated labels can replace prior logs.
 
-For individual launches add one switch below to `& $editor $project -game -NoLiveCoding -windowed -ResX=1920 -ResY=1080 -ForceRes -OfflineLock -NoSound`. Keep a focused window for pointer and keyboard checks. A headless gate leaves visual inspection open. Look in `Saved/Logs/Genisis.log` and `Saved/Screenshots/WindowsEditor`.
+For interactive review add one switch below to `& $editor $project -game -NoLiveCoding -windowed -ResX=1920 -ResY=1080 -ForceRes -OfflineLock -NoSound`. Keep a focused window for pointer and keyboard checks. Record manual input and visual inspection separately from automated gate results. Look in `Saved/Logs/Genisis.log` and `Saved/Screenshots/WindowsEditor`.
 
 | Switch | Observable outcome |
 | --- | --- |
@@ -131,14 +131,22 @@ Use one process at a time on an idle host. Preserve previous outputs before runn
 
 [Population.ps1](../Tools/Release/Population.ps1) probes public admission, step times and repeatable reload. Add `-Calls 86400` for longer histories. Keep tests past slot 32 separate from the public 1–30 adult range. See [roster transport](../Evidence/Roster.md) and [population gates](../Evidence/Population.md).
 
-For the complete comparison use a fresh label and one editor process per policy. Omit `-Policy` for offline, continuous and strict in sequence. `-Speed 5` is an accelerated diagnostic. Keep the CSV, profile, log, metadata and private replay together under `Saved/Routes/<label>`.
+Population runs use the editor offscreen at 1920×1080 with 30 adults. For the complete comparison use a fresh label and one process per policy. Omit `-Policy` for offline, continuous and strict in sequence. `-Speed 5` is an accelerated diagnostic. Keep the CSV, profile, log, metadata and private replay together under `Saved/Routes/<label>`.
 
 ```powershell
 ./Tools/Route.ps1 population -Label Study1
 & $python -B Tools/Report.py Study1/offline Study1/continuous Study1/strict
 ```
 
-[Report.py](../Tools/Report.py) checks viewport, five legs, timing, rate, GPU data and activity. An offline launch should have no arrivals, dispatches, decoded replies or model commits. Look for actual calls and validated decisions with the logged model for local trials. Separate replies from commits and all simulation choices. `queue_age_s` is the maximum sampled age in wall seconds of the oldest waiting choice including time in flight. `NA` means unavailable. A held clock can lower achieved speed. A strict wait or idle provider cannot qualify as continuous work.
+[Report.py](../Tools/Report.py) checks viewport, five legs, timing, rate, GPU data and activity. An offline launch should have no arrivals, dispatches, decoded replies or model commits. Look for actual calls and validated decisions with the logged model for local trials. Separate replies from commits and all simulation choices. A held clock can lower achieved speed. A strict wait or idle provider cannot qualify as continuous work.
+
+The [measurement window](../Evidence/Population.md) starts at the first draw and ends at the last.
+
+- **Wait time.** In the CSV, `queue_age_s` measures the oldest pending choice at each draw in wall seconds, including time in flight. A wait already underway keeps its original start time. The first `queue_peak_s` equals that first age. Each later peak covers the whole interval since the preceding draw, including waits up to completion, cancellation or expiry. The report's `queue_age_s` is the maximum of those peaks, including the first. The separate `queue_peak` reports the largest sampled queue length.
+- **Participation.** `participation_pct` is 100 × `participants` / `eligible`. Count distinct adults with a validated decision after the first draw through the last. For the denominator, count each adult once in the final cumulative `eligible_mask`. It includes pending choices and open controlled decision boundaries at entry, then adults reaching a controlled boundary before reservation, deferral or fallback. With no eligible adults, `participation_pct` is `NA`.
+- **Older captures.** When both `queue_peak_s` and `eligible_mask` are absent, the report uses the largest recorded age sample and retained validation logs where available. Eligibility and participation percentage are `NA`. A file with just one of these columns is invalid.
+
+Check the result column before comparing runs.
 
 - **INVALID** means at least one measurement condition failed. Inspect the corresponding log, metadata and CSV before rerunning. Preserve failed attempts.
 - **PROFILE** describes diagnostic data. Use the applicable [release criteria](../Evidence/Release.md) before claiming support.
