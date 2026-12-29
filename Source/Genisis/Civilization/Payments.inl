@@ -23,14 +23,6 @@ int balance(int i) const {
 UnitRequest unitRequest(UnitAction action,int i,int j) const {
     return {action,i,j,sequenceNumber(),time};
 }
-void archivePayments(Record& r){
-    auto& c=currency;
-    r(c.issued,c.retired,c.reserve,c.sales,c.declines);
-    r.list(c.wallets,[&](int& n){r(n);},unsigned(size()));
-    r.list(receipts,[&](UnitReceipt& a){
-        r(a.sequence,a.at,a.action,a.actor,a.peer,a.agreement,a.species);
-    },receiptLimit);
-}
 
 // Check a bounded suffix backwards from the saved balances. Older receipts
 // may have rotated out, but the opening stock still has to balance.

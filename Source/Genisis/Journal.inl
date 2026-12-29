@@ -57,6 +57,14 @@ void archiveHistory(Record& r){
     }
 }
 
+void archivePayments(Record& r){
+    auto& c=currency;
+    r(c.issued,c.retired,c.reserve,c.sales,c.declines);
+    r.list(c.wallets,[&](int& n){r(n);},unsigned(size()));
+    r.list(receipts,[&](UnitReceipt& a){
+        r(a.sequence,a.at,a.action,a.actor,a.peer,a.agreement,a.species);
+    },receiptLimit);
+}
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
