@@ -165,7 +165,9 @@ void AStormView::Details(float w,float h){
             if(p.known[0] && s.sees(p,s.resources[0])) field(TEXT("Spring drinks"),number(s.spring.units));
         }
         if(held.units){
-            if(p.offer.priced) field(TEXT("One serving for"),p.offer.awaitingReply?TEXT("1 stick / pending"):TEXT("1 stick / working"),Gold);
+            if(p.offer.priced && !p.offer.awaitingReply && s.people[p.offer.claimant-1].job.type==Storm::MakeAxe)
+                field(TEXT("One serving for"),TEXT("1 stone axe / working"),Gold);
+            else if(p.offer.priced) field(TEXT("One serving for"),p.offer.awaitingReply?TEXT("1 stick / pending"):TEXT("1 stick / working"),Gold);
             if(held.kind==Good::Stick) timberRows(field,TEXT("Reserved"),held.species,held.units);
             if(held.expiry) field(TEXT("Held food expiry"),number(held.expiry-s.time)+TEXT(" s"));
             field(TEXT("Offer ends in"),number(p.offer.deadline-s.time)+TEXT(" s"),Gold);
@@ -173,8 +175,9 @@ void AStormView::Details(float w,float h){
         field(TEXT("Timber"),p.load?number(p.load)+TEXT(" × ")+str(timber(p.cargo).name):number(0));
         timberRows(field,TEXT("Sticks"),p.packWood,p.sticks);
         if(p.job.type>=100) timberRows(field,TEXT("Set aside"),p.jobWood,s.kit[p.job.type-100].wood);
-        if(p.tool) field(TEXT("Tool"),TEXT("Stone axe / cutting"));
-        field(TEXT("Defence"),p.skills[StoneAxe]?TEXT("Stone axe"):p.tool?TEXT("Stone tool"):p.stone?TEXT("Loose stone"):TEXT("Fists"));
+        if(p.job.type==Storm::MakeAxe) field(TEXT("Toolmaker"),number(p.job.remaining)+TEXT(" s / 1 serving"),Gold);
+        if(p.tool) field(TEXT("Stone axe"),p.skills[StoneAxe]?TEXT("Can make and use"):TEXT("Can use"),Mint);
+        field(TEXT("Defence"),(p.skills[StoneAxe] || p.tool)?TEXT("Stone axe"):p.stone?TEXT("Loose stone"):TEXT("Fists"));
         if(p.skills[Bucket] || p.carriedStock(Good::Water)) supply(TEXT("Bucket / drinks"),Good::Water,TEXT(" / 2"));
         if(p.skills[Barrel]) field(TEXT("Barrel / servings"),number(FMath::Min(p.carriedStock(Good::Food),5))+TEXT(" / 5"));
         field(TEXT("At building site"),number(s.materials(Selected).loose)+TEXT(" timber"));

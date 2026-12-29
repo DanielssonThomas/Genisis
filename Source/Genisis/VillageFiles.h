@@ -2,6 +2,7 @@
 #include "Misc/CommandLine.h"
 #include "Storm.h"
 #include "Inventory/DisputeReview.h"
+#include "Inventory/ProfessionReview.h"
 #include "Households/GestationReview.h"
 #include "Storage/Slots.h"
 #include "Async/Async.h"
@@ -345,6 +346,19 @@ public:
         UE_LOG(LogTemp,Display,TEXT("Dispute gate: PASS seed 97 / unpaid and repaid disk reload / one transfer"));
         return true;
     }
+    static bool professionCheckpoint(){
+        auto world=professionClearing();
+        for(int tick=0;tick<6;++tick) world.step();
+        if(world.people[1].job.type!=Storm::MakeAxe || save(world)!=TEXT("Camp saved")) return false;
+        Storm copy;
+        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=world.snapshot()) return false;
+        for(int tick=6;tick<recipes[StoneAxe].seconds;++tick) copy.step();
+        if(!copy.people[0].tool || copy.people[0].skills[StoneAxe] || copy.people[1].provisions!=1 ||
+           save(copy)!=TEXT("Camp saved") || load(world)!=TEXT("Camp restored") ||
+           world.snapshot()!=copy.snapshot()) return false;
+        UE_LOG(LogTemp,Display,TEXT("Profession gate: PASS seed 97 / axe order and delivery reloaded"));
+        return true;
+    }
     static bool barterCheckpoint(){
         auto world=Clearing::barterClearing();
         if(!world.commit(0,{"hire-wood",2},world.options(0)) ||
@@ -609,7 +623,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && mortalityCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && professionCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && mortalityCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);
