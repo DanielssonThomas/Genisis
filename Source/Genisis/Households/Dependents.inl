@@ -20,7 +20,7 @@ bool supervised(int i,int mentor) const {
 }
 bool canWork(int i,Task task,int mentor=-1) const {
     if(!member(i)) return false;
-    if(adult(i)) return true;
+    if(adult(i)) return !restrictedWork(i) || lightTask(task);
     if(!supervised(i,mentor) || people[i].collapse || urgent(people[i])) return false;
     if(task==Study) return ageSeconds(i)>=6*yearSeconds;
     return task==Deliver && ageSeconds(i)>=13*yearSeconds;
@@ -28,7 +28,7 @@ bool canWork(int i,Task task,int mentor=-1) const {
 
 // Controlled admission only. No ordinary action schedules a pregnancy or birth.
 int admitDependent(int a,int b){
-    if(!adult(a) || !adult(b) || a==b || size()>=PublicPopulation || !publicRoster()) return -1;
+    if(!adult(a) || !adult(b) || a==b || !admissionOpen(PublicPopulation) || !publicRoster()) return -1;
     int i=appendResident(false);
     if(i<0) return -1;
     auto& p=people[i];

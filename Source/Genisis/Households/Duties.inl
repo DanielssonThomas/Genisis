@@ -74,13 +74,17 @@ HomeDuty homeDuty(int i,int peer,bool peerRecovering=false) const {
             if(kind==Good::Water && p.known[0] && reachable(resources[0]) && !flooded(resources[0])) supplier=i;
             if(kind==Good::Food && p.known[1] && reachable(resources[1]) && !flooded(resources[1]) &&
                (!ecology() || harvest[Berries].units)) supplier=i;
-            if(kind==Good::Stick && nearestWood(i)>=0) supplier=i;
+            if(kind==Good::Stick && canWork(i,Study) && nearestWood(i)>=0) supplier=i;
         }
         return HomeDuty{label,kind,supplier};
     };
     if(!p.carriedStock(Good::Water) && p.thirst>=.35) return supply(Good::Water,"Water");
     if(!p.carriedStock(Good::Food) && p.hunger>=.35) return supply(Good::Food,"Meal");
     if(p.patching() && p.carriedStock(Good::Stick)<p.project.plan().patch) return supply(Good::Stick,"Repair sticks");
+    if(p.gestation.started && !p.gestation.lost){
+        if(!p.gestation.shelter) return {"Need a safe bed",Good::Stick};
+        if(!p.gestation.helper) return {"Need a caregiver",Good::Food};
+    }
     return {"Supplied",Good::Food};
 }
 
@@ -100,6 +104,10 @@ bool supplyHome(Agreement& home,int i,int peer,bool recoveringPeer){
 }
 
 const char* homeStatus(int i,int peer) const {
+    for(int actor:{i,peer}){
+        auto& f=people[actor].gestation;
+        if(f.started && !f.lost && !f.shelter) return people[actor].patching()?"Repair for family":"Seek safe bed";
+    }
     if(place(i)>=0 && place(i)==place(peer)) return "Together";
     if(people[i].extending() || people[peer].extending()) return "Building bay";
     if(people[i].patching() || people[peer].patching()) return "Repair";
@@ -110,6 +118,7 @@ const char* homeStatus(int i,int peer) const {
 }
 
 bool arrangeHousing(int host,int guest){
+    if(restrictedWork(host) && !spareBed(host)) return false;
     auto& owner=people[host];
     auto& visitor=people[guest];
     if(owner.work<180 || owner.extending() ||

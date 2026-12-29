@@ -85,6 +85,10 @@ try {
     if($LASTEXITCODE){throw "CohortTest compile failed"}
     & ./Intermediate/CohortTest.exe
     if($LASTEXITCODE){throw "CohortTest failed"}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/GestationTest.cpp /Fo:Intermediate/GestationTest.obj /Fe:Intermediate/GestationTest.exe
+    if($LASTEXITCODE){throw 'GestationTest compile failed'}
+    & ./Intermediate/GestationTest.exe
+    if($LASTEXITCODE){throw 'GestationTest failed'}
 } finally {
     Pop-Location
 }

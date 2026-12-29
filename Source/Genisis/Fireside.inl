@@ -269,6 +269,7 @@ void conversationStep(){
         int sponsor=-1;
         int requested=proposedJob(i,&sponsor);
         int job=!turn?1:requested && p.social>.48?requested:1+int((seed+i*3u)%4);
+        if(job==1 && restrictedWork(i)) job=2;
         const char* lines[]={"","I'll collect wood for shelter.","I'll search for water.","I'll look for food.","I'll scout the area."};
         // Rules can endorse a concrete offer they heard and freely adopted.
         // Silent fallback and historical tapes keep their original abstention.
