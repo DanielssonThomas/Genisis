@@ -2,6 +2,7 @@
 #include <cassert>
 #include <filesystem>
 #include <iostream>
+#include <memory>
 using namespace Clearing;
 using Good=Storm::Good;
 
@@ -283,6 +284,71 @@ static void carryingGear(){
     assert(!resumed.people[1].pack && resumed.people[1].stone==25);
 }
 
+// Match seed, route and carrier. Only the seventh stone exceeds pocket space.
+static void stockStrain(){
+    int hurt=0;
+    for(unsigned seed=97;seed<113;++seed){
+        Storm world(seed,false,1);
+        auto& walker=world.people[0];
+        world.controlled[0]=true;
+        walker.pos={-24,12};
+        world.destination[0]={24,12};
+        walker.task=Walk;
+        walker.stone=7;
+        assert(!walker.load && walker.overloaded() && !walker.injury);
+        const auto checkpoint=world.snapshot();
+        auto trip=[&](Storm& camp,bool stationary=false){
+            auto& carrier=camp.people[0];
+            const int stones=carrier.stone;
+            const int injury=carrier.injury;
+            const auto start=carrier.pos;
+            for(int tick=0;tick<24;++tick){
+                const auto before=carrier.pos;
+                if(stationary) camp.destination[0]=before;
+                carrier.task=Walk;
+                camp.step();
+                assert(carrier.stone==stones && !carrier.load);
+                assert(carrier.injury>=injury);
+                if(stationary) assert(carrier.pos.distance(before)==0);
+                if(carrier.injury>injury){
+                    assert(carrier.pos.distance(before)>0);
+                    return tick;
+                }
+            }
+            assert(stationary || carrier.pos.distance(start)>0);
+            return -1;
+        };
+        auto copy=std::make_unique<Storm>();
+        auto reload=[&](){
+            assert(copy->restore(checkpoint));
+            copy->controlled[0]=true;
+            return &copy->people[0];
+        };
+        reload()->stone=6;
+        assert(!copy->people[0].overloaded() && trip(*copy)==-1);
+        reload();
+        assert(trip(*copy,true)==-1);
+        reload();
+        copy->replayBeforeGear.active=true;
+        assert(trip(*copy)==-1);
+        reload()->injury=20;
+        trip(*copy);
+
+        // Repeated path calls without a clock tick must not buy extra rolls.
+        const auto origin=walker.pos;
+        for(int attempt=0;attempt<32;++attempt){
+            world.travel(walker,world.destination[0],.01);
+            assert(!walker.injury && walker.stone==7);
+        }
+        walker.pos=origin;
+        reload();
+        const int observed=trip(world);
+        assert(observed==trip(*copy));
+        hurt+=observed>=0;
+    }
+    assert(hurt>0 && "Overloaded stone walkers never suffered strain");
+}
+
 static void knownPackTrial(){
     Storm world(97,false,3);
     auto& maker=world.people[0];
@@ -495,6 +561,7 @@ int main(){
     departure();
     timeoutReplay();
     carryingGear();
+    stockStrain();
     knownPackTrial();
     craftedGear(Storm(97,false,3));
     gearChoices(Storm(97,false,3));
