@@ -259,7 +259,9 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=16) r(bankStone);
     if(schema>=17) r(terrainVersion);
     else if(r.reading) terrainVersion=0;
-    if(!r.data || (schema>=17 && (terrainVersion<0 || terrainVersion>(schema>=18?2:1))) ||
+    const int maxTerrain=schema>=45?CampTerrain:(schema>=18?2:1);
+    if(!r.data || (schema<17 && terrainVersion==CampTerrain) ||
+       (schema>=17 && (terrainVersion<0 || terrainVersion>maxTerrain)) ||
        (schema==18 && layout==Layout18::Construction && ecology())){
         r.data.setstate(std::ios::failbit);
         return;

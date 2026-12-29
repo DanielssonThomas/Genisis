@@ -44,7 +44,7 @@ void AStormView::NewCamp(){
     auto& state=Camp();
     auto& s=state.Sim;
     WorldSeed=s.seed;Region=PreviousRegion=s.biome;Count=s.size();EqualRoster=s.equal;
-    s=Storm(WorldSeed,false,Count,s.biome,EqualRoster,2,WoodlandDensity);
+    s=Storm(WorldSeed,false,Count,s.biome,EqualRoster,Storm::CampTerrain,WoodlandDensity);
     // A previous world's online provider must never start on a fresh roster by accident.
     if(state.Minds.Global.StartsWith(TEXT("ChatGPT / "))) state.Minds.Global.Empty();
     for(auto& id:state.Minds.Override) if(id.StartsWith(TEXT("ChatGPT / "))) id=TEXT("*");
@@ -235,7 +235,7 @@ void AStormView::Observer(float width,float height,bool gate){
         if(key(EKeys::Left)) WorldSeed--;
         if(key(EKeys::Right)) WorldSeed++;
         if(Sim.size()!=Count || Sim.seed!=WorldSeed || Sim.equal!=EqualRoster || Region!=PreviousRegion || Sim.legacy || Sim.density!=WoodlandDensity){
-            Storm next(WorldSeed,false,Count,Biome(Region),EqualRoster,2,WoodlandDensity);
+            Storm next(WorldSeed,false,Count,Biome(Region),EqualRoster,Storm::CampTerrain,WoodlandDensity);
             for(int j=0;j<std::min(Sim.size(),Count);j++){
                 if(!Sim.people[j].locked) continue;
                 static_cast<Identity&>(next.people[j])=Sim.people[j];
