@@ -3,7 +3,18 @@ static constexpr int WeaveBasket=78;
 static constexpr int basketSeconds=12;
 static constexpr double gearReach=3.;
 static constexpr unsigned maxPlacements=200000;
-bool replayBeforeGear=false;
+// Only the world being stepped by Replay::play uses the old rules.
+// A copied checkpoint or replacement world resumes ordinary play.
+struct GearPlayback {
+    bool active=false;
+    GearPlayback()=default;
+    GearPlayback(const GearPlayback&) {}
+    GearPlayback& operator=(const GearPlayback&){
+        active=false;
+        return *this;
+    }
+    operator bool() const {return active;}
+} replayBeforeGear;
 
 bool canTryGear(const Person& p,Gear item) const {
     int i=workerIndex(p.id);

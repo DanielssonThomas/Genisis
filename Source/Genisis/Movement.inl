@@ -63,7 +63,7 @@ static bool misses(Point a,Point b,Point center,double radius){
         (x*x+y*y>=radius*radius || b.distance(center)>a.distance(center));
 }
 bool travel(Person& p,Point goal,double speed){
-    const double loadFactor=p.overloaded()?.48:1.;
+    const double loadFactor=!replayBeforeGear && p.overloaded()?.48:1.;
     if(!fireside) return p.pos.walk(goal,speed*loadFactor);
     int index=p.id-1;
     facing[index]=atan2(goal.y-p.pos.y,goal.x-p.pos.x);

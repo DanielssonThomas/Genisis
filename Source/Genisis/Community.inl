@@ -571,8 +571,8 @@ void legacyExposure(Person& p,bool dry){
     p.cold=std::clamp(p.cold+(dry?-.012:p.wet*.008-.002),0.,1.);
     p.tired=std::clamp(p.tired+.0016+p.wet*.002,0.,1.);
     if(!legacy){
-        p.tired=std::min(1.,p.tired+p.mass()*.000065+(windy()?.001:0));
-        p.thirst+=p.mass()*.00008;
+        p.tired=std::min(1.,p.tired+p.mass(replayBeforeGear)*.000065+(windy()?.001:0));
+        p.thirst+=p.mass(replayBeforeGear)*.00008;
         p.cold=std::clamp(p.cold+(freeze()?.009:windy()?.004:0)*intensity*(1-p.protection),0.,1.);
     }
     if(fireside){

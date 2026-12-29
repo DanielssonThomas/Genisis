@@ -279,8 +279,8 @@ struct Life : Identity, Inventory::Stock {
         return std::max(5.,(strength-injury-tired*16-hunger*6-thirst*9)/familyDemand);
     }
     int hands() const {return load==3?2:load;}
-    double mass() const {
-        return 6.*load+pack*1.2+basket*.6+tool*1.4+carriedStock(Good::Stone)*1.5+dressedStone*3.+
+    double mass(bool historical=false) const {
+        return 6.*load+pack*1.2+(historical?0.:basket*.6)+tool*1.4+carriedStock(Good::Stone)*1.5+(historical?0.:dressedStone*3.)+
                .2*(carriedStock(Good::Copper)+carriedStock(Good::Tin)+carriedStock(Good::Bronze))+1.55*carriedStock(Good::BronzeAxe)+
                carriedStock(Good::Fibre)*.15+carriedStock(Good::Stick)*.55+
                .25*carriedStock(Good::Food)+.5*carriedStock(Good::Water)+.4*skills[Bucket]+.8*skills[Barrel];
@@ -289,7 +289,7 @@ struct Life : Identity, Inventory::Stock {
         return occupiedSpace(skills[Barrel]);
     }
     double risk(int units,double slope,bool shared,bool historical=false) const {
-        double demand=(mass()-6*load+units*6)*(shared?.55:1.)+std::max(0.,slope)*5;
+        double demand=(mass(historical)-6*load+units*6)*(shared?.55:1.)+std::max(0.,slope)*5;
         double capacity=3+effective()*.26+skill*.045+stamina*.025+tool*2;
         double strain=!historical && overloaded()?.16:0.;
         return std::clamp((demand/capacity-.46)*.65+tired*.13+strain,0.,.94);
