@@ -122,6 +122,8 @@ Intermediate\VillageTest.exe
 
 StormTest covers First Storm. CampTrial compares one, eight and thirty people with a mid-run checkpoint. DecisionTest covers personal context, stale choices and refusals. Use the full suite for construction, household, cohort, gestation, loss, pack ownership, disputes and currency cases. In a separate offline forest with eight adults and varied profiles, inspect seed 4 at simulation seconds 1,221, 1,245 and 1,568 for household #12 and food gift #11 on the Bonds page of the second resident, the first delivery and a shared roof. Use seed 97 for copper, tin and bronze. Check remaining work and materials through reload, then compare votes, metal backing, refusals and paid timber in Events and Payments.
 
+For entrances, substitute [FurnishingTest](../Tools/FurnishingTest.cpp) for VillageTest above. Expect `Furnishing checks passed`. The fixture loads a simulated older home with an open entrance, checks refusal and withdrawal of consent, and compares offline flap installation across reload and replay. It checks fitting times of 12 seconds for a flap and 20 seconds for a door (16 with a bronze axe), single refunds on cancellation and pooled salvage after repair.
+
 ## Measuring a settlement
 
 Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Optional models and speech](play.md#optional-models-and-speech). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.

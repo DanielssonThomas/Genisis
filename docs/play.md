@@ -45,6 +45,19 @@ Click the stakes to see a reserved lot. Watch the builder bring wood to the pile
 
 Use **Bonds** to see who shares supplies, **Inner thought** to read a settler’s decisions and **Tech tree** to see what they know. Open **World status** to compare the village’s goals and age history. Each settler can accept a job, suggest another or refuse. The Chronicle records how the work unfolds.
 
+### Watch the household choose an entrance
+
+Homes from older saves start with an open entrance. Settlers can keep it open for free to save time and supplies. Later, the builder of a finished home can choose one fitting. Click the building and use **Next** if needed to find **flap** or **door** under **Installed**.
+
+| Fitting | What the builder must know | Supplies from the builder’s pack | Fitting time |
+| --- | --- | --- | --- |
+| Woven flap | Cordage | 1 fibre from reeds | 12 seconds |
+| Lashed wooden door on wooden pivots | Cordage and Joinery | 2 sticks and 1 fibre | 20 seconds, or 16 with a bronze axe |
+
+Under **Offline rules**, builders use spare supplies they already carry and put urgent needs first. Both adults in a household must agree throughout the work. If either withdraws consent or the site becomes unsafe, the builder gets the reserved materials back.
+
+The fitting stays through repairs. When settlers dismantle the home, they recover a share of the building’s combined materials.
+
 ## Optional models and speech
 
 Launch again without `-OfflineLock` to allow discovery. Setup can try to start Ollama locally. Select **Offline rules** to keep scripted decisions or click **World model** to choose an available provider. Use **Refresh** to scan again.
