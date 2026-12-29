@@ -1,4 +1,17 @@
 static constexpr int CurrentSchema=46;
+bool validJob(const History::Work& w,bool metal) const {
+    if(w.at==-1) return w.worker==-1 && !w.job && !w.result;
+    if(w.at<0 || w.at>time || w.worker<0 || w.worker>=size() || w.result<1) return false;
+    auto& p=people[w.worker];
+    if(metal && !p.bronzeCourses && w.job!=History::Brace && w.job!=History::Block) return false;
+    if(!metal && !p.skills[StoneAxe]) return false;
+    if(w.job>=0 && w.job<Construction::Occupied)
+        return Construction::sequence[w.job].tool==Construction::Tool::Axe && w.result==1;
+    if(metal) return w.result==1 && (w.job==History::Brace || w.job==History::Block ||
+        (w.job>=100 && w.job<100+ItemCount && kit[w.job-100].wood));
+    return (w.job==History::Logs && w.result==2) || (w.job==History::Sticks && w.result<=3) ||
+        (w.job==History::Reeds && w.result<=4);
+}
 void archiveHistory(Record& r){
     auto& h=history;
     auto work=[&](History::Work& w){r(w.at,w.worker,w.job,w.result);};
@@ -11,19 +24,6 @@ void archiveHistory(Record& r){
     if(!r.reading || !r.data) return;
     h.stoneAt=h.stone.at;
     auto invalid=[&](){r.data.setstate(std::ios::failbit);};
-    auto validJob=[&](const History::Work& w,bool metal){
-        if(w.at==-1) return w.worker==-1 && !w.job && !w.result;
-        if(w.at<0 || w.at>time || w.worker<0 || w.worker>=size() || w.result<1) return false;
-        auto& p=people[w.worker];
-        if(metal && !p.bronzeCourses && w.job!=History::Brace && w.job!=History::Block) return false;
-        if(!metal && !p.skills[StoneAxe]) return false;
-        if(w.job>=0 && w.job<Construction::Occupied)
-            return Construction::sequence[w.job].tool==Construction::Tool::Axe && w.result==1;
-        if(metal) return w.result==1 && (w.job==History::Brace || w.job==History::Block ||
-            (w.job>=100 && w.job<100+ItemCount && kit[w.job-100].wood));
-        return (w.job==History::Logs && w.result==2) || (w.job==History::Sticks && w.result<=3) ||
-            (w.job==History::Reeds && w.result<=4);
-    };
     if(!validJob(h.stone,false) || !validJob(h.bronze,true)) return invalid();
     int prior=0;
     for(auto& d:h.discoveries){
@@ -57,11 +57,14 @@ void archiveHistory(Record& r){
     }
 }
 
-void archivePayments(Record& r){
-    auto& c=currency;
+void archiveCharter(Record& r,Currency& c){
+    r(c.exchanges,c.proposedAt,c.issuer,c.name,c.accepted,c.supporters,c.opponents);
+}
+void archivePayments(Record& r,CampCouncil& board){
+    auto& c=board.currency;
     r(c.issued,c.retired,c.reserve,c.sales,c.declines);
     r.list(c.wallets,[&](int& n){r(n);},unsigned(size()));
-    r.list(receipts,[&](UnitReceipt& a){
+    r.list(board.receipts,[&](UnitReceipt& a){
         r(a.sequence,a.at,a.action,a.actor,a.peer,a.agreement,a.species);
     },receiptLimit);
 }
@@ -208,6 +211,8 @@ void archiveCamps(Record& r){
     r.list(otherCouncils,[&](CampCouncil& board){
         r(board.leader,board.government);
         archiveParty(r,board);
+        archiveCharter(r,board.currency);
+        archivePayments(r,board);
     },2);
     if(!r.data || otherCouncils.empty()) return;
     r(meetingCamp);
@@ -218,7 +223,20 @@ void archiveCamps(Record& r){
         r.data.setstate(std::ios::failbit);
         return;
     }
-    for(int c=0;c<campCount();++c) if(!campSize(c)) r.data.setstate(std::ios::failbit);
+    if(r.reading) history.localBronze.resize(campCount());
+    for(int c=0;c<campCount();++c){
+        auto& w=history.localBronze[c];
+        r(w.at,w.worker,w.job,w.result);
+        if(!r.reading) continue;
+        auto& first=history.bronze;
+        if(!campSize(c) || !validJob(w,true) ||
+           (w.at>=0 && (campOf(w.worker)!=c || first.at<0 || w.at<first.at)) ||
+           (first.at>=0 && campOf(first.worker)==c &&
+            (w.at!=first.at || w.worker!=first.worker || w.job!=first.job || w.result!=first.result))){
+            r.data.setstate(std::ios::failbit);
+            return;
+        }
+    }
 }
 bool validCouncils() const {
     for(int c=0;c<campCount();++c){
@@ -348,9 +366,8 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         trimReports();
     }
     if(schema>=42) archiveHistory(r);
-    if(schema>=44) r(currency.exchanges,currency.proposedAt,currency.issuer,currency.name,
-                     currency.accepted,currency.supporters,currency.opponents);
-    if(schema>=45) archivePayments(r);
+    if(schema>=44) archiveCharter(r,currency);
+    if(schema>=45) archivePayments(r,*this);
     if(schema>=46) archiveCamps(r);
     if(schema>=39) r(deposits[0].units,deposits[1].units,freshBatches);
     if(schema>=20) archiveParty(r,*this);
@@ -495,7 +512,8 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         for(auto q:next.patches) if(!next.dryTreeSite(q)) return false;
     }
     if(next.bankStone < -1 || next.bankStone > Shelves*ShelfUnits+Loose) return false;
-    if(!next.validBronze(schema) || !next.validCurrency()) return false;
+    if(!next.validBronze(schema)) return false;
+    for(int c=0;c<next.campCount();++c) if(!next.validCurrency(c)) return false;
     if(schema<12 && next.fireside) next.stockWilds();
     if(!in.data || (!next.population() && std::none_of(next.people.begin(),next.people.end(),[](auto& p){return p.deathCause;})) || (slotLimit==PublicPopulation && !next.publicRoster()) || next.trees.size()<90 ||
        next.biome>Marsh || next.weather>Frost) return false;
@@ -577,7 +595,10 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         !std::isfinite(e.location.x) || !std::isfinite(e.location.y)) return false;
     for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>(schema>=45?PaidTimber:schema>=34?TimberDispute:schema>=22?SharedHome:Lesson) || evt.outcome< -2 || evt.outcome>1 ||
        evt.from<0 || evt.to<0 || !valid(evt.from) || !valid(evt.to)) return false;
-    if(schema>=45 && !next.validPayments()) return false;
+    if(schema>=45){
+        for(auto& deal:next.agreements) if(deal.kind==PaidTimber && !next.sameCamp(deal.from,deal.to)) return false;
+        for(int c=0;c<next.campCount();++c) if(!next.validPayments(c)) return false;
+    }
     if(schema>=34 && !next.validDisputes()) return false;
     if(schema>=22 && !next.validHouseholds()) return false;
     if(schema>=32 && !next.validNames()) return false;

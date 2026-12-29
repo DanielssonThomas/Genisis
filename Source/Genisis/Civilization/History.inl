@@ -10,6 +10,8 @@ struct History {
     };
     int stoneAt=-1,bronzeAt=-1;
     Work stone,bronze;
+    // In a partitioned world the global milestone alone cannot attest local work.
+    std::vector<Work> localBronze;
     std::vector<Finding> discoveries;
     std::vector<Batch> batches;
     std::vector<Setback> setbacks;
@@ -63,7 +65,14 @@ void stoneJob(int i,int job,int result){
     history.stoneAt=time;
     history.stone={time,i,job,result};
 }
+const History::Work& bronzeWork(int camp) const {
+    return campCount()==1?history.bronze:history.localBronze[camp];
+}
 void bronzeJob(int i,int job){
+    if(campCount()>1){
+        auto& work=history.localBronze[campOf(i)];
+        if(work.at<0) work={time,i,job,1};
+    }
     if(history.bronze.at<0) history.bronze={time,i,job,1};
     reviewAge();
 }

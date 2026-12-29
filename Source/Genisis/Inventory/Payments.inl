@@ -8,13 +8,14 @@ bool paymentParticipant(int i) const {
 }
 const char* unitBlocker(const UnitRequest& q) const {
     int i=q.actor,j=q.peer;
-    if(replayBeforePayments || !currency.adopted()) return "No charter";
-    if(q.quotedAt!=time || q.sequence!=sequenceNumber() || q.sequence==std::numeric_limits<int>::max()) return "Expired request";
     if(!sameCamp(i,j)) return "Outside camp";
+    auto& terms=councilFor(i).currency;
+    if(replayBeforePayments || !terms.adopted()) return "No charter";
+    if(q.quotedAt!=time || q.sequence!=sequenceNumber(campOf(i)) || q.sequence==std::numeric_limits<int>::max()) return "Expired request";
     if(!paymentParticipant(i)) return "Holder unavailable";
-    if(!currency.accepts(i+1)) return "Holder declined charter";
+    if(!terms.accepts(i+1)) return "Holder declined charter";
     bool sale=q.action==OfferUnit;
-    if(!sale && j!=currency.issuer-1) return "Wrong issuer";
+    if(!sale && j!=terms.issuer-1) return "Wrong issuer";
     if(!paymentParticipant(j)) return sale?"Seller unavailable":"Issuer unavailable";
     if(people[i].pos.distance(people[j].pos)>3) return sale?"Seller too far":"Issuer too far";
     auto& p=people[i];
@@ -32,13 +33,14 @@ bool acceptsUnitOffer(int buyer,int seller) const {
     if(!sameCamp(buyer,seller)) return false;
     auto& vendor=people[seller];
     auto& link=vendor.ties[buyer];
-    return currency.accepts(vendor.id) && vendor.trust+link.trust+link.thanks-link.anger>=.4;
+    return councilFor(buyer).currency.accepts(vendor.id) && vendor.trust+link.trust+link.thanks-link.anger>=.4;
 }
 bool settleUnit(UnitRequest q){
     if(!canRequestUnit(q)) return false;
     int i=q.actor,j=q.peer;
     auto& actor=people[i];
-    auto& c=currency;
+    auto& c=councilFor(i).currency;
+    auto& rows=councilFor(i).receipts;
     UnitReceipt row{q.sequence+1,time,q.action,i,j};
     if(q.action==DepositUnit){
         actor.takeStock(Good::Bronze,Currency::bronzePerUnit);
@@ -46,7 +48,7 @@ bool settleUnit(UnitRequest q){
         ++c.issued;
         if(c.wallets.empty()){
             int width=size();
-            while(!currency.accepts(width)) --width;
+            while(!c.accepts(width)) --width;
             c.wallets.resize(width);
         }
         ++c.wallets[i];
@@ -81,8 +83,8 @@ bool settleUnit(UnitRequest q){
         logEvent(j,sellerWilling?Cooperation:Refused,(sellerWilling?"sold one stick for one ":"declined one ")+
             c.name+" #"+std::to_string(deal.id),i);
     }
-    if(receipts.size()==receiptLimit) receipts.erase(receipts.begin());
-    receipts.push_back(row);
+    if(rows.size()==receiptLimit) rows.erase(rows.begin());
+    rows.push_back(row);
     return true;
 }
 
@@ -90,9 +92,11 @@ bool settleUnit(UnitRequest q){
 // only for a stick they lack. The seller keeps one for their own work,
 // so both planners cannot keep reselling the same last stick.
 bool tryUnitTrade(int i){
-    if(i<0 || i>=size() || replayBeforePayments || !currency.adopted() || controlled[i] || people[i].sticks || talking() ||
-       !paymentParticipant(i) || !currency.accepts(i+1)) return false;
-    int issuer=currency.issuer-1;
+    if(i<0 || i>=size()) return false;
+    auto& terms=councilFor(i).currency;
+    if(replayBeforePayments || !terms.adopted() || controlled[i] || people[i].sticks || talking() ||
+       !paymentParticipant(i) || !terms.accepts(i+1)) return false;
+    int issuer=terms.issuer-1;
     auto deposit=unitRequest(DepositUnit,i,issuer);
     if(!balance(i) && (controlled[issuer] || !canRequestUnit(deposit) ||
        deposit.sequence>=std::numeric_limits<int>::max()-1)) return false;

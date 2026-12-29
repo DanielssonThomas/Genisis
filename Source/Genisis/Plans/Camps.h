@@ -1,11 +1,12 @@
 #pragma once
 #include "../Watershed.h"
+#include "../Civilization/Market.h"
 #include <vector>
 #include <string>
 
 namespace Clearing {
 // The original council remains the first camp, including its legacy save fields.
-struct CampCouncil {
+struct CampCouncil : CampMarket {
     // Person::id identifies the worker. Never trust a provider's index or role.
     struct Assignment {
         int actor=0,kind=0,node=-1,start=0,priority=0;

@@ -47,7 +47,11 @@ Close menus with **Esc** before using world shortcuts. During setup **1**, **2**
 
 Click the stakes to see a reserved lot. Watch the builder bring wood to the pile, then compare stored timber with boards already fitted. Inspect the finished building for beds and check the resident’s **Home** page for a sleeping place. After rain, compare **Damp** on the building with damp clothing and warmth on **Body**.
 
-Use **Bonds** to see who shares supplies, **Inner thought** to read a settler’s decisions and **Tech tree** to see what they know. Open **World status** to compare the village’s goals and age history. Each settler can accept a job, suggest another or refuse. The Chronicle records how the work unfolds.
+Use **Bonds** to see who shares supplies, **Inner thought** to read a settler’s decisions and **Tech tree** to see what they know.
+
+Select a settler and open **World → Currency** to see their home camp’s bronze work, completed exchanges and charter. **Ask for a vote** invites willing adults in that camp to vote. **Payments** shows its holders, reserve and receipts.
+
+Open **World status** to compare the village’s goals and age history. Each settler can accept a job, suggest another or refuse. The Chronicle records how the work unfolds.
 
 ## Optional models and speech
 

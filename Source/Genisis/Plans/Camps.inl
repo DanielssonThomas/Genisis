@@ -15,6 +15,7 @@ const CampCouncil& councilFor(int i) const {return council(campOf(i));}
 
 void partitionCamps(int requested){
     int count=std::clamp(requested,1,std::min(3,size()));
+    history.localBronze.assign(count==1?0:count,{});
     otherCouncils.clear();
     homeCamp.clear();
     if(count==1) return;

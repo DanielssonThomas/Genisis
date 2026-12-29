@@ -254,6 +254,81 @@ static void independentCharter(){
                  localNomination,separateExchanges,localVotes,localAcceptance);
     assert(separateExchanges && localNomination && localVotes && localAcceptance);
     assert(charter.issuer==world.people[maker].id && charter.accepted==int(local.size()));
+
+    // A second camp has two sales but must still demonstrate its own bronze work.
+    int smith=remote[0],alternate=remote[1];
+    assert(world.trade(remote[3],remote[2],"barter-timber"));
+    assert(!world.currencyReady(1) && !world.proposeCurrency(1));
+    for(int i:{smith,alternate}){
+        auto& p=world.people[i];
+        p.metalworking=true;
+        ++p.smelts;
+        ++world.freshBatches;
+        world.history.batches.push_back({world.time,i});
+    }
+    assert(!world.currencyReady(1));
+    world.bronzeJob(alternate,Storm::History::Brace);
+    world.people[maker].ties[smith].trust=1;
+    assert(world.currencyReady(1) && world.nominateIssuer(1)==alternate);
+    for(int i:remote) world.people[i].trust=0;
+    assert(!world.proposeCurrency(1));
+    auto& other=world.council(1).currency;
+    assert(other.opponents.contains(alternate) && !other.accepted && charter.adopted());
+    for(int i:local) assert(!other.opponents.contains(i) && !other.accepts(i+1));
+
+    // Account for staged smelts and use a recorded construction job for reload.
+    world.deposits[0].units-=9*world.freshBatches;
+    world.deposits[1].units-=world.freshBatches;
+    for(int i:{maker,rival,smith,alternate}) world.people[i].bronze=10;
+    world.history.bronze.job=Storm::History::Brace;
+    world.history.localBronze[0].job=Storm::History::Brace;
+    for(int i:remote) world.people[i].trust=1;
+    world.turns=world.hold=0;
+    auto opening=world.snapshot();
+    Storm loaded;
+    assert(loaded.restore(opening) && loaded.snapshot()==opening);
+    assert(!loaded.council(1).currency.adopted() && loaded.currency.adopted());
+
+    std::stringstream tape;
+    tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(opening)<<'\n';
+    auto frame=[&](char action){
+        tape<<action<<' '<<world.time<<' '<<world.start<<' '<<world.end<<' '<<int(world.weather)<<' '
+            <<world.intensity<<' '<<world.phaseIndex<<' '<<Replay::mask(world.controlled)<<' ';
+    };
+    frame('P');
+    auto actorOffset=tape.str().size();
+    tape<<alternate<<'\n';
+    assert(world.proposeCurrency(1) && other.issuer==alternate+1 && other.accepted==int(remote.size()));
+    assert(!world.canRequestUnit(world.unitRequest(Storm::DepositUnit,alternate,maker)));
+    auto deposit=[&](int holder){
+        auto q=world.unitRequest(Storm::DepositUnit,holder,holder);
+        assert(world.settleUnit(q));
+        frame('U');
+        tape<<q.action<<' '<<q.actor<<' '<<q.peer<<' '<<q.sequence<<'\n';
+    };
+    deposit(alternate);
+    assert(world.balance(alternate)==1 && !world.balance(maker) && !charter.reserve);
+    deposit(maker);
+    deposit(alternate);
+    assert(world.balance(alternate)==2 && world.balance(maker)==1 && charter.reserve==1 && other.reserve==2);
+    assert(world.receipts.size()==1 && world.council(1).receipts.size()==2);
+    frame('E');
+    auto saved=world.snapshot();
+    tape<<std::quoted(saved)<<'\n';
+    assert(loaded.restore(saved) && loaded.snapshot()==saved);
+    Storm played;
+    assert(Replay::play(tape,played) && played.snapshot()==saved);
+    for(auto invalid:{std::string(),std::to_string(smith),std::to_string(maker),std::to_string(world.size()),std::string("0 1")}){
+        auto bad=tape.str();
+        bad.replace(actorOffset,bad.find('\n',actorOffset)-actorOffset,invalid);
+        std::stringstream damaged(bad);
+        assert(!Replay::play(damaged,played));
+    }
+    other.opponents.add(maker);
+    assert(!loaded.restore(world.snapshot()) && loaded.snapshot()==saved);
+    other.opponents.remove(maker);
+    world.council(1).receipts.back().actor=maker;
+    assert(!loaded.restore(world.snapshot()) && loaded.snapshot()==saved);
 }
 
 int main(){

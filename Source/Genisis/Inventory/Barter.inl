@@ -84,7 +84,7 @@ bool advanceAxe(int j){
     maker.spendMaterials(bill.sticks,bill.stone,bill.fibre);
     buyer.tool=true;
     maker.receiveStock(buyer.offer.goods);
-    currency.settled();
+    councilFor(i).currency.settled();
     buyer.offer={};
     maker.payer=0;
     maker.job={};
@@ -125,7 +125,7 @@ bool trade(int i,int j,const std::string& action){
     }else{
         buyer.receiveStock(worker.takeStock(Good::Stick,1));
         worker.receiveStock(a.goods);
-        currency.settled();
+        councilFor(i).currency.settled();
         a={};
         logEvent(j,Cooperation,"traded one stick for food",i);
     }
@@ -163,7 +163,7 @@ void finishCut(Person& worker,Tree& tree){
     stick.species.add(tree.species,1);
     buyer.receiveStock(stick);
     worker.receiveStock(buyer.offer.goods);
-    currency.settled();
+    councilFor(i).currency.settled();
     buyer.offer={};
     worker.payer=0;
     logEvent(worker.id-1,Cooperation,"delivered one stick for food",i);
