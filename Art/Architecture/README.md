@@ -122,3 +122,31 @@ $scene = "$pwd/Art/Architecture/Workshop.blend"
 & $blender -b --factory-startup $scene --python-exit-code 1 --python Tools/Construction/BraceFit.py
 & $blender -b --factory-startup $scene --python-exit-code 1 --python Tools/Construction/BraceExport.py -- $original
 ```
+
+### Inspect repair states in the editor
+
+Use a fresh Development editor. For each fidelity tier from 0 to 3, start
+a separate hidden process with a new run directory under
+`Saved/Validation/Brace218/<32 hexadecimal digits>`. Use absolute paths for
+the project, user directory, log and output. Pass the flags below after
+the project path, substituting the tier and run directory.
+
+```text
+-game -windowed -ForceRes -ResX=1280 -ResY=720 -NoLiveCoding -NoSound -NoSplash
+-unattended -RenderOffscreen -OfflineLock -UseFixedTimeStep -fps=30 -Lakeside
+-LakeField -LakePopulation=1 -LakeRange=3 -BraceStudy -Fidelity=<tier>
+-UserDir="<run>/User" -abslog="<run>/Editor.log" -LakeOutput="<run>/Observations"
+```
+
+The editor-only study starts with a completed Lodge, damages a support and
+uses the builder's two payments. Compare the 16 PNGs per tier for Intact,
+Damaged, Shored and Restored, each with Exterior and Cut views from Left
+and Right. Severe damage removes the roof. Both repair stages retain a
+single visible brace kit. The exterior left view precedes a disk reload
+for each repair stage. The other three views follow scene reconstruction.
+
+Require both `Brace reload PASS` entries for phases 2 and 3, slots 0 and 1
+in Observations/Checkpoints/Manual, panel receipts 0 through 16 and
+`Brace retirement PASS`. Panel 16 checks removal without taking another
+picture. The final `Brace study PASS` must report the requested tier,
+16 panels and zero calls. A clean process exit alone is insufficient.
