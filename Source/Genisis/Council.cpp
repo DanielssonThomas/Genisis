@@ -1144,9 +1144,13 @@ bool Council::update(Storm& world,Update mode){
     // Admit the planner first, even when parallel work or the rotating
     // scheduler would otherwise dispatch member prompts before its response.
     std::vector<int> reserved;
-    if(world.leader>=0 && world.controlled[world.leader] && !Fallback[world.leader] && !world.talking() &&
-       !world.tactical() && Correction[world.leader].empty() &&
-       world.boundary(world.leader)) reserved=world.workParty(world.leader);
+    for(int c=0;c<world.campCount();++c){
+        int chair=world.council(c).leader;
+        if(chair<0 || !world.controlled[chair] || Fallback[chair] || world.talking() ||
+           world.tactical() || !Correction[chair].empty() || !world.boundary(chair)) continue;
+        auto crew=world.workParty(chair);
+        reserved.insert(reserved.end(),crew.begin(),crew.end());
+    }
     for(int offset=0;offset<world.size();offset++){
         int i=(Cursor+offset)%world.size();
         auto& p=world.people[i];
@@ -1155,7 +1159,7 @@ bool Council::update(Storm& world,Update mode){
         if(running) Measurement.boundary(world,i);
         bool held=!Waiting[i] && !busy(i) && !Fallback[i] && Correction[i].empty() &&
             !world.urgent(p) && !world.reconsider(i) && world.inbox[i].sender<0 &&
-            i!=world.leader && std::find(reserved.begin(),reserved.end(),i)!=reserved.end();
+            i!=world.councilFor(i).leader && std::find(reserved.begin(),reserved.end(),i)!=reserved.end();
         if(held) continue;
         if(world.controlled[i] && Schedule.deferred(world,i) && !busy(i) && !Fallback[i] && Correction[i].empty()){
             if(!running) continue;

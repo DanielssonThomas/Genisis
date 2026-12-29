@@ -16,6 +16,12 @@
 namespace Clearing {
 class VillageFiles {
     static FString root(){
+        if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))){
+            // A fresh namespace even on an accidental launch without the required flags.
+            static const FString isolated=FPaths::ProjectSavedDir()/TEXT("Validation/CampPartition")/
+                FGuid::NewGuid().ToString(EGuidFormats::Digits)/TEXT("Camp");
+            return isolated;
+        }
         if(FParse::Param(FCommandLine::Get(),TEXT("Lakeside")))
             return FPaths::ProjectSavedDir()/TEXT("Worlds/Lakeside/Camp");
         if(FParse::Param(FCommandLine::Get(),TEXT("UIReview")) || FParse::Param(FCommandLine::Get(),TEXT("DesktopCheck")))
@@ -979,7 +985,7 @@ public:
             double power=1;
             in(title,schema,compact,graph,seed,region,same,count,power);
             if(!in.data||title!="Roster"||(schema<1||schema>2)||compact||graph||count<1||count>Clearing::PublicPopulation||region<Forest||region>Marsh||power<0||power>1||!std::isfinite(power)) return false;
-            Storm draft(seed,false,count,region,same);
+            Storm draft(seed,false,count,region,same,Storm::CampTerrain);
             draft.intensity=power;
             if(schema>=2){
                 in(draft.weather,draft.start,draft.end);

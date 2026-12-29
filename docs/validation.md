@@ -102,6 +102,18 @@ Keep the Windows tree intact. The wrapper drives `RunUAT.bat BuildCookRun` for C
 
 Use a fresh disposable checkout per series. [Integration gates](../Tools/Integration/Gates.ps1) request a hidden window with rendering. They omit `-RenderOffscreen` and require a graphical session. For an offscreen route, storage or library check use [the offline helper](#offline-route-and-replay). Run `./Tools/Integration/Gates.ps1 -Checks Decision,Tick,Observer,Village,Inspection,Interior,Desktop -Label Source1` with the rebuilt editor. Supply `-Game $game` for the packaged target. Inspect each log under `Saved/Validation/Source1` for its gate marker, failed assertions, missing content and provider counts. Repeated labels can replace prior logs.
 
+To check camp setup in a disposable checkout, run the rebuilt editor offscreen.
+
+```powershell
+& $editor $project -game -NoLiveCoding -RenderOffscreen -NoSound -NoSplash -unattended -OfflineLock -CampPartitionCheck -NoAnalytics -ResX=1920 -ResY=1080 -ForceRes
+```
+
+The check uses the roster and **K** controls to start one, two and three camps at both 8 and 30 settlers. It reloads a separate disk checkpoint during each opening meeting. Look for twelve `disk=PASS` entries and `CampPartition gate: PASS` in the log. Each run uses a fresh directory under `Saved/Validation/CampPartition`.
+
+For the focused 30-settler, three-camp case, append `-CampCouncilCheck` to the command above. This selects only the final setup. Require two `CampCouncil camp=` lines with distinct leaders and goals, the foreign assignment, offer and claim denials, `localCollection=PASS disk=PASS` and `CampPartition gate: PASS`. Review the two leader PNGs against the logged IDs, camp labels, election results and work goals. Check the second camera shows the off-origin circle and the same leader’s Pack shows one reserved stone. The inspector opens directly. The log checks simulation state and capture completion. Review the rendered text and framing in the images.
+
+For an independent currency check, append `-CampMarketCheck` to the base `-CampPartitionCheck` command alone. The paused eight-person fixture stages smiths and local barter, selects residents directly and drives the World sheet with in-process keyboard events. Require `CampMarket` with `reserve=1 balance=1 originReserve=0 disk=PASS` and `CampPartition gate: PASS`. Inspect the five `Roster8-Camps2-*.png` captures in the new run directory. Check **Camp 1** shows a declined proposal in `Camp1Declined` and `Camp1Reload`. Check **Camp 2** shows adopted terms in `Camp2Adopted` and the logged issuer holding one unit backed by one bronze in `Camp2Payments` and `Camp2Reload`. Compare the deposit receipt and camp label before and after reload. The seller may reset to a different local resident. The gate checks file creation and simulation state. Review the rendered labels and values in the images.
+
 For interactive review add one switch below to `& $editor $project -game -NoLiveCoding -windowed -ResX=1920 -ResY=1080 -ForceRes -OfflineLock -NoSound`. Keep a focused window for pointer and keyboard checks. Record manual input and visual inspection separately from automated gate results. Look in `Saved/Logs/Genisis.log` and `Saved/Screenshots/WindowsEditor`.
 
 | Switch | Observable outcome |
@@ -128,6 +140,8 @@ Intermediate\VillageTest.exe
 StormTest covers First Storm. CampTrial compares one, eight and thirty people with a mid-run checkpoint. DecisionTest covers personal context, stale choices and refusals. Use the full suite for construction, household, cohort, gestation, loss, pack ownership, disputes and currency cases. In a separate offline forest with eight adults and varied profiles, inspect seed 4 at simulation seconds 1,221, 1,245 and 1,568 for household #12 and food gift #11 on the Bonds page of the second resident, the first delivery and a shared roof. Use seed 97 for copper, tin and bronze. Check remaining work and materials through reload, then compare votes, metal backing, refusals and paid timber in Events and Payments.
 
 ## Measuring a settlement
+
+Route benchmarks and reference trials still use generation 2.
 
 Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Optional models and speech](play.md#optional-models-and-speech). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
 

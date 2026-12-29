@@ -20,7 +20,8 @@ bool sees(const Person& p,Point point) const {
 std::vector<std::pair<double,int>> visiblePeople(int i) const {
     std::vector<std::pair<double,int>> seen;
     auto& p=people[i];
-    for(int j=0;j<size();++j) if(member(j) && i!=j && sees(p,people[j].pos))
+    for(int j=0;j<size();++j) if(member(j) && i!=j &&
+        (!talking() || listener>=0 || sameCamp(i,j)) && sees(p,people[j].pos))
         seen.emplace_back(p.pos.distance(people[j].pos),j);
     std::sort(seen.begin(),seen.end());
     return seen;
