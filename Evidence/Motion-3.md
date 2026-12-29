@@ -107,4 +107,4 @@ $py="$engine/Binaries/ThirdParty/Python3/Win64/python.exe"
 & $py Tools/Motion/Review.py --decode
 ```
 
-The gallery also links local verification logs. Preserve the full suite output as Saved/Motion/ApproachCheck.log, the Blender bake log as Library2.log and the two diagnostics as Wardrobe.log and Sections.log there. The renderer checks each local link. Source controller arguments are described in [README](../README.md) and [Graphics 2](Graphics-2.md).
+The gallery also links local verification logs. Preserve the full suite output as Saved/Motion/ApproachCheck.log, the Blender bake log as Library2.log and the two diagnostics as Wardrobe.log and Sections.log there. The renderer checks each local link. Source controller arguments are described in [original selection commands](https://github.com/DanielssonThomas/Genisis/blob/6c000c2f0234af58dd651715eb06bd7453d57b8f/README.md#world-selection-and-visibility) and [Graphics 2](Graphics-2.md).

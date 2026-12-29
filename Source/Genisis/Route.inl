@@ -59,9 +59,15 @@ void AStormView::Route(){
     double leg=FMath::Clamp(5*elapsed/duration,0.,4.999);
     if(elapsed>=0 && !LastFrame){
         auto get=[](const TCHAR* name){return IConsoleManager::Get().FindConsoleVariable(name)->GetInt();};
-        UE_LOG(LogTemp,Display,TEXT("Route %dx%d scale=%d vsync=%d shadows=%d rate=%d %s %s"),
+        FString identity;
+        if(FPlatformProperties::RequiresCookedData() && !FParse::Param(FCommandLine::Get(),TEXT("ProfileGraphics"))){
+            const TCHAR* mode=(Minds.ForcedOffline || Minds.Locked)?TEXT("offline"):(Minds.Strict?TEXT("strict"):TEXT("continuous"));
+            identity=FString::Printf(TEXT("package=v1 sg.ShadowQuality=%d mode=%s quick=%d "),
+                get(TEXT("sg.ShadowQuality")),mode,int(Quick));
+        }
+        UE_LOG(LogTemp,Display,TEXT("Route %dx%d scale=%d vsync=%d shadows=%d rate=%d %s%s %s"),
             Canvas->SizeX,Canvas->SizeY,get(TEXT("r.ScreenPercentage")),get(TEXT("r.VSync")),get(TEXT("r.ShadowQuality")),
-            RouteRate,*Minds.Global,*Message);
+            RouteRate,*identity,*Minds.Global,*Message);
         UE_LOG(LogTemp,Display,TEXT("Route adults=%d"),Sim.size());
     }
     if(elapsed>=0){
