@@ -111,6 +111,7 @@ struct DailyCoverage {
 
 struct Stock {
     int copper=0,tin=0,bronze=0,bronzeAxes=0;
+    int dressedStone=0;
     int stone=0,fibre=0,sticks=0,water=0,provisions=0,foodExpiry=0;
     TimberBatch packWood;
     Portions<FoodGroup> food;
@@ -147,7 +148,7 @@ struct Stock {
     double occupiedSpace(bool barrel,Good incoming=Good::Food,int units=0) const {
         auto count=[&](Good kind){return carriedStock(kind)+(incoming==kind?units:0);};
         // Water stays in the bucket. Five servings fit in a separate barrel.
-        return count(Good::Stone)*.6+count(Good::Fibre)*.6+count(Good::Stick)*.9+
+        return dressedStone*1.2+count(Good::Stone)*.6+count(Good::Fibre)*.6+count(Good::Stick)*.9+
                .2*std::max(0,count(Good::Food)-(barrel?5:0))+
                .12*(count(Good::Copper)+count(Good::Tin)+count(Good::Bronze))+.7*count(Good::BronzeAxe);
     }

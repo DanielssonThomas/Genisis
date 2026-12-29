@@ -172,6 +172,12 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         auto k=Construction::stage(p.progress());
         title=a.claimed()?str(a.plan().label):p.work==180?str(s.kit[p.house].id):FString(TEXT("Building site"));
         field(TEXT("Owner"),name(id));
+        if(p.work==180 && a.claimed()){
+            field(TEXT("Main room"),a.masonry?TEXT("Masonry / 45% less wear"):
+                p.dressedStone?TEXT("Block ready / needs 1 stick"):TEXT("Timber"));
+            if(Storm::masonryJob(p.job.type))
+                field(TEXT("Mason"),str(Storm::masonryAction(p.job.type))+FString::Printf(TEXT(" / %d s"),p.job.remaining));
+        }
         if(p.work==180){
             using Service=Storm::PrivyService;
             if(p.furniture[Privy]){
@@ -206,7 +212,7 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
                 field(a.needsShore()?TEXT("Shore"):TEXT("Restore"),FString::Printf(TEXT("%s / %d stick%s"),
                     a.atBay()?TEXT("Bay"):TEXT("Main"),
                     a.plan().patch,a.plan().patch==1?TEXT(""):TEXT("s")));
-                field(TEXT("Work"),FString::Printf(TEXT("%d / %d s"),a.mending,a.effort()));
+                field(TEXT("Work"),FString::Printf(TEXT("%d / %d s"),a.mending,s.repairSeconds(p)));
             }
             int sectionStart=facts.Num();
             auto sectionRows=[&](const TCHAR* label,const Construction::RoomStructure& shell){

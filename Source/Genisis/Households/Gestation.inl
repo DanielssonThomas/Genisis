@@ -7,7 +7,7 @@ void limitWork(int i){
         p.task=Rest;
         p.reason="Light duties / recover";
     }
-    if(p.job.type>=100 || metalJob(p.job.type) || p.job.type==77 || p.job.type==Design || p.job.type==Lesson) cancelJob(i);
+    if(p.job.type>=100 || masonryJob(p.job.type) || metalJob(p.job.type) || p.job.type==77 || p.job.type==Design || p.job.type==Lesson) cancelJob(i);
 }
 // A controlled plan owns a single place through the pending birth handoff.
 // Only the gestating parent's successful attempt can own a reservation.

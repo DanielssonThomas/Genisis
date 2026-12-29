@@ -4,6 +4,7 @@
 #include "Inventory/DisputeReview.h"
 #include "Inventory/ProfessionReview.h"
 #include "Civilization/BronzeReview.h"
+#include "Construction/MasonryReview.h"
 #include "Households/GestationReview.h"
 #include "Storage/Slots.h"
 #include "Async/Async.h"
@@ -348,6 +349,16 @@ public:
         UE_LOG(LogTemp,Display,TEXT("Dispute gate: PASS seed 97 / unpaid and repaid disk reload / one transfer"));
         return true;
     }
+    static bool masonryCheckpoint(){
+        Storm world,copy;
+        if(!Construction::masonryOpening(world) || !Construction::masonryFitting(world) ||
+           save(world)!=TEXT("Camp saved") || load(copy)!=TEXT("Camp restored") ||
+           world.snapshot()!=copy.snapshot() || !Construction::masonryComplete(copy) ||
+           save(copy)!=TEXT("Camp saved") || load(world)!=TEXT("Camp restored") ||
+           world.snapshot()!=copy.snapshot()) return false;
+        UE_LOG(LogTemp,Display,TEXT("Masonry gate: PASS seed 166 / half-fitted and installed reload / 2 stone + 1 stick"));
+        return true;
+    }
     static bool bronzeCheckpoint(){
         Storm world,copy;
         if(!beforeBronze(world) || save(world)!=TEXT("Camp saved") ||
@@ -663,7 +674,7 @@ public:
         bool repaired=write(file,before);
         if(!repaired || !error.Contains(TEXT("social"))) return false;
         for(int t=0;t<40;t++) restored.step();
-        return bronzeCheckpoint() && restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
+        return masonryCheckpoint() && bronzeCheckpoint() && restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
              !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && professionCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && sanitationCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && mortalityCheckpoint();
     }

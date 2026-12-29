@@ -117,6 +117,7 @@ struct Project : RoomStructure {
     // Bind labour to the room and the stage at which work began.
     enum Repair { Idle, ShoreMain, ShoreBay, RestoreMain, RestoreBay };
     int repairJob=Idle;
+    bool masonry=false;
     bool historicalRepairs=false; // transient, only while playing pre-28 tapes
     static constexpr double evacuation=.25;
     static constexpr double braceAt=.72,leakingAt=.42;

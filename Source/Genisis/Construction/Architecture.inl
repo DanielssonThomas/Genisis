@@ -93,7 +93,7 @@ void AGrove::Architecture(const Storm& s){
         auto& p=s.people[i];
         auto& a=p.project;
         int key=a.claimed()?1+int(stage(p.work))+16*(a.design+4*a.orientation)+256*p.wood+
-            2048*s.materials(i).loose+16384*(roomState(a)+16*a.reinforced+32*(a.fitted>0)):0;
+            2048*s.materials(i).loose+16384*(roomState(a)+64*a.masonry+16*a.reinforced+32*(a.fitted>0)):0;
         auto& bay=a.extension;
         bool cleared=bay.side && stage(bay.work)>=Drain;
         Point origin=a.bay(p.site);
@@ -168,6 +168,8 @@ void AGrove::Architecture(const Storm& s){
             if(k>=Roof && !revealed) add(family+TEXT("Wall"),floor);
             if(k>=Inspect && !revealed && damage<2) add(family+TEXT("Roof"),floor);
             if(damage) add(TEXT("Damage"),floor);
+            if(!extension && a.masonry) for(int x:{-1,1}) for(int y:{-1,0,1})
+                add(TEXT("Rock"),floor+FRotator(0,yaw,0).RotateVector(V(116*x,84*y,10)));
             if(room.braces) add(TEXT("Brace"),floor);
         };
         assemble(p.site,p.work,a,false);

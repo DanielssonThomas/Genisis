@@ -192,7 +192,7 @@ double successChance(int i) const {
     }
     if(job.type==77) return p.trials[job.skill]==1?trialOdds(p)/100.:1.;
     if(job.type==ExperimentBronze) return p.metalTrials?1.:trialOdds(p)/100.;
-    if(metalJob(job.type) || job.type==MakeAxe || job.type==79 || (p.task==Think && job.type<0)) return -1;
+    if(masonryJob(job.type) || metalJob(job.type) || job.type==MakeAxe || job.type==79 || (p.task==Think && job.type<0)) return -1;
     if(!legacy && (p.task==Lift || p.task==Gather)){
         if(p.source<0 && p.partner<0) return -1;
         auto& carrier=p.source>=0?p:people[p.partner];
@@ -300,6 +300,7 @@ bool advanceJob(int i){
     auto job=p.job;
     if(job.type<0) return false;
     if(job.type==MakeAxe) return advanceAxe(i);
+    if(masonryJob(job.type)) return advanceMasonry(i);
     if(metalJob(job.type)) return advanceMetal(i);
     if(job.other>=0){
         auto& q=people[job.other];
@@ -474,6 +475,9 @@ bool pursue(int i){
     else if(!p.skills[Masonry]) resource=2;
     else if(!p.skills[Fire] && !p.stone) resource=2;
     else if(p.skills[Meal] && p.furniture[Hearth] && !p.mealAt && !p.sticks) resource=4;
+    else if(!replayBeforeMasonry && p.work==180 && p.project.claimed() && !p.project.masonry &&
+            !p.patching() && (p.tool || p.bronzeAxes) && (p.dressedStone || p.stone<2))
+        resource=p.dressedStone?4:2;
     else if(p.skills[Meal]){
         for(int k=StoneAxe;k<Footings;k++){
             if(!p.clues[k] || p.skills[k]) continue;
