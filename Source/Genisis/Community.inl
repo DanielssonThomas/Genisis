@@ -192,6 +192,7 @@ double successChance(int i) const {
         auto& learner=teacher?q:p;
         return learner.trials[job.skill]==1?teachingOdds(teacher?p:q,learner)/1000.:1.;
     }
+    if(job.type==WeaveBasket) return p.basketTrials==1?trialOdds(p)/100.:1.;
     if(job.type==77) return p.trials[job.skill]==1?trialOdds(p)/100.:1.;
     if(job.type==ExperimentBronze) return p.metalTrials?1.:trialOdds(p)/100.;
     if(masonryJob(job.type) || metalJob(job.type) || job.type==MakeAxe || job.type==79 || (p.task==Think && job.type<0)) return -1;
@@ -199,14 +200,14 @@ double successChance(int i) const {
         if(p.source<0 && p.partner<0) return -1;
         auto& carrier=p.source>=0?p:people[p.partner];
         if(carrier.source<0) return -1;
-        double risk=carrier.risk(p.task==Lift?3:1,sin(trees[carrier.source].pos.x*.14)*.16,p.task==Lift);
+        double risk=carrier.risk(p.task==Lift?3:1,sin(trees[carrier.source].pos.x*.14)*.16,p.task==Lift,replayBeforeGear);
         return 1-std::ceil(risk*.42*10000)/10000;
     }
     return 1.;
 }
 bool haulFailed(int i){
     auto& p=people[i];
-    double risk=p.risk(p.load,sin(p.pos.x*.14)*.16,p.partner>=0);
+    double risk=p.risk(p.load,sin(p.pos.x*.14)*.16,p.partner>=0,replayBeforeGear);
     double rollValue=trialsRng()%10000/10000.;
     if(rollValue>risk) return false;
     if(rollValue<risk*.42){
@@ -359,7 +360,8 @@ bool advanceJob(int i){
                 note(job.other,"supervised trial failed / retained clue");
                 return true;
             }
-            q.completeTrial(k,i);
+            if(k==Pack && !replayBeforeGear) q.discover(k,i);
+            else q.completeTrial(k,i);
             rememberFinding(job.other,k);
             note(job.other,"supervised success");
         }
@@ -383,6 +385,14 @@ bool advanceJob(int i){
             }
         }
         note(i,"finished "+kit[item].id);
+    } else if(job.type==WeaveBasket){
+        if(p.basketTrials==1 && int(trialsRng()%100)>=trialOdds(p)){
+            note(i,"basket trial failed / try again");
+        }else{
+            p.basketLearned=true;
+            p.equipment.push_back({Gear::Basket,p.pos});
+            note(i,"wove a basket");
+        }
     } else if(job.type==79){
         return true;
     } else if(job.type==80){
@@ -396,7 +406,11 @@ bool advanceJob(int i){
         if(p.trials[k]==1 && int(trialsRng()%100)>=trialOdds(p)){
             ++p.failures[k];note(i,"trial failed / try again");
         } else {
-            p.completeTrial(k);
+            if(k==Pack && !replayBeforeGear){
+                if(!p.skills[k]) p.discover(k);
+                if(p.gear()==Gear::Pockets) p.pack=true;
+                else p.equipment.push_back({Gear::Pack,p.pos});
+            }else p.completeTrial(k);
             rememberFinding(i,k);
             note(i,std::string("discovered ")+recipes[k].name);
         }
@@ -426,6 +440,8 @@ void startTrial(Person& p,int k){
     p.job={77,-1,k,recipes[k].seconds};
 }
 bool canTry(const Person& p,int k) const {
+    if(k==Pack && !replayBeforeGear)
+        return (p.skills[k] || p.clues[k]) && !p.gearCount(Gear::Pack) && p.ready(k);
     return !p.skills[k] && p.clues[k] && p.ready(k);
 }
 static constexpr Item fixtureOrder[]={Screen,Privy,Roll,Hearth,Hut,Cabin,Hanging,Mat,Rack,Post,Pot};
@@ -467,7 +483,7 @@ bool pursue(int i){
         }
     }
     for(int k=Rope;k<Footings;k++){
-        if(canTry(p,k)){
+        if(!p.skills[k] && canTry(p,k)){
             startTrial(p,k);
             p.reason=recipes[k].clue;
             note(i,"trying a technique");

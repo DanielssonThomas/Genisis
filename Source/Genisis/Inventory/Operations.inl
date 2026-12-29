@@ -80,13 +80,13 @@ bool revokeStock(int owner){
     people[i].returnOffer();
     return true;
 }
-bool collectStock(int actor,int owner){
+bool collectStock(int actor,int owner,bool acceptExcess=false){
     if(!canClaimStock(actor,owner)) return false;
     auto& contributor=people[workerIndex(owner)];
     auto& recipient=people[workerIndex(actor)];
     auto& a=contributor.offer;
     if(a.claimant!=actor || contributor.pos.distance(recipient.pos)>(fireside?3:12) ||
-       !recipient.canCarry(a.goods.kind,a.goods.units)) return false;
+       !recipient.canCarry(a.goods.kind,a.goods.units,acceptExcess && !replayBeforeGear)) return false;
     recipient.receiveStock(a.goods);
     clearGiftPrompt(contributor);
     a={};

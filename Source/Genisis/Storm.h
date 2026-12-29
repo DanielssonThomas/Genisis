@@ -27,6 +27,14 @@ struct Person : Life {
     int mourns=0,learnedAt=-1;
     bool pauseDue=false;
     Point pos,site;
+    struct PlacedGear { Gear item; Point pos; };
+    struct PlacedGoods { Inventory::Batch goods; Point pos; };
+    std::vector<PlacedGear> equipment;
+    std::vector<PlacedGoods> deposits;
+    int gearCount(Gear item) const {
+        return int(gear()==item)+int(std::count_if(equipment.begin(),equipment.end(),
+            [item](const PlacedGear& placed){return placed.item==item;}));
+    }
     Inventory::Stock rack;
     Construction::Project project;
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
@@ -272,6 +280,8 @@ struct Storm : Watershed {
     #include "Households/Membership.inl"
     #include "Households/Names.inl"
     #include "Inventory/Operations.inl"
+    #include "Inventory/Carrying.inl"
+    #include "Inventory/GearRecord.inl"
     #include "Inventory/Disputes.inl"
     #include "Civilization/Currency.inl"
     #include "Civilization/Payments.inl"
