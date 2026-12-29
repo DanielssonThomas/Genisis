@@ -675,6 +675,10 @@ bool Council::update(Storm& world,Update mode){
     bool travelling=Active>=0 && Preview && world.previewWalk(Active);
     if(Pending.IsValid() && Pending.IsReady() && !travelling && (running || Active<0)){
         auto answer=Pending.Get();
+        // A cancelled local request still occupied the provider until collection.
+        if(answer.Serial!=Serial && TrackUsage && !OnlineRequest && !Strict && !Locked && !ForcedOffline){
+            Next=FMath::Max(Next,now+.15);
+        }
         if(TrackUsage && world.member(RequestActor)){
             world.usage.add(world.time/720,RequestActor,answer.Tokens,OnlineRequest,answer.Price);
             Tape.usage(world,RequestActor,answer.Tokens,OnlineRequest,answer.Price);
