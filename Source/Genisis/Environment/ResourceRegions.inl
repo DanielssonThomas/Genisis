@@ -55,7 +55,7 @@ ResourceChunk resourceChunk(int x,int y,const Person* actor=nullptr) const {
     if(!withinMap(corner)) return result;
     if(actor && replayBeforeBronze) return result;
     for(int k=0;k<int(deposits.size());++k) if(inResourceChunk(deposits[k].pos,x,y)){
-        if(actor && !actor->seams[k]) continue;
+        if(actor && (!actor->seams[k] || !sees(*actor,deposits[k].pos))) continue;
         result.veins.push_back(k);
         result.minerals+=deposits[k].units;
     }
