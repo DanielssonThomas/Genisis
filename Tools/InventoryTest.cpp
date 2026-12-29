@@ -465,6 +465,11 @@ static void craftedGear(World world){
         Record reader(writer.data.str());
         restored.recordGear(reader);
         assert(reader.data && restored.placedStock(2,Good::Stone)==1);
+        const auto checkpoint=world.snapshot();
+        assert(checkpoint.starts_with("Genisis 2 47 0 0 "));
+        World loaded;
+        assert(loaded.restore(checkpoint) && loaded.snapshot()==checkpoint);
+        assert(loaded.placedStock(2,Good::Stone)==1 && loaded.people[0].equipment.size()==2);
         auto& owner=restored.people[0];
         assert(owner.gear()==Gear::Pockets && owner.stone==24 && owner.overloaded());
         assert(owner.gearCount(Gear::Basket)==1 && owner.gearCount(Gear::Pack)==1);
@@ -479,7 +484,69 @@ static void craftedGear(World world){
     }
 }
 
-// Only this fixture opts in until Journal can persist gear choices.
+static void gearReplay(int schema){
+    Storm world(97,false,3);
+    auto& p=world.people[0];
+    p.skills.set(Pack);
+    p.pack=true;
+    p.stone=25;
+    world.replayBeforeGear.active=schema<47;
+    std::stringstream tape;
+    tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(world.snapshot(schema));
+    auto frame=[&](char kind){
+        tape<<'\n'<<kind<<' '<<world.time<<' '<<world.start<<' '<<world.end<<' '<<int(world.weather)
+            <<' '<<world.intensity<<' '<<world.phaseIndex<<' '<<Replay::mask(world.controlled)<<' ';
+    };
+    if(schema>=47){
+        for(Storm::Choice choice:{Storm::Choice{"unequip"},Storm::Choice{"drop",int(Good::Stone)}}){
+            frame('C');
+            tape<<"0 "<<std::quoted(choice.action)<<' '<<choice.target<<R"( "" "" 0 0 0 "" "")";
+            world.observe(p);
+            assert(world.commit(0,choice,world.options(0)));
+            world.recordReflection(0,choice.action,"");
+            world.decision(0,"Local","");
+        }
+    }
+    frame('S');
+    tape<<Replay::mask(world.waiting)<<' '<<Replay::mask(world.fallback)<<" 0";
+    world.step();
+    frame('E');
+    tape<<std::quoted(world.snapshot(schema))<<'\n';
+    Storm copy;
+    assert(Replay::play(tape,copy) && !copy.replayBeforeGear);
+    assert(copy.snapshot(schema)==world.snapshot(schema));
+    assert(copy.people[0].pack==(schema<47));
+    assert(copy.placedStock(1,Good::Stone)==(schema<47?0:1));
+}
+
+static void carrierCheckpoint(Storm& trial){
+    auto& carrier=trial.people[1];
+    carrier.basket=true;
+    carrier.equipment.push_back({Storm::Gear::Pack,carrier.pos});
+    carrier.stone=4;
+    assert(trial.dropStock(2,Good::Stone,1));
+    assert(trial.offerStock(2,{3},Good::Stone,1) && trial.reserveStock(3,2));
+    const auto saved=trial.snapshot();
+    Storm loaded;
+    assert(loaded.restore(saved) && loaded.snapshot()==saved);
+    assert(loaded.people[0].job.remaining==11 && loaded.people[1].offer.claimant==3);
+    assert(loaded.people[1].basket && loaded.placedStock(2,Good::Stone)==1);
+    auto malformed=saved;
+    auto suffix=trial.snapshot(46);
+    const auto offset=suffix.rfind(" EndOfCamp");
+    assert(offset!=std::string::npos && malformed.substr(offset).starts_with("3 1 0 0 1 "));
+    malformed[offset+2]='2';
+    assert(!loaded.restore(malformed) && loaded.snapshot()==saved);
+    for(int damage=0;damage<3;++damage){
+        Storm bad=trial;
+        if(!damage) bad.people[1].pack=true;
+        if(damage==1) bad.people[0].job.remaining=13;
+        if(damage==2) bad.people[0].basketTrials=0;
+        assert(!loaded.restore(bad.snapshot()) && loaded.snapshot()==saved);
+    }
+    assert(!loaded.restore(trial.snapshot(46)) && loaded.snapshot()==saved);
+}
+
 template<class World>
 static void gearChoices(World world){
     if constexpr(requires { world.gearChoicesEnabled=true; }){
@@ -498,8 +565,7 @@ static void gearChoices(World world){
         maker.fibre=1;
         maker.skills.set(Rope);
         const Choice weave{"weave-basket"};
-        assert(!listed(world,0,weave));
-        world.gearChoicesEnabled=true;
+        assert(world.gearChoicesEnabled && listed(world,0,weave));
         maker.skills.reset(Rope);
         assert(!listed(world,0,weave));
         maker.skills.set(Rope);
@@ -513,6 +579,7 @@ static void gearChoices(World world){
         auto& worker=trial.people[0];
         assert(worker.job.type==78 && worker.job.remaining==12 && !worker.fibre);
         assert(trial.advanceJob(0));
+        carrierCheckpoint(trial);
         trial.cancelJob(0);
         assert(worker.job.type<0 && !worker.fibre && !worker.gearCount(Gear::Basket));
 
@@ -561,6 +628,9 @@ int main(){
     departure();
     timeoutReplay();
     carryingGear();
+    gearReplay(45);
+    gearReplay(46);
+    gearReplay(47);
     stockStrain();
     knownPackTrial();
     craftedGear(Storm(97,false,3));
