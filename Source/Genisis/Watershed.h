@@ -64,8 +64,9 @@ struct Watershed {
         double high=std::max(0.,sin(x*.018+phase())+.64*cos(y*.023+phase())-.56);
         return base+blend*(high*1680+sin(y*.05+phase())*235);
     }
+    static bool withinMap(Point a){return fabs(a.x)<=500 && fabs(a.y)<=500;}
     bool reachable(Point a) const {
-        return fabs(a.x)<=500 && fabs(a.y)<=500 &&
+        return withinMap(a) &&
                (fabs(a.y-channel(a.x))>2.8 || ford(a.x));
     }
     double waterWidth(double y) const {
