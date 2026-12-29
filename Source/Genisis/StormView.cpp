@@ -51,6 +51,7 @@ static void AcceptanceReceipt(const FString& name,bool passed){
 #include "Route.inl"
 #include "UI/DisplayCheck.inl"
 #include "Release/SoundBudget.inl"
+#include "Release/RendererProbe.inl"
 #include "Release/SoundRoute.inl"
 #include "Selection/Review.inl"
 #include "Lakeside/Review.inl"
@@ -155,7 +156,7 @@ void AStormMode::StopSpeech(){
 }
 bool AStormMode::SpeechBusy(){
     if(FParse::Param(FCommandLine::Get(),TEXT("SoundBudget"))) return false;
-    if(SoundCheck) return false;
+    if(RendererRequested() || SoundCheck) return false;
     if(Setup || !Sim.hold || !Voices || FParse::Param(FCommandLine::Get(),TEXT("NoSound"))){
         if(Speaker.IsValid()) StopSpeech();
         return false;
@@ -184,6 +185,7 @@ bool AStormMode::SpeechBusy(){
 }
 void AStormMode::EndPlay(const EEndPlayReason::Type reason){
     if(SoundCheck){
+        StopRenderer(*this);
         Super::EndPlay(reason);
         return;
     }
@@ -1131,6 +1133,7 @@ void AStormMode::BeginPlay(){
         Minds.Locked=true;
         SoundCheck=true;
         if(!SoundRouteAllowed(GetWorld())) StopSoundRoute(*this,TEXT("invalid launch"));
+        else if(RendererRequested() && !BeginRenderer(*this)) StopSoundRoute(*this,TEXT("renderer guard"));
         return;
     }
     GConfig->GetBool(TEXT("Genisis.Playback"),TEXT("PaceDialogue"),PaceDialogue,GGameUserSettingsIni);

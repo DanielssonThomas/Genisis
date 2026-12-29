@@ -1,9 +1,10 @@
-// Camera-only diagnostic. No mixer, profile, receipt, replay or route CSV.
+// The original camera arm requires NoSound. The opt-in observer has its own allowlist.
 static bool SoundRouteRequested(){
-    return FParse::Param(FCommandLine::Get(),TEXT("SoundRouteCheck"));
+    return RendererRequested() || FParse::Param(FCommandLine::Get(),TEXT("SoundRouteCheck"));
 }
 
 static bool SoundRouteAllowed(UWorld* world){
+    if(RendererRequested()) return RendererLaunch(world);
     const TCHAR* args=FCommandLine::Get();
     if(!world || world->WorldType!=EWorldType::Game || !GEngine || GEngine->UseSound() ||
        !FApp::IsUnattended() || !FApp::CanEverRender()) return false;
@@ -30,6 +31,7 @@ static bool SoundRouteAllowed(UWorld* world){
 }
 
 static void StopSoundRoute(AStormMode& owner,const TCHAR* reason){
+    StopRenderer(owner);
     owner.Finished=true;
     owner.SetActorTickEnabled(false);
     UE_LOG(LogTemp,Display,TEXT("SoundRouteCheck STOP %s time=%d steps=%d calls=%d validated=%d"),
@@ -91,6 +93,8 @@ void AStormView::DrawSoundRoute(double stamp){
         ns,GFrameCounter,int(frame.closed),int(leg),LastFrame?stamp-LastFrame:0.,double(GetWorld()->GetDeltaSeconds()),world.time,owner.CompletedSteps,
         world.phaseIndex,owner.Seconds,owner.SimMs,world.population(),world.decisions,policy.Arrivals,policy.Calls,
         policy.Completed,world.modelDecisions,policy.Blocked,policy.Failed,int(world.rain()),world.start,world.end,world.roofs());
+    if(RendererRequested() && !ObserveRenderer(owner,leg,ns))
+        return stop(TEXT("invalid renderer witness"));
     if(frame.closed==SoundView::Follow && crossing && !SoundMoved)
         return stop(TEXT("stationary follow"));
     if(leg==SoundView::Done){

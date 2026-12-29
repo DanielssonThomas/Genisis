@@ -7,7 +7,7 @@
 
 // Read existing state only. The command line requests a backend but cannot
 // establish which device the world received or what its sink actually did.
-static const TCHAR* SoundBudgetBlocker(UWorld* World){
+static const TCHAR* SoundMixerGuard(UWorld* World,FAudioDeviceHandle& Bound){
     if(FParse::Param(FCommandLine::Get(),TEXT("NoSound")))
         return TEXT("-NoSound disables the required mixer");
     if(!FParse::Param(FCommandLine::Get(),TEXT("DeterministicAudio")))
@@ -63,6 +63,14 @@ static const TCHAR* SoundBudgetBlocker(UWorld* World){
         return TEXT("invalid or mismatched mixer channels");
     if(Mixer->GetNumOutputFrames()<=0) return TEXT("invalid configured mixer block size");
 
+    Bound=Main;
+    return TEXT("");
+}
+
+static const TCHAR* SoundBudgetBlocker(UWorld* World){
+    FAudioDeviceHandle Bound;
+    const TCHAR* Reason=SoundMixerGuard(World,Bound);
+    if(*Reason) return Reason;
     // UE 5.7 does not expose the private writer state or submitted frame
     // count here. Loaded modules and mix requests cannot prove isolation.
     return TEXT("startup isolation, physical streams, writer state, mixed blocks and submitted frames unverified");

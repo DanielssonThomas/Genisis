@@ -45,6 +45,7 @@ public:
     int Rate=1,Restores=0;
     bool Setup=true,Finished=false;
     bool SoundCheck=false;
+    TSharedPtr<struct FRendererProbe> RendererProbe;
     int LoadRequest=-1,TickFrame=0,StorageFrames=0;
     bool TickPassed=true;
     TOptional<Storm> QueuedSave;

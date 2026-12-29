@@ -154,6 +154,24 @@ class RendererAnalysisTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.analyze(self.record)
 
+    def test_isolated_observers(self):
+        # Wiring only. The authorized launcher must independently check startup
+        # isolation and inspect a fresh run for live callbacks and releases.
+        from pathlib import Path
+        source = Path(__file__).resolve().parents[2] / 'Source' / 'Genisis'
+        probe = (source / 'Release' / 'RendererProbe.inl').read_text(encoding='utf-8')
+        for token in ('SoundRendererCheck', 'DeterministicAudio', 'ProjectUserDir',
+                      'OnAudioDeviceCreated', 'OnAudioDeviceDestroyed', 'SoundMixerGuard',
+                      'RegisterSubmixBufferListener', 'UnregisterSubmixBufferListener',
+                      'AddPreRenderDelegate', 'RemovePreRenderDelegate', 'AddPostRenderDelegate',
+                      'RemovePostRenderDelegate', 'OnNewSubmixBuffer', 'OnNewBuffer',
+                      'OnSourceReleased', 'FAudioCommandFence', 'submitted_frames=UNKNOWN'):
+            self.assertIn(token, probe)
+        self.assertLess(probe.index('SetSourceBufferListener('), probe.index('->Play('))
+        for forbidden in ('OpenFileToWriteAudioTo(', 'RequestAudioDevice(', 'OpenAudioStream(',
+                          'RenderAudio(', 'SaveArrayToFile(', 'CreateProc('):
+            self.assertNotIn(forbidden, probe)
+
 
 if __name__ == '__main__':
     unittest.main()
