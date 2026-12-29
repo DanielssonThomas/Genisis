@@ -53,6 +53,12 @@ In continuous play, the defender, opponent and any helper hold their positions w
 
 A change in range, visibility or readiness can invalidate a reply. Loading a checkpoint discards the old request and resumes the saved turn. Offline rules choose actions when models are disabled or a continuous request falls back. In strict mode, the game holds the clock for a reply. Press **Space** to pause or resume play.
 
+## Scout for ore
+
+In an ecology camp, try seed 97 and follow a settler beyond the opening bank. Compare access to water, plants, animals and rock in mountain passes, valleys, deserts and swamps.
+
+Each settler learns a seam’s location by seeing it and remembers it after walking away. **Pack** shows how much ore remains only while that settler can see the seam. If another miner takes the last unit, the mining option can disappear even while the settler is away. Loading a save preserves who found each seam and how much ore remains.
+
 ## Optional models and speech
 
 Launch again without `-OfflineLock` to allow discovery. Setup can try to start Ollama locally. Select **Offline rules** to keep scripted decisions or click **World model** to choose an available provider. Use **Refresh** to scan again.
@@ -73,3 +79,7 @@ In continuous mode, while the clock runs, a queued local request can start betwe
 Other settlers keep working while a request stalls. If everyone is waiting for routine decisions, the clock holds after eight simulation seconds. Encounter turns use the existing queue and provider timeouts while the world keeps moving. Strict mode waits immediately and keeps individual choices.
 
 For a stalled strict session, open **F8** and choose the offline lock or continuous mode to let rules take over. Check a settler’s **Model** page to see how they made a choice.
+
+Each settler’s model uses their own observations and memories. Nearby contacts can include names and relationships, while other settlers’ reasons stay private. Only when rest is available does the prompt describe the settler’s **Rest conditions** before listing choices. It reports whether hunger or thirst interrupts recovery. Otherwise, it describes any remaining fatigue and need for warmth.
+
+In the [earlier comparison](../Evidence/Population.md#local-recovery-information--202), strict mode missed the speed target and both model modes recorded waits over eight seconds. The current wording has yet to be measured.

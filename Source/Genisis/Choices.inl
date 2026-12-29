@@ -307,6 +307,20 @@ std::string options(int i,bool preview=false) const {
     if(tactical()) return tacticalPrompt(i);
     auto& p=people[i];
     std::ostringstream s;
+    auto feasible=menu(i,preview);
+    auto lists=[&](const char* action){
+        return std::any_of(feasible.begin(),feasible.end(),[&](auto& choice){return choice.action==action;});
+    };
+    auto describeRest=[&](){
+        if(!lists("rest")) return;
+        auto needs=restNeeds(p);
+        s<<" | Rest conditions: ";
+        if(needs.hungry && needs.thirsty) s<<"hunger and thirst interrupt recovery.";
+        else if(needs.hungry) s<<"hunger interrupts recovery.";
+        else if(needs.thirsty) s<<"thirst interrupts recovery.";
+        else if(needs.warming) s<<(needs.tired?"seeking warmth, fatigue remains.":"seeking warmth, no fatigue.");
+        else s<<(needs.tired?"fatigue remains.":"no fatigue, no need for warmth.");
+    };
     if(fireside){
         static constexpr const char* interests[]={"curious about unfamiliar places","values privacy",
             "fond of company","likes making things","hates being told what to do","worries about getting lost",
@@ -405,18 +419,21 @@ std::string options(int i,bool preview=false) const {
             s<<" Nearby #"<<j+1<<" needs first-aid for "<<(wound[j]?wounds[wound[j]]:"collapse")<<".";
         s<<" Cold "<<int(p.cold*10)<<" wet clothes "<<int(p.wet*10);
         s<<" Thirst "<<int(p.thirst*10)<<" hunger "<<int(p.hunger*10)<<" fatigue "<<int(p.tired*10)<<" out of 10.";
-    } else s<<p.brief(p,"Choose a feasible action")<<" | "<<(p.thirst>.45?"thirsty ":"")
-     <<(p.hunger>.45?"hungry ":"")<<(p.tired>.45?"weary ":"")<<(p.wet>.4?"soaked ":"")
-     <<(p.extending()?"sleeping bay wood ":"wood ")<<p.stock()<<"/6, sticks "<<p.sticks<<", fibre "<<p.fibre<<", stone "<<p.stone
-     <<", roof "<<(p.work==180?"built":"needed")<<", giving "<<(p.giving>.5?"generous":"reserved")
-     <<", supplies "<<p.provisions<<", hands used "<<p.hands()<<", work "<<p.progress()<<"/180"
-     <<", personality "<<introduction(personalProfile[i])
-     <<". Allowed action:target pairs only:";
+        describeRest();
+    } else {
+        s<<p.brief(p,"Choose a feasible action")<<" | "<<(p.thirst>.45?"thirsty ":"")
+         <<(p.hunger>.45?"hungry ":"")<<(p.tired>.45?"weary ":"")<<(p.wet>.4?"soaked ":"")
+         <<(p.extending()?"sleeping bay wood ":"wood ")<<p.stock()<<"/6, sticks "<<p.sticks<<", fibre "<<p.fibre<<", stone "<<p.stone
+         <<", roof "<<(p.work==180?"built":"needed")<<", giving "<<(p.giving>.5?"generous":"reserved")
+         <<", supplies "<<p.provisions<<", hands used "<<p.hands()<<", work "<<p.progress()<<"/180"
+         <<", personality "<<introduction(personalProfile[i])<<".";
+        describeRest();
+        s<<" Allowed action:target pairs only:";
+    }
     if(!replayBeforeFurnishings && p.furniture[Rack] && atFitting(p))
         s<<" Rack units by target 2 stone "<<p.rack.stone<<", 3 fibre "<<p.rack.fibre<<", 4 sticks "<<p.rack.sticks
          <<". Store or withdraw one unit.";
     if(fireside) s<<" Available choices:";
-    auto feasible=menu(i,preview);
     if(!replayBeforeMasonry && p.skills[Masonry] && p.work==180)
         s<<" | Dressed block "<<p.dressedStone<<", fitted masonry "<<p.project.masonry
          <<". Dress 2 stone with an axe, then fit 1 block and 1 stick to slow wear.";
@@ -425,9 +442,6 @@ std::string options(int i,bool preview=false) const {
          <<(p.metalworking?". Trained / 9 copper + 1 tin + 1 stick -> 10 bronze. 5 bronze + 1 stick -> axe.":
             ". Try alloy after fire and stone axe with both ores.");
     if(!replayBeforeBarter){
-        auto lists=[&](const char* action){
-            return std::any_of(feasible.begin(),feasible.end(),[&](auto& choice){return choice.action==action;});
-        };
         if(lists("barter-timber")) s<<" | barter-timber: pay 1 food for 1 carried stick";
         if(lists("repay-stick")) s<<" | repay-stick: give 1 carried stick to settle your late delivery";
         if(lists("hire-wood")) s<<" | hire-wood: pay 1 food on delivery of 1 freshly cut stick";
