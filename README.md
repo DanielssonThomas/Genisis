@@ -4,6 +4,8 @@ Genisis is an offline-first wilderness settlement simulation in Unreal Engine 5.
 
 ## Measuring a settlement
 
+[Architecture and authoring](docs/architecture.md) · [Build, checks and benchmarks](docs/validation.md) · [Saves, migration and replay](docs/saves.md)
+
 For the 30-adult population comparison, build GenisisEditor and start the cloud-disabled loopback server under [Local decisions](#local-decisions). Run these commands in PowerShell 7 from the project root on an idle machine. Use a fresh label per repetition. Supply `-Policy offline` to run without a server or `-Speed 5` for accelerated diagnostics.
 
     ./Tools/Route.ps1 population -Label M6
