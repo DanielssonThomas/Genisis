@@ -1,4 +1,5 @@
 #include "../Motion/Pose.inl"
+#include "../Motion/Growth.inl"
 namespace LakeArt {
 template<typename T> T* Asset(const TCHAR* id){
     return LoadObject<T>(nullptr,*FString::Printf(TEXT("/Game/Art/Lakeside/%s.%s"),id,id));
@@ -56,14 +57,38 @@ void AGrove::LakeCast(const Storm& s){
 void AGrove::LakeOutfit(int i,const Person& p){
     using namespace LakeArt;
     const bool winter=p.outfit==Outfit::Winter;
-    if(WinterMesh[i]==winter) return;
+    const auto& look=Family[i];
+    const bool variant=look.variant();
+    if(WinterMesh[i]==winter && GrowthMesh[i]==variant){
+        if(variant){
+            FitKeys(Actors[i],look,false);
+            if(Cords[i]) FitKeys(Cords[i],look,true);
+        }
+        return;
+    }
     WinterMesh[i]=winter;
+    GrowthMesh[i]=variant;
     const TCHAR* body=p.female?(winter?TEXT("MaraWinter"):Alternate[i]?TEXT("Linn"):TEXT("Mara")):
         (winter?TEXT("FinnWinter"):Alternate[i]?TEXT("Birch"):TEXT("Finn"));
-    Actors[i]->SetSkinnedAssetAndUpdate(Asset<USkeletalMesh>(body));
+    auto skin=[&](const TCHAR* suffix){
+        if(variant){
+            auto* mesh=StageAsset<USkeletalMesh>(FString(body)+TEXT("Growth")+suffix);
+            if(ensure(mesh && mesh->GetSkeleton()==Actors[i]->GetSkinnedAsset()->GetSkeleton())) return mesh;
+        }
+        return Asset<USkeletalMesh>(*(FString(body)+suffix));
+    };
+    // A wardrobe swap can keep the same number of targets but changes
+    // their UObject identities. Never reuse the outgoing active map.
+    Actors[i]->ActiveMorphTargets.Reset();
+    Actors[i]->MorphTargetWeights.Reset();
+    Actors[i]->SetSkinnedAssetAndUpdate(skin(TEXT("")));
+    if(variant) FitKeys(Actors[i],look,false);
     if(Cords[i]){
-        Cords[i]->SetSkinnedAssetAndUpdate(Asset<USkeletalMesh>(winter?TEXT("MaraWinterCord"):Alternate[i]?TEXT("LinnCord"):TEXT("MaraCord")));
+        Cords[i]->ActiveMorphTargets.Reset();
+        Cords[i]->MorphTargetWeights.Reset();
+        Cords[i]->SetSkinnedAssetAndUpdate(skin(TEXT("Cord")));
         Cords[i]->SetLeaderPoseComponent(Actors[i],true);
+        if(variant) FitKeys(Cords[i],look,true);
     }
 }
 

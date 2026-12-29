@@ -37,10 +37,12 @@ static void AcceptanceReceipt(const FString& name,bool passed){
 #include "Interiors/Camera.inl"
 #include "UI/WorldInspection.inl"
 #include "UI/Interface.inl"
+#include "UI/ResourceCheck.inl"
 #include "UI/Inspector.inl"
 #include "UI/ModelPicker.inl"
 #include "UI/Roster.inl"
 #include "UI/DesktopCheck.inl"
+#include "UI/CampPartitionCheck.inl"
 #include "UI/InteriorCheck.inl"
 #include "CampPanel.inl"
 #include "UI/Rendering.inl"
@@ -49,6 +51,7 @@ static void AcceptanceReceipt(const FString& name,bool passed){
 #include "Route.inl"
 #include "UI/DisplayCheck.inl"
 #include "Selection/Review.inl"
+#include "Selection/OpeningWalk.inl"
 #include "Lakeside/Review.inl"
 
 AStormMode::AStormMode(){
@@ -271,7 +274,7 @@ void AStormView::BeginPlay(){
     settings.bOverride_VignetteIntensity=true;
     settings.VignetteIntensity=.16f;
     GetOwningPlayerController()->SetViewTarget(Eye);
-    StartRoute();
+    if(!FParse::Param(FCommandLine::Get(),TEXT("OpeningWalk"))) StartRoute();
 }
 
 void AStormView::EndPlay(const EEndPlayReason::Type reason){
@@ -288,6 +291,8 @@ void AStormView::DrawHUD(){
     auto& owner=Camp();
     auto& Sim=owner.Sim;
     auto& Minds=owner.Minds;
+    static const bool openingWalk=FParse::Param(FCommandLine::Get(),TEXT("OpeningWalk"));
+    if(openingWalk && (!owner.Opening || !OpeningWalkReview())) return;
     Minds.ensureSlots(Sim.size());
     auto& Setup=owner.Setup;
     auto& Rate=owner.Rate;
@@ -296,10 +301,15 @@ void AStormView::DrawHUD(){
     double stamp=FPlatformTime::Seconds();
     UIDelta=FMath::Clamp(float(stamp-UIStamp),0.f,.066f);
     UIStamp=stamp;
+    if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))){
+        CampPartitionCheck();
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("UIReview"))) InterfaceCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("DesktopCheck"))) DesktopCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("DisplayCheck"))) DisplayCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))) InspectionCheck();
+    if(FParse::Param(FCommandLine::Get(),TEXT("ResourceCheck"))) ResourceCheck();
     const bool interiorGate=FParse::Param(FCommandLine::Get(),TEXT("InteriorCheck"));
     if(interiorGate) InteriorCheck();
     const bool lake=FParse::Param(FCommandLine::Get(),TEXT("Lakeside"));
@@ -634,7 +644,7 @@ void AStormView::DrawHUD(){
         LoadCamp(key(EKeys::F10));
     }
     if(!SettingsPage && (key(EKeys::R)||key(EKeys::D))){
-        Sim=key(EKeys::R)?Storm(FMath::Rand(),false,Sim.size(),Sim.biome,Sim.equal):Storm();
+        Sim=key(EKeys::R)?Storm(FMath::Rand(),false,Sim.size(),Sim.biome,Sim.equal,Storm::CampTerrain,Sim.density):Storm();
         Message=VillageFiles::definitions(Sim);
         if(!Sim.legacy) Sim.settle();
         Focus={};
@@ -675,7 +685,7 @@ void AStormView::DrawHUD(){
     // Indoor dialogue uses the room blend over the unchanged exterior pose.
     // Avoid the ordinary dialogue recentre and its one-frame jump on return.
     if(InConversation && !ManualCamera && !FHomeRoom::dialogue(Sim) && !CameraRoom){
-        Point center;
+        Point center=Sim.meetingCenter(Sim.meetingCamp);
         if(Sim.listener>=0){
             auto a=Sim.people[Sim.initiator].pos,b=Sim.people[Sim.listener].pos;
             center={(a.x+b.x)*.5,(a.y+b.y)*.5};
@@ -964,6 +974,7 @@ void AStormView::DrawHUD(){
     }
     if(gate && Sim.time>=1200) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
     if(Inspect && !Grove->Locate(Sim,Current(),ObjectSpot)) Inspect=Following=false;
+    if(openingWalk) OpeningWalkCamera();
     if(HiddenUI || Panel){
         UnderCursor={};
         Grove->Highlight({},HiddenUI?Picking::Target{}:Current());
@@ -1087,6 +1098,19 @@ void AStormMode::BeginPlay(){
     GConfig->GetBool(TEXT("Genisis.Playback"),TEXT("PaceDialogue"),PaceDialogue,GGameUserSettingsIni);
     if(FParse::Param(FCommandLine::Get(),TEXT("FieldTrial"))) PaceDialogue=FParse::Param(FCommandLine::Get(),TEXT("PaceDialogue"));
     Minds.ForcedOffline=FParse::Param(FCommandLine::Get(),TEXT("OfflineLock"));
+    if(FParse::Param(FCommandLine::Get(),TEXT("OpeningWalk"))){
+        Minds.ForcedOffline=true;
+        Voices=false;
+        Opening.Emplace();
+        if(!Opening->Configure()) Opening->Finish(*this,TEXT("invalid flags or non-isolated output"));
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))){
+        Minds.ForcedOffline=true;
+        Voices=false;
+        Rate=0;
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))){
         Setup=false;
         Rate=16;
@@ -1095,6 +1119,17 @@ void AStormMode::BeginPlay(){
 
 void AStormMode::Tick(float dt){
     Super::Tick(dt);
+    if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))) return;
+    if(Opening){
+        if(Finished) return;
+        // Start simulation sets 1x. Hold the opening frame until the same
+        // bracket-selection and follow actions used by a player have settled.
+        if(!Setup && !CompletedSteps && Opening->Phase!=FOpeningWalk::EPhase::Walk) Rate=0;
+        if(++Opening->Frames>21600 || !Minds.ForcedOffline || Minds.Calls || Sim.modelDecisions){
+            Opening->Finish(*this,TEXT("frame budget or offline invariant"));
+            return;
+        }
+    }
     PollStorage();
     bool voicing=SpeechBusy();
     bool local=false;
@@ -1207,12 +1242,18 @@ void AStormMode::Tick(float dt){
         ++Progress;
         WorldProgress+=Sim.time-before;
         ++CompletedSteps;
+        if(Opening){
+            Opening->Sample(Sim);
+            // Pause only at checkpoints and terminal observations.
+            if(Opening->Pause()) Rate=0;
+        }
         if(!Sim.tactical() && !Sim.talking() && Sim.time>0 && Sim.time%720==0 && !tickGate && !gate && !observerGate && !Check && !localGate &&
            !FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))) SaveCamp(true);
         Seconds--;
         if(!PaceDialogue && Sim.talking()) Seconds=FMath::Min(Seconds,.4);
         if(Seconds>=1 && !voicing && Sim.hold && Voices && Spoken!=int(Sim.transcript.size()))
             voicing=SpeechBusy();
+        if(Opening) break;
         if(Seconds>=1) perceive();
         if(!Sim.talking() && Sim.time%60==0){
             UE_LOG(LogTemp,Display,TEXT("Storm t=%d roofs=%d pairs=%d wetA=%.2f"),Sim.time,Sim.roofs(),Sim.pairs,Sim.people[0].wet);

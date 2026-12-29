@@ -20,7 +20,8 @@ bool sees(const Person& p,Point point) const {
 std::vector<std::pair<double,int>> visiblePeople(int i) const {
     std::vector<std::pair<double,int>> seen;
     auto& p=people[i];
-    for(int j=0;j<size();++j) if(member(j) && i!=j && sees(p,people[j].pos))
+    for(int j=0;j<size();++j) if(member(j) && i!=j &&
+        (!talking() || listener>=0 || sameCamp(i,j)) && sees(p,people[j].pos))
         seen.emplace_back(p.pos.distance(people[j].pos),j);
     std::sort(seen.begin(),seen.end());
     return seen;
@@ -34,7 +35,7 @@ std::string viewData(int i) const {
     auto& p=people[i];
     std::ostringstream data;
     data<<std::fixed<<std::setprecision(1)<<" | View (metres, +x east +y south, 180 degrees, range 26). Position "
-        <<p.pos.x<<","<<p.pos.y<<" heading "<<facing[i]*57.29578<<" degrees clockwise from east. Relative dx,dy:";
+        <<p.pos.x<<","<<p.pos.y<<" heading "<<facing[i]*57.29578<<" degrees clockwise from east. Local terrain: "<<landscape(resourceRegion(p.pos))<<". Relative dx,dy:";
     auto at=[&](Point a){data<<" "<<a.x-p.pos.x<<","<<a.y-p.pos.y;};
     if(sees(p,{})){data<<" fire";at({});}
     const char* labels[]={"water","berries","stone","reeds"};

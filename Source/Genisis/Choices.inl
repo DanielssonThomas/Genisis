@@ -58,7 +58,7 @@ bool canOffer(int i,int j,const std::string& verb) const {
     if(verb=="share-home") return willingToShare(i,j) && careTogether(i,j);
     if(verb=="invite") return spareBed(i) && q.bed<0;
     if(verb=="propose-site") return !q.wood && !q.work && q.proposal<0;
-    if(verb!="offer-food" || !q.canStoreFood()) return false;
+    if(verb!="offer-food" || !sameCamp(i,j) || !q.canStoreFood()) return false;
     if(p.offer.awaitingReply)
         return p.offer.claimant==q.id && canClaimStock(q.id,p.id);
     return p.provisions>0 && (!controlled[j] || !p.offer.goods.units);
@@ -178,7 +178,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         if(listener<0){
             int firstJob=restrictedWork(i)?2:1;
             if(turn) for(int job=firstJob;job<=4;job++) add("delegate",job);
-            if(turn<size()+1 && extraReplies<2)
+            if(turn<campSize(meetingCamp)+1 && extraReplies<2)
                 for(auto action:{"propose-wood","propose-food","propose-water","propose-scout"})
                     for(int job=firstJob;job<=4;job++) add(action,job);
             return result;
@@ -324,7 +324,8 @@ std::string options(int i,bool preview=false) const {
         s<<viewData(i);
         if(grieving(i)) s<<" | You are grieving for "<<people[p.mourns-1].name<<".";
         if(preview) s<<" | You are still walking. Choose your next action for arrival at "<<destination[i].x<<","<<destination[i].y<<".";
-        if(leader>=0) s<<" | "<<government<<" "<<people[leader].name;
+        auto& board=councilFor(i);
+        if(board.leader>=0) s<<" | "<<board.government<<" "<<people[board.leader].name;
         if(!talking()){
             for(int kind=1;kind<=3;kind++){
                 int node=knownNode(i,kind);
@@ -351,7 +352,7 @@ std::string options(int i,bool preview=false) const {
              <<". Respond to "<<people[transcript.back().actor].name<<": "<<transcript.back().words
              <<" Choose freely. Refuse preserves your task. Follow means physically walking behind the guide. Accept-order replaces your current task.";
         } else if(talking()){
-            if(listener<0) s<<" | You are standing around a campfire with "<<size()-1
+            if(listener<0) s<<(meetingAtFire()?" | You are standing around a campfire with ":" | You are meeting outdoors with ")<<campSize(meetingCamp)-1
                 <<" other people. You did not know them before this encounter. Decide privately whom to trust. Your only required task is Delegate work. Choose your first job from wood for houses, water, food or scouting. Everyone may gather wood or divide tasks. No invented props or backstory. Names are labels for addressing people, not evidence of familiarity.";
             s<<" Participants:";
             for(int k=0;k<size();k++) if(k!=i && participant(k) && hears(i,k)) s<<" "<<people[k].name<<" #"<<k+1<<(listener<0?std::string(" ")+duty(workPlan[k])+" "+endorsement(ballots[k]):finishedTurn(k)?" (finished)":"");
@@ -390,7 +391,7 @@ std::string options(int i,bool preview=false) const {
                        "Use their first name without @. Promise only your chosen job. If choosing different work, "
                        "politely decline the request. In reason explain in first person how their request affected your decision.";
                 }
-                if(turn>=size()+1 || extraReplies>=2) s<<" No further challenges.";
+                if(turn>=campSize(meetingCamp)+1 || extraReplies>=2) s<<" No further challenges.";
             } else {
             s<<" | Speak as "<<p.name<<". Keep this brief. No maps, numbered landmarks, invented paths or directions. Only report what you have actually seen. Never treat another person's guesses as facts.";
             if(addressed()==i)
@@ -481,11 +482,11 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     }
     if(!speechIssue(i,c,speech).empty()) return false;
     if(verb=="delegate" || suggestion(verb)){
-        if(vote<0 || vote>3*size() || (vote && !adult((vote-1)%size())) || (vote>2*size() && vote!=2*size()+i+1) || vote==size()+i+1 ||
+        if(vote<0 || vote>3*size() || (vote && !participant((vote-1)%size())) || (vote>2*size() && vote!=2*size()+i+1) || vote==size()+i+1 ||
            feeling < -size() || feeling>size() || std::abs(feeling)==i+1 || speech.size()>1440) return false;
         int other=std::abs(feeling)-1;
         int line=feeling?evidenceFor(i,other):0;
-        if(!line || cause.size()<8 || cause.size()>720 || workCode(cause)) feeling=0;
+        if(!line || !participant(other) || cause.size()<8 || cause.size()>720 || workCode(cause)) feeling=0;
         int before=feeling?trustPoints(p.ties[other].trust):0;
         int parent=meetingReply(i)?int(transcript.size()):0;
         delegateWork(i,k,vote,feeling,speech,suggestion(verb));

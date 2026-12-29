@@ -43,6 +43,7 @@ class AGrove : public AActor
     TArray<AnimalPose> Fauna;
     double Blend=1;
     std::vector<Clearing::Outfit> Wardrobe;
+    std::vector<Motion::Appearance> Family;
     void Dress(int Index,const Clearing::Person& Resident);
     std::vector<UPoseableMeshComponent*> Actors;
     std::vector<UPoseableMeshComponent*> Cords;
@@ -51,7 +52,7 @@ class AGrove : public AActor
     void PrepareWildlife(const Clearing::Storm& S);
     TArray<UPoseableMeshComponent*> WildSkins;
     UMaterialInstanceDynamic* MeadowFloor=nullptr;
-    std::vector<bool> WinterMesh,Alternate;
+    std::vector<bool> WinterMesh,Alternate,GrowthMesh;
     bool Natural=false;
     void LakeOutfit(int Index,const Clearing::Person& Resident);
     bool Shoreline=false,ReviewRelief=false;
@@ -122,7 +123,7 @@ class AGrove : public AActor
     bool Evaluate(Motion::Performance& state,FVector point,Picking::Target key,bool important);
     bool NearbyAction=false;
     struct HandProps {
-        TArray<FTransform> timber,axes,stone,food,drink;
+        TArray<FTransform> timber,axes,stone,food,drink,wraps,marks;
     };
     void Props(int Index,const Clearing::Person& Resident,HandProps& Held,const Clearing::Construction::Anchor& Work);
     int IsolatedSubject=-1;
@@ -150,6 +151,10 @@ public:
     void WildlifeStudy(FName action,double phase,double yaw=90){StudyAction=action;StudyPhase=phase;StudyYaw=yaw;}
     void JumpStudy(double phase){JumpPhase=phase;}
 #if WITH_EDITOR
+    double ReviewHeading(int i) const {return Heading[i];}
+    FVector ReviewHand(int i,bool right) const;
+    bool ReviewHandBlend(int i) const {return !Movement[i].lastHands.IsEmpty() && Clock-Movement[i].handChange<.16;}
+    bool ReviewTending(int i) const {return Movement[i].clip==TEXT("Tend");}
     void StagePose(bool late,bool winter,FName clip,double phase);
 #endif
     void Isolate(int Subject){IsolatedSubject=Subject;}
