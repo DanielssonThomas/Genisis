@@ -129,6 +129,8 @@ In World setup, click **ChatGPT: sequential** to cycle through limits of one to 
 
 ## Playing the Windows build
 
+[Start an offline settlement and learn the Windows controls](docs/play.md).
+
 1. Double-click **Play.cmd**. From Git Bash on Windows, run `./start.sh`.
 2. Press **D** to start First Storm with eight settlers on seed 731. For a fresh world choose **1**, **2** or **3** for 1, 8 or 30 settlers, optionally change the biome with **B**, then press **Enter**.
 3. Drag with the middle mouse button or use the arrow keys to pan, scroll to zoom, **Space** to pause and **F1** for controls. Click a settler to inspect them.
