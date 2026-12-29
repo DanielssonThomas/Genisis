@@ -34,7 +34,7 @@ class Routing(unittest.TestCase):
         values["choice"] = fields["choice"]["enum"][0]
         reply = dict(response=json.dumps(values), done_reason="stop",
                      prompt_eval_count=123, eval_count=8)
-        if self.failure:
+        if self.failure and values["decision"] != 0:
             self.failure(values, reply)
         return reply
 
@@ -62,13 +62,13 @@ class Routing(unittest.TestCase):
     def compare(self, *flags):
         output = io.StringIO()
         with contextlib.redirect_stdout(output),\
-                patch.object(Probe, "server", return_value=contextlib.nullcontext((1, None))) as server,\
+                patch.object(Probe, "server", return_value=contextlib.nullcontext((1, None))) as self.server,\
                 patch.object(Probe, "request", self.request),\
                 patch.object(subprocess, "run", self.run_process),\
                 patch.object(sys, "argv", ["Compare.py", *flags]):
             runpy.run_module("Compare", run_name="__main__")
             if not flags:
-                server.assert_not_called()
+                self.server.assert_not_called()
 
         return [json.loads(line) for line in output.getvalue().splitlines()]
 
@@ -78,6 +78,19 @@ class Routing(unittest.TestCase):
         self.assertEqual([(r["kind"], r["seed"]) for r in rows], CASES)
         for row in rows:
             self.assertEqual(row["outcome"], "hunger 0 models 0")
+
+    def test_requires_exact_opt_in(self):
+        for flags in (("--hosted-luna",), ("--local", "--hosted-lun"), ("--loc",)):
+            with self.subTest(flags=flags), contextlib.redirect_stderr(io.StringIO()), \
+                    patch.object(self, "run_process") as process, patch.object(self, "request") as request:
+                with self.assertRaises(SystemExit) as rejected:
+                    self.compare(*flags)
+                self.assertEqual(rejected.exception.code, 2)
+                self.server.assert_not_called()
+                request.assert_not_called()
+                process.assert_not_called()
+                self.assertFalse(self.calls)
+                self.assertFalse(self.paths)
 
     def test_provider_identity(self):
         for self.models in ([], ["gpt-6-luna-preview"], ["gpt-6-sol"]):
@@ -113,7 +126,7 @@ class Routing(unittest.TestCase):
 
     def test_invalid_is_never_applied(self):
         def corrupt(values, reply):
-            index = (len(self.calls) - 1) % 6
+            index = values["decision"] - 1
             if index == 0:
                 values["actor"] = True
             elif index == 1:
@@ -126,6 +139,7 @@ class Routing(unittest.TestCase):
                 reply["response"] = json.dumps(values).replace("{", '{"actor":1,')
                 return
             else:
+                self.assertEqual(index, 5)
                 reply.clear()
                 reply["diagnostic"] = "private"
                 return
@@ -136,11 +150,19 @@ class Routing(unittest.TestCase):
         self.assertEqual(len(self.paths), 6)
         self.assertFalse(any(path.exists() for path in self.paths))
         for model in (*LOCAL, HOST):
+            decisions = [b["format"]["properties"]["decision"]["const"]
+                         for b in self.calls if b["model"] == model]
+            self.assertEqual(decisions, list(range(1 if model == HOST else 0, 7)))
             records = [r for r in rows if r["model"] == model]
             self.assertEqual(len(records), 6)
+            self.assertEqual([(r["kind"], r["seed"]) for r in records], CASES)
             for row in records:
+                self.assertIsNone(row["choice"])
+                self.assertEqual(row["outcome"], "invalid")
                 self.assertEqual((row["eligible"], row["applied"], row["valid"]), (1, 0, False))
                 self.assertNotIn("private", json.dumps(row))
+            for row in records[:-1]:
+                self.assertEqual((row["input_tokens"], row["output_tokens"]), (123, 8))
             self.assertIsNone(records[-1]["output_tokens"])
             self.assertIsNone(records[-1]["input_tokens"])
 
