@@ -117,6 +117,10 @@ try {
     if($LASTEXITCODE){throw 'BirthTest compile failed'}
     & ./Intermediate/BirthTest.exe
     if($LASTEXITCODE){throw 'BirthTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/CheckpointTest.cpp /Fo:Intermediate/CheckpointTest.obj /Fe:Intermediate/CheckpointTest.exe
+    if($LASTEXITCODE){throw 'CheckpointTest compile failed'}
+    & ./Intermediate/CheckpointTest.exe
+    if($LASTEXITCODE){throw 'CheckpointTest failed'}
 } finally {
     Pop-Location
 }

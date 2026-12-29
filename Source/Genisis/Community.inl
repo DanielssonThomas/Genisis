@@ -128,6 +128,8 @@ bool beginLesson(int i,int j,int k){
     auto& learner=people[j];
     if(!collaborate(i,j,Lesson,k,recipes[k].seconds+12)) return false;
     learner.consume(k);
+    // A lesson can spend the last stick reserved for a pending repair.
+    if(learner.task==Build && !ready(learner)) learner.task=Think;
     learner.clues.set(k);
     return true;
 }
