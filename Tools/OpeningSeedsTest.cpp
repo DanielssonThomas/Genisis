@@ -159,6 +159,81 @@ static bool groveShoreline(){
     return bank && center && edge;
 }
 
+// Observe ordinary offline steps. Stop before the first daily intake reset.
+static void openingWalk(unsigned seed){
+    Storm world(seed,false,8,Forest,false,3);
+    assert(world.trackSupplies());
+    const int founders=world.size();
+    struct Visits { int spring=0,berries=0; };
+    std::vector<Visits> visits(founders);
+    Replay tape;
+    const wchar_t* path=L"Intermediate/OpeningWalkReplay.txt";
+    tape.begin(path,world);
+    Storm loaded;
+    constexpr int checkpointStep=8;
+    for(int step=1;step<=600;++step){
+        auto before=world.people;
+        tape.step(world);
+        world.step();
+        if(step==checkpointStep){
+            auto save=world.snapshot();
+            assert(!save.empty() && loaded.restore(save) && loaded.snapshot()==save);
+        } else if(step>checkpointStep) loaded.step();
+
+        for(int i=0;i<founders;++i){
+            auto& p=world.people[i];
+            auto& prior=before[i];
+            assert(p.id==prior.id);
+            if(step>=checkpointStep){
+                auto& copy=loaded.people[i];
+                assert(copy.id==p.id && copy.pos.x==p.pos.x && copy.pos.y==p.pos.y);
+                assert(copy.task==p.task && copy.last==p.last && copy.riverTrips==p.riverTrips);
+                assert(copy.supplies.drunk==p.supplies.drunk && copy.supplies.eaten==p.supplies.eaten);
+            }
+            if(p.riverTrips>prior.riverTrips){
+                assert(p.riverTrips==prior.riverTrips+1 && p.supplies.drunk>prior.supplies.drunk);
+                assert(p.pos.distance(world.resources[0])<=world.resourceReach());
+                if(!visits[i].spring) visits[i].spring=step;
+            }
+            int fruit=int(Inventory::FoodGroup::Fruit);
+            if(p.last=="ate berries" && p.intake.consumed.count[fruit]>prior.intake.consumed.count[fruit]){
+                assert(p.supplies.eaten>prior.supplies.eaten && p.hunger==0);
+                assert(p.pos.distance(world.productSite(Berries))<=world.resourceReach());
+                if(!visits[i].berries) visits[i].berries=step;
+            }
+        }
+        auto both=std::find_if(visits.begin(),visits.end(),[](const Visits& v){return v.spring && v.berries;});
+        if(both!=visits.end() && step>checkpointStep){
+            std::cout<<"seed "<<seed<<" founder "<<(both-visits.begin()+1)
+                     <<" spring step "<<both->spring<<" berry step "<<both->berries<<std::endl;
+            assert(tape.finish(world) && loaded.snapshot()==world.snapshot());
+            std::ifstream input(path,std::ios::binary);
+            Storm played;
+            assert(Replay::play(input,played) && played.snapshot()==world.snapshot());
+            return;
+        }
+    }
+    std::cerr<<"seed "<<seed<<" missing a founder who drank at the spring and ate berries in 600 steps\n";
+    assert(false);
+}
+
+// Only guard dispatch here. The editor must independently demonstrate setup
+// input, following, camera projection and both successful supply interactions.
+static bool openingWalkStartup(){
+    std::ifstream source("Source/Genisis/StormView.cpp");
+    assert(source);
+    std::ostringstream file;
+    file<<source.rdbuf();
+    auto view=file.str();
+    auto draw=view.find("AStormView::DrawHUD(");
+    auto setup=view.find("if(Setup){",draw);
+    auto flag=view.find("TEXT(\"OpeningWalk\")",draw);
+    auto review=view.find("OpeningWalkReview(",flag);
+    if(draw<flag && flag<review && review<setup && setup!=std::string::npos) return true;
+    std::cerr<<"StormView must dispatch the opt-in OpeningWalk review before setup returns\n";
+    return false;
+}
+
 int main(int argc,char** argv){
     if(argc==3 && std::string(argv[1])=="--legacy"){
         std::ofstream output(argv[2],std::ios::binary);
@@ -201,5 +276,7 @@ int main(int argc,char** argv){
         }
     }
     shoreline();
+    for(unsigned seed:{44u,473u,731u}) openingWalk(seed);
+    if(!openingWalkStartup()) return 1;
     return groveShoreline()?0:1;
 }
