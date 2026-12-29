@@ -1,12 +1,13 @@
 """Single-use UE 5.7.4 commandlet for the reviewed Basket trial, or a read-only reopen."""
 from hashlib import sha256
 from pathlib import Path
+import re
 import stat
 import unreal as u
 
 
-ROOT = Path.home() / 'Documents/ChatGPT/Genisis-CarryingGear'
-TRIAL = ROOT / 'Saved/CarryingGear/Basket-Luna117-20261229-B'
+SCRIPT = Path(__file__).absolute()
+ROOT = SCRIPT.parents[2]
 CONTENT = ROOT / 'Content'
 OUT = CONTENT / 'Art/CarryingGear'
 DEST = '/Game/Art/CarryingGear'
@@ -28,6 +29,17 @@ def direct(path):
     require(not info.st_file_attributes & stat.FILE_ATTRIBUTE_REPARSE_POINT, path)
     require(path.is_dir() or (path.is_file() and info.st_nlink == 1), path)
     return path
+
+
+def trial_folder(args):
+    values = [arg.partition('=')[2] for arg in args.split()
+              if arg.partition('=')[0].lower() == '-geartrial']
+    require(len(values) == 1 and re.fullmatch(r'Basket-[a-zA-Z0-9_-]{1,32}', values[0]),
+            'expected one -GearTrial=Basket-<label>')
+    return ROOT / 'Saved/CarryingGear' / values[0]
+
+
+TRIAL = trial_folder(u.SystemLibrary.get_command_line())
 
 
 def digest(path):
@@ -139,14 +151,13 @@ def main():
     require(len(modes) == 1, modes)
     create = modes[0] == 'GearImport'
     provenance()
-    require(Path(u.Paths.convert_relative_path_to_full(u.Paths.get_project_file_path())) ==
-            direct(ROOT / 'Genisis.uproject'), 'project')
+    tools = direct(ROOT / 'Tools')
+    gear = direct(tools / 'CarryingGear')
+    require(SCRIPT == direct(gear / 'Import.py'), 'script')
+    project = direct(ROOT / 'Genisis.uproject')
+    require(project.is_file() and
+            Path(u.Paths.convert_relative_path_to_full(u.Paths.get_project_file_path())) == project, 'project')
     require(Path(u.Paths.convert_relative_path_to_full(u.Paths.project_content_dir())) == CONTENT, CONTENT)
-    gitdir = ROOT.parent / 'Genisis/.git/worktrees/Genisis-CarryingGear'
-    for path in (gitdir, *gitdir.parents):
-        direct(path)
-    require(direct(ROOT / '.git').read_text().strip() == 'gitdir: ' + gitdir.as_posix() and
-            direct(gitdir / 'HEAD').read_text().strip() == 'ref: refs/heads/roadmap/carrying-gear', 'worktree')
     expected = inventory(CONTENT)
     outputs = {name: OUT / (name + '.uasset') for name in FBX}
     if create:
