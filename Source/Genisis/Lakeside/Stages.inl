@@ -18,7 +18,7 @@ if(FParse::Param(args,TEXT("LakeFamily")) && FParse::Param(args,TEXT("OfflineLoc
         s.people[0].style=1;
         s.people[1].female=false;
         s.people[1].style=0;
-        s.people[2].style=5;
+        s.people[2].style=4;
         for(int i=0;i<s.size();++i){
             auto& resident=s.people[i];
             resident.pos=s.tickStart[i]={4.+double((i+2)%4)*1.24-1.86,0.};
@@ -36,7 +36,7 @@ if(FParse::Param(args,TEXT("LakeFamily")) && FParse::Param(args,TEXT("OfflineLoc
     }
     const double now=FPlatformTime::Seconds();
     Focus={4.,0.};
-    Angle=11; Tilt=35; Zoom=46;
+    Angle=generated?-155:11; Tilt=35; Zoom=46;
     if(f<=150){LakeStamp=now;return;}
     if(cost){
         const double elapsed=now-LakeStamp;
