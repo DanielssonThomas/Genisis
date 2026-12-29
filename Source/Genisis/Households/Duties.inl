@@ -13,7 +13,7 @@ bool freeForHome(int i) const {
     return !controlled[i] && !waiting[i] && readyForHome(i) && !awaitingAnswer(i) &&
         (inbox[i].sender<0 || inbox[i].expires<time);
 }
-bool canContribute(int i,int peer,Good kind) const {
+bool hasSurplus(int i,Good kind) const {
     auto& p=people[i];
     int reserve=0;
     if(kind==Good::Water && p.thirst>=.35) reserve=1;
@@ -22,7 +22,15 @@ bool canContribute(int i,int peer,Good kind) const {
         if(p.hunger>=.35) reserve=1;
     }
     if(kind==Good::Stick && p.patching()) reserve=p.project.plan().patch;
-    return p.availableStock(kind)>reserve && people[peer].canCarry(kind,1);
+    return p.availableStock(kind)>reserve;
+}
+bool canContribute(int i,int peer,Good kind) const {
+    return hasSurplus(i,kind) && people[peer].canCarry(kind,1);
+}
+// A meal eaten during care never enters the recipient's pack. Older
+// dependent visits also checked capacity when choosing a caregiver.
+bool canFeed(int i,int peer) const {
+    return hasSurplus(i,Good::Food) && (!replayBeforeMortality || people[peer].canStoreFood());
 }
 bool handOver(Agreement& home,int i,int peer,Good kind,const std::string& label){
     auto& p=people[i];
@@ -173,11 +181,11 @@ bool provideCare(int caregiver,int patient,DecisionFlags& recovering){
     if(!volunteered && (!freeForHome(caregiver) || q.assist(patient)<=.9)) return false;
     recovering[caregiver]=true;
     if(!replayBeforeMortality && criticalCondition(patient)){
-        if(p.thirst>1.18 && q.availableStock(Good::Water)>int(q.thirst>=.35)){
+        if(p.thirst>1.18 && hasSurplus(caregiver,Good::Water)){
             p.consumeWater(q.takeStock(Good::Water,1).drinks.first());
             ++stockRevision;
             logEvent(caregiver,Cooperation,"Brought a drink during collapse",patient);
-        }else if(p.hunger>1.18 && canContribute(caregiver,patient,Good::Food)){
+        }else if(p.hunger>1.18 && canFeed(caregiver,patient)){
             bool stale=q.stale(time);
             p.consumeFood(q.takeStock(Good::Food,1).food.first());
             p.hunger=stale?p.hunger*.5:0;

@@ -508,6 +508,24 @@ public:
         if(copy.member(0) || !copy.grieving(2) || copy.people[2].mourns!=1 ||
            copy.modelDecisions || copy.snapshot()!=world.snapshot() || save(copy)!=TEXT("Camp saved") ||
            load(world)!=TEXT("Camp restored") || world.snapshot()!=copy.snapshot()) return false;
+        if(!Households::careOpening(world)) return false;
+        world.controlled.fill(true);
+        auto& patient=world.people[0];
+        patient.hunger=1.2;
+        patient.sticks=3;
+        patient.fibre=2;
+        world.people[2].consent=false;
+        for(int tick=0;tick<36;++tick) world.step();
+        world.people[2].consent=true;
+        if(patient.rescue!=1 || patient.canStoreFood() || save(world)!=TEXT("Camp saved") ||
+           load(copy)!=TEXT("Camp restored") || copy.snapshot()!=world.snapshot()) return false;
+        copy.controlled.fill(true);
+        if(!copy.mayOfferCare(2,0)) return false;
+        copy.startCare(2,0);
+        copy.step();
+        if(!copy.member(0) || copy.people[0].hunger || copy.people[0].supplies.eaten!=1 ||
+           copy.people[2].provisions || copy.modelDecisions) return false;
+        UE_LOG(LogTemp,Display,TEXT("Mortality gate: PASS final-second meal with a full pack after disk reload"));
         Storm last(731,false,1);
         last.settle();
         last.turns=0;

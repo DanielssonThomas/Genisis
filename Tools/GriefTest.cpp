@@ -137,6 +137,75 @@ static void household(){
     assert(copy.people[0].guest<0 && copy.people[1].bed<0 && !copy.household(2));
 }
 
+static void rescueMeal(){
+    Storm world;
+    assert(Households::careOpening(world));
+    world.controlled.fill(true);
+    auto& patient=world.people[0];
+    auto& helper=world.people[2];
+    patient.sticks=3;
+    patient.fibre=2;
+    patient.hunger=1.2;
+    helper.consent=false;
+    for(int tick=0;tick<36;++tick) world.step();
+    assert(patient.rescue==1 && !patient.canStoreFood() && !patient.provisions);
+    helper.consent=true;
+    assert(helper.provisions==1 && !world.canContribute(2,0,Storm::Good::Food));
+    Storm restored;
+    assert(restored.restore(world.snapshot()) && restored.snapshot()==world.snapshot());
+    restored.controlled.fill(true);
+    auto refused=world;
+    refused.people[2].consent=false;
+    refused.step();
+    assert(!refused.member(0) && refused.people[2].provisions==1);
+    auto hungry=world;
+    hungry.people[2].hunger=.4;
+    hungry.startCare(2,0);
+    hungry.step();
+    assert(!hungry.member(0) && hungry.people[2].provisions==1);
+    auto offered=world;
+    assert(offered.offerStock(helper.id,{patient.id},Storm::Good::Food,1));
+    offered.startCare(2,0);
+    offered.step();
+    assert(!offered.member(0) && offered.people[2].carriedStock(Storm::Good::Food)==1);
+    auto spoiled=world;
+    spoiled.people[2].foodExpiry=world.time+1;
+    spoiled.startCare(2,0);
+    spoiled.step();
+    assert(!spoiled.member(0) && !spoiled.people[0].supplies.eaten);
+    assert(world.mayOfferCare(2,0));
+    world.startCare(2,0);
+    world.step();
+    restored.startCare(2,0);
+    restored.step();
+    assert(restored.snapshot()==world.snapshot() && !restored.modelDecisions);
+    assert(world.member(0) && !patient.hunger);
+    assert(patient.supplies.eaten==1 && !helper.provisions && !patient.provisions);
+    assert(patient.sticks==3 && patient.fibre==2);
+    world.step();
+    assert(!patient.collapse && !patient.rescue);
+}
+
+static void dependentMeal(){
+    Storm s;
+    assert(Households::careOpening(s));
+    int child=s.admitDependent(0,2);
+    assert(child==4);
+    auto& p=s.people[child];
+    p.hunger=.6;
+    p.sticks=3;
+    p.fibre=2;
+    s.people[2].pos={p.pos.x+.5,p.pos.y};
+    s.people[1].consent=s.people[3].consent=false;
+    assert(!p.canStoreFood() && !s.people[0].provisions);
+    auto historic=s;
+    historic.replayBeforeMortality=true;
+    historic.step();
+    assert(historic.people[child].carer==1 && historic.people[child].hunger>.5);
+    s.step();
+    assert(p.carer==3 && !p.hunger && p.supplies.eaten==1 && !s.people[2].provisions);
+}
+
 static void dependents(){
     Storm s;
     assert(Households::careOpening(s));
@@ -278,6 +347,8 @@ int main(){
     recovery();
     offline();
     lastServing();
+    rescueMeal();
+    dependentMeal();
     auto camp=isolated();
     camp.step();
     assert(camp.people[0].collapse==18);

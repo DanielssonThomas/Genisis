@@ -94,13 +94,13 @@ void careVisit(int volunteer,int child,const Support& needs){
     auto& q=people[volunteer];
     p.lastCare=time;
     p.lastHelper=q.id;
-    if(needs.needsFood && canContribute(volunteer,child,Good::Food)){
+    if(needs.needsFood && canFeed(volunteer,child)){
         const bool stale=q.stale(time);
         p.consumeFood(q.takeStock(Good::Food,1).food.first());
         p.hunger=stale?p.hunger*.5:0;
         ++stockRevision;
     }
-    if(needs.needsWater && q.availableStock(Good::Water)>int(q.thirst>=.35)){
+    if(needs.needsWater && hasSurplus(volunteer,Good::Water)){
         p.consumeWater(q.takeStock(Good::Water,1).drinks.first());
         ++stockRevision;
     }
@@ -130,10 +130,9 @@ void reviewDependent(int i,DecisionFlags& busy){
     if(!canAttend(volunteer,busy) || (due && (needs.needsFood || needs.needsWater))){
         // Prefer nearby volunteers who can supply the missing items.
         auto rank=[&](int j){
-            auto& q=people[j];
-            int stock=int(needs.needsFood && canContribute(j,i,Good::Food))+
-                int(needs.needsWater && q.availableStock(Good::Water)>int(q.thirst>=.35));
-            return std::pair{stock,-p.pos.distance(q.pos)};
+            int stock=int(needs.needsFood && canFeed(j,i))+
+                int(needs.needsWater && hasSurplus(j,Good::Water));
+            return std::pair{stock,-p.pos.distance(people[j].pos)};
         };
         volunteer=-1;
         for(int j=0;j<size();++j){
