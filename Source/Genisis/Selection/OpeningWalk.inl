@@ -1,3 +1,5 @@
+#include "Camera/PlayerCameraManager.h"
+
 bool FOpeningWalk::Configure(){
     const auto* args=FCommandLine::Get();
     Reload=FParse::Param(args,TEXT("OpeningReload"));
@@ -50,6 +52,8 @@ void FOpeningWalk::Finish(AStormMode& owner,const TCHAR* error){
     if(!error && !Reload && (!owner.Minds.Tape.out.is_open() || !owner.Minds.Tape.finish(owner.Sim)))
         error=TEXT("missing or incomplete replay");
     if(!owner.Minds.ForcedOffline || owner.Minds.Calls || owner.Sim.modelDecisions) error=TEXT("provider activity");
+    if(!error && Reload && PairedViews!=2) error=TEXT("missing paired save view");
+    if(!error && LostLighting) error=TEXT("save or restore changed lit view mode");
     UE_LOG(LogTemp,Display,TEXT("OpeningWalk %s seed=%d founder=%d steps=%d frames=%d visits=%d reload=%d calls=%d models=%d %s"),
         error?TEXT("FAIL"):TEXT("PASS"),Seed,Founder,Advances(),Frames,Visits,int(Repeated),owner.Minds.Calls,
         owner.Sim.modelDecisions,error?error:TEXT("complete"));
@@ -111,7 +115,7 @@ void FOpeningWalk::Sample(Clearing::Storm& s){
     if(Steps==8 && !Repeated){
         SavedLength=Length;
         Checkpoint=s.snapshot();
-        Phase=EPhase::Save;
+        Phase=EPhase::BeforeSave;
     }
     if(Steps==16){
         if(!Repeated){
@@ -120,6 +124,18 @@ void FOpeningWalk::Sample(Clearing::Storm& s){
         } else if(Continuation.empty() || Continuation!=s.snapshot()) Failure=TEXT("continuation mismatch");
         else UE_LOG(LogTemp,Display,TEXT("OpeningWalk continuation MATCH 8..16"));
     }
+}
+
+// UE's development PlayerInput also binds F5, F2 and F9. Observe the actual
+// viewport on release without replacing the player's save or panel keys.
+static void OpeningViewport(FOpeningWalk& walk,const UGameViewportClient& viewport,const TCHAR* stage){
+    const auto& flags=viewport.EngineShowFlags;
+    const bool lit=viewport.ViewModeIndex==VMI_Lit && flags.Lighting && !flags.ShaderComplexity;
+    // Keep both images and the continuation evidence even if a key changes mode.
+    if(!lit) walk.LostLighting=true;
+    UE_LOG(LogTemp,Display,TEXT("OpeningLight %s step=%d mode=%d lit=%d lighting=%d direct=%d fog=%d post=%d shaderComplexity=%d"),
+        stage,walk.Steps,viewport.ViewModeIndex,int(lit),int(flags.Lighting),
+        int(flags.DirectLighting),int(flags.Fog),int(flags.PostProcessing),int(flags.ShaderComplexity));
 }
 
 // Called before the setup return and normal key handling. Queue one press and
@@ -158,6 +174,8 @@ bool AStormView::OpeningWalkReview(){
     };
     if(walk.Held.IsValid()){
         input(walk.Held,false);
+        if(walk.Held==EKeys::F5 || walk.Held==EKeys::F2 || walk.Held==EKeys::F9)
+            OpeningViewport(walk,*GetWorld()->GetGameViewport(),*walk.Held.ToString());
         walk.Held=EKeys::Invalid;
         // DesktopCheck spaces seed presses three frames apart. Let the HUD
         // consume the release before the next digit (including the second 4).
@@ -246,11 +264,22 @@ bool AStormView::OpeningWalkReview(){
         walk.Phase=Phase::Settle;
         walk.Wait=40;
         break;
+    case Phase::BeforeSave:
+        // The last advance (including any approach shot) must reach the camera
+        // first. Use the same paused follow interval as the restored selection.
+        if(walk.Pending) return true;
+        walk.Phase=Phase::Follow;
+        break;
     case Phase::Settle:
         if(!Grove) return true;
-        walk.Phase=Phase::Walk;
-        walk.Capture(walk.Repeated?TEXT("restored"):TEXT("camp"));
-        walk.Keys.Add(EKeys::One);
+        if(walk.Steps==8 && !walk.Repeated){
+            walk.Capture(TEXT("before-save"));
+            walk.Phase=Phase::Save;
+        } else {
+            walk.Phase=Phase::Walk;
+            walk.Capture(walk.Repeated?TEXT("restored"):TEXT("camp"));
+            walk.Keys.Add(EKeys::One);
+        }
         break;
     case Phase::Walk:
         if(!walk.Reload && (!owner.Minds.Tape.out.is_open() || !owner.Minds.Tape.out.good())) return fail(TEXT("replay stream"));
@@ -296,7 +325,9 @@ bool AStormView::OpeningWalkReview(){
 void AStormView::OpeningWalkCamera(){
     auto& owner=Camp();
     auto& walk=owner.Opening.GetValue();
-    if(!walk.Pending && walk.Phase!=FOpeningWalk::EPhase::Walk) return;
+    const bool paired=walk.Reload && walk.Steps==8 && !walk.Picture.IsEmpty() && !walk.Pending &&
+        (walk.Phase==FOpeningWalk::EPhase::Save || walk.Phase==FOpeningWalk::EPhase::Walk);
+    if(!paired && !walk.Pending && walk.Phase!=FOpeningWalk::EPhase::Walk) return;
     const int actor=walk.Founder-1;
     if(!Grove || !Following || !Inspect || Current()!=Picking::Target{Subject::Resident,actor}){
         walk.Failure=TEXT("lost followed resident");
@@ -310,6 +341,41 @@ void AStormView::OpeningWalkCamera(){
        resident.Y<0 || resident.Y>=Canvas->SizeY){
         walk.Failure=TEXT("resident outside camera");
         return;
+    }
+    if(paired){
+        if(walk.PairedViews!=int(walk.Repeated) || owner.Rate || s.snapshot()!=walk.Checkpoint || !Eye || !pc->PlayerCameraManager ||
+           pc->GetViewTarget()!=Eye || !GetWorld()->GetGameViewport()){
+            walk.Failure=TEXT("unmatched lighting checkpoint or view target");
+            return;
+        }
+        const auto* stage=walk.Repeated?TEXT("restored"):TEXT("before-save");
+        ++walk.PairedViews;
+        const auto& view=pc->PlayerCameraManager->GetCameraCacheView();
+        const auto& post=view.PostProcessSettings;
+        UE_LOG(LogTemp,Display,TEXT("OpeningLight %s image=%s step=%d time=%d weather=%d start=%d end=%d intensity=%g resident=%s pixel=%.4f,%.4f eye=%s rotation=%s fov=%g zoom=%g"),
+            stage,*walk.Picture,walk.Steps,s.time,int(s.weather),s.start,s.end,s.intensity,*Grove->Character(actor).ToString(),
+            resident.X,resident.Y,*view.Location.ToString(),*view.Rotation.ToString(),view.FOV,Zoom);
+        OpeningViewport(walk,*GetWorld()->GetGameViewport(),stage);
+        FString display=FString::Printf(TEXT("size=%dx%d fidelity=%d custom=%d range=%d effects=%d"),
+            Canvas->SizeX,Canvas->SizeY,Fidelity,int(CustomGraphics),RenderPreset,EnvironmentEffects);
+        Graphics.Each([&](const TCHAR* key,int value,int){display+=FString::Printf(TEXT(" %s=%d"),key,value);});
+        UE_LOG(LogTemp,Display,TEXT("OpeningLight %s display %s"),stage,*display);
+        UE_LOG(LogTemp,Display,TEXT("OpeningLight %s camera weight=%g exposure=%d override=%d physical=%d override=%d bias=%g override=%d gi=%d reflections=%d AO=%g bloom=%g"),
+            stage,view.PostProcessBlendWeight,int(post.AutoExposureMethod),int(post.bOverride_AutoExposureMethod),
+            int(post.AutoExposureApplyPhysicalCameraExposure),int(post.bOverride_AutoExposureApplyPhysicalCameraExposure),
+            post.AutoExposureBias,int(post.bOverride_AutoExposureBias),int(post.DynamicGlobalIlluminationMethod),
+            int(post.ReflectionMethod),post.AmbientOcclusionIntensity,post.BloomIntensity);
+        const FIntPoint pixel(FMath::RoundToInt(resident.X),FMath::RoundToInt(resident.Y));
+        if(!walk.Repeated){
+            walk.SavedEye=view.Location;
+            walk.SavedRotation=view.Rotation;
+            walk.SavedFov=view.FOV;
+            walk.SavedPixel=pixel;
+        } else {
+            UE_LOG(LogTemp,Display,TEXT("OpeningLight pair pixelMatch=%d eyeDeltaCm=%.8f rotationDelta=%s fovDelta=%g"),
+                int(walk.SavedPixel==pixel),FVector::Distance(walk.SavedEye,view.Location),
+                *(walk.SavedRotation-view.Rotation).ToString(),view.FOV-walk.SavedFov);
+        }
     }
     if(!walk.Pending) return;
     ++walk.Views;
@@ -328,4 +394,3 @@ void AStormView::OpeningWalkCamera(){
         if((walk.Event&(1<<node)) && !visible) walk.Failure=TEXT("source outside arrival view");
     }
 }
-
