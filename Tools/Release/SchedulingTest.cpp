@@ -1,4 +1,5 @@
 #include "../../Source/Genisis/Decision/Scheduling.h"
+#include "../../Source/Genisis/Decision/Measurement.h"
 #include "../../Source/Genisis/Storage/Replay.h"
 #include <cassert>
 #include <filesystem>
@@ -77,7 +78,46 @@ static void stalledWitness(){
     assert(world.urgent(world.people[1]) && !schedule.deferred(world,1));
 }
 
+static void routeMeasurement(){
+    Storm world(731,false,4);
+    world.settle();
+    world.turns=0;
+    world.leader=-1;
+    std::vector<bool> waiting{true,true,false,false};
+    std::vector<double> queued{10,15,0,0};
+    RouteMeasurement route;
+    world.controlled[3]=true;
+    world.people[3].task=Think;
+    assert(world.boundary(3));
+    route.sample(world,waiting,queued,12);
+    route.boundary(world,3); // Warmup only.
+    world.controlled[3]=false;
+    route={};
+    auto start=route.sample(world,waiting,queued,17.999);
+    assert(std::abs(start.age-7.999)<1e-8 && start.eligible==3);
+    auto between=route.sample(world,waiting,queued,18.02);
+    assert(std::abs(between.age-8.02)<1e-8 && between.peak==between.age);
+    route.beforeUpdate(waiting,queued,18.125);
+    waiting[0]=false; // Completion or expiry before the next draw.
+    auto next=route.sample(world,waiting,queued,18.25);
+    assert(next.age==3.25 && next.peak==8.125);
+    route.beforeUpdate(waiting,queued,18.5);
+    waiting[1]=false;
+    waiting[2]=true;
+    queued[2]=18.5;
+    auto arrival=route.sample(world,waiting,queued,18.75);
+    assert(arrival.age==.25 && arrival.peak==3.5);
+    route.beforeUpdate(waiting,queued,19);
+    waiting[2]=false; // Cancellation.
+    assert(route.sample(world,waiting,queued,19.5).peak==.5);
+    auto idle=route.sample(world,waiting,queued,20);
+    assert(!idle.age && !idle.peak);
+    route={};
+    assert(!route.sample(world,waiting,queued,21).eligible);
+}
+
 int main(){
+    routeMeasurement();
     stalledWitness();
     Storm world(731,false,4);
     world.settle();
@@ -107,6 +147,15 @@ int main(){
     assert(!schedule.deferred(world,3));
     schedule.refresh(world);
     assert(schedule.deferred(world,3));
+    RouteMeasurement route;
+    std::vector<bool> idle(4);
+    std::vector<double> timestamps(4);
+    world.controlled.fill(false);
+    route.sample(world,idle,timestamps,0);
+    world.controlled.fill(true);
+    route.boundary(world,3);
+    route.boundary(world,3);
+    assert(route.sample(world,idle,timestamps,1).eligible==8);
     auto pending=schedule;
     world.facing[1]=3.141592653589793;
     pending.refresh(world);

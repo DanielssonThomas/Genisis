@@ -4,6 +4,8 @@ Genisis is an offline-first wilderness settlement simulation in Unreal Engine 5.
 
 ## Measuring a settlement
 
+[Architecture and authoring](docs/architecture.md) · [Build, checks and benchmarks](docs/validation.md) · [Saves, migration and replay](docs/saves.md)
+
 After `./Tools/Check.ps1`, run `python -B Tools/Routing/Compare.py` for six offline decisions. The [matched trial](Evidence/Routing.md#repeat) documents the local switch and the separate quota-consuming Luna opt-in.
 
 For the 30-adult population comparison, build GenisisEditor and start the cloud-disabled loopback server under [Local decisions](#local-decisions). Run these commands in PowerShell 7 from the project root on an idle machine. Use a fresh label per repetition. Supply `-Policy offline` to run without a server or `-Speed 5` for accelerated diagnostics.
@@ -11,7 +13,7 @@ For the 30-adult population comparison, build GenisisEditor and start the cloud-
     ./Tools/Route.ps1 population -Label M6
     & 'C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/ThirdParty/Python3/Win64/python.exe' -B Tools/Report.py M6/offline M6/continuous M6/strict
 
-Each editor process runs one policy in order, offline rules, continuous local decisions and strict local waits. The harness checks the first eligible installed model against the game log. Keep the files together in `Saved/Routes/M6`. The report separates dispatches, decoded replies, validated model decisions and all decisions. `queue_age_s` is the peak sampled wall age in seconds of the oldest waiting choice, including time in flight. `NA` marks unavailable counters, including age in older captures. See [population evidence and growth gates](Evidence/Population.md) for units, sampling windows and stop conditions.
+Each editor process runs one policy in order, offline rules, continuous local decisions and strict local waits. The harness checks the first eligible installed model against the game log. Keep the files together in `Saved/Routes/M6`. The report separates dispatches, decoded replies, validated model decisions and all decisions. `queue_age_s` in the report is the longest wait in wall seconds, including time in flight and waits that end between draws. `eligible` counts distinct adults reaching a controlled decision boundary, including pending choices at entry. `participants` counts those with a validated choice during measurement. `participation_pct` divides participants by eligible adults. `NA` marks missing evidence or a percentage with no eligible adults. Older captures retain their original age samples. See [population evidence and growth gates](Evidence/Population.md) for units, sampling windows and stop conditions.
 
 The current simulation supports 1–30 adults. Run `./Tools/Release/Population.ps1` for the portable cap probes, step timings and deterministic reload checks. Add `-Calls 86400` for longer histories. Larger requests are reported as unsupported. The portable roster fixture checks stable membership, guide assignments, decisions and replay past slot 32. Run it through `./Tools/Check.ps1`. See [roster compatibility](Evidence/Roster.md).
 
@@ -128,6 +130,8 @@ In World setup, click **ChatGPT: sequential** to cycle through limits of one to 
 **Esc** closes the current panel, then opens the pause menu with save and exit options. In **Saves**, search by landscape, seed or world ID. F9 and F10 restore the selected manual or automatic checkpoint. F6 and F7 save or load a separate roster preset. Confirm deletion only if you intend to remove the world's files.
 
 ## Playing the Windows build
+
+[Start an offline settlement and learn the Windows controls](docs/play.md).
 
 1. Double-click **Play.cmd**. From Git Bash on Windows, run `./start.sh`.
 2. Press **D** to start First Storm with eight settlers on seed 731. For a fresh world choose **1**, **2** or **3** for 1, 8 or 30 settlers, optionally change the biome with **B**, then press **Enter**.
