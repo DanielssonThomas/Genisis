@@ -3,14 +3,38 @@
 #include "Misc/FileHelper.h"
 #include "Release/FieldTrial.inl"
 
-// The route uses wall time, so strict inference stalls cannot stretch a sample.
-void AStormView::StartRoute(){
+void AStormView::PrepareRoute(){
     auto& owner=Camp();
     auto& Sim=owner.Sim;
-    auto& Minds=owner.Minds;
     auto& Setup=owner.Setup;
     auto& Message=owner.Message;
+    Scalability::FQualityLevels medium;
+    medium.SetFromSingleQualityLevel(1);
+    medium.ResolutionQuality=100;
+    Scalability::SetQualityLevels(medium,true);
+    auto set=[](const TCHAR* name,int value){
+        if(auto* var=IConsoleManager::Get().FindConsoleVariable(name)) var->Set(value,ECVF_SetByCommandline);
+    };
+    if(FParse::Param(FCommandLine::Get(),TEXT("ProfileGraphics"))) ApplyFidelity();
+    else set(TEXT("r.ScreenPercentage"),100);
+    set(TEXT("r.DynamicRes.OperationMode"),0);
+    set(TEXT("r.VSync"),0);
+    set(TEXT("t.MaxFPS"),0);
+    Setup=false;
+    Sim=Storm(731,false,Clearing::RouteMeasurement::RouteSeats);
+    Message=Clearing::VillageFiles::definitions(Sim);
+    while(Sim.time<165){
+        Sim.step();
+        if(owner.SoundCheck && !Clearing::SoundRoute::fullRoster(Sim)){
+            Message=TEXT("Invalid pre-roll roster");
+            return;
+        }
+    }
+}
 
+// The route uses wall time, so strict inference stalls cannot stretch a sample.
+void AStormView::StartRoute(){
+    auto& Minds=Camp().Minds;
     const TCHAR* args=FCommandLine::Get();
     if(!FParse::Value(args,TEXT("Route="),RouteRate)) return;
     RouteRate=FMath::Clamp(RouteRate,1,25);
@@ -20,22 +44,7 @@ void AStormView::StartRoute(){
         StartTrial(args);
         return;
     }
-    Scalability::FQualityLevels medium;
-    medium.SetFromSingleQualityLevel(1);
-    medium.ResolutionQuality=100;
-    Scalability::SetQualityLevels(medium,true);
-    auto set=[](const TCHAR* name,int value){
-        if(auto* var=IConsoleManager::Get().FindConsoleVariable(name)) var->Set(value,ECVF_SetByCommandline);
-    };
-    if(FParse::Param(args,TEXT("ProfileGraphics"))) ApplyFidelity();
-    else set(TEXT("r.ScreenPercentage"),100);
-    set(TEXT("r.DynamicRes.OperationMode"),0);
-    set(TEXT("r.VSync"),0);
-    set(TEXT("t.MaxFPS"),0);
-    Setup=false;
-    Sim=Storm(731,false,Clearing::RouteMeasurement::RouteSeats);
-    Message=Clearing::VillageFiles::definitions(Sim);
-    while(Sim.time<165) Sim.step();
+    PrepareRoute();
     if(FParse::Param(args,TEXT("RouteLocal")) && !Minds.ForcedOffline){
         Minds.Locked=false;
         Minds.Strict=FParse::Param(args,TEXT("RouteStrict"));

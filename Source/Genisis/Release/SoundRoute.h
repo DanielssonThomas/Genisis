@@ -1,6 +1,7 @@
 #pragma once
 #include "../Decision/Measurement.h"
 #include <optional>
+#include <string_view>
 
 namespace Clearing {
 enum class SoundView { Warm, Close, Follow, Town, Overview, Done };
@@ -14,6 +15,47 @@ struct SoundRoute {
         bool following=false,inspect=false;
         std::optional<Point> focus;
     };
+
+    // UE passes switches without the leading dash. Keep this arm closed to
+    // other fixtures, replay, commands, user input scripts and audio overrides.
+    static constexpr std::string_view requiredSwitches[]={
+        "SoundRouteCheck","game","NoSound","RenderOffscreen","unattended","OfflineLock",
+        "NoSplash","NoLiveCoding","NoAnalytics","windowed","ResX=1920","ResY=1080","ForceRes","NoVSync"
+    };
+    static bool allowedSwitch(std::string_view flag){
+        for(auto name:requiredSwitches)
+            if(flag==name) return true;
+        return false;
+    }
+
+    static bool fullRoster(const Storm& world){
+        if(world.population()!=RouteMeasurement::RouteSeats) return false;
+        // workerIndex verifies the one-based ID against its permanent live adult slot.
+        for(int i=0;i<world.size();++i)
+            if(world.member(i) && world.workerIndex(world.people[i].id)!=i) return false;
+        return true;
+    }
+
+    // Preview only a copy of the exact pre-roll, including project definitions.
+    static int movingResident(Storm preview){
+        if(preview.time!=165 || !fullRoster(preview)) return -1;
+        auto advanceTo=[&](int limit){
+            while(preview.time<limit){
+                preview.step();
+                if(!fullRoster(preview)) return false;
+            }
+            return preview.time==limit;
+        };
+        if(!advanceTo(261)) return -1;
+        preview.stormNow();
+        if(!advanceTo(270)) return -1;
+        const auto entry=preview.people;
+        if(!advanceTo(314)) return -1;
+        for(int i=0;i<preview.size();++i)
+            if(preview.adult(i) && entry[i].pos.distance(preview.people[i].pos)>.1)
+                return entry[i].id;
+        return -1;
+    }
 
     explicit SoundRoute(int actor):resident(actor){}
 
@@ -87,14 +129,6 @@ private:
         if(elapsed<3*leg) return SoundView::Town;
         return elapsed<4*leg ? SoundView::Overview : SoundView::Done;
     }
-    static bool fullRoster(const Storm& world){
-        if(world.population()!=RouteMeasurement::RouteSeats) return false;
-        // workerIndex verifies the one-based ID against its permanent live adult slot.
-        for(int i=0;i<world.size();++i)
-            if(world.member(i) && world.workerIndex(world.people[i].id)!=i) return false;
-        return true;
-    }
-
     int resident;
     SoundView view=SoundView::Warm;
     std::optional<long long> start,epoch,last;

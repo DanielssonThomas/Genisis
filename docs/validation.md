@@ -69,6 +69,21 @@ if ($LASTEXITCODE) { throw 'Replay failed' }
 
 Require `MATCH` with `validated=0`, positive decisions and `t` equal to `time` in the last sample. For `DIVERGED` check matching source, tape completeness and unsupported edits. The [verifier](../Tools/Replay.cpp) makes no model calls. Use `./Tools/Check.ps1 -Replay $tape` to include the same private file in the complete suite. See [format limits](saves.md#replay).
 
+### Camera-only offline diagnostic (#183)
+
+Only the designated verifier may launch this diagnostic under the shared machine reservation and separate camera-run authorization. Use a fresh Development editor build in a disposable checkout, with a new private run directory, an idle rendering host and an external 420 s timeout. Use the `Invoke-OfflineGame` helper above with its full original flag list. It supplies the isolated profile, absolute log, `-game -RenderOffscreen -OfflineLock -NoSound -unattended -NoSplash` and 1920×1080 display controls. Keep the process hidden. UE initializes audio before game startup, so check the launch arguments **before** starting the process. Preserve the existing `-SoundBudget` rejection procedure separately.
+
+```powershell
+Invoke-OfflineGame sound-camera '-SoundRouteCheck'
+Select-String -LiteralPath "$run/sound-camera.log" -Pattern 'SoundRouteCheck (start|boundary|storm|STOP)'
+```
+
+Use an unmodified project with stock definitions. Reject extra switches, mixed fixtures, reused paths, unexpected devices, provider activity, profile or camp access, timeouts and missing or duplicate terminal records. Preserve the log on failures. Only `SoundRouteCheck STOP camera complete` identifies normal termination. Require zero arrivals, calls, completions, validations, blocked requests and failures throughout. Verify the untouched five-leg route separately.
+
+Seed 731 starts 30 adults at world second 165 after pre-roll. A private simulation copy selects a moving adult. Warm for 60 wall seconds at 1× and measure close, follow, town and overview for 45 seconds each at Medium, 100%. The first measured draw opens the clock. Each draw closes the preceding pose's full interval, including overshoot. The first draw reaching 36 measured seconds triggers a storm after the outgoing observation. Compare the actual boundary CRCs, steps, backlog and phase. Review projected roofs, focus, displayed movement and the native eye transform. Projection counts use the controller's current view and cannot demonstrate occlusion or presented frames. Missing camera coverage invalidates a run.
+
+The per-draw UE log adds overhead. Its timestamps, simulation work and eye observations support camera review only. Audio CPU, listener synchronization, mixer activity, submitted frames, comparative budgets and replay equivalence remain unmeasured. Keep these records outside the sound trace validator and the population CSV.
+
 ## Current and older saves
 
 Use the same helper for each launch. [StorageCheck](../Source/Genisis/VillageFiles.h) intentionally damages a generation in StorageTest. The full suite must first generate the independent [historical fixtures](../Tools/Integration/Verify.ps1) for schemas 4, 5, 31 and 32. Point the game at that output explicitly.

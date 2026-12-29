@@ -1,6 +1,8 @@
 #include "../../Source/Genisis/Decision/Measurement.h"
 #include "../../Source/Genisis/Release/SoundRoute.h"
+#include <algorithm>
 #include <cassert>
+#include <iterator>
 #include <fstream>
 #include <iostream>
 
@@ -58,6 +60,19 @@ static int movingActor(Storm preview){
 int main(){
     auto world=preRoll();
     const int actor=movingActor(world);
+    assert(actor==SoundRoute::movingResident(world));
+    assert(world.time==165 && !world.rain());
+    assert(SoundRoute::allowedSwitch("SoundRouteCheck"));
+    assert(SoundRoute::allowedSwitch("NoSound"));
+    for(auto required:{"game","NoSound","RenderOffscreen","unattended","OfflineLock","NoSplash"})
+        assert(std::find(std::begin(SoundRoute::requiredSwitches),std::end(SoundRoute::requiredSwitches),
+                         required)!=std::end(SoundRoute::requiredSwitches));
+    auto invalid=world;
+    invalid.people[0].departed=true;
+    assert(SoundRoute::movingResident(invalid)<0);
+    for(auto flag:{"Route=1","RecordRun","FieldTrial","SoundBudget","TickCheck","DeterministicAudio",
+                   "ExecCmds=quit","NoSound=0","LocalCheck","NullRHI","StormTrace"})
+        assert(!SoundRoute::allowedSwitch(flag));
     const int index=world.workerIndex(actor);
     assert(index>=0);
     SoundRoute route(actor);
