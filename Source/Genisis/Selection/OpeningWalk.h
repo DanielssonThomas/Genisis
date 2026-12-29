@@ -9,7 +9,7 @@ struct FOpeningWalk {
     int Seed=0,Founder=0,Frames=0,Steps=0,Index=0,Wait=0,Visits=0,Approaches=0;
     bool Reload=false,Repeated=false,Pending=false;
     FString Output,Picture,Failure;
-    FKey Held;
+    FKey Held,ReleasedShortcut;
     TArray<FKey> Keys;
     std::string Checkpoint,Continuation;
     bool LostLighting=false,UnexpectedScreenshot=false;

@@ -184,22 +184,29 @@ bool AStormView::OpeningWalkReview(){
         input(walk.Held,false);
         if(walk.Held==EKeys::F1 || walk.Held==EKeys::F2 || walk.Held==EKeys::F3 ||
            walk.Held==EKeys::F4 || walk.Held==EKeys::F5 || walk.Held==EKeys::F9){
-            OpeningViewport(walk,*GetWorld()->GetGameViewport(),*walk.Held.ToString());
-            UE_LOG(LogTemp,Display,TEXT("OpeningWalk key=%s help=%d debug=%d panel=%d tab=%d editing=%d rate=%d"),
-                *walk.Held.ToString(),int(HelpOpen),int(Debug),int(Panel),VillageTab,int(Editing),owner.Rate);
-            // The first press of each pair turns the feature on, the second turns it off.
-            const bool firstPress=!walk.Keys.IsEmpty() && walk.Keys[0]==walk.Held;
-            if(walk.Held==EKeys::F1 && HelpOpen!=firstPress) return fail(TEXT("F1 help toggle"));
-            if(walk.Held==EKeys::F3 && Debug!=firstPress) return fail(TEXT("F3 debug toggle"));
-            if(walk.Held==EKeys::F4 && (!Panel || owner.Rate || VillageTab!=1 || Editing!=firstPress))
-                return fail(TEXT("F4 paused edit toggle"));
-            if(walk.Held==EKeys::F2 && Panel) return fail(TEXT("F2 did not close village panel"));
+            // DrawHUD runs the game's key handlers after this review returns.
+            // Check their result next frame before queuing another press.
+            walk.ReleasedShortcut=walk.Held;
         }
         walk.Held=EKeys::Invalid;
         // DesktopCheck spaces seed presses three frames apart. Let the HUD
         // consume the release before the next digit (including the second 4).
         if(walk.Phase==Phase::Preview) walk.Wait=1;
         return true;
+    }
+    if(walk.ReleasedShortcut.IsValid()){
+        const FKey key=walk.ReleasedShortcut;
+        walk.ReleasedShortcut=EKeys::Invalid;
+        OpeningViewport(walk,*GetWorld()->GetGameViewport(),*key.ToString());
+        UE_LOG(LogTemp,Display,TEXT("OpeningWalk key=%s help=%d debug=%d panel=%d tab=%d editing=%d rate=%d"),
+            *key.ToString(),int(HelpOpen),int(Debug),int(Panel),VillageTab,int(Editing),owner.Rate);
+        // The first press of each pair turns the feature on, the second turns it off.
+        const bool firstPress=!walk.Keys.IsEmpty() && walk.Keys[0]==key;
+        if(key==EKeys::F1 && HelpOpen!=firstPress) return fail(TEXT("F1 help toggle"));
+        if(key==EKeys::F3 && Debug!=firstPress) return fail(TEXT("F3 debug toggle"));
+        if(key==EKeys::F4 && (!Panel || owner.Rate || VillageTab!=1 || Editing!=firstPress))
+            return fail(TEXT("F4 paused edit toggle"));
+        if(key==EKeys::F2 && Panel) return fail(TEXT("F2 did not close village panel"));
     }
     if(walk.Wait>0){--walk.Wait;return true;}
     if(!walk.Keys.IsEmpty()){
