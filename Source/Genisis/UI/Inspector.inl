@@ -357,6 +357,8 @@ void AStormView::Details(float w,float h){
     int detailPages=FMath::Max(1,FMath::DivideAndRoundUp(rows.Num(),perPage));
     DetailOffset=FMath::Clamp(DetailOffset,0,detailPages-1);
     int start=DetailOffset*perPage,count=FMath::Min(perPage,rows.Num()-start);
+    if(CheckFrame>0 && Page==2 && FParse::Param(FCommandLine::Get(),TEXT("ResourceCheck")) &&
+        ResourceReview::pack(s,CheckFrame,Selected,rows,start,count)) ResourcePackFrame=CheckFrame;
     if(CheckFrame==237 && FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))){
         auto visible=[&](const TCHAR* label,const TCHAR* value){
             for(int i=start;i<start+count;++i)
