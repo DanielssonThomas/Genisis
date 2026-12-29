@@ -203,10 +203,22 @@ struct Life : Identity, Inventory::Stock {
             foodExpiry=now+600;
         }
     }
-    bool canCarry(Good kind,int units) const {
+    // Keep the historical pack bit as the single source for a worn pack.
+    enum class Gear { Pockets, Basket, Pack };
+    bool basket=false,basketLearned=false;
+    int basketTrials=0;
+    Gear gear() const {return pack?Gear::Pack:basket?Gear::Basket:Gear::Pockets;}
+    bool knowsGear(Gear item) const {
+        return item==Gear::Pockets || (item==Gear::Basket && basketLearned) ||
+               (item==Gear::Pack && skills[Pack]);
+    }
+    double capacityLitres() const {return pack?15.:basket?9.:4.;}
+    bool canCarry(Good kind,int units,bool acceptExcess=false) const {
         if(units<=0) return false;
         if(kind==Good::Water) return skills[Bucket] && units<=2-carriedStock(kind);
-        return occupiedSpace(skills[Barrel],kind,units)<=(pack?15.:4.)+1e-9;
+        if(kind<Good::Food || kind>Good::BronzeAxe ||
+           units>std::numeric_limits<int>::max()-carriedStock(kind)) return false;
+        return acceptExcess || occupiedSpace(skills[Barrel],kind,units)<=capacityLitres()+1e-9;
     }
     bool canStoreFood() const {return canCarry(Good::Food,1);}
     bool stale(int now) const {return foodExpiry>0 && foodExpiry-now<=120;}
@@ -244,7 +256,11 @@ struct Life : Identity, Inventory::Stock {
     int nextStudy=0,slowUntil=0;
     bool divert=false;
     int bankSide=0;
-    double spaceLeft() const {return std::max(0.,(pack?15.:4.)-volume()+1e-9);}
+    double spaceLeft() const {
+        const double remaining=capacityLitres()-volume();
+        return remaining>0 ? remaining+1e-9 : 0.;
+    }
+    bool overloaded() const {return volume()>capacityLitres()+1e-9;}
     // This text is assembled exclusively from the speaker's own observations.
     std::string brief(const Identity& addressed,const std::string& request) const {
         std::ostringstream s;
@@ -263,8 +279,8 @@ struct Life : Identity, Inventory::Stock {
         return std::max(5.,(strength-injury-tired*16-hunger*6-thirst*9)/familyDemand);
     }
     int hands() const {return load==3?2:load;}
-    double mass() const {
-        return 6.*load+pack*1.2+tool*1.4+carriedStock(Good::Stone)*1.5+
+    double mass(bool historical=false) const {
+        return 6.*load+pack*1.2+(historical?0.:basket*.6)+tool*1.4+carriedStock(Good::Stone)*1.5+(historical?0.:dressedStone*3.)+
                .2*(carriedStock(Good::Copper)+carriedStock(Good::Tin)+carriedStock(Good::Bronze))+1.55*carriedStock(Good::BronzeAxe)+
                carriedStock(Good::Fibre)*.15+carriedStock(Good::Stick)*.55+
                .25*carriedStock(Good::Food)+.5*carriedStock(Good::Water)+.4*skills[Bucket]+.8*skills[Barrel];
@@ -272,10 +288,11 @@ struct Life : Identity, Inventory::Stock {
     double volume() const {
         return occupiedSpace(skills[Barrel]);
     }
-    double risk(int units,double slope,bool shared) const {
-        double demand=(mass()-6*load+units*6)*(shared?.55:1.)+std::max(0.,slope)*5;
+    double risk(int units,double slope,bool shared,bool historical=false) const {
+        double demand=(mass(historical)-6*load+units*6)*(shared?.55:1.)+std::max(0.,slope)*5;
         double capacity=3+effective()*.26+skill*.045+stamina*.025+tool*2;
-        return std::clamp((demand/capacity-.46)*.65+tired*.13,0.,.94);
+        double strain=!historical && overloaded()?.16:0.;
+        return std::clamp((demand/capacity-.46)*.65+tired*.13+strain,0.,.94);
     }
     double assist(int other) const {
         auto& link=ties[other];
@@ -298,8 +315,11 @@ struct Life : Identity, Inventory::Stock {
         remember(std::string("Learned ")+recipes[k].name);
         for(int next=Rope;next<Footings;next++)
             if(recipes[next].prerequisite==k) clues.set(next);
-        if(k==Pack) pack=true;
         if(k==StoneAxe) tool=true;
+    }
+    void completeTrial(int k,int mentor=-1){
+        discover(k,mentor);
+        if(k==Pack) pack=true;
     }
 };
 }

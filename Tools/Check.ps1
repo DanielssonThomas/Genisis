@@ -65,6 +65,10 @@ try {
     if($LASTEXITCODE){throw 'RosterTest compile failed'}
     & ./Intermediate/RosterTest.exe
     if($LASTEXITCODE){throw 'RosterTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/CampPartitionTest.cpp /Fo:Intermediate/CampPartitionTest.obj /Fe:Intermediate/CampPartitionTest.exe
+    if($LASTEXITCODE){throw 'CampPartitionTest compile failed'}
+    & ./Intermediate/CampPartitionTest.exe
+    if($LASTEXITCODE){throw 'CampPartitionTest failed'}
     if($ReleaseFrames){& "$PSScriptRoot/Release/Playback.ps1" -Frames $ReleaseFrames}
     if($DistanceMeshes){
         & $Editor "$root/Genisis.uproject" "-ExecutePythonScript=$PSScriptRoot/Release/Distance.py" -NullRHI -NoLiveCoding -Unattended -NoP4 -NoSound -NoSplash -NoAnalytics -stdout
@@ -141,6 +145,18 @@ try {
     if($LASTEXITCODE){throw "CurrencyTest compile failed"}
     & ./Intermediate/CurrencyTest.exe
     if($LASTEXITCODE){throw "CurrencyTest failed"}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/OpeningSeedsTest.cpp /Fo:Intermediate/OpeningSeedsTest.obj /Fe:Intermediate/OpeningSeedsTest.exe
+    if($LASTEXITCODE){throw "OpeningSeedsTest compile failed"}
+    & ./Intermediate/OpeningSeedsTest.exe
+    if($LASTEXITCODE){throw "OpeningSeedsTest failed"}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/FamilyMotionTest.cpp /Fo:Intermediate/FamilyMotionTest.obj /Fe:Intermediate/FamilyMotionTest.exe
+    if($LASTEXITCODE){throw "FamilyMotionTest compile failed"}
+    & ./Intermediate/FamilyMotionTest.exe
+    if($LASTEXITCODE){throw "FamilyMotionTest failed"}
+    if(Test-Path $blender){
+        & $blender -b --factory-startup --python-exit-code 1 --python "$PSScriptRoot/Lakeside/Stages/VerifyGrowth.py"
+        if($LASTEXITCODE){throw "Family variant integrity failed"}
+    } else {Write-Warning 'Blender unavailable. Run Tools/Lakeside/Stages/VerifyGrowth.py before visual sign-off.'}
 } finally {
     Pop-Location
 }

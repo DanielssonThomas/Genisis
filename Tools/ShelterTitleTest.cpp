@@ -98,7 +98,7 @@ static void titleReplay(Storm world,int schema){
     Storm played;
     assert(Replay::play(tape,played));
     assert(played.snapshot(schema)==world.snapshot(schema));
-    if(schema==45) assert(played.titles.empty() && played.holdsTitle(0,0));
+    if(schema<48) assert(played.titles.empty() && played.holdsTitle(0,0));
     else assert(played.holdsTitle(0,1) && played.pendingTitle(played.titles.at(0)));
 }
 
@@ -109,7 +109,7 @@ static void titleCheckpoint(){
     world.people[0].packWood.add(Oak,1);
     const auto legacy=world.snapshot(45);
     assert(!legacy.empty());
-    titleReplay(world,45);
+    for(int schema:{45,46,47}) titleReplay(world,schema);
     assert(world.snapshot(45)==legacy);
     const auto priorEvents=world.events.size();
     const int until=world.time+60;
@@ -152,7 +152,7 @@ static void titleCheckpoint(){
     assert(!loaded.permits(0,1,Storm::Extract) && !loaded.permits(0,2,Storm::Extract));
     assert(loaded.permits(0,1,Storm::Occupy));
 
-    // Schema 45 keeps the history of the agreements but cannot confer their rights.
+    // Each pre-title schema keeps the history of the agreements but cannot confer their rights.
     auto checkEvents=[&](const Storm& camp){
         assert(camp.events.size()==priorEvents+2);
         const auto& shared=camp.events[priorEvents];
@@ -163,17 +163,19 @@ static void titleCheckpoint(){
         assert(pending.topic==Storm::Promises && pending.text=="approved shelter title / awaiting other holders");
     };
     checkEvents(world);
-    const auto projected=world.snapshot(45);
-    assert(!projected.empty() && projected!=legacy);
     Storm withoutTitles=world;
     withoutTitles.titles.clear();
-    assert(projected==withoutTitles.snapshot(45));
-    assert(loaded.restore(projected) && loaded.snapshot(45)==projected);
-    checkEvents(loaded);
-    assert(loaded.titles.empty() && loaded.holdsTitle(0,0) && !loaded.holdsTitle(0,1));
-    assert(loaded.place(1)==0 && loaded.place(3)<0);
-    assert(loaded.siteRights(0,1)==(Storm::Occupy|Storm::Pass|Storm::UseSite));
-    assert(loaded.siteRights(0,2)==0 && loaded.siteRights(0,3)==0);
+    for(int schema:{45,46,47}){
+        const auto projected=world.snapshot(schema);
+        assert(!projected.empty() && projected!=legacy);
+        assert(projected==withoutTitles.snapshot(schema));
+        assert(loaded.restore(projected) && loaded.snapshot(schema)==projected);
+        checkEvents(loaded);
+        assert(loaded.titles.empty() && loaded.holdsTitle(0,0) && !loaded.holdsTitle(0,1));
+        assert(loaded.place(1)==0 && loaded.place(3)<0);
+        assert(loaded.siteRights(0,1)==(Storm::Occupy|Storm::Pass|Storm::UseSite));
+        assert(loaded.siteRights(0,2)==0 && loaded.siteRights(0,3)==0);
+    }
 
     // Pre-title saves restore the builder and bed without carrying newer approvals.
     assert(loaded.restore(legacy) && loaded.snapshot(45)==legacy);

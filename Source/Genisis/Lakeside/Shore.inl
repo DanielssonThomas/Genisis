@@ -93,18 +93,14 @@ void AGrove::Shore(const Storm& s){
         Targets.trunks.Add({Picking::Subject::Timber,k},{batch,slot});
     }
     for(int j=0;j<90;j++){
-        double t=j*2.4;
-        double rad=(4.5+.46*sin(3*t)+.22*cos(7*t))*rand(.99,1.2);
-        Point p{-21+cos(t)*rad/.82,4+sin(t)*rad};
+        Point p=Map.lakeEdge(j*2.4,rand(.99,1.2));
         if(j%5==1) put(crag,p,rand(.21,.56));
         else put(sedge,p,rand(.54,1.15));
     }
     // Continue the bank into the shallows, down to the last submerged stones.
     for(int j=0;j<216;j++){
-        double t=j*2.4;
-        double rad=(4.5+.46*sin(3*t)+.22*cos(7*t))*rand(.57,1.04);
-        Point p{-21+cos(t)*rad/.82,4+sin(t)*rad};
-        double waterline=Bank(p.x,p.y);
+        Point p=Map.lakeEdge(j*2.4,rand(.57,1.04));
+        double waterline=Map.lakeBank(p);
         if(waterline>-.43 && j%5==1) put(sedge,p,rand(.67,1.2));
         else if(j%17==0) put(crag,p,rand(.34,.77));
         else put(pebble,p,rand(.26,1.04));
@@ -121,7 +117,7 @@ void AGrove::Shore(const Storm& s){
         // Taper the footprint instead of leaving a sharp square at the camp boundary.
         double radius=j<count*.55?9:22;
         Point p{focus.x+rand(-radius,radius),focus.y+rand(-radius,radius)};
-        if(Bank(p.x,p.y)<.22) continue;
+        if(Map.lakeBank(p)<.22) continue;
         auto field=Cover(p,s);
         if(field.trail>.48 && j%13==0) put(pebble,p,rand(.08,.27));
         double density=1.-FMath::SmoothStep(13.,22.,p.distance(focus));
@@ -132,7 +128,7 @@ void AGrove::Shore(const Storm& s){
             double light=.5+.24*sin(.76*p.x+.51*p.y)+.24*cos(.93*p.y-.32*p.x);
             if(j%11==1 && light>.41) put(light>.67?buttercup:daisy,p,rand(.56,1.07));
             if(j%30==0 && light>.31) put(lupine,p,rand(.51,1.13));
-            if(j%16==0 && (light<.58 || Bank(p.x,p.y)<1.9)) put(fern,p,rand(.41,.98));
+            if(j%16==0 && (light<.58 || Map.lakeBank(p)<1.9)) put(fern,p,rand(.41,.98));
         }
     }
     if(Shoreline) for(auto p:std::array<Point,6>{{{-13.95,3.8},{-11.12,3.42},{-11.34,4.32},{-13.31,4.55},{-12.14,2.02},{-13.98,2.91}}}){
@@ -145,7 +141,7 @@ void AGrove::Shore(const Storm& s){
         for(int i=0;i<((Effects&Undergrowth)?24:7);++i){
             double a=rand(0,2*PI),radius=rand(.67,2.38);
             Point p{tree.pos.x+radius*cos(a),tree.pos.y+radius*sin(a)};
-            if(Bank(p.x,p.y)<.22 || Cover(p,s).trail>.32) continue;
+            if(Map.lakeBank(p)<.22 || Cover(p,s).trail>.32) continue;
             if(i%8==0) put(Batches[TEXT("Bush")],p,rand(.43,1.04));
             else if(i%3==0) put(crag,p,rand(.13,.41));
             else put(fern,p,rand(.37,1.13));

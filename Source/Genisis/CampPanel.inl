@@ -44,7 +44,7 @@ void AStormView::NewCamp(){
     auto& state=Camp();
     auto& s=state.Sim;
     WorldSeed=s.seed;Region=PreviousRegion=s.biome;Count=s.size();EqualRoster=s.equal;
-    s=Storm(WorldSeed,false,Count,s.biome,EqualRoster,2,WoodlandDensity);
+    s=Storm(WorldSeed,false,Count,s.biome,EqualRoster,Storm::CampTerrain,WoodlandDensity);
     // A previous world's online provider must never start on a fresh roster by accident.
     if(state.Minds.Global.StartsWith(TEXT("ChatGPT / "))) state.Minds.Global.Empty();
     for(auto& id:state.Minds.Override) if(id.StartsWith(TEXT("ChatGPT / "))) id=TEXT("*");
@@ -227,13 +227,15 @@ void AStormView::Observer(float width,float height,bool gate){
         if(key(EKeys::Three)) Count=Clearing::PublicPopulation;
         if(key(EKeys::Add)||key(EKeys::Equals)) Count=FMath::Min(Clearing::PublicPopulation,Count+1);
         if(key(EKeys::Subtract)||key(EKeys::Hyphen)) Count=FMath::Max(1,Count-1);
+        OpeningCamps=FMath::Min(OpeningCamps,Count);
+        if(key(EKeys::K)) OpeningCamps=OpeningCamps%FMath::Min(3,Count)+1;
         if(key(EKeys::B)) Region=(Region+1)%4;
         if(key(EKeys::E)) EqualRoster=!EqualRoster;
         if(key(EKeys::R)) WorldSeed=FMath::Rand();
         if(key(EKeys::Left)) WorldSeed--;
         if(key(EKeys::Right)) WorldSeed++;
         if(Sim.size()!=Count || Sim.seed!=WorldSeed || Sim.equal!=EqualRoster || Region!=PreviousRegion || Sim.legacy || Sim.density!=WoodlandDensity){
-            Storm next(WorldSeed,false,Count,Biome(Region),EqualRoster,2,WoodlandDensity);
+            Storm next(WorldSeed,false,Count,Biome(Region),EqualRoster,Storm::CampTerrain,WoodlandDensity);
             for(int j=0;j<std::min(Sim.size(),Count);j++){
                 if(!Sim.people[j].locked) continue;
                 static_cast<Identity&>(next.people[j])=Sim.people[j];
@@ -268,7 +270,9 @@ void AStormView::Observer(float width,float height,bool gate){
         if(key(EKeys::F7)){
             if(!VillageFiles::preset(Sim,false)){Message=TEXT("Preset missing or incompatible");return;}
             Previewing=false;
-            Count=Sim.size();Region=PreviousRegion=Sim.biome;WorldSeed=Sim.seed;EqualRoster=Sim.equal;
+            Count=Sim.size();
+            OpeningCamps=FMath::Min(OpeningCamps,Count);
+            Region=PreviousRegion=Sim.biome;WorldSeed=Sim.seed;EqualRoster=Sim.equal;
             Message=VillageFiles::definitions(Sim);
         }
         if(key(EKeys::F9)||key(EKeys::F10)){
@@ -294,7 +298,8 @@ void AStormView::Observer(float width,float height,bool gate){
                 actorNew.limitStartingStats();
                 actorNew.assignVoice(FGuid::NewGuid().A);
             }
-            if(!Sim.legacy) Sim.settle();
+            if(!Sim.legacy) Sim.settle(OpeningCamps);
+            OpeningCamps=1;
             Setup=false;Panel=false;Recreate();Rate=1;return;
         }
         if(VillageTab!=1 && !key(EKeys::LeftBracket) && !key(EKeys::RightBracket) &&

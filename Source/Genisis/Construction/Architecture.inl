@@ -170,7 +170,7 @@ void AGrove::Architecture(const Storm& s){
             if(damage) add(TEXT("Damage"),floor);
             if(!extension && a.masonry) for(int x:{-1,1}) for(int y:{-1,0,1})
                 add(TEXT("Rock"),floor+FRotator(0,yaw,0).RotateVector(V(116*x,84*y,10)));
-            if(room.braces) add(TEXT("Brace"),floor);
+            if(room.braces) add(revealed?TEXT("BraceCut"):TEXT("Brace"),floor);
         };
         assemble(p.site,p.work,a,false);
         if(a.extension.side) assemble(a.bay(p.site),a.extension.work,a.extension,true);

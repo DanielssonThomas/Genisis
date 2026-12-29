@@ -3,6 +3,7 @@
 #include "Environment/Climate.h"
 #include "Roster.h"
 #include "Record.h"
+#include "Plans/Camps.h"
 #include "Households/Names.h"
 #include "Construction/Blueprints.h"
 #include <array>
@@ -27,6 +28,14 @@ struct Person : Life {
     int mourns=0,learnedAt=-1;
     bool pauseDue=false;
     Point pos,site;
+    struct PlacedGear { Gear item; Point pos; };
+    struct PlacedGoods { Inventory::Batch goods; Point pos; };
+    std::vector<PlacedGear> equipment;
+    std::vector<PlacedGoods> deposits;
+    int gearCount(Gear item) const {
+        return int(gear()==item)+int(std::count_if(equipment.begin(),equipment.end(),
+            [item](const PlacedGear& placed){return placed.item==item;}));
+    }
     Inventory::Stock rack;
     Construction::Project project;
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
@@ -63,7 +72,8 @@ struct Tree {
     double maturity() const {return unit(double(stock)/timber(species).yield);}
     double scale() const {return .53+.44*maturity();}
 };
-struct Storm : Watershed {
+struct Storm : Watershed, CampCouncil {
+    #include "Plans/Camps.inl"
     Kit kit=defaults();
     bool equal=false,legacy=false;
     // External profile namespace. Excluded from deterministic gameplay and replay.
@@ -161,6 +171,7 @@ struct Storm : Watershed {
     void generateWoodland(){
         for(auto& tree:trees) tree.pos={roll()*240-120,roll()*240-120};
     }
+    // Reference trials rely on the implicit generator. Player setup opts in explicitly.
     Storm(unsigned key=731,bool demo=true,int count=8,Biome choice=Forest,bool same=false,int generator=-1,double woodlandDensity=1):rng(key){
         terrainVersion=generator<0?(demo?1:2):generator;
         if(ecology()) density=std::clamp(woodlandDensity,.35,1.65);
@@ -212,7 +223,8 @@ struct Storm : Watershed {
             p.taste=p.social*.1;
             p.thirst=roll()*.6;
             p.hunger=roll()*.6;
-            // All starts and essentials are inside the open bank of the stream.
+            if(i==0 && terrainVersion==CampTerrain) placeStaples(p.pos);
+            // Validate the final gathering sites against every founder.
             for(auto node:resources) if(p.pos.distance(node)>26 || !reachable(node)){
                 regeneration="Starting supplies inaccessible / moved to near bank";
                 resources={{{-16,4},{9,-14},{18,6},{-10,15}}};
@@ -272,6 +284,8 @@ struct Storm : Watershed {
     #include "Households/Membership.inl"
     #include "Households/Names.inl"
     #include "Inventory/Operations.inl"
+    #include "Inventory/Carrying.inl"
+    #include "Inventory/GearRecord.inl"
     #include "Inventory/Disputes.inl"
     #include "Civilization/Currency.inl"
     #include "Civilization/Payments.inl"
@@ -473,7 +487,7 @@ struct Storm : Watershed {
                     auto target=waypoint(i,(time/8+i+n)%8);
                     if(!reachable(target) || flooded(target)) continue;
                     p.task=Think;
-                    if(i==leader && !controlled[i] && !replayBeforePlans && workParty(i).size()>=2){
+                    if(i==councilFor(i).leader && !controlled[i] && !replayBeforePlans && workParty(i).size()>=2){
                         auto shared=planChoices(i);
                         if(!shared.empty() && commitPlan(i,shared.front()) && scheduled(i)) return;
                     }
@@ -523,9 +537,17 @@ struct Storm : Watershed {
             // During a model wait only the participants yield their movement.
             bool pending=false;
             for(int i=0;i<size();++i) pending|=waiting[i] && boundary(i);
-            if(listener<0 || !pending){conversationStep();return;}
-        } else if(chanceEncounter()) return;
-        if(!time && fireside && leader>=0) organizeSearch();
+            if(listener<0 || !pending){
+                conversationStep();
+                advanceMeeting();
+                return;
+            }
+        } else {
+            // A silent final commitment can close the floor between steps.
+            if(advanceMeeting() || chanceEncounter()) return;
+        }
+        if(!time && fireside) for(int c=0;c<campCount();++c)
+            if(council(c).leader>=0) organizeSearch(c);
         auto engaged=[&](int i){return discussion && (participant(i) || waiting[i] || (approaching.contains(i)));};
         while(phaseIndex<5) sense();
         phaseIndex=0;
@@ -537,6 +559,7 @@ struct Storm : Watershed {
         }
         reviewFamilies();
         if(controlledBirths) deliverDue();
+        stockExposure.assign(size(),0.);
         if(trackSupplies() && time%720==0) closeSupplyDay();
         // Thirty residents can each need one drink per ~90 seconds.
         // Leave headroom for carrying, irrigation and temporary demand spikes.
@@ -582,7 +605,10 @@ struct Storm : Watershed {
         }
         if(fireside && !discussion){
             wildlifeStep();
-            if(tactical()) return;
+            if(tactical()){
+                resolveStockStrain();
+                return;
+            }
         }
         for(int i=0;i<size();i++){
             auto& p=people[i];
@@ -780,6 +806,7 @@ struct Storm : Watershed {
             default: break;
             }
         }
+        resolveStockStrain();
         finishPlan();
         if(history.bronzeAt>=0) reviewAge();
     }

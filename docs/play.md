@@ -14,6 +14,10 @@
 
 Offline rules work without a model, server, subscription or account quota. The [launcher](../Tools/Play.ps1) still checks Ollama on this PC at `127.0.0.1:11434`. You can ignore “Local Ollama unavailable” here. `-OfflineLock` skips in-game discovery and keeps everyone on rules.
 
+In **New clearing**, press **K** to cycle **Camps** from one (the default) to two or three, up to the number of settlers. The seed divides the roster as evenly as possible. All camps share the 30-person limit.
+
+The camera follows each camp's opening meeting. Groups away from the original fire meet outdoors. Click a settler to see their camp. Each camp chooses its own leader and jobs. Only its members can reserve its stock offers, exchange goods or settle payments there.
+
 ## Choose a launch path
 
 Run commands from the repository root. Both Windows launchers use Windows PowerShell.
@@ -29,6 +33,8 @@ To make a package after a successful editor build, run `.\Tools\Package.ps1` fro
 
 Close menus with **Esc** before using world shortcuts. During setup **1**, **2** and **3** select 1, 8 and 30 settlers. **B** cycles landscapes. Click the seed, type a number and press **Enter** to finish editing it.
 
+Fresh camps use terrain generation 3. Keep the biome, roster and tree density fixed and change the seed with **Left** or **Right** to compare the shoreline, timber stands and walk to berries. **F7** rebuilds the preview from the roster preset. During play **R** starts a new seed with the current biome and tree density. **F9** and **F10** restore the saved layout.
+
 | Goal | During play |
 | --- | --- |
 | Control time | **Space** pauses or resumes at 1×. While paused, **.** advances one step. **1**, **2**, **3** request 1×, 5× and 25×. Dialogue can slow play to 1×. Hover over the clock to check progress. |
@@ -36,8 +42,11 @@ Close menus with **Esc** before using world shortcuts. During setup **1**, **2**
 | Inspect | Left-click a settler, animal, resource or structure. **Z** cycles overlapping targets. Click a settler and press **Tab** to cycle inspector pages. **[** and **]** change settlers. |
 | Track movement | **F** toggles follow for the selected settler or animal. Pan to release. **Home** centres once and ends follow. |
 | Read the village record | **F2** toggles the village panel. **K** opens the Chronicle. Switch between **Events**, **Meetings** and **Group chats**. |
+| Edit a settler | Pause play and select a settler. Press **F4** to start editing and **F4** again to finish. |
 | Save and return | **F5** saves the camp manually. **F9** loads a manual save. **F10** loads a daily autosave once one exists. In **Saves**, select the world and checkpoint before loading. Save before **N** opens fresh setup. |
 | Change the view | **F1** shows help. **F8** opens settings. **F3** toggles debug information. **H** hides or restores the interface. **Esc** closes the current view, then opens the pause menu. |
+
+In **Pack**, **Equipped** shows which carrying space the settler uses (pockets, basket or pack). Compare litres used with capacity, carried mass and fatigue. **Overloaded** warns of slower travel and higher injury risk. **Owned gear** counts equipped items and gear the settler has put down. Use **Next** and **Previous** to browse the contents. Settlers who know Rope can spend one fibre and 12 seconds trying to weave a basket. Settlers decide whether to change gear, accept an overload or put goods down. Settlers can retrieve their own goods when they return to the spot.
 
 ## Follow a home from stakes to shelter
 
@@ -49,7 +58,17 @@ Nearby settlers using local rules can propose **share-title** to add a holder or
 
 After a transfer, the original builder needs **grant-alteration** to resume construction or repairs. Interrupted fittings return reserved materials to the builder’s pack. The transfer leaves pack contents and bed assignments intact. See [camp compatibility](saves.md#camp-compatibility) for the local save format.
 
-Use **Bonds** to see who shares supplies, **Inner thought** to read a settler’s decisions and **Tech tree** to see what they know. Open **World status** to compare the village’s goals and age history. Each settler can accept a job, suggest another or refuse. The Chronicle records how the work unfolds.
+Use **Bonds** to see who shares supplies, **Inner thought** to read a settler’s decisions and **Tech tree** to see what they know.
+
+Select a settler and open **World → Currency** to see their home camp’s bronze work, completed exchanges and charter. **Ask for a vote** invites willing adults in that camp to vote. **Payments** shows its holders, reserve and receipts.
+
+Open **World status** to compare the village’s goals and age history. Each settler can accept a job, suggest another or refuse. The Chronicle records how the work unfolds.
+
+## Read a settler’s posture
+
+Press **F** to follow a settler and **H** to hide the interface. A tired settler lowers their head and shoulders. A rust-coloured cuff marks a wound. Watch the helper crouch during first aid. A linen wrap appears when the wound is dressed and disappears when it clears. The settler may still limp until the injury heals. When relatives learn of a loss, look for a bowed head and a hand drawn toward the chest.
+
+Ordinary play keeps population growth off. In the [controlled family review](validation.md#family-motion), the tunic changes gradually through pregnancy and eases back during recovery. Moving house or changing caregivers preserves that progress. **Body** shows the stage and due time from the simulation clock.
 
 ## Scout for ore
 

@@ -57,9 +57,12 @@ struct Replay {
         input(s,'U');
         out<<q.action<<' '<<q.actor<<' '<<q.peer<<' '<<q.sequence<<'\n';
     }
-    void currencyProposal(Storm& s){
+    // Single-camp P has no payload. Multi-camp proposals identify the
+    // nominee by permanent slot, as payments already do for both parties.
+    void currencyProposal(Storm& s,int camp=0){
         if(!out.is_open()) return;
         input(s,'P');
+        if(s.campCount()>1) out<<s.council(camp).currency.issuer-1;
         out<<'\n';
     }
     void step(Storm& s,const Storm::DeferredWitnesses& deferred={}){
@@ -100,6 +103,7 @@ struct Replay {
                 world.replayBeforePlans=world.replayBeforeBays=false;
                 world.replayBeforeHouseholds=world.replayBeforeSections=false;
                 world.replayBeforePayments=false;
+                world.replayBeforeGear.active=false;
                 world.replayBeforeStock=world.replayBeforeFurnishings=world.replayBeforeDuties=false;
                 world.replayBeforeCare=world.replayBeforeNutrition=world.replayBeforeFire=false;
                 world.replayBeforeNames=world.replayBeforeBarter=world.replayBeforeDisputes=false;
@@ -117,6 +121,8 @@ struct Replay {
         s.replayBeforeHouseholds=schema<22;
         s.replayBeforeSections=schema<23;
         s.replayBeforePayments=schema<45;
+        // Schema 47 first records gear choices and their physical consequences.
+        s.replayBeforeGear.active=schema<47;
         s.replayBeforeStock=schema<25;
         s.replayBeforeFurnishings=schema<26;
         s.replayBeforeDuties=schema<27;
@@ -147,8 +153,18 @@ struct Replay {
                 q.quotedAt=time;
                 if(!s.settleUnit(q)) return false;
             } else if(kind=='P'){
-                if(schema<44 || s.currency.adopted() || !s.currencyReady() || s.nominateIssuer()<0) return false;
-                s.proposeCurrency();
+                int camp=0;
+                if(s.campCount()>1){
+                    int actor;
+                    std::string payload;
+                    if(schema<46 || !std::getline(in,payload)) return false;
+                    std::istringstream row(payload);
+                    if(!(row>>actor) || actor<0 || actor>=s.size() || !(row>>std::ws).eof()) return false;
+                    camp=s.campOf(actor);
+                    if(actor!=s.nominateIssuer(camp)) return false;
+                }
+                if(schema<44 || s.council(camp).currency.adopted() || !s.currencyReady(camp) || s.nominateIssuer(camp)<0) return false;
+                s.proposeCurrency(camp);
             } else if(kind=='H'){
                 int i,j;
                 if(schema<22 || !(in>>i>>j) || !s.askHousehold(i,j)) return false;

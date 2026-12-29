@@ -7,7 +7,13 @@ from math import cos,sin,pi
 root=Path(__file__).resolve().parents[2]
 out=root/'Saved/M4/FBX'
 out.mkdir(parents=True,exist_ok=True)
-bpy.ops.wm.read_factory_settings(use_empty=True)
+path=root/'Art/Architecture/Workshop.blend'
+brace_only='--brace-only' in sys.argv
+if brace_only:
+    if Path(bpy.data.filepath).resolve()!=path:
+        raise RuntimeError('Open Workshop.blend from this checkout for a Brace update')
+else:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
 sc=bpy.context.scene
 sc.unit_settings.system='METRIC'
 sc.unit_settings.scale_length=.01
@@ -67,8 +73,15 @@ def save():
             p=mesh.vertices[mesh.loops[j].vertex_index].co
             uv.data[j].uv=(p[a]*.01,p[b]*.01)
             paint.data[j].color_srgb=color
-    obj=bpy.data.objects.new(part,mesh)
-    sc.collection.objects.link(obj)
+    if brace_only:
+        obj=sc.objects[part]
+        previous=obj.data
+        obj.data=mesh
+        bpy.data.meshes.remove(previous)
+        mesh.name=part
+    else:
+        obj=bpy.data.objects.new(part,mesh)
+        sc.collection.objects.link(obj)
     bpy.ops.object.select_all(action='DESELECT')
     obj.select_set(True)
     bpy.context.view_layer.objects.active=obj
@@ -112,10 +125,40 @@ def basic():
     begin('Rock')
     beam((0,0,-10),(3,1,11),19,stone,n=7,cut=False)
     save()
+    brace()
+
+def wrap(path,normal,tint):
+    # Closed six-sided cord. Transport each section in the plane of the turn.
+    first=len(verts)
+    for i,p in enumerate(path):
+        tangent=((p-path[i-1]).normalized()+(path[(i+1)%len(path)]-p).normalized()).normalized()
+        across=normal.cross(tangent)
+        for k in range(6):
+            angle=k*pi/3
+            verts.append(p+1.9*(across*cos(angle)+normal*sin(angle)))
+    for i in range(len(path)):
+        a=first+i*6
+        b=first+(i+1)%len(path)*6
+        for k in range(6):
+            m=(k+1)%6
+            face((a+k,a+m,b+m,b+k),tint)
+
+def brace():
     begin('Brace')
-    for y in (-129,129):
-        beam((-120,y,29),(-119,y*.41,159),8,honey,6)
-        for z in (44,126):beam((-126,y*(1-(z-29)*.00454),z),(-132,y*(1-(z-29)*.00454),z),3,bark)
+    for side in (-1,1):
+        # The open Bough has no jamb. Bear on the shared front post and
+        # the overlapping heights of the Bough and gable crossbeams.
+        beam((-112,side*126,38),(-112,side*75,203),7,honey,8.5)
+        for turn,tint in enumerate((rope,0xd4a15b,rope)):
+            z=45+turn*4
+            y=126-(z-38)*51/165
+            foot=[(-121,y-5),(-118,y-8),(-101,114),(-93,116),(-87,122),
+                  (-87,130),(-94,137),(-102,138),(-118,y+8),(-121,y+5)]
+            wrap([Vector((x,side*w,z)) for x,w in foot],Vector((0,0,1)),tint)
+            # Wrap across the slope, enclosing the horizontal rail behind it.
+            head=[(-121,190),(-118,186),(-99,187),(-91,190),(-88,197),
+                  (-88,208),(-94,216),(-103,216),(-118,205),(-121,201)]
+            wrap([Vector((x,side*(75+turn*4),z)) for x,z in head],Vector((0,1,0)),tint)
     save()
 
 def bough():
@@ -148,8 +191,6 @@ def bough():
     beam((-131,-178,262),(-131,178,262),9,bark)
     save()
 
-basic()
-bough()
 def gable(family,rise,tiles,trim,enclosed):
     # The ridge runs along X. Ends of both inclined rafters bear on side posts.
     begin(family+'Frame')
@@ -206,34 +247,39 @@ def gable(family,rise,tiles,trim,enclosed):
     for x in (-147,147):beam((x-6,0,243+rise),(x+6,0,243+rise),15,rope)
     save()
 
-gable('Croft',74,[0xa65d32,0xc17135,0xd58442,0xe89e52],teal,False)
-gable('Lodge',104,[0x744132,0x964334,0xb35336,0xc85f3e],0x367871,True)
-gable('Stilt',119,[0x385651,0x3b675f,0x478478,0x649888],0xa04836,True)
-begin('Piles')
-for y in (-128,128):
-    beam((-124,y,55),(123,y,55),11)
-    for x in (-98,98):
-        beam((x,y,-49),(x+2,y,17),30,stone,n=7,cut=False)
-        beam((x,y,14),(x,y,58),19,bark)
-        beam((x,y,19),(x*.57,y,55),8,honey)
-for j in range(3):
-    x=-178+26*j
-    beam((x,-63,15+j*19),(x,63,15+j*19),15,honey,9)
-    for y in (-51,51): beam((x,y,-14),(x,y,12+j*19),10)
-save()
-begin('Damage')
-for side in (-1,1):
-    for x in (-114,115):
-        points=[(x,side*y,z) for y,z in [(88,88),(69,70),(89,58),(72,45),(93,26)]]
-        for a,b in zip(points,points[1:]): beam(a,b,3,0x39211c,n=6,cut=False)
+if brace_only:
+    brace()
+    bpy.ops.wm.save_as_mainfile(filepath=str(path),compress=True)
+else:
+    basic()
+    bough()
+    gable('Croft',74,[0xa65d32,0xc17135,0xd58442,0xe89e52],teal,False)
+    gable('Lodge',104,[0x744132,0x964334,0xb35336,0xc85f3e],0x367871,True)
+    gable('Stilt',119,[0x385651,0x3b675f,0x478478,0x649888],0xa04836,True)
+    begin('Piles')
+    for y in (-128,128):
+        beam((-124,y,55),(123,y,55),11)
+        for x in (-98,98):
+            beam((x,y,-49),(x+2,y,17),30,stone,n=7,cut=False)
+            beam((x,y,14),(x,y,58),19,bark)
+            beam((x,y,19),(x*.57,y,55),8,honey)
     for j in range(3):
-        beam((-104+j*20,side*146,8),(2+j*22,side*185,13),8,bark,5)
-save()
-path=root/'Art/Architecture/Workshop.blend'
-bpy.ops.wm.save_as_mainfile(filepath=str(path),compress=True)
-bpy.ops.wm.open_mainfile(filepath=str(path))
-for o in bpy.context.scene.objects:
-    assert o.data.color_attributes.get('Paint') and o.data.uv_layers.get('Surface')
-    assert all(math.isfinite(x) for v in o.data.vertices for x in v.co)
-    assert min(o.dimensions)>0
-print('Workshop verified',len(bpy.context.scene.objects))
+        x=-178+26*j
+        beam((x,-63,15+j*19),(x,63,15+j*19),15,honey,9)
+        for y in (-51,51): beam((x,y,-14),(x,y,12+j*19),10)
+    save()
+    begin('Damage')
+    for side in (-1,1):
+        for x in (-114,115):
+            points=[(x,side*y,z) for y,z in [(88,88),(69,70),(89,58),(72,45),(93,26)]]
+            for a,b in zip(points,points[1:]): beam(a,b,3,0x39211c,n=6,cut=False)
+        for j in range(3):
+            beam((-104+j*20,side*146,8),(2+j*22,side*185,13),8,bark,5)
+    save()
+    bpy.ops.wm.save_as_mainfile(filepath=str(path),compress=True)
+    bpy.ops.wm.open_mainfile(filepath=str(path))
+    for o in bpy.context.scene.objects:
+        assert o.data.color_attributes.get('Paint') and o.data.uv_layers.get('Surface')
+        assert all(math.isfinite(x) for v in o.data.vertices for x in v.co)
+        assert min(o.dimensions)>0
+    print('Workshop verified',len(bpy.context.scene.objects))

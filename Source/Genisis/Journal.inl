@@ -1,4 +1,17 @@
-static constexpr int CurrentSchema=46;
+static constexpr int CurrentSchema=48;
+bool validJob(const History::Work& w,bool metal) const {
+    if(w.at==-1) return w.worker==-1 && !w.job && !w.result;
+    if(w.at<0 || w.at>time || w.worker<0 || w.worker>=size() || w.result<1) return false;
+    auto& p=people[w.worker];
+    if(metal && !p.bronzeCourses && w.job!=History::Brace && w.job!=History::Block) return false;
+    if(!metal && !p.skills[StoneAxe]) return false;
+    if(w.job>=0 && w.job<Construction::Occupied)
+        return Construction::sequence[w.job].tool==Construction::Tool::Axe && w.result==1;
+    if(metal) return w.result==1 && (w.job==History::Brace || w.job==History::Block ||
+        (w.job>=100 && w.job<100+ItemCount && kit[w.job-100].wood));
+    return (w.job==History::Logs && w.result==2) || (w.job==History::Sticks && w.result<=3) ||
+        (w.job==History::Reeds && w.result<=4);
+}
 void archiveHistory(Record& r){
     auto& h=history;
     auto work=[&](History::Work& w){r(w.at,w.worker,w.job,w.result);};
@@ -11,19 +24,6 @@ void archiveHistory(Record& r){
     if(!r.reading || !r.data) return;
     h.stoneAt=h.stone.at;
     auto invalid=[&](){r.data.setstate(std::ios::failbit);};
-    auto validJob=[&](const History::Work& w,bool metal){
-        if(w.at==-1) return w.worker==-1 && !w.job && !w.result;
-        if(w.at<0 || w.at>time || w.worker<0 || w.worker>=size() || w.result<1) return false;
-        auto& p=people[w.worker];
-        if(metal && !p.bronzeCourses && w.job!=History::Brace && w.job!=History::Block) return false;
-        if(!metal && !p.skills[StoneAxe]) return false;
-        if(w.job>=0 && w.job<Construction::Occupied)
-            return Construction::sequence[w.job].tool==Construction::Tool::Axe && w.result==1;
-        if(metal) return w.result==1 && (w.job==History::Brace || w.job==History::Block ||
-            (w.job>=100 && w.job<100+ItemCount && kit[w.job-100].wood));
-        return (w.job==History::Logs && w.result==2) || (w.job==History::Sticks && w.result<=3) ||
-            (w.job==History::Reeds && w.result<=4);
-    };
     if(!validJob(h.stone,false) || !validJob(h.bronze,true)) return invalid();
     int prior=0;
     for(auto& d:h.discoveries){
@@ -57,11 +57,14 @@ void archiveHistory(Record& r){
     }
 }
 
-void archivePayments(Record& r){
-    auto& c=currency;
+void archiveCharter(Record& r,Currency& c){
+    r(c.exchanges,c.proposedAt,c.issuer,c.name,c.accepted,c.supporters,c.opponents);
+}
+void archivePayments(Record& r,CampCouncil& board){
+    auto& c=board.currency;
     r(c.issued,c.retired,c.reserve,c.sales,c.declines);
     r.list(c.wallets,[&](int& n){r(n);},unsigned(size()));
-    r.list(receipts,[&](UnitReceipt& a){
+    r.list(board.receipts,[&](UnitReceipt& a){
         r(a.sequence,a.at,a.action,a.actor,a.peer,a.agreement,a.species);
     },receiptLimit);
 }
@@ -197,6 +200,53 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
     if(schema>=43) r(p.gestation.delivered,p.nameRecord);
     for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
 }
+void archiveParty(Record& r,CampCouncil& board){
+    auto& plan=board.groupPlan;
+    r(plan.planner,plan.goal,board.nextParty);
+    r.list(plan.members,[&](Assignment& a){
+        r(a.actor,a.kind,a.node,a.start,a.priority,a.target.x,a.target.y,a.running,a.paused,a.finished);
+    },unsigned(size()));
+}
+void archiveCamps(Record& r){
+    r.list(otherCouncils,[&](CampCouncil& board){
+        r(board.leader,board.government);
+        archiveParty(r,board);
+        archiveCharter(r,board.currency);
+        archivePayments(r,board);
+    },2);
+    if(!r.data || otherCouncils.empty()) return;
+    r(meetingCamp);
+    if(r.reading) homeCamp.resize(size());
+    r.slots(homeCamp,size());
+    if(!r.data || meetingCamp<0 || meetingCamp>=campCount() ||
+       std::any_of(homeCamp.begin(),homeCamp.end(),[&](int c){return c<0 || c>=campCount();})){
+        r.data.setstate(std::ios::failbit);
+        return;
+    }
+    if(r.reading) history.localBronze.resize(campCount());
+    for(int c=0;c<campCount();++c){
+        auto& w=history.localBronze[c];
+        r(w.at,w.worker,w.job,w.result);
+        if(!r.reading) continue;
+        auto& first=history.bronze;
+        if(!campSize(c) || !validJob(w,true) ||
+           (w.at>=0 && (campOf(w.worker)!=c || first.at<0 || w.at<first.at)) ||
+           (first.at>=0 && campOf(first.worker)==c &&
+            (w.at!=first.at || w.worker!=first.worker || w.job!=first.job || w.result!=first.result))){
+            r.data.setstate(std::ios::failbit);
+            return;
+        }
+    }
+}
+bool validCouncils() const {
+    for(int c=0;c<campCount();++c){
+        auto& board=council(c);
+        if(board.leader< -1 || (board.leader>=0 && (!adult(board.leader) || campOf(board.leader)!=c)) ||
+           board.nextParty<0 || (board.nextParty>time && board.nextParty-time>60) ||
+           !validPlan(board.groupPlan,c)) return false;
+    }
+    return true;
+}
 void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology,int slotLimit=PublicPopulation){
     r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
     int definitions=schema<40?Privy:ItemCount;
@@ -209,7 +259,9 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=16) r(bankStone);
     if(schema>=17) r(terrainVersion);
     else if(r.reading) terrainVersion=0;
-    if(!r.data || (schema>=17 && (terrainVersion<0 || terrainVersion>(schema>=18?2:1))) ||
+    const int maxTerrain=schema>=45?CampTerrain:(schema>=18?2:1);
+    if(!r.data || (schema<17 && terrainVersion==CampTerrain) ||
+       (schema>=17 && (terrainVersion<0 || terrainVersion>maxTerrain)) ||
        (schema==18 && layout==Layout18::Construction && ecology())){
         r.data.setstate(std::ios::failbit);
         return;
@@ -316,19 +368,16 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         trimReports();
     }
     if(schema>=42) archiveHistory(r);
-    if(schema>=44) r(currency.exchanges,currency.proposedAt,currency.issuer,currency.name,
-                     currency.accepted,currency.supporters,currency.opponents);
-    if(schema>=45) archivePayments(r);
+    if(schema>=44) archiveCharter(r,currency);
+    if(schema>=45) archivePayments(r,*this);
+    if(schema>=46) archiveCamps(r);
     if(schema>=39) r(deposits[0].units,deposits[1].units,freshBatches);
-    if(schema>=20){
-        r(groupPlan.planner,groupPlan.goal,nextParty);
-        r.list(groupPlan.members,[&](Assignment& a){
-            r(a.actor,a.kind,a.node,a.start,a.priority,a.target.x,a.target.y,a.running,a.paused,a.finished);
-        },unsigned(size()));
-    }
-    if(schema>=46) archiveTitles(r);
+    if(schema>=20) archiveParty(r,*this);
+    if(schema>=47) recordGear(r);
+    if(schema>=48) archiveTitles(r);
 }
 std::string snapshot(int schema=CurrentSchema){
+    if(schema<46 && campCount()>1) return {};
     Record out;
     out.data<<"Genisis 2 "<<schema<<" 0 0 ";
     archive(out,schema,Layout18::Ecology,RosterReadLimit);
@@ -336,7 +385,7 @@ std::string snapshot(int schema=CurrentSchema){
     return out.data.str()+" EndOfCamp";
 }
 // Check cross-references only after all indices are known to be safe.
-bool validWork(int i) {
+bool validWork(int i,int schema) {
     auto& p=people[i];
     auto& job=p.job;
     if(!validHearthFire(p)) return false;
@@ -393,6 +442,8 @@ bool validWork(int i) {
             (job.type==Design?job.skill==Footings:job.skill>=Branches && job.skill<Footings);
     }
     if(job.type==77) return job.skill>=Rope && job.skill<Footings && job.remaining<=recipes[job.skill].seconds;
+    // recordGear validates the trial count, prerequisite and remaining time.
+    if(job.type==WeaveBasket) return schema>=47;
     if(job.type==79) return job.skill==0 && job.remaining<=4;
     if(masonryJob(job.type)) return p.task==Think && !job.skill && job.remaining<=masonrySeconds(job.type) &&
         adult(i) && !restrictedWork(i) && !p.payer && !p.obligation;
@@ -467,7 +518,8 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         for(auto q:next.patches) if(!next.dryTreeSite(q)) return false;
     }
     if(next.bankStone < -1 || next.bankStone > Shelves*ShelfUnits+Loose) return false;
-    if(!next.validBronze(schema) || !next.validCurrency()) return false;
+    if(!next.validBronze(schema)) return false;
+    for(int c=0;c<next.campCount();++c) if(!next.validCurrency(c)) return false;
     if(schema<12 && next.fireside) next.stockWilds();
     if(!in.data || (!next.population() && std::none_of(next.people.begin(),next.people.end(),[](auto& p){return p.deathCause;})) || (slotLimit==PublicPopulation && !next.publicRoster()) || next.trees.size()<90 ||
        next.biome>Marsh || next.weather>Frost) return false;
@@ -479,12 +531,16 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
            (entry.delta && entry.other<0) || entry.thought.size()>1440 || entry.cause.size()>1440) return false;
         if(entry.line && !next.transcript[entry.line-1].audience.contains(i)) return false;
     }
-    if(next.nextParty<0 || (next.nextParty>next.time && next.nextParty-next.time>60) ||
-       !next.validPlan(next.groupPlan)) return false;
-    if(!valid(next.leader)||(next.leader>=0 && !next.adult(next.leader))||next.extraReplies<0||next.extraReplies>2) return false;
+    if(next.campCount()>1 && next.talking() && next.listener<0){
+        if(!next.fireside || next.session!=next.meetingCamp+1 ||
+           next.turns>next.campSize(next.meetingCamp)) return false;
+        for(int i=0;i<next.size();++i)
+            if(next.finishedSpeaking.contains(i) && next.campOf(i)!=next.meetingCamp) return false;
+    }
+    if(!next.validCouncils() || next.extraReplies<0 || next.extraReplies>2) return false;
     for(int k=0;k<next.size();k++) if((next.workPlan[k] && !next.adult(k)) || next.workPlan[k]<0 || next.workPlan[k]>4 ||
         next.ballots[k]<0 || next.ballots[k]>3*next.size() ||
-        (next.ballots[k] && (!next.adult(k) || !next.adult((next.ballots[k]-1)%next.size())))) return false;
+        (next.ballots[k] && (!next.adult(k) || !next.adult((next.ballots[k]-1)%next.size()) || !next.sameCamp(k,(next.ballots[k]-1)%next.size())))) return false;
     if(schema<8 && next.listener<0 && next.turns) next.finishedSpeaking=0;
     if(next.talking() && ((next.initiator>=0 && !next.adult(next.initiator)) ||
        (next.listener>=0 && !next.adult(next.listener)) || (next.third>=0 && !next.adult(next.third)))) return false;
@@ -500,6 +556,13 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     for(int n=0;n<int(next.transcript.size());n++){
         auto& line=next.transcript[n];
         if(line.proposal<0 || line.proposal>4 || line.ballot<0 || line.ballot>3*next.size()) return false;
+        if(next.campCount()>1 && line.session>0 && line.session<=next.campCount()){
+            if(next.campOf(line.actor)!=line.session-1 ||
+               (line.other>=0 && !next.sameCamp(line.actor,line.other)) ||
+               (line.ballot && !next.sameCamp(line.actor,(line.ballot-1)%next.size()))) return false;
+            for(int i=0;i<next.size();++i)
+                if(line.audience.contains(i) && !next.sameCamp(i,line.actor)) return false;
+        }
         if(line.replyTo<0 || line.replyTo>n || (line.replyTo && next.transcript[line.replyTo-1].session!=line.session)) return false;
     }
     for(auto point:next.destination) if(!std::isfinite(point.x)||!std::isfinite(point.y)||std::abs(point.x)>500||std::abs(point.y)>500) return false;
@@ -538,7 +601,10 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         !std::isfinite(e.location.x) || !std::isfinite(e.location.y)) return false;
     for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>(schema>=45?PaidTimber:schema>=34?TimberDispute:schema>=22?SharedHome:Lesson) || evt.outcome< -2 || evt.outcome>1 ||
        evt.from<0 || evt.to<0 || !valid(evt.from) || !valid(evt.to)) return false;
-    if(schema>=45 && !next.validPayments()) return false;
+    if(schema>=45){
+        for(auto& deal:next.agreements) if(deal.kind==PaidTimber && !next.sameCamp(deal.from,deal.to)) return false;
+        for(int c=0;c<next.campCount();++c) if(!next.validPayments(c)) return false;
+    }
     if(schema>=34 && !next.validDisputes()) return false;
     if(schema>=22 && !next.validHouseholds()) return false;
     if(schema>=32 && !next.validNames()) return false;
@@ -631,6 +697,6 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     if(next.tactical() && (!next.adult(next.combatant) || (next.helper>=0 && !next.adult(next.helper)) ||
        (next.rival>=0 && !next.adult(next.rival)))) return false;
     if(!next.validFamilies() || !next.validOffers()) return false;
-    for(int i=0;i<next.size();i++) if(!next.validWork(i) || !validRack(next.people[i])) return false;
+    for(int i=0;i<next.size();i++) if(!next.validWork(i,schema) || !validRack(next.people[i])) return false;
     return true;
 }

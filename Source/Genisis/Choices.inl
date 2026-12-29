@@ -12,6 +12,7 @@ struct Choice {
     }
     bool operator==(const Choice&) const = default;
 };
+#include "Inventory/GearChoices.inl"
 struct Event {
     int at,actor,other,topic,count;
     Point location;
@@ -68,7 +69,7 @@ bool canOffer(int i,int j,const std::string& verb) const {
         return controlled[j] && holdsTitle(site,i) && !permits(site,j,right);
     }
     if(verb=="propose-site") return !q.wood && !q.work && q.proposal<0;
-    if(verb!="offer-food" || !q.canStoreFood()) return false;
+    if(verb!="offer-food" || !sameCamp(i,j) || !q.canStoreFood()) return false;
     if(p.offer.awaitingReply)
         return p.offer.claimant==q.id && canClaimStock(q.id,p.id);
     return p.provisions>0 && (!controlled[j] || !p.offer.goods.units);
@@ -199,7 +200,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         if(listener<0){
             int firstJob=restrictedWork(i)?2:1;
             if(turn) for(int job=firstJob;job<=4;job++) add("delegate",job);
-            if(turn<size()+1 && extraReplies<2)
+            if(turn<campSize(meetingCamp)+1 && extraReplies<2)
                 for(auto action:{"propose-wood","propose-food","propose-water","propose-scout"})
                     for(int job=firstJob;job<=4;job++) add(action,job);
             return result;
@@ -284,8 +285,10 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     }
     for(int k=2;k<4;k++) if(mayStudy(p,k))
         add(k==2?"stone":"reeds",k);
-    for(int k=Rope;k<Footings;k++) if(canWork(i,Study) && canTry(p,k))
-        add(std::string("try-")+recipes[k].name,k);
+    for(int k=Rope;k<Footings;k++){
+        bool readyToTry=k==Pack && gearMenuActive() ? canTryGear(p,Gear::Pack) : canWork(i,Study) && canTry(p,k);
+        if(readyToTry) add(std::string("try-")+recipes[k].name,k);
+    }
     if(p.work==180 && clearPath(p.site))
         for(int k=Hut;k<ItemCount;k++) if(canUpgrade(i,k)) add("make-"+kit[k].id,k);
     if(p.bed>=0 && p.pos.distance(people[p.bed].pos)<=(fireside?3:12) && p.bed!=i && hosts(p.bed,i)) add("leave",p.bed+1);
@@ -335,6 +338,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         }
         for(int k=Branches;k<Footings && int(result.size())<offerLimit;k++) if(p.skills[k]) offer(std::string("teach-")+recipes[k].name);
     }
+    appendGearChoices(p,result);
     return result;
 }
 std::string options(int i,bool preview=false) const {
@@ -355,7 +359,8 @@ std::string options(int i,bool preview=false) const {
         s<<viewData(i);
         if(grieving(i)) s<<" | You are grieving for "<<people[p.mourns-1].name<<".";
         if(preview) s<<" | You are still walking. Choose your next action for arrival at "<<destination[i].x<<","<<destination[i].y<<".";
-        if(leader>=0) s<<" | "<<government<<" "<<people[leader].name;
+        auto& board=councilFor(i);
+        if(board.leader>=0) s<<" | "<<board.government<<" "<<people[board.leader].name;
         if(!talking()){
             for(int kind=1;kind<=3;kind++){
                 int node=knownNode(i,kind);
@@ -382,7 +387,7 @@ std::string options(int i,bool preview=false) const {
              <<". Respond to "<<people[transcript.back().actor].name<<": "<<transcript.back().words
              <<" Choose freely. Refuse preserves your task. Follow means physically walking behind the guide. Accept-order replaces your current task.";
         } else if(talking()){
-            if(listener<0) s<<" | You are standing around a campfire with "<<size()-1
+            if(listener<0) s<<(meetingAtFire()?" | You are standing around a campfire with ":" | You are meeting outdoors with ")<<campSize(meetingCamp)-1
                 <<" other people. You did not know them before this encounter. Decide privately whom to trust. Your only required task is Delegate work. Choose your first job from wood for houses, water, food or scouting. Everyone may gather wood or divide tasks. No invented props or backstory. Names are labels for addressing people, not evidence of familiarity.";
             s<<" Participants:";
             for(int k=0;k<size();k++) if(k!=i && participant(k) && hears(i,k)) s<<" "<<people[k].name<<" #"<<k+1<<(listener<0?std::string(" ")+duty(workPlan[k])+" "+endorsement(ballots[k]):finishedTurn(k)?" (finished)":"");
@@ -421,7 +426,7 @@ std::string options(int i,bool preview=false) const {
                        "Use their first name without @. Promise only your chosen job. If choosing different work, "
                        "politely decline the request. In reason explain in first person how their request affected your decision.";
                 }
-                if(turn>=size()+1 || extraReplies>=2) s<<" No further challenges.";
+                if(turn>=campSize(meetingCamp)+1 || extraReplies>=2) s<<" No further challenges.";
             } else {
             s<<" | Speak as "<<p.name<<". Keep this brief. No maps, numbered landmarks, invented paths or directions. Only report what you have actually seen. Never treat another person's guesses as facts.";
             if(addressed()==i)
@@ -452,6 +457,8 @@ std::string options(int i,bool preview=false) const {
          <<". Store or withdraw one unit.";
     if(fireside) s<<" Available choices:";
     auto feasible=menu(i,preview);
+    if(gearMenuActive()) s<<" | Load "<<p.volume()<<"/"<<p.capacityLitres()
+        <<" L. Overload slows travel and increases injury risk. Drop or pick up one unit by goods ID.";
     if(!replayBeforeMasonry && p.skills[Masonry] && p.work==180)
         s<<" | Dressed block "<<p.dressedStone<<", fitted masonry "<<p.project.masonry
          <<". Dress 2 stone with an axe, then fit 1 block and 1 stick to slow wear.";
@@ -510,11 +517,11 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     }
     if(!speechIssue(i,c,speech).empty()) return false;
     if(verb=="delegate" || suggestion(verb)){
-        if(vote<0 || vote>3*size() || (vote && !adult((vote-1)%size())) || (vote>2*size() && vote!=2*size()+i+1) || vote==size()+i+1 ||
+        if(vote<0 || vote>3*size() || (vote && !participant((vote-1)%size())) || (vote>2*size() && vote!=2*size()+i+1) || vote==size()+i+1 ||
            feeling < -size() || feeling>size() || std::abs(feeling)==i+1 || speech.size()>1440) return false;
         int other=std::abs(feeling)-1;
         int line=feeling?evidenceFor(i,other):0;
-        if(!line || cause.size()<8 || cause.size()>720 || workCode(cause)) feeling=0;
+        if(!line || !participant(other) || cause.size()<8 || cause.size()>720 || workCode(cause)) feeling=0;
         int before=feeling?trustPoints(p.ties[other].trust):0;
         int parent=meetingReply(i)?int(transcript.size()):0;
         delegateWork(i,k,vote,feeling,speech,suggestion(verb));
@@ -550,6 +557,21 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         }
         note(i,verb+" / low reserves");
         return true;
+    }
+    // These are immediate custody changes. A timed idle job would block
+    // the carrier from correcting a newly accepted overload at this boundary.
+    if(gearMenuActive()){
+        if(verb=="weave-basket") return startGearTrial(p,Gear::Basket);
+        if(verb=="equip-basket") return equipGear(p.id,Gear::Basket);
+        if(verb=="equip-pack") return equipGear(p.id,Gear::Pack);
+        if(verb=="unequip") return equipGear(p.id,Gear::Pockets);
+        if(verb=="drop") return dropStock(p.id,Good(k),1);
+        if(verb=="pickup" || verb=="pickup-overload") return pickUpStock(p.id,Good(k),1,verb=="pickup-overload");
+        if(verb=="accept-stock" || verb=="accept-overload") return collectStock(p.id,k,verb=="accept-overload");
+        if(verb=="refuse-stock"){
+            people[workerIndex(k)].offer.claimant=0;
+            return true;
+        }
     }
     if(verb=="first-aid"){
         if(mayOfferCare(i,k-1)) startCare(i,k-1);
@@ -591,6 +613,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     } else if(verb=="sticks" || verb=="stone" || verb=="reeds"){
         if(!study(i,verb=="sticks"?4:k,k)) return false;
     } else if(verb.starts_with("try-")){
+        if(k==Pack && gearMenuActive()) return startGearTrial(p,Gear::Pack);
         startTrial(p,k);
     } else if(verb.starts_with("make-")){
         if(!upgrade(i,k)) return false;
