@@ -525,7 +525,7 @@ struct Storm : Watershed, CampCouncil {
             for(int i=0;i<size();++i) pending|=waiting[i] && boundary(i);
             if(listener<0 || !pending){
                 conversationStep();
-                if(!talking() && listener<0 && meetingCamp+1<campCount()) openMeeting(meetingCamp+1);
+                advanceMeeting();
                 return;
             }
         } else if(chanceEncounter()) return;

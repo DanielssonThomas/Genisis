@@ -109,5 +109,9 @@ void delegateWork(int i,int job,int vote,int feeling,std::string words,int propo
     speak(i,{response+duty(job),parent?parent:echo && !words.empty()?match:0},words,proposal);
     if(words.empty()) hold=0;
     if(vote) logEvent(i,Cooperation,endorsement(vote));
-    if(!turns) startWork();
+    if(!turns){
+        startWork();
+        // A silent commitment can finish the meeting before the next step.
+        advanceMeeting();
+    }
 }

@@ -42,3 +42,6 @@ void openMeeting(int c){
     turns=campSize(c);
     finishedSpeaking=0;
 }
+void advanceMeeting(){
+    if(!talking() && listener<0 && meetingCamp+1<campCount()) openMeeting(meetingCamp+1);
+}
