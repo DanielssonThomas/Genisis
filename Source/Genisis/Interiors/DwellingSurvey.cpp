@@ -1,8 +1,8 @@
 // Fresh editor-game observation only. The survey never participates in layout or collision.
 #if WITH_EDITOR
-#include "StormView.h"
-#include "Grove.h"
-#include "Motion/Intent.h"
+#include "../StormView.h"
+#include "../Grove.h"
+#include "../Motion/Intent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/PoseableMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -22,6 +22,7 @@
 #include "Rendering/SkeletalMeshLODRenderData.h"
 #include "StaticMeshResources.h"
 #include "TimerManager.h"
+#include "GameFramework/HUD.h"
 #include "UnrealClient.h"
 
 namespace DwellingSurvey {
@@ -140,9 +141,9 @@ static bool captureBodies(FString& output,AGrove& grove,const Site& site,const S
             TArray<uint32> indices;
             data->LODRenderData[0].MultiSizeIndexContainer.GetIndexBuffer(indices);
             if(indices.IsEmpty()) return false;
-            TArrayView<const uint8> points(reinterpret_cast<const uint8*>(vertices.GetData()),
+            TArrayView64<const uint8> points(reinterpret_cast<const uint8*>(vertices.GetData()),
                 vertices.Num()*int32(sizeof(FVector3f)));
-            TArrayView<const uint8> corners(reinterpret_cast<const uint8*>(indices.GetData()),
+            TArrayView64<const uint8> corners(reinterpret_cast<const uint8*>(indices.GetData()),
                 indices.Num()*int32(sizeof(uint32)));
             if(!FFileHelper::SaveArrayToFile(points,*(stem+TEXT(".xyz"))) ||
                !FFileHelper::SaveArrayToFile(corners,*(stem+TEXT(".tri")))) return false;
