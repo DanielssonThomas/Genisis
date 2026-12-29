@@ -121,6 +121,12 @@ void AStormView::ShelterTitleCheck(){
                 !s.grantSite(0,1,{3},Storm::Extract,s.time+1) && !s.siteRights(0,0),
                 TEXT("delegation ended and no former authority"));
     }
+    // Stress the transferred holder only after the original snapshots and disk checks.
+    if(frame==105) s.people[2].name="Alexandrianna Maximiliana";
+    if(frame==110){
+        expectTitle(TitlePanelFrame==109,TEXT("Home panel drawn with long holder name"));
+        FScreenshotRequest::RequestScreenshot(TEXT("ShelterTitle110.png"),false,false);
+    }
     if(frame%20==0 && frame<=100){
         expectTitle(TitlePanelFrame==frame-1,TEXT("Home panel drawn"));
         UE_LOG(LogTemp,Display,TEXT("Shelter title frame=%d t=%d rights=%d,%d,%d,%d guest=%d"),
