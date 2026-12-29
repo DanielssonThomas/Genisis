@@ -95,6 +95,7 @@ class AStormView : public AHUD
     void StartRoute();
     TOptional<Clearing::SoundRoute> SoundPath;
     int SoundActor=0;
+    int SoundProjectionTime=-1;
     bool SoundMoved=false,SoundTown=false;
     FVector SoundEntry=FVector::ZeroVector;
     void DrawSoundRoute(double Stamp);

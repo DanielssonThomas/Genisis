@@ -75,7 +75,10 @@ int main(){
         assert(!SoundRoute::allowedSwitch(flag));
     const int index=world.workerIndex(actor);
     assert(index>=0);
-    SoundRoute route(actor);
+    auto site=SoundRoute::townSite(world);
+    assert(site && world.time==165 && !world.rain());
+    assert(!SoundRoute::townSite(invalid));
+    SoundRoute route(actor,*site);
     constexpr long long second=1'000'000'000;
     constexpr long long start=413*second;
     constexpr long long epoch=start+60*second+7'000'000;
@@ -139,6 +142,24 @@ int main(){
     assert(town.zoom==7 && town.focus && town.focus->distance({-13,0})<1e-8);
     auto middle=draw(112*second+second/2,Town,Town);
     assert(middle.focus && middle.focus->distance({0,0})<1e-8);
+    // The failed run crossed the storm boundary at 260, one step behind
+    // the ideal clock above. Both clocks must see the same camera path.
+    auto late=preRoll();
+    advance(late,260);
+    late.stormNow();
+    advance(late,354);
+    assert(late.roofs()>0);
+    auto delayed=route;
+    for(int t:{130,131,132}){
+        advance(late,224+t);
+        const auto shot=delayed.draw(epoch+t*second,late,std::nullopt);
+        const auto nominal=draw(t*second,Town,Town);
+        assert(shot.valid && shot.next==Town && shot.zoom==7 && shot.focus);
+        assert(nominal.focus && nominal.focus->distance(*shot.focus)<1e-8);
+        assert(std::any_of(late.people.begin(),late.people.end(),[&](const auto& person){
+            return !person.departed && person.work==180 && shot.focus->distance(person.site)<1e-8;
+        }));
+    }
     auto edge=draw(135*second-1,Town,Town);
     assert(edge.focus && edge.focus->distance({13,0})<1e-8);
     auto wide=draw(135*second,Town,Overview);
@@ -146,7 +167,7 @@ int main(){
     draw(180*second-1,Overview,Overview);
     draw(180*second+80'000'000,Overview,Done);
     assert(world.start==261 && world.end==501);
-    SoundRoute skipped(actor);
+    SoundRoute skipped(actor,*site);
     skipped.draw(start,world,std::nullopt);
     skipped.draw(epoch,world,std::nullopt);
     assert(!skipped.draw(epoch+91*second,world,shown).valid);

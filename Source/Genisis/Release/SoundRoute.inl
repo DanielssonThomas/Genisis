@@ -60,7 +60,9 @@ void AStormView::DrawSoundRoute(double stamp){
             double(scale->GetFloat()));
         SoundActor=Clearing::SoundRoute::movingResident(world);
         if(SoundActor<0) return stop(TEXT("invalid pre-roll or no moving resident"));
-        SoundPath.Emplace(SoundActor);
+        const auto site=Clearing::SoundRoute::townSite(world);
+        if(!site) return stop(TEXT("missing reference town site"));
+        SoundPath.Emplace(SoundActor,*site);
         Grove=GetWorld()->SpawnActor<AGrove>();
         if(!Grove) return stop(TEXT("scene unavailable"));
         Grove->Create(world,Graphics,EnvironmentEffects);
@@ -148,11 +150,17 @@ void AStormView::DrawSoundRoute(double stamp){
     if(leg==SoundView::Town || leg==SoundView::Overview){
         for(const auto& person:world.people){
             if(person.departed || person.work!=180) continue;
-            FVector2D pixel;
-            if(player->ProjectWorldLocationToScreen(Grove->Ground(person.site),pixel) &&
-               pixel.X>=0 && pixel.X<Canvas->SizeX && pixel.Y>=0 && pixel.Y<Canvas->SizeY) ++visible;
+            const FVector ground=Grove->Ground(person.site);
+            FVector2D pixel=FVector2D::ZeroVector;
+            const bool projected=player->ProjectWorldLocationToScreen(ground,pixel);
+            const bool inside=projected && pixel.X>=0 && pixel.X<Canvas->SizeX && pixel.Y>=0 && pixel.Y<Canvas->SizeY;
+            if(inside) ++visible;
+            if(crossing || SoundProjectionTime!=world.time || (inside && leg==SoundView::Town && !SoundTown))
+                UE_LOG(LogTemp,Display,TEXT("SoundRouteCheck site ns=%lld time=%d view=%d owner=%d xy=%.6f,%.6f ground=%s projected=%d pixel=%.3f,%.3f inside=%d"),
+                    ns,world.time,int(leg),person.id,person.site.x,person.site.y,*ground.ToString(),int(projected),pixel.X,pixel.Y,int(inside));
         }
-        if(leg==SoundView::Town && visible>0) SoundTown=true;
+        SoundProjectionTime=world.time;
+        if(leg==SoundView::Town && !crossing && visible>0) SoundTown=true;
     }
     UE_LOG(LogTemp,Display,TEXT("SoundRouteCheck pose ns=%lld resident=%d slot=%d selected=%d follow=%d inspect=%d room=%d zoom=%.4f tilt=%.4f angle=%.6f focus=%.6f,%.6f before=%s after=%s aim=%s eye=%s rotation=%s projected=%d range=%.6f fov=%.4f"),
         ns,SoundActor,Selected,world.people[Selected].id,int(Following),int(Inspect),CameraRoom?1:0,

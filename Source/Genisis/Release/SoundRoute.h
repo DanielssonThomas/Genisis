@@ -57,7 +57,21 @@ struct SoundRoute {
         return -1;
     }
 
-    explicit SoundRoute(int actor):resident(actor){}
+    // Lock both arms to the same construction site before timing begins.
+    // The reference storm crosses at 260 regardless of live frame overshoot.
+    static std::optional<Point> townSite(Storm preview){
+        if(preview.time!=165 || !fullRoster(preview)) return {};
+        while(preview.time<359){
+            if(preview.time==260) preview.stormNow();
+            preview.step();
+            if(!fullRoster(preview)) return {};
+            for(const auto& person:preview.people)
+                if(!person.departed && person.work==180) return person.site;
+        }
+        return {};
+    }
+
+    SoundRoute(int actor,Point site):resident(actor),town(site){}
 
     // The caller supplies displayed XY from Locate and applies stormNow once
     // after closing the outgoing interval. This observer never steps the world.
@@ -107,6 +121,15 @@ struct SoundRoute {
             // Show the west endpoint on entry, then catch up to the measured clock.
             const double pan=view==next ? double(elapsed-2*leg)/leg : 0.;
             frame.focus=Point{-13+26*pan,0};
+            // Keep the original sweep through centre and finish at the east
+            // endpoint. Ease into the site and hold for measured seconds 130–132.
+            if(pan>.5){
+                const double t=double(elapsed)/second;
+                const double u=t<130 ? (t-112.5)/17.5 : t<=132 ? 1. : (135.-t)/3.;
+                const double weight=u*u*(3.-2.*u);
+                frame.focus->x+=(town.x-frame.focus->x)*weight;
+                frame.focus->y=town.y*weight;
+            }
             break;
         }
         case SoundView::Overview:
@@ -130,6 +153,7 @@ private:
         return elapsed<4*leg ? SoundView::Overview : SoundView::Done;
     }
     int resident;
+    Point town;
     SoundView view=SoundView::Warm;
     std::optional<long long> start,epoch,last;
     Point close;
