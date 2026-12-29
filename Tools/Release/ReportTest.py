@@ -178,4 +178,6 @@ class ReportTest(unittest.TestCase):
 
 
 if __name__ == '__main__':
+    from SoundBudgetTest import SoundBudgetTest
+
     unittest.main()
