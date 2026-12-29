@@ -199,6 +199,63 @@ static void privateMarket(){
     assert(!market.settleUnit(sale) && market.snapshot()==saved);
 }
 
+static void independentCharter(){
+    Storm world(731,false,8);
+    world.settle(2);
+    std::vector<int> local,remote;
+    for(int i=0;i<world.size();++i){
+        (world.campOf(i)==0?local:remote).push_back(i);
+        auto& p=world.people[i];
+        p.trust=1;
+        p.consent=p.pack=true;
+        p.hunger=p.thirst=p.tired=.2;
+        for(auto& tie:p.ties) tie.trust=tie.thanks=tie.anger=0;
+    }
+    for(int i:local) for(int j:remote) assert(!world.hears(i,j) && !world.canChat(i,j));
+
+    // Stage bronze work at home without advancing either camp into contact.
+    // The axe worker wins a tie between two equally trusted smiths.
+    int maker=local[0],rival=local[1];
+    for(int i:{maker,rival}){
+        world.people[i].metalworking=true;
+        ++world.people[i].smelts;
+        ++world.freshBatches;
+        world.history.batches.push_back({world.time,i});
+    }
+    world.bronzeJob(maker,Storm::History::Sticks);
+    assert(!world.currencyReady() && world.nominateIssuer()==maker);
+    world.people[remote[0]].ties[rival].trust=1;
+    bool localNomination=world.nominateIssuer()==maker;
+
+    // One completed sale per camp must not satisfy either camp's threshold.
+    auto barter=[&](int buyer,int seller){
+        world.people[buyer].gatherFood(world.time);
+        Inventory::Batch stick{Inventory::Good::Stick,1};
+        stick.species.add(Oak,1);
+        world.people[seller].receiveStock(stick);
+        assert(world.trade(buyer,seller,"barter-timber"));
+    };
+    barter(local[2],local[3]);
+    assert(!world.currencyReady());
+    barter(remote[2],remote[3]);
+    bool separateExchanges=!world.currencyReady();
+    assert(world.trade(local[3],local[2],"barter-timber"));
+    assert(world.currencyReady());
+
+    world.people[remote[1]].trust=0;
+    assert(world.proposeCurrency());
+    auto& charter=world.currency;
+    bool localVotes=true,localAcceptance=true;
+    for(int i:remote){
+        if(charter.supporters.contains(i) || charter.opponents.contains(i)) localVotes=false;
+        if(charter.accepts(world.people[i].id)) localAcceptance=false;
+    }
+    std::fprintf(stderr,"Camp isolation: local nomination=%d separate exchanges=%d local votes=%d local acceptance=%d\n",
+                 localNomination,separateExchanges,localVotes,localAcceptance);
+    assert(separateExchanges && localNomination && localVotes && localAcceptance);
+    assert(charter.issuer==world.people[maker].id && charter.accepted==int(local.size()));
+}
+
 int main(){
     privateMarket();
     claimRecovery();
@@ -265,4 +322,5 @@ int main(){
             assert(restored.people[i].story==world.people[i].story);
         }
     }
+    independentCharter();
 }
