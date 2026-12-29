@@ -4,7 +4,7 @@ class AStormMode;
 
 // One disposable, offline review per game process. No state in the world or tape.
 struct FOpeningWalk {
-    enum class EPhase { Preview, Start, Select, Follow, Settle, Walk, BeforeSave, Save, Close, Load, Restore, Done };
+    enum class EPhase { Preview, Start, Shortcuts, Select, Follow, Settle, Walk, BeforeSave, Save, Edit, Resume, Load, Restore, Done };
     EPhase Phase=EPhase::Preview;
     int Seed=0,Founder=0,Frames=0,Steps=0,Index=0,Wait=0,Visits=0,Approaches=0;
     bool Reload=false,Repeated=false,Pending=false;
@@ -12,7 +12,7 @@ struct FOpeningWalk {
     FKey Held;
     TArray<FKey> Keys;
     std::string Checkpoint,Continuation;
-    bool LostLighting=false;
+    bool LostLighting=false,UnexpectedScreenshot=false;
     int PairedViews=0;
     FVector SavedEye=FVector::ZeroVector;
     FRotator SavedRotation=FRotator::ZeroRotator;

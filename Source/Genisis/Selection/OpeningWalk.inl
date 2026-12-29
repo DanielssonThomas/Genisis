@@ -53,7 +53,8 @@ void FOpeningWalk::Finish(AStormMode& owner,const TCHAR* error){
         error=TEXT("missing or incomplete replay");
     if(!owner.Minds.ForcedOffline || owner.Minds.Calls || owner.Sim.modelDecisions) error=TEXT("provider activity");
     if(!error && Reload && PairedViews!=2) error=TEXT("missing paired save view");
-    if(!error && LostLighting) error=TEXT("save or restore changed lit view mode");
+    if(!error && UnexpectedScreenshot) error=TEXT("shortcut requested a stock screenshot");
+    if(!error && LostLighting) error=TEXT("shortcut changed lit view mode");
     UE_LOG(LogTemp,Display,TEXT("OpeningWalk %s seed=%d founder=%d steps=%d frames=%d visits=%d reload=%d calls=%d models=%d %s"),
         error?TEXT("FAIL"):TEXT("PASS"),Seed,Founder,Advances(),Frames,Visits,int(Repeated),owner.Minds.Calls,
         owner.Sim.modelDecisions,error?error:TEXT("complete"));
@@ -126,7 +127,7 @@ void FOpeningWalk::Sample(Clearing::Storm& s){
     }
 }
 
-// UE's development PlayerInput also binds F5, F2 and F9. Observe the actual
+// UE's development PlayerInput also binds game shortcuts. Observe the actual
 // viewport on release without replacing the player's save or panel keys.
 static void OpeningViewport(FOpeningWalk& walk,const UGameViewportClient& viewport,const TCHAR* stage){
     const auto& flags=viewport.EngineShowFlags;
@@ -171,11 +172,29 @@ bool AStormView::OpeningWalkReview(){
     auto input=[&](FKey key,bool down){
         pc->InputKey(FInputKeyEventArgs(GetWorld()->GetGameViewport()->Viewport,
             FInputDeviceId::CreateFromInternalId(0),key,down?IE_Pressed:IE_Released,down?1.f:0.f,false,FPlatformTime::Cycles64()));
+        // Stock F9 requests a screenshot synchronously. UE clears the request
+        // before the next HUD frame. Our own captures drain before input.
+        if(walk.Reload && FScreenshotRequest::IsScreenshotRequested()){
+            walk.UnexpectedScreenshot=true;
+            UE_LOG(LogTemp,Display,TEXT("OpeningLight unexpected screenshot key=%s down=%d file=%s"),
+                *key.ToString(),int(down),*FScreenshotRequest::GetFilename());
+        }
     };
     if(walk.Held.IsValid()){
         input(walk.Held,false);
-        if(walk.Held==EKeys::F5 || walk.Held==EKeys::F2 || walk.Held==EKeys::F9)
+        if(walk.Held==EKeys::F1 || walk.Held==EKeys::F2 || walk.Held==EKeys::F3 ||
+           walk.Held==EKeys::F4 || walk.Held==EKeys::F5 || walk.Held==EKeys::F9){
             OpeningViewport(walk,*GetWorld()->GetGameViewport(),*walk.Held.ToString());
+            UE_LOG(LogTemp,Display,TEXT("OpeningWalk key=%s help=%d debug=%d panel=%d tab=%d editing=%d rate=%d"),
+                *walk.Held.ToString(),int(HelpOpen),int(Debug),int(Panel),VillageTab,int(Editing),owner.Rate);
+            // The first press of each pair turns the feature on, the second turns it off.
+            const bool firstPress=!walk.Keys.IsEmpty() && walk.Keys[0]==walk.Held;
+            if(walk.Held==EKeys::F1 && HelpOpen!=firstPress) return fail(TEXT("F1 help toggle"));
+            if(walk.Held==EKeys::F3 && Debug!=firstPress) return fail(TEXT("F3 debug toggle"));
+            if(walk.Held==EKeys::F4 && (!Panel || owner.Rate || VillageTab!=1 || Editing!=firstPress))
+                return fail(TEXT("F4 paused edit toggle"));
+            if(walk.Held==EKeys::F2 && Panel) return fail(TEXT("F2 did not close village panel"));
+        }
         walk.Held=EKeys::Invalid;
         // DesktopCheck spaces seed presses three frames apart. Let the HUD
         // consume the release before the next digit (including the second 4).
@@ -245,10 +264,16 @@ bool AStormView::OpeningWalkReview(){
             p.pos.distance(fruit),int(relocated),UTF8_TO_TCHAR(s.regeneration.c_str()));
         for(const auto& person:s.people) for(auto node:s.resources)
             if(person.pos.distance(node)>26 || !s.reachable(node)) return fail(TEXT("unreachable supply"));
-        walk.Phase=Phase::Select;
+        walk.Phase=walk.Reload?Phase::Shortcuts:Phase::Select;
         walk.Wait=40;
         break;
     }
+    case Phase::Shortcuts:
+        if(!Grove) return true;
+        if(HelpOpen || Debug || Panel || Editing || owner.Rate) return fail(TEXT("expected paused camp before shortcuts"));
+        walk.Keys={EKeys::F1,EKeys::F1,EKeys::F3,EKeys::F3};
+        walk.Phase=Phase::Select;
+        break;
     case Phase::Select:
         if(!Grove) return true;
         if(Selected!=actor){
@@ -293,12 +318,18 @@ bool AStormView::OpeningWalkReview(){
         break;
     case Phase::Save:
         walk.Keys.Add(EKeys::F5);
-        walk.Phase=Phase::Close;
+        walk.Phase=Phase::Edit;
         break;
-    case Phase::Close:
+    case Phase::Edit:
         if(owner.Saving.IsValid()) return true;
         if(!Panel || owner.Message!=TEXT("Camp saved")) return fail(TEXT("manual save"));
-        walk.Keys={EKeys::F2,EKeys::One};
+        if(owner.Rate || Editing) return fail(TEXT("expected paused panel before F4"));
+        walk.Keys={EKeys::F4,EKeys::F4,EKeys::F2};
+        walk.Phase=Phase::Resume;
+        break;
+    case Phase::Resume:
+        if(Panel || Editing || owner.Rate) return fail(TEXT("expected paused camp after F2"));
+        walk.Keys.Add(EKeys::One);
         walk.Phase=Phase::Walk;
         break;
     case Phase::Load:
