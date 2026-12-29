@@ -304,6 +304,91 @@ static void isolatedPrompts(){
         assert((prompt.find("HEARD_ONLY_BY_SECOND")!=std::string::npos)==(actor==1));
     }
 }
+static void recoveryChoices(){
+    Storm camp(731,false,1);
+    camp.settle();
+    camp.controlled[0]=true;
+    auto& p=camp.people[0];
+    p.hunger=p.thirst=p.tired=p.cold=0;
+    auto choices=camp.menu(0);
+    auto rest=[&](){
+        assert(camp.commit(0,{"rest",0},camp.options(0)));
+        assert(p.task==Rest);
+    };
+    for(int tick=0;tick<3;++tick){
+        int before=camp.time;
+        rest();
+        camp.step();
+        assert(camp.time==before+1 && p.task==Think && !p.tired);
+    }
+    auto rested=camp.options(0);
+    p.tired=.04;
+    auto tired=camp.options(0);
+    assert(camp.menu(0)==choices);
+    rest();
+    camp.step();
+    assert(p.task==Rest && p.tired>0 && p.tired<.04);
+    assert(camp.options(0).find("Rest now:")==std::string::npos);
+    for(int n=0;n<12 && p.task==Rest;++n) camp.step();
+    assert(p.task==Think && !p.tired);
+    p.cold=.39;
+    auto cold=camp.options(0);
+    rest();
+    camp.recover(0,1);
+    assert(p.task==Rest);
+    p.cold=.38;
+    camp.recover(0,1);
+    assert(p.task==Think);
+    p.cold=.39;
+    p.hunger=.73;
+    auto noWarmth=camp.options(0);
+    rest();
+    camp.recover(0,1);
+    assert(p.task==Think);
+    p.tired=.3;
+    p.hunger=p.thirst=.75;
+    auto edge=camp.options(0);
+    rest();
+    camp.recover(0,1);
+    assert(p.task==Rest && p.tired<.3);
+    p.hunger=.751;
+    camp.recover(0,1);
+    assert(p.task==Think && p.tired>0);
+    auto hungry=camp.options(0);
+    rest();
+    camp.step();
+    assert(p.task==Think && p.tired>0);
+    p.hunger=.75;
+    p.thirst=.751;
+    auto thirsty=camp.options(0);
+    rest();
+    camp.step();
+    assert(p.task==Think && p.tired>0);
+    p.hunger=.751;
+    auto both=camp.options(0);
+    assert(camp.commit(0,{"decline",0},both));
+
+    Storm neighbors(731,false,2);
+    auto own=neighbors.options(0);
+    neighbors.people[1].hunger=neighbors.people[1].thirst=.76;
+    neighbors.people[1].tired=.5;
+    assert(neighbors.options(0)==own);
+    neighbors.people[0].tired=0;
+    auto fresh=neighbors.options(0);
+    neighbors.people[0].tired=.04;
+    assert(!neighbors.commit(0,{"rest",0},fresh));
+    neighbors.settle();
+    assert(neighbors.options(0).find("Rest now:")==std::string::npos);
+
+    assert(rested.find("Rest now: no fatigue, no need for warmth.")!=std::string::npos);
+    assert(tired.find("Rest now: fatigue remains.")!=std::string::npos);
+    assert(cold.find("Rest now: seeking warmth, no fatigue.")!=std::string::npos);
+    assert(noWarmth.find("Rest now: no fatigue, no need for warmth.")!=std::string::npos);
+    assert(edge.find("Rest now: fatigue remains.")!=std::string::npos);
+    assert(hungry.find("Rest now: hunger interrupts recovery.")!=std::string::npos);
+    assert(thirsty.find("Rest now: thirst interrupts recovery.")!=std::string::npos);
+    assert(both.find("Rest now: hunger and thirst interrupt recovery.")!=std::string::npos);
+}
 int main(){
     isolatedPrompts();
     sharedPlanning();
@@ -448,4 +533,5 @@ int main(){
     before.archive(old,1);
     assert(copy.restore(old.data.str()+" EndOfCamp") && copy.events.empty());
     std::cout<<"Different routes, isolation and stale action checks passed\n";
+    recoveryChoices();
 }

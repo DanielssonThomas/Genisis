@@ -415,8 +415,20 @@ std::string options(int i,bool preview=false) const {
     if(!replayBeforeFurnishings && p.furniture[Rack] && atFitting(p))
         s<<" Rack units by target 2 stone "<<p.rack.stone<<", 3 fibre "<<p.rack.fibre<<", 4 sticks "<<p.rack.sticks
          <<". Store or withdraw one unit.";
-    if(fireside) s<<" Available choices:";
     auto feasible=menu(i,preview);
+    auto lists=[&](const char* action){
+        return std::any_of(feasible.begin(),feasible.end(),[&](auto& choice){return choice.action==action;});
+    };
+    if(lists("rest")){
+        auto needs=restNeeds(p);
+        s<<" | Rest now: ";
+        if(needs.hungry && needs.thirsty) s<<"hunger and thirst interrupt recovery.";
+        else if(needs.hungry) s<<"hunger interrupts recovery.";
+        else if(needs.thirsty) s<<"thirst interrupts recovery.";
+        else if(needs.warming) s<<(needs.tired?"seeking warmth, fatigue remains.":"seeking warmth, no fatigue.");
+        else s<<(needs.tired?"fatigue remains.":"no fatigue, no need for warmth.");
+    }
+    if(fireside) s<<" Available choices:";
     if(!replayBeforeMasonry && p.skills[Masonry] && p.work==180)
         s<<" | Dressed block "<<p.dressedStone<<", fitted masonry "<<p.project.masonry
          <<". Dress 2 stone with an axe, then fit 1 block and 1 stick to slow wear.";
@@ -425,9 +437,6 @@ std::string options(int i,bool preview=false) const {
          <<(p.metalworking?". Trained / 9 copper + 1 tin + 1 stick -> 10 bronze. 5 bronze + 1 stick -> axe.":
             ". Try alloy after fire and stone axe with both ores.");
     if(!replayBeforeBarter){
-        auto lists=[&](const char* action){
-            return std::any_of(feasible.begin(),feasible.end(),[&](auto& choice){return choice.action==action;});
-        };
         if(lists("barter-timber")) s<<" | barter-timber: pay 1 food for 1 carried stick";
         if(lists("repay-stick")) s<<" | repay-stick: give 1 carried stick to settle your late delivery";
         if(lists("hire-wood")) s<<" | hire-wood: pay 1 food on delivery of 1 freshly cut stick";

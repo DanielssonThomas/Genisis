@@ -369,7 +369,7 @@ The provider uses the Ollama status, tags and generate endpoints. Each invocatio
 
 ChatGPT discovery checks the installed Codex CLI's signed-in account and visible model cache. Each subscription call runs an ephemeral request and consumes account quota. The CLI handles sign-in. Offline lock disables provider requests.
 
-Each decision uses the acting settler's own observations and memories. Nearby contacts can include names and the settler's relationship with each person. Other settlers' private reasons stay out of that list. Council accepts only a listed choice for the current actor and decision. Extra fields requesting web, file or IDE access invalidate the reply. The offline fixtures check prompt contents and reply handling with synthetic data. Provider process isolation requires separate verification.
+Each decision uses the acting settler's own observations and memories. When rest is available, the settler sees whether fatigue remains, whether they need warmth or whether hunger or thirst currently interrupts recovery. Nearby contacts can include names and the settler's relationship with each person. Other settlers' private reasons stay out of that list. Council accepts only a listed choice for the current actor and decision. Extra fields requesting web, file or IDE access invalidate the reply. The offline fixtures check prompt contents and reply handling with synthetic data. Provider process isolation requires separate verification.
 
 See the [paired personality experiment](Evidence/Personality.md) for action choices and prompt token counts when a preference falls beyond the first 240 bytes of SOUL.
 
