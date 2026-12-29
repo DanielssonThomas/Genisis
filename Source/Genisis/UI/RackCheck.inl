@@ -1,26 +1,27 @@
 // Included inside InteriorCheck only for the explicit offline rack comparison.
-const FString output=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Validation/Rack219"));
+FString output;
 auto stopRack=[&](const TCHAR* reason){
     if(reason){UE_LOG(LogTemp,Error,TEXT("Rack219 failed: %s"),reason);}
     UKismetSystemLibrary::QuitGame(this,player,EQuitPreference::Quit,false);
 };
+if(!FParse::Value(FCommandLine::Get(),TEXT("RackOutput="),output) || FPaths::IsRelative(output)){
+    stopRack(TEXT("expected an absolute diagnostic output directory"));
+    return;
+}
 if(frame==1){
     owner.Setup=false;
     owner.Rate=0;
     TArray<uint8> payload;
-    const auto path=FPaths::ProjectIntermediateDir()/TEXT("Rack219.camp");
+    const auto path=FPaths::ProjectDir()/TEXT("Intermediate/Rack219.camp");
     if(!FFileHelper::LoadFileToArray(payload,*path) || !payload.Num() ||
        !s.restore(std::string(reinterpret_cast<const char*>(payload.GetData()),payload.Num())) ||
        s.size()!=1 || !s.people[0].pack || !s.people[0].furniture[Rack]){
         stopRack(TEXT("expected the portable one-resident full camp"));
         return;
     }
-    IFileManager::Get().MakeDirectory(*output,true);
-    for(const TCHAR* item:{TEXT("Loads.csv"),TEXT("Full.png"),TEXT("Empty.png")}){
-        if(!IFileManager::Get().Delete(*(output/item),false)){
-            stopRack(TEXT("cannot clear previous validation output"));
-            return;
-        }
+    if(IFileManager::Get().DirectoryExists(*output) || !IFileManager::Get().MakeDirectory(*output,true)){
+        stopRack(TEXT("expected a fresh observation directory"));
+        return;
     }
     Recreate();
 }

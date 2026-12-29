@@ -10,6 +10,20 @@ The schema 45 writer starts resident 1 at the finished hut with an empty rack. I
 
 [Exterior rendering](../Source/Genisis/Grove.cpp) checks the furniture bit. Both empty and full show two uprights and three horizontal boards or beams at local x = 155 cm. Stock changes the [inspector](../Source/Genisis/UI/WorldInspection.inl) and the [decision menu](../Source/Genisis/Choices.inl). The script checks the exterior builder for direct stock dependencies and uses an explicit stick read as a detection control. This is source evidence. For live comparison, inspect resident 1's rack in the reference camp, then withdraw all six units at the same camera and detail. Record the inspector values and exterior separately. No fresh rendering or pixel comparison is claimed here.
 
+## Offline exterior comparison
+
+From the checkout root under the machine lock, use an x64 MSVC developer PowerShell. Generate the camp first, rebuild the editor from this checkout, then capture with the editor closed.
+
+```powershell
+./Tools/Construction/RackCustody.ps1
+./Tools/Construction/Exclusive.ps1 Rack219 { Build-Editor }
+./Tools/Construction/Exclusive.ps1 Rack219Shots { ./Tools/Construction/RackCapture.ps1 }
+```
+
+[Capture](../Tools/Construction/RackCapture.ps1) launches the Development editor hidden with offscreen rendering and isolated user and log directories. Each invocation creates a distinct Saved/Validation/Rack219 run. The editor-only branch requires `-InteriorCheck -OfflineLock -Rack219` and an absolute `-RackOutput=` directory. It restores the generated binary camp, pauses and aims at the legacy rack, then refreshes the geometry after six successful withdrawals. The pack holds 15 volume units and the final two stone, three fibre and two sticks occupy 4.8. Each withdrawal also checks carrying room at execution.
+
+Inspect Observations/Full.png and Empty.png beside Loads.csv. Match the three empty-looking horizontal boards to the measured two units of each kind, then zero of each. The CSV records the actual camera, submitted rack instance and quantities at each request. The script checks the two states in both directions and rejects a camera change. A human must still review both images for occlusion and comparable framing. Run `./Tools/Construction/RackEvidence.ps1 -Folder <observations-directory>` to review retained counts. For the adverse control, `./Tools/Construction/RackEvidence.ps1 -Adverse` must fail when one willow stays in the rack and disappears from the expected pack balance. Either complementary mismatch can appear first.
+
 ## Expected balances
 
 | Checkpoint | Person | Rack | Project and ground |
