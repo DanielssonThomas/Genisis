@@ -36,7 +36,8 @@ bool startGearTrial(Person& p,Gear item){
 }
 // A swap leaves the previous item at the actor's feet. Its cargo remains
 // in the actor's custody, including any batch promised to another resident.
-auto nearbyGear(const Person& p,Gear item) const {
+template<class Resident>
+auto nearbyGear(Resident& p,Gear item) const {
     return std::find_if(p.equipment.begin(),p.equipment.end(),[&](const Person::PlacedGear& placed){
         return placed.item==item && placed.pos.distance(p.pos)<=gearReach;
     });
