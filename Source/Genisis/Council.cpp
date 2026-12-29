@@ -459,6 +459,9 @@ bool Council::schedulingFixtures(){
     turns.FixtureTransport=[&](int,int){return slow.GetFuture();};
     int before=encounter.time;
     bool held=!turns.advance(encounter,true) && turns.Calls==1 && encounter.stance.empty();
+    for(int tick=0;tick<10;++tick)
+        if(turns.advance(encounter,true) || !turns.Strict || turns.Calls!=1 ||
+           encounter.time!=before || !encounter.stance.empty() || !turns.Waiting[0]) return false;
     turns.Measurement.sample(encounter,turns.Waiting,turns.Queued,turns.Sent);
     turns.Strict=false; // Resume continuous fallback after a genuine strict wait.
     turns.Queued[0]-=9;
@@ -471,6 +474,28 @@ bool Council::schedulingFixtures(){
         UE_LOG(LogTemp,Error,TEXT("Tactical timeout fixture / held=%d failures=%d"),int(held),turns.Failed);
         return false;
     }
+    // Repeat the same single defender and timeout in continuous mode.
+    auto single=encounter;
+    single.interruptEncounter();
+    single.beginEncounter(0,0,-1);
+    single.people[0].hunger=single.people[0].thirst=single.people[0].tired=.1;
+    Council local;
+    local.Locked=false;local.Global=TEXT("fixture");
+    local.Models.Add(local.Global);
+    TPromise<Reply> late;
+    Reply old;
+    local.FixtureTransport=[&](int actor,int token){
+        old.Actor=actor+1;old.Serial=token;old.Action={"guard",0};
+        return late.GetFuture();
+    };
+    if(!local.advance(single,true) || single.time!=before+1 || local.Calls!=1 || !single.stance.empty()) return false;
+    local.Sent-=20;
+    local.advance(single,true);
+    if(local.Failed!=1 || single.stance.empty() || single.time!=before+1 || local.Waiting[0]) return false;
+    late.SetValue(MoveTemp(old));
+    local.advance(single,true);
+    if(single.modelDecisions || local.Calls!=1 || single.turnRound!=2 || single.time!=before+1) return false;
+
     Storm interrupted(731,false,1);
     interrupted.settle();interrupted.turns=0;
     Council stale;
@@ -490,6 +515,60 @@ bool Council::schedulingFixtures(){
     if(cancelled.peak<9 || cancelled.age) return false;
     bool recovered=stale.Calls==1 && stale.Failed==1 && !interrupted.stance.empty();
     if(!recovered) UE_LOG(LogTemp,Error,TEXT("Tactical cancellation fixture calls=%d failures=%d"),stale.Calls,stale.Failed);
+    // Deferred transport through real Council admission and answer processing.
+    // The test advances game ticks; the provider is deliberately unresolved.
+    enum class Outcome { Valid, Invalid, Displaced, Timeout, Missing, Restored };
+    for(auto scenario:{Outcome::Valid,Outcome::Invalid,Outcome::Displaced,Outcome::Timeout,Outcome::Missing,Outcome::Restored}){
+        Storm live(731,false,2);
+        live.settle();live.turns=0;live.leader=-1;
+        live.people[0].pos={100.,0};
+        live.people[1].pos={100.,20};
+        live.people[0].task=Walk;
+        live.destination[0]={190.,0};
+        live.people[1].task=Walk;
+        live.destination[1]={190.,20};
+        for(auto& actor:live.people) actor.hunger=actor.thirst=actor.tired=.1;
+        live.beasts={{{101,0},Storm::Bear}};
+        live.beginEncounter(0,0,-1);
+        Council pendingTurn;
+        pendingTurn.Locked=false;
+        pendingTurn.Global=TEXT("fixture");
+        if(scenario!=Outcome::Missing) pendingTurn.Models.Add(pendingTurn.Global);
+        TPromise<Reply> delayed;
+        Reply answer;
+        pendingTurn.FixtureTransport=[&](int actor,int serial){
+            answer.Serial=serial;
+            answer.Actor=actor+1;
+            answer.Action={"guard",0};
+            return delayed.GetFuture();
+        };
+        pendingTurn.Schedule.turn.limit=DecisionSchedule::Turn::CandidateLimit;
+        auto admission=live.time;
+        if(!pendingTurn.advance(live,true) || live.time!=admission+1 || live.turnActor()!=0 ||
+           live.people[1].pos.x<=100. || live.people[0].pos.x!=100.) return false;
+        if(!pendingTurn.advance(live,true) || live.time!=admission+2 || pendingTurn.Waiting[1] ||
+           pendingTurn.Calls!=(scenario==Outcome::Missing?0:1)) return false;
+        if(scenario==Outcome::Restored){
+            if(!live.restore(live.snapshot())) return false;
+            // Keep the old flight to exercise identity rejection even when the
+            // normal load-time provider invalidation is deliberately omitted.
+            pendingTurn.Global.Empty();
+        } else if(scenario==Outcome::Timeout){
+            for(int tick=2;tick<DecisionSchedule::Turn::CandidateLimit;++tick)
+                if(!pendingTurn.advance(live,true) || pendingTurn.Calls!=1 || !live.stance.empty()) return false;
+        } else if(scenario==Outcome::Displaced) live.beasts[0].pos.x+=.25;
+        else if(scenario==Outcome::Invalid) answer.Action={"drink",0};
+        if(scenario!=Outcome::Missing) delayed.SetValue(MoveTemp(answer));
+        pendingTurn.advance(live,true);
+        int expected=scenario==Outcome::Missing?0:1;
+        if(pendingTurn.Calls!=expected || live.modelDecisions!=(scenario==Outcome::Valid?1:0) ||
+           pendingTurn.Waiting[0] || live.beasts[0].opponent!=0) return false;
+        if(scenario==Outcome::Valid){
+            if(live.stance.size() || live.turnRound!=2) return false;
+        } else if(live.stance.empty() || live.beasts[0].resolve!=6) return false;
+        UE_LOG(LogTemp,Display,TEXT("Tactical fixture case=%d calls=%d actor=%d world_s=%d validated=%d rules=%d"),
+            int(scenario),pendingTurn.Calls,live.combatant,live.time-admission,live.modelDecisions,int(!live.stance.empty()));
+    }
     return recovered;
 }
 bool Council::advance(Storm& world,bool running){
@@ -509,12 +588,13 @@ bool Council::advance(Storm& world,bool running){
     };
     auto relevant=[&](int i){
         if(!world.member(i)) return false;
+        if(Round>=0 && (!Schedule.turn.current(world) || Schedule.turn.actor!=i)) return false;
         if(ContextSession<0) return true;
         if(Round!=(world.tactical()?world.turnRound:-1)) return false;
-        if(Round>=0 && (!Schedule.turn.current(world) || Schedule.turn.actor!=i)) return false;
         return world.session==ContextSession && world.talking()==Social &&
             (!Social || world.turn==ContextTurn) && world.inbox[i].sender==ContextSender &&
-            world.reconsider(i)==Reconsidering && (world.boundary(i) || (Preview && world.previewWalk(i)));
+            (world.reconsider(i)==Reconsidering || (Round>=0 && !Strict)) &&
+            (world.boundary(i) || (Preview && world.previewWalk(i)));
     };
     // Reject even a ready answer on the deadline tick, before it can commit.
     if(running && !Strict && Active>=0 && Round>=0 && Waiting[Active] && relevant(Active) &&
@@ -621,7 +701,10 @@ bool Council::advance(Storm& world,bool running){
         }
     }
     promote();
-    if(!running || ProviderPaused) return false;
+    if(!running) return false;
+    // A provider error still pauses new remote work. First consume the one
+    // recorded tactical fallback so an unavailable model cannot own a turn.
+    if(ProviderPaused && (world.turnActor()<0 || !Fallback[world.turnActor()])) return false;
     Blocked=0;
     Age=0;
     Storm::DeferredWitnesses deferred{};
@@ -658,9 +741,7 @@ bool Council::advance(Storm& world,bool running){
             Waiting[i]=false;
             continue;
         }
-        if(world.tactical() && Waiting[i] && !Schedule.turn.current(world)) Waiting[i]=false;
-        if(!Waiting[i] && !Fallback[i]){
-            if(world.tactical()) Schedule.turn.reserve(world);
+        if(Schedule.admit(world,i,Waiting[i],Fallback[i])){
             Waiting[i]=true;
             ++Arrivals;
             Queued[i]=now;

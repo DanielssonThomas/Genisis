@@ -11,11 +11,13 @@ bool encounterIntact() const {
     if(!adult(combatant) || people[combatant].collapse) return false;
     auto& defender=people[combatant];
     if(rival>=0) return adult(rival) && !people[rival].collapse &&
-        defender.pos.distance(people[rival].pos)<=2 && sees(people[rival],defender.pos);
+        defender.pos.distance(people[rival].pos)<=2 && sees(people[rival],defender.pos) &&
+        sees(defender,people[rival].pos);
     if(adversary<0 || adversary>=int(beasts.size())) return false;
     auto& b=beasts[adversary];
+    double distance=defender.pos.distance(b.pos);
     return b.opponent==combatant && b.resolve>0 && b.awayUntil<=time &&
-        defender.pos.distance(b.pos)<=(b.kind==Boar?3.:2.);
+        distance<=(b.kind==Boar?3.:2.) && (distance<=2 || seesThreat(defender,b));
 }
 void interruptEncounter(){
     if(adversary>=0 && adversary<int(beasts.size())){
@@ -24,7 +26,7 @@ void interruptEncounter(){
         b.resolve=0;
         b.activity="Roaming";
     }
-    rival=helper=adversary=-1;
+    combatant=rival=helper=adversary=-1;
     turnRound=0;
     stance.clear();
     assistance.clear();
@@ -42,7 +44,9 @@ std::string threatName() const {
     return rival>=0?people[rival].name:beasts[adversary].species();
 }
 void beginEncounter(int i,int beastIndex,int aggressor){
-    if(tactical() || !adult(i) || (aggressor>=0 && !adult(aggressor))) return;
+    if(tactical() || !adult(i) || (aggressor>=0 && (!adult(aggressor) || aggressor==i))) return;
+    if(aggressor<0 && (beastIndex<0 || beastIndex>=int(beasts.size()))) return;
+    if(aggressor>=0 && beastIndex>=0) return;
     ++encounterGeneration;
     combatant=i;
     rival=aggressor;
@@ -185,8 +189,8 @@ void tacticalStep(){
     if(controlled[i] && !fallback[i]) return;
     auto& p=people[i];
     std::string action;
-    if(fallback[i] && !readyForTurn(i)) action=i==helper?"stand-clear":"withdraw";
-    else if(restrictedWork(i)) action="withdraw";
+    if(restrictedWork(i)) action="withdraw";
+    else if(fallback[i] && !readyForTurn(i)) action=i==helper?"stand-clear":"withdraw";
     else if(rival>=0) action=p.ties[i==combatant?rival:combatant].anger>.45?"strike":"calm";
     else if(i==helper) action=p.assist(combatant)>.45?"cover":"distract";
     else if(urgent(p) || p.injury) action="withdraw";

@@ -87,17 +87,26 @@ static void compareWait(Storm world,int rate,bool reserve){
     schedule.refresh(world);
     int actor=world.turnActor();
     assert(actor==0 && world.boundary(actor));
-    schedule.turn.reserve(world);
     schedule.turn.limit=reserve?DecisionSchedule::Turn::CandidateLimit:0;
-    schedule.dispatched(actor);
-    world.waiting[actor]=true;
     int start=world.time;
-    int calls=1;
+    int calls=0;
+    auto admit=[&]{
+        schedule.refresh(world);
+        for(int i=0;i<world.size();++i){
+            if(!world.controlled[i] || !world.boundary(i) || !schedule.admit(world,i,world.waiting[i],world.fallback[i])) continue;
+            assert(i==actor);
+            schedule.dispatched(i);
+            world.waiting[i]=true;
+            ++calls;
+        }
+    };
+    admit();
     auto menu=world.menu(actor);
     auto work=world.people[2].work;
     constexpr int localDeadline=12;
     int frames=0;
     while(frames<rate*localDeadline && !schedule.turn.due(world) && schedule.turn.eligible(world)){
+        admit();
         if(reserve) world.step();
         else world.advanceWorld({},{}); // #29 pending work, no participant reservation.
         ++frames;
@@ -106,8 +115,9 @@ static void compareWait(Storm world,int rate,bool reserve){
     const auto elapsed=world.time-start;
     const bool eligible=schedule.turn.eligible(world);
     const auto available=world.menu(actor);
-    std::cout<<"stalled "<<(reserve?"local":"async")<<" rate="<<rate<<" age_s="<<age
-        <<" world_s="<<elapsed<<" world_s_per_wall_s="<<elapsed/age<<" requests="<<calls
+    assert(frames && !world.beasts.empty());
+    std::cout<<"stalled "<<(reserve?"local":"async")<<" rate="<<rate<<" modeled_age_s="<<age
+        <<" world_s="<<elapsed<<" world_s_per_modeled_wall_s="<<elapsed/age<<" admissions="<<calls
         <<" defender_x="<<world.people[0].pos.x<<" threat_x="<<world.beasts[0].pos.x
         <<" scout_x="<<world.people[1].pos.x<<" work_delta="<<world.people[2].work-work
         <<" eligible="<<eligible<<" choices="<<available.size()<<" same_menu="<<(menu==available)
@@ -123,8 +133,165 @@ static void compareWait(Storm world,int rate,bool reserve){
         world.fallback[actor]=true;
         world.step();
         assert(world.turnActor()!=actor && world.time==start+elapsed);
-        std::cout<<"rules="<<world.stance<<std::endl;
+        std::cout<<"rules="<<world.stance<<" resolve="<<world.beasts[0].resolve<<std::endl;
     }
+}
+
+static Storm pendingTurn(){
+    Storm world(731,false,2);
+    world.settle();
+    world.turns=0;
+    world.leader=-1;
+    auto& defender=world.people[0];
+    world.people[1].pos={100.,20};
+    defender.pos={100.,0};
+    defender.hunger=defender.thirst=defender.tired=.1;
+    world.beasts={{{101,0},Storm::Bear}};
+    world.beginEncounter(0,0,-1);
+    world.controlled[0]=world.waiting[0]=true;
+    return world;
+}
+static void verifyTurnReservation(){
+    auto world=pendingTurn();
+    int actor=world.turnActor();
+    DecisionSchedule::Turn request;
+    request.reserve(world);
+    const auto prompt=world.options(actor);
+    const auto resistance=world.beasts[0].resolve;
+    auto answer=[&](Storm& camp,Storm::Choice reply){
+        return request.eligible(camp) && !request.due(camp) && camp.commit(actor,reply,prompt);
+    };
+    assert(!answer(world,{"drink",0}));
+    assert(world.stance.empty() && world.beasts[0].resolve==resistance);
+    for(int change=0;change<6;++change){
+        auto stale=world;
+        switch(change){
+            case 0: stale.beasts[0].pos.x+=.25; break;
+            case 1: stale.people[actor].pos.y+=.25; break;
+            case 2: stale.people[actor].collapse=2; break;
+            case 3: stale.people[actor].thirst=.99; break;
+            case 4: stale.beasts[0].awayUntil=stale.time+10; break;
+            case 5: stale.beasts[0].opponent=1; break;
+        }
+        auto before=stale.snapshot();
+        assert(!answer(stale,{"strike",0}) && stale.snapshot()==before);
+    }
+    auto replaced=world;
+    replaced.beasts[0].kind=Storm::Boar;
+    assert(!request.eligible(replaced));
+    auto missing=world;
+    missing.beasts.clear();
+    assert(!request.eligible(missing));
+    auto restored=world;
+    assert(restored.restore(restored.snapshot()));
+    assert(restored.options(actor)==prompt);
+    assert(restored.turnActor()==actor && !restored.waiting[actor]);
+    assert(!answer(restored,{"strike",0}) && restored.stance.empty());
+    restored.step(); // Rules resume an orphaned turn without a provider.
+    assert(restored.turnActor()!=actor && restored.time==world.time);
+
+    auto legacy=world;
+    assert(legacy.restore(world.snapshot(14)) && legacy.turnActor()==actor);
+    legacy.controlled[actor]=true;
+    legacy.step();
+    assert(legacy.time==world.time && legacy.stance.empty());
+
+    world.beginEncounter(1,0,-1);
+    assert(request.current(world) && world.combatant==actor && world.beasts[0].opponent==actor);
+    assert(answer(world,{"guard",0}));
+    assert(!answer(world,{"strike",0}) && world.stance=="guard");
+    world.step();
+    assert(world.turnRound==2 && !request.current(world));
+    auto remaining=world.beasts[0].resolve;
+    assert(remaining<resistance && !answer(world,{"strike",0}) && world.beasts[0].resolve==remaining);
+}
+
+static void replayTurn(bool useRules){
+    auto world=pendingTurn();
+    Replay tape;
+    const auto path=L"Intermediate/EncounterWaitReplay.txt";
+    tape.begin(path,world);
+    int actor=world.turnActor();
+    for(int i=0;i<3;++i){
+        tape.step(world);
+        world.step();
+    }
+    world.waiting[actor]=false;
+    world.fallback[actor]=useRules;
+    if(!useRules){
+        Storm::Choice action{"guard",0};
+        world.observe(world.people[actor]);
+        assert(world.commit(actor,action,world.options(actor)));
+        world.recordReflection(actor,action.action,"");
+        tape.validated(world,actor,action,"guard");
+        world.decision(actor,"Local","guard");
+    }
+    tape.step(world);
+    world.step();
+    if(useRules) assert(!world.stance.empty());
+    else assert(world.turnRound==2);
+    if(useRules){
+        world.fallback[actor]=false;
+        tape.step(world);
+        world.step();
+    }
+    assert(tape.finish(world));
+    {
+        std::ifstream input(path);
+        Storm copy;
+        assert(Replay::play(input,copy));
+        assert(copy.snapshot()==world.snapshot());
+    }
+    std::filesystem::remove(path);
+}
+
+static void verifySight(){
+    auto camp=pendingTurn();
+    camp.interruptEncounter();
+    camp.beasts[0].kind=Storm::Boar;
+    camp.beasts[0].pos={102.5,0};
+    camp.fireside=true;
+    camp.facing[0]=0;
+    camp.beginEncounter(0,0,-1);
+    DecisionSchedule::Turn request;
+    request.reserve(camp);
+    assert(request.eligible(camp));
+    camp.facing[0]=3.141592653589793;
+    assert(!request.eligible(camp));
+    camp.step();
+    assert(!camp.tactical() && camp.combatant<0 && camp.adversary<0 && camp.beasts[0].opponent<0);
+}
+
+static void verifySupportTurn(){
+    auto world=pendingTurn();
+    world.people[1].pos={101.,1};
+    world.controlled[1]=true;
+    world.people[1].hunger=world.people[1].thirst=world.people[1].tired=.1;
+    world.interruptEncounter();
+    world.beginEncounter(0,0,-1);
+    assert(world.helper==1);
+    DecisionSchedule::Turn request;
+    request.reserve(world);
+    auto interrupted=world;
+    interrupted.people[0].collapse=2;
+    interrupted.people[0].task=Rest;
+    interrupted.step();
+    assert(!interrupted.tactical() && interrupted.combatant<0 && !request.current(interrupted));
+    auto unavailable=world;
+    unavailable.people[1].collapse=2;
+    assert(!request.eligible(unavailable));
+    auto initial=world.options(0);
+    world.step();
+    assert(request.eligible(world) && world.people[1].pos.y==1.);
+    assert(world.commit(0,{"guard",0},initial) && !request.current(world));
+    assert(world.turnActor()==1 && !world.commit(0,{"strike",0},initial));
+    auto assist=world.options(1);
+    request.reserve(world);
+    assert(request.eligible(world) && !world.commit(1,{"strike",0},assist));
+    assert(world.commit(1,{"stand-clear",0},assist) && !request.current(world));
+    world.step();
+    assert(world.turnRound==2 && world.assistance.empty() && world.beasts[0].resolve==5);
+    assert(!world.commit(1,{"stand-clear",0},assist));
 }
 
 static void stalledEncounter(){
@@ -272,5 +439,10 @@ int main(){
     assert(!schedule.queueExpired(world,7.99));
     assert(schedule.queueExpired(world,8.));
     stalledEncounter();
+    verifyTurnReservation();
+    verifySupportTurn();
+    verifySight();
+    replayTurn(false);
+    replayTurn(true);
     std::cout<<"Scheduling: priority, witness movement, replay, release and queue deadline passed\n";
 }
