@@ -432,10 +432,10 @@ bool Council::handoffFixtures(){
     frame();
     auto end=test.Measurement.sample(world,test.Waiting,test.Queued,FPlatformTime::Seconds());
     if(test.Waiting[0] || start.eligible!=end.eligible || end.peak<9 || end.age>=9 ||
-       test.Completed!=1 || !test.Pending.IsValid() ||
-       world.modelDecisions!=1 || world.usage.lifetime.local!=17) return false;
+       test.Completed!=2 || test.Pending.IsValid() || test.Calls!=2 ||
+       world.modelDecisions!=1 || world.usage.lifetime.local!=34 || world.usage.bySettler[0]!=17) return false;
     test.advance(world,true);
-    if(world.modelDecisions!=1 || world.usage.lifetime.local!=34 || world.usage.bySettler[0]!=17) return false;
+    if(test.Completed!=2 || world.modelDecisions!=1 || world.usage.lifetime.local!=34) return false;
 
     Council expired;
     if(!queuedFixture(world,expired)) return false;
