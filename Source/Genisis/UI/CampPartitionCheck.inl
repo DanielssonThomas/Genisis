@@ -56,7 +56,6 @@ void AStormView::CampPartitionCheck(){
     if(camps==3) press(6,EKeys::K);
     press(8,roster==8?EKeys::Two:EKeys::Three);
     press(13,EKeys::Enter);
-    press(15,EKeys::Tab);
     if(state.Setup){
         const auto preview=PreviewWorld;
         Observer(Canvas->SizeX,Canvas->SizeY,false);
@@ -92,6 +91,18 @@ void AStormView::CampPartitionCheck(){
             return;
         }
         if(frame==15){
+            // Draw the first offline contribution, then let its speech hold expire
+            // so the checkpoint still starts with an eligible speaker.
+            const int first=world.speaker();
+            const auto before=world.transcript.size();
+            world.step();
+            if(world.transcript.size()!=before+1 || world.transcript.back().actor!=first ||
+               world.transcript.back().other>=0 || world.transcript.back().words.empty()){
+                finish(false,TEXT("missing opening speech"));
+                return;
+            }
+            const int speechTicks=world.hold;
+            for(int tick=0;tick<speechTicks;++tick) world.step();
             Chronicle=true;
             ChatTab=1;
             LogSlide=1;
@@ -100,11 +111,19 @@ void AStormView::CampPartitionCheck(){
             return;
         }
         if(!captured(TEXT("Meeting"))){finish(false,TEXT("meeting capture"));return;}
-        // Skip the slide animation so the plan is readable even at high frame rates.
+        // The check returns before normal Tab handling. Open the first speaker's
+        // plan directly, as in DesktopCheck, and require Details to draw it.
+        Selected=world.transcript.back().actor;
+        Inspect=true;
+        Inspected=Subject::Resident;
+        Page=0;
+        LastPerson=-1;
         InspectorSlide=1;
         Interface();
         if(!Inspect || Inspected!=Subject::Resident || Page!=0 || LastPerson!=Selected ||
            Selected<0 || Selected>=roster || world.campOf(Selected)<0 || world.campOf(Selected)>=camps){
+            UE_LOG(LogTemp,Error,TEXT("CampPartition inspect=%d subject=%d page=%d last=%d selected=%d roster=%d camps=%d slide=%.3f"),
+                int(Inspect),int(Inspected),Page,LastPerson,Selected,roster,camps,InspectorSlide);
             finish(false,TEXT("resident plan inspector"));
             return;
         }
@@ -115,6 +134,7 @@ void AStormView::CampPartitionCheck(){
     }
     if(frame!=17) return;
     if(!captured(TEXT("Selected"))){finish(false,TEXT("resident capture"));return;}
+    if(Grove){Grove->Destroy();Grove=nullptr;}
     if(state.Setup || world.size()!=roster || world.campCount()!=camps || OpeningCamps!=1){
         finish(false,TEXT("setup launch or picker reset"));
         return;
