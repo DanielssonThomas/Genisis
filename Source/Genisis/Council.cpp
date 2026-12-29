@@ -553,6 +553,57 @@ bool Council::handoffFixtures(){
     if(cancelled.Completed!=2 || cancelled.Calls!=2 || cancelled.Failed || world.modelDecisions!=1 ||
        world.usage.lifetime.local!=34 || world.usage.bySettler[0]!=17 || world.usage.bySettler[1]!=17) return false;
 
+    // The defender already has a routine queue entry when the bear attacks.
+    // Only a simulation step can admit the new turn and reserve its participants.
+    enum class Handoff { BeforeAdmission, Admitted, Displaced };
+    for(auto stage:{Handoff::BeforeAdmission,Handoff::Admitted,Handoff::Displaced}){
+        Council encounter;
+        if(!queuedFixture(world,encounter)) return false;
+        world.people[0].pos={100.,0};
+        world.people[1].pos={100.,20};
+        world.beasts={{{101,0},Storm::Bear}};
+        world.beginEncounter(0,0,-1);
+        if(world.turnActor()!=0 || world.helper>=0 || !world.encounterIntact()) return false;
+        int transports=0;
+        encounter.FixtureTransport=[&](int actor,int token){
+            ++transports;
+            Reply answer;
+            answer.Actor=actor+1;
+            answer.Serial=token;
+            answer.Action={"guard",0};
+            return MakeFulfilledPromise<Reply>(MoveTemp(answer)).GetFuture();
+        };
+        auto& turn=encounter.Schedule.turn;
+        if(stage!=Handoff::BeforeAdmission){
+            if(!encounter.advance(world,true) || world.time!=2 || encounter.Arrivals!=3 ||
+               !turn.eligible(world) || !encounter.Waiting[0] || encounter.Calls || transports) return false;
+            if(stage==Handoff::Displaced){
+                world.beasts[0].pos.x+=.25;
+                if(turn.eligible(world)) return false;
+            }
+        }
+        auto beforeFrame=world.snapshot();
+        int arrivals=encounter.Arrivals;
+        encounter.Next=0;
+        for(int frameIndex=0;frameIndex<4;++frameIndex) encounter.serviceLocalQueue(world);
+        if(beforeFrame.empty() || world.snapshot()!=beforeFrame || encounter.Arrivals!=arrivals ||
+           encounter.Completed || world.modelDecisions || !world.stance.empty()) return false;
+        if(stage!=Handoff::Admitted){
+            if(encounter.Calls || transports || encounter.Pending.IsValid()){
+                UE_LOG(LogTemp,Error,TEXT("Encounter handoff: unexpected dispatch before admission or after displacement, stage=%d actor=%d calls=%d arrivals=%d"),
+                    int(stage),encounter.Active,encounter.Calls,encounter.Arrivals);
+                return false;
+            }
+            if(stage==Handoff::Displaced) continue;
+            if(!encounter.advance(world,true) || world.time!=2 || encounter.Arrivals!=3 ||
+               !turn.eligible(world)) return false;
+        }
+        if(encounter.Calls!=1 || transports!=1 || encounter.Active!=0 || encounter.Round!=world.turnRound ||
+           !encounter.Pending.IsValid() || encounter.Snapshot!=world.options(0) || world.modelDecisions) return false;
+        if(!encounter.advance(world,true) || world.modelDecisions!=1 || world.turnRound!=2 ||
+           encounter.Completed!=1 || encounter.Failed || encounter.Calls!=1 || encounter.Waiting[0]) return false;
+    }
+
     Council expired;
     if(!queuedFixture(world,expired)) return false;
     expired.Next=0;
