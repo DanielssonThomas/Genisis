@@ -13,7 +13,7 @@ bool canTrade(int i,int j,const std::string& action) const {
     auto& buyer=people[i];
     auto& worker=people[j];
     auto& a=buyer.offer;
-    if(replayBeforeBarter || !fireside || !priced(action) ||
+    if(replayBeforeBarter || !fireside || !sameCamp(i,j) || !priced(action) ||
        !available(i) || !nearby(i,j) || !buyer.consent || urgent(buyer) || urgent(worker) ||
        !buyer.canCarry(Good::Stick,1) ||
        openCut(i,j) || !worker.canStoreFood() || worker.payer || buyer.payer) return false;
@@ -30,7 +30,7 @@ static constexpr int MakeAxe=81;
 bool axePartners(int i,int j) const {
     auto& buyer=people[i];
     auto& maker=people[j];
-    return adult(i) && adult(j) && !controlled[i] && !controlled[j] &&
+    return adult(i) && adult(j) && sameCamp(i,j) && !controlled[i] && !controlled[j] &&
         buyer.consent && maker.consent && !buyer.collapse && !maker.collapse &&
         !urgent(buyer) && !urgent(maker) && !scheduled(i) && !scheduled(j) &&
         !buyer.obligation && !maker.obligation && !restrictedWork(j) && !buyer.payer && (!maker.payer || maker.payer==buyer.id) &&

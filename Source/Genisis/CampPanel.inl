@@ -227,6 +227,8 @@ void AStormView::Observer(float width,float height,bool gate){
         if(key(EKeys::Three)) Count=Clearing::PublicPopulation;
         if(key(EKeys::Add)||key(EKeys::Equals)) Count=FMath::Min(Clearing::PublicPopulation,Count+1);
         if(key(EKeys::Subtract)||key(EKeys::Hyphen)) Count=FMath::Max(1,Count-1);
+        OpeningCamps=FMath::Min(OpeningCamps,Count);
+        if(key(EKeys::K)) OpeningCamps=OpeningCamps%FMath::Min(3,Count)+1;
         if(key(EKeys::B)) Region=(Region+1)%4;
         if(key(EKeys::E)) EqualRoster=!EqualRoster;
         if(key(EKeys::R)) WorldSeed=FMath::Rand();
@@ -294,7 +296,8 @@ void AStormView::Observer(float width,float height,bool gate){
                 actorNew.limitStartingStats();
                 actorNew.assignVoice(FGuid::NewGuid().A);
             }
-            if(!Sim.legacy) Sim.settle();
+            if(!Sim.legacy) Sim.settle(OpeningCamps);
+            OpeningCamps=1;
             Setup=false;Panel=false;Recreate();Rate=1;return;
         }
         if(VillageTab!=1 && !key(EKeys::LeftBracket) && !key(EKeys::RightBracket) &&

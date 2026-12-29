@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=45;
+static constexpr int CurrentSchema=46;
 void archiveHistory(Record& r){
     auto& h=history;
     auto work=[&](History::Work& w){r(w.at,w.worker,w.job,w.result);};
@@ -197,6 +197,38 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
     if(schema>=43) r(p.gestation.delivered,p.nameRecord);
     for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
 }
+void archiveParty(Record& r,CampCouncil& board){
+    auto& plan=board.groupPlan;
+    r(plan.planner,plan.goal,board.nextParty);
+    r.list(plan.members,[&](Assignment& a){
+        r(a.actor,a.kind,a.node,a.start,a.priority,a.target.x,a.target.y,a.running,a.paused,a.finished);
+    },unsigned(size()));
+}
+void archiveCamps(Record& r){
+    r.list(otherCouncils,[&](CampCouncil& board){
+        r(board.leader,board.government);
+        archiveParty(r,board);
+    },2);
+    if(!r.data || otherCouncils.empty()) return;
+    r(meetingCamp);
+    if(r.reading) homeCamp.resize(size());
+    r.slots(homeCamp,size());
+    if(!r.data || meetingCamp<0 || meetingCamp>=campCount() ||
+       std::any_of(homeCamp.begin(),homeCamp.end(),[&](int c){return c<0 || c>=campCount();})){
+        r.data.setstate(std::ios::failbit);
+        return;
+    }
+    for(int c=0;c<campCount();++c) if(!campSize(c)) r.data.setstate(std::ios::failbit);
+}
+bool validCouncils() const {
+    for(int c=0;c<campCount();++c){
+        auto& board=council(c);
+        if(board.leader< -1 || (board.leader>=0 && (!adult(board.leader) || campOf(board.leader)!=c)) ||
+           board.nextParty<0 || (board.nextParty>time && board.nextParty-time>60) ||
+           !validPlan(board.groupPlan,c)) return false;
+    }
+    return true;
+}
 void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology,int slotLimit=PublicPopulation){
     r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
     int definitions=schema<40?Privy:ItemCount;
@@ -319,15 +351,12 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=44) r(currency.exchanges,currency.proposedAt,currency.issuer,currency.name,
                      currency.accepted,currency.supporters,currency.opponents);
     if(schema>=45) archivePayments(r);
+    if(schema>=46) archiveCamps(r);
     if(schema>=39) r(deposits[0].units,deposits[1].units,freshBatches);
-    if(schema>=20){
-        r(groupPlan.planner,groupPlan.goal,nextParty);
-        r.list(groupPlan.members,[&](Assignment& a){
-            r(a.actor,a.kind,a.node,a.start,a.priority,a.target.x,a.target.y,a.running,a.paused,a.finished);
-        },unsigned(size()));
-    }
+    if(schema>=20) archiveParty(r,*this);
 }
 std::string snapshot(int schema=CurrentSchema){
+    if(schema<46 && campCount()>1) return {};
     Record out;
     out.data<<"Genisis 2 "<<schema<<" 0 0 ";
     archive(out,schema,Layout18::Ecology,RosterReadLimit);
@@ -478,12 +507,16 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
            (entry.delta && entry.other<0) || entry.thought.size()>1440 || entry.cause.size()>1440) return false;
         if(entry.line && !next.transcript[entry.line-1].audience.contains(i)) return false;
     }
-    if(next.nextParty<0 || (next.nextParty>next.time && next.nextParty-next.time>60) ||
-       !next.validPlan(next.groupPlan)) return false;
-    if(!valid(next.leader)||(next.leader>=0 && !next.adult(next.leader))||next.extraReplies<0||next.extraReplies>2) return false;
+    if(next.campCount()>1 && next.talking() && next.listener<0){
+        if(!next.fireside || next.session!=next.meetingCamp+1 ||
+           next.turns>next.campSize(next.meetingCamp)) return false;
+        for(int i=0;i<next.size();++i)
+            if(next.finishedSpeaking.contains(i) && next.campOf(i)!=next.meetingCamp) return false;
+    }
+    if(!next.validCouncils() || next.extraReplies<0 || next.extraReplies>2) return false;
     for(int k=0;k<next.size();k++) if((next.workPlan[k] && !next.adult(k)) || next.workPlan[k]<0 || next.workPlan[k]>4 ||
         next.ballots[k]<0 || next.ballots[k]>3*next.size() ||
-        (next.ballots[k] && (!next.adult(k) || !next.adult((next.ballots[k]-1)%next.size())))) return false;
+        (next.ballots[k] && (!next.adult(k) || !next.adult((next.ballots[k]-1)%next.size()) || !next.sameCamp(k,(next.ballots[k]-1)%next.size())))) return false;
     if(schema<8 && next.listener<0 && next.turns) next.finishedSpeaking=0;
     if(next.talking() && ((next.initiator>=0 && !next.adult(next.initiator)) ||
        (next.listener>=0 && !next.adult(next.listener)) || (next.third>=0 && !next.adult(next.third)))) return false;
@@ -499,6 +532,11 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     for(int n=0;n<int(next.transcript.size());n++){
         auto& line=next.transcript[n];
         if(line.proposal<0 || line.proposal>4 || line.ballot<0 || line.ballot>3*next.size()) return false;
+        if(next.campCount()>1 && line.session>0 && line.session<=next.campCount()){
+            if(next.campOf(line.actor)!=line.session-1) return false;
+            for(int i=0;i<next.size();++i)
+                if(line.audience.contains(i) && !next.sameCamp(i,line.actor)) return false;
+        }
         if(line.replyTo<0 || line.replyTo>n || (line.replyTo && next.transcript[line.replyTo-1].session!=line.session)) return false;
     }
     for(auto point:next.destination) if(!std::isfinite(point.x)||!std::isfinite(point.y)||std::abs(point.x)>500||std::abs(point.y)>500) return false;

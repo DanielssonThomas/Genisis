@@ -1,14 +1,7 @@
-#include "../Source/Genisis/Storm.h"
+#include "../Source/Genisis/Storage/Replay.h"
 #include <cassert>
 #include <cstdio>
 using namespace Clearing;
-
-// Exercise the current single opening on the pre-partition revision too.
-template<class World>
-static void openCamps(World& world,int count){
-    if constexpr(requires { world.settle(count); }) world.settle(count);
-    else world.settle();
-}
 
 static std::vector<int> openingGroup(const Storm& world){
     assert(world.talking() && world.listener<0);
@@ -16,6 +9,79 @@ static std::vector<int> openingGroup(const Storm& world){
     for(int i=0;i<world.size();++i)
         if(world.participant(i)) members.push_back(world.people[i].id);
     return members;
+}
+
+// Exercise the transport at a decision boundary and through offline transitions.
+static void replayOpening(Storm world,int schema){
+    std::stringstream tape;
+    tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(world.snapshot(schema))<<'\n';
+    auto frame=[&](char action){
+        tape<<action<<' '<<world.time<<' '<<world.start<<' '<<world.end<<' '<<int(world.weather)<<' '
+            <<world.intensity<<' '<<world.phaseIndex<<' '<<Replay::mask(world.controlled)<<' ';
+    };
+    for(int tick=0;tick<200 && (world.talking() || world.time<2);++tick){
+        frame('S');
+        tape<<Replay::mask(world.waiting)<<' '<<Replay::mask(world.fallback)<<" 0\n";
+        world.step();
+    }
+    assert(world.time>=2);
+    frame('E');
+    tape<<std::quoted(world.snapshot(schema))<<'\n';
+    Storm played;
+    assert(Replay::play(tape,played));
+    assert(played.snapshot(schema)==world.snapshot(schema));
+}
+
+static void independentPlans(Storm world){
+    std::vector<bool> represented(world.size());
+    for(int tick=0;world.talking() && tick<200;++tick){
+        if(int i=world.speaker();i>=0) represented[i]=true;
+        world.step();
+    }
+    assert(!world.talking());
+    for(bool spoke:represented) assert(spoke);
+    for(auto& p:world.people){
+        if(p.source>=0) world.release(p.id-1);
+        p.task=Think;
+        p.consent=true;
+        p.tired=p.hunger=p.thirst=0;
+    }
+    for(int c=0;c<world.campCount();++c){
+        auto& board=world.council(c);
+        std::vector<int> members;
+        for(int i=0;i<world.size();++i) if(world.campOf(i)==c) members.push_back(i);
+        assert(members.size()>=2);
+        int i=members[0],j=members[1],outside=0;
+        while(outside<world.size() && world.sameCamp(i,outside)) ++outside;
+        assert(outside<world.size());
+        board.leader=i;
+        world.workPlan[i]=c+1;
+        auto& p=world.people[i];
+        p.stone=1;
+        assert(!world.offerStock(p.id,{outside+1},Storm::Good::Stone,1));
+        assert(p.stone==1 && world.offerStock(p.id,{j+1},Storm::Good::Stone,1));
+        assert(!world.reserveStock(outside+1,p.id));
+        assert(world.reserveStock(j+1,p.id));
+        int direction=0;
+        while(direction<8 && (!world.reachable(world.waypoint(i,direction)) ||
+              world.flooded(world.waypoint(i,direction)))) ++direction;
+        assert(direction<8);
+        Storm::GroupPlan proposal{p.id,c+1,{{p.id,4,direction,10,2}}};
+        auto forged=proposal;
+        forged.members[0].actor=outside+1;
+        assert(!world.proposePlan(i,forged));
+        assert(world.proposePlan(i,proposal));
+        assert(world.scheduled(i));
+    }
+    Storm back;
+    assert(back.restore(world.snapshot()));
+    for(int c=0;c<world.campCount();++c){
+        auto& board=back.council(c);
+        assert(board.groupPlan.goal==c+1 && board.groupPlan.members.size()==1);
+        assert(back.scheduled(board.leader));
+        auto& offer=back.people[board.leader].offer;
+        assert(offer.claimant>0 && back.sameCamp(board.leader,offer.claimant-1));
+    }
 }
 
 int main(){
@@ -26,9 +92,29 @@ int main(){
     assert(legacy.restore(original.snapshot(45)));
     assert(openingGroup(legacy)==openingGroup(original));
 
+    assert(legacy.campCount()==1 && legacy.snapshot(45)==original.snapshot(45));
+    Storm full(731,false,PublicPopulation);
+    full.settle(3);
+    assert(full.size()==30 && full.campSize(0)==10 && full.campSize(1)==10 && full.campSize(2)==10);
+    Storm loaded;
+    assert(loaded.restore(full.snapshot()) && loaded.homeCamp==full.homeCamp);
+    assert(loaded.publicRoster() && loaded.campCount()==3);
+    Storm explicitOne(731,false,8);
+    explicitOne.settle(1);
+    assert(explicitOne.snapshot(45)==original.snapshot(45));
+    replayOpening(original,45);
+    assert(!legacy.restore(original.snapshot(Storm::CurrentSchema+1)));
+
     for(int count:{2,3}){
         Storm world(731,false,8);
-        openCamps(world,count);
+        world.settle(count);
+        Storm repeat(731,false,8);
+        repeat.settle(count);
+        assert(world.homeCamp==repeat.homeCamp && world.campCount()==count);
+        for(int c=0;c<count;++c)
+            assert(world.campSize(c)>=8/count && world.campSize(c)<=(8+count-1)/count);
+        replayOpening(world,46);
+        independentPlans(world);
         assert(world.size()==8);
         const auto group=openingGroup(world);
         if(group.size()<8/count || group.size()>(8+count-1)/count){
@@ -45,6 +131,16 @@ int main(){
         Storm restored;
         assert(restored.restore(world.snapshot()));
         assert(openingGroup(restored)==group);
+        assert(restored.homeCamp==world.homeCamp && restored.campCount()==count);
+        assert(restored.snapshot()==world.snapshot());
+        assert(world.snapshot(45).empty());
+        auto bad=world;
+        bad.otherCouncils[0].leader=actor;
+        assert(!restored.restore(bad.snapshot()));
+        assert(restored.snapshot()==world.snapshot());
+        int outsider=0;
+        while(world.sameCamp(actor,outsider)) ++outsider;
+        assert(world.people[outsider].story==repeat.people[outsider].story);
         for(int i=0;i<world.size();++i){
             assert(restored.people[i].id==world.people[i].id);
             assert(restored.people[i].story==world.people[i].story);

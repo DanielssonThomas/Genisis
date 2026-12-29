@@ -17,7 +17,8 @@ std::vector<int> warned{},cooldown{},intentUntil{};
 std::vector<Point> destination{};
 bool talking() const {return turns>0 || hold>0;}
 bool participant(int i) const {
-    return adult(i) && (listener<0 || i==initiator || i==listener || i==third || visitors.contains(i));
+    if(!adult(i)) return false;
+    return listener<0?campOf(i)==meetingCamp:i==initiator || i==listener || i==third || visitors.contains(i);
 }
 #include "Delegation.inl"
 int addressed() const {
@@ -107,19 +108,33 @@ bool openSite(int i,Point point) const {
     if(!empty) return false;
     return true;
 }
-void settle(){
+void settle(int requestedCamps=1){
+    partitionCamps(requestedCamps);
     fireside=true;
     stockWilds();
-    for(auto& tree:trees) if(tree.pos.distance({})<5) tree.pos.x+=10;
+    std::array<Point,3> hearths{{{},{-14,-12},{14,-12}}};
+    for(int c=1;c<campCount();++c){
+        auto& center=hearths[c];
+        center.y=std::min(center.y,channel(center.x)-7.);
+    }
+    for(auto& tree:trees) for(int c=0;c<campCount();++c)
+        if(tree.pos.distance(hearths[c])<5) tree.pos.x+=10;
     rebuild();
     for(auto& p:people) p.site={};
+    std::array<int,3> placed{};
     for(int i=0;i<size();i++){
         auto& p=people[i];
-        int inner=size()>19?11:0;
-        double angle=6.28318530718*(i<inner?double(i)/inner:double(i-inner)/(size()-inner));
-        double radius=i<inner?1.55:size()>12?2.95:2.;
+        int c=campOf(i),seat=placed[c]++,count=campSize(c);
+        auto center=hearths[c];
+        int inner=count>19?11:0;
+        double angle=6.28318530718*(seat<inner?double(seat)/inner:double(seat-inner)/(count-inner));
+        double radius=seat<inner?1.55:count>12?2.95:2.;
         p.pos={radius*cos(angle),radius*sin(angle)};
         facing[i]=atan2(-p.pos.y,-p.pos.x);
+        if(c){
+            p.pos.x+=center.x;
+            p.pos.y+=center.y;
+        }
         p.goal.clear();
         // Survey a visible candidate. Only a later, feasible decision can bind it.
         auto preview=survey(i,true);
@@ -134,7 +149,7 @@ void settle(){
         observe(p);
     }
     for(int i=0;i<size();i++) tickStart[i]=people[i].pos;
-    if(size()>1){session=1;turns=size();finishedSpeaking=0;}
+    if(size()>1) openMeeting(0);
 }
 Point waypoint(int i,int k) const {
     double angle=k*.7853981633974483;

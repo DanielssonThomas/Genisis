@@ -18,7 +18,7 @@ bool offerStock(int owner,std::vector<int> permitted,Good kind,int units){
     std::sort(permitted.begin(),permitted.end());
     int previous=0;
     for(int actor:permitted){
-        if(actor==owner || actor==previous || workerIndex(actor)<0) return false;
+        if(actor==owner || actor==previous || workerIndex(actor)<0 || !sameCamp(i,actor-1)) return false;
         previous=actor;
     }
     p.offer={p.takeStock(kind,units),std::move(permitted),0,time+offerLifetime};
@@ -34,7 +34,7 @@ bool matchesGiftPrompt(const Person& owner) const {
 }
 bool canClaimStock(int actor,int owner) const {
     int i=workerIndex(owner),j=workerIndex(actor);
-    if(i<0 || j<0 || i==j) return false;
+    if(i<0 || j<0 || i==j || !sameCamp(i,j)) return false;
     auto& p=people[i];
     auto& a=p.offer;
     return !a.priced && p.consent && people[j].consent && a.permits(actor) && a.fresh(time) &&
@@ -157,7 +157,7 @@ bool validOffers() const {
            (a.claimant && !a.permits(a.claimant))) return false;
         int previous=0;
         for(int actor:a.permitted){
-            if(actor==p.id || actor<=previous || workerIndex(actor)<0) return false;
+            if(actor==p.id || actor<=previous || workerIndex(actor)<0 || !sameCamp(p.id-1,actor-1)) return false;
             previous=actor;
         }
         if(a.awaitingReply && (a.goods.kind!=Good::Food || a.goods.units!=1 ||

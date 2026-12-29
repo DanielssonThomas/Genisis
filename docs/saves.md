@@ -12,7 +12,7 @@ F5 requests a manual save. F9 restores a paused manual checkpoint and F10 loads 
 
 ## Camp compatibility
 
-The packed profile envelope is `CampFiles 1`. [Journal.inl](../Source/Genisis/Journal.inl) writes `Genisis 2 45 0 0`. Container version 1 implies schema 1. Version 2 accepts schemas 1–45 with both feature flags zero. The reader validates the complete record in a candidate world before replacing play. Changing a header cannot convert the body. The public loader applies [PublicPopulation](../Source/Genisis/Roster.h). See the [roster checks](../Evidence/Roster.md) for historical transport limits.
+The packed profile envelope is `CampFiles 1`. [Journal.inl](../Source/Genisis/Journal.inl) writes `Genisis 2 46 0 0`. Schema 46 appends the number of additional councils after the payments record. Multi-camp worlds include a council and work party for each additional camp, the active opening meeting and one camp index per permanent roster slot. Through schema 45 all slots belong to camp zero. Container version 1 implies schema 1. Version 2 accepts schemas 1–46 with both feature flags zero. The reader validates the complete record in a candidate world before replacing play. Changing a header cannot convert the body. The public loader applies [PublicPopulation](../Source/Genisis/Roster.h). See the [roster checks](../Evidence/Roster.md) for historical transport limits.
 
 | Schema | What to check when crossing the boundary |
 | --- | --- |
