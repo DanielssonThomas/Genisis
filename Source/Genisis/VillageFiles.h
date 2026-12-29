@@ -536,6 +536,80 @@ public:
         UE_LOG(LogTemp,Display,TEXT("Fire gate: PASS seed 166 / paid meal / active disk reload / escape / sleeping bay damaged"));
         return true;
     }
+    static bool entranceCheckpoint(){
+        Storm world(97,false,2);
+        world.settle();
+        world.turns=0;
+        world.beasts.clear();
+        auto& p=world.people[0];
+        p.task=Think;
+        p.thirst=p.hunger=p.wet=p.tired=p.cold=0;
+        p.skills.set(Branches);
+        p.skills.set(Rope);
+        p.skills.set(Timber);
+        p.site={8,8};
+        p.project.design=Construction::Lodge;
+        p.pos=p.project.entry(p.site);
+        p.sticks=world.kit[Hut].wood;
+        p.packWood.add(Oak,p.sticks);
+        p.fibre=world.kit[Hut].fibre;
+        if(!world.stageKit(p)) return false;
+        p.work=180;p.wood=6;p.house=Hut;
+        p.sticks=2;
+        p.packWood.add(Willow,2);
+        p.fibre=1;
+        world.rebuild();
+        auto& peer=world.people[1];
+        p.consent=peer.consent=true;
+        world.promise(0,1,Gift);
+        world.agreements.back().outcome=1;
+        world.agreements.back().finished=world.time;
+        world.controlled.fill(true);
+        if(!world.formHousehold(0,1)) return false;
+        world.controlled.fill(false);
+        auto open=[](const Person& builder){
+            return !builder.furniture[PivotDoor] && !builder.furniture[WovenFlap] &&
+                builder.job.type<0 && builder.sticks==2 && builder.packWood.count[Willow]==2 &&
+                builder.fibre==1 && builder.jobWood.valid(0) && builder.project.fitted==3 &&
+                builder.project.cord==2 && !builder.project.fittings.count[Willow];
+        };
+        auto proposal=world.options(0);
+        peer.consent=false;
+        if(world.commit(0,{"make-door",PivotDoor},proposal) || !open(p)) return false;
+        peer.consent=true;
+        if(!world.commit(0,{"make-door",PivotDoor},world.options(0))) return false;
+        for(int tick=0;tick<19;++tick) world.advanceJob(0);
+        if(p.job.type!=100+PivotDoor || p.job.remaining!=1 || p.jobWood.count[Willow]!=2 ||
+           p.sticks || p.fibre || p.packWood.count[Willow] || p.project.fitted!=3 ||
+           p.project.cord!=2 || save(world)!=TEXT("Camp saved")) return false;
+
+        // A co-resident may revoke consent on disk after the last checkpoint.
+        Storm restored;
+        auto file=folder(world,peer)/TEXT("SOUL.md");
+        auto original=read(file);
+        auto declined=peer;
+        declined.consent=false;
+        if(original!=soul(peer) || !write(file,soul(declined))) return false;
+        auto result=load(restored);
+        if(!write(file,original) || result!=TEXT("Camp restored") || !restored.household(0) ||
+           restored.people[1].consent || restored.people[0].job.remaining!=1) return false;
+        restored.advanceJob(0);
+        if(!open(restored.people[0])) return false;
+        restored.cancelJob(0);
+        if(!open(restored.people[0])) return false;
+
+        if(load(restored)!=TEXT("Camp restored") || restored.snapshot()!=world.snapshot()) return false;
+        world.advanceJob(0);
+        restored.advanceJob(0);
+        auto& owner=restored.people[0];
+        if(restored.snapshot()!=world.snapshot() || !owner.furniture[PivotDoor] || owner.furniture[WovenFlap] ||
+           owner.job.type>=0 || owner.sticks || owner.fibre || !owner.jobWood.valid(0) ||
+           owner.project.fitted!=5 || owner.project.fittings.count[Willow]!=2 || owner.project.cord!=3 ||
+           save(restored)!=TEXT("Camp saved") || load(restored)!=TEXT("Camp restored") ||
+           restored.snapshot()!=world.snapshot()) return false;
+        UE_LOG(LogTemp,Display,TEXT("Entrance gate: PASS seed 97 / 19 of 20 seconds on disk / withdrawal refunded 2 willow and 1 fibre / 1 door reloaded with 5 boards and 3 ties"));
+        return true;
+    }
     static bool sanitationCheckpoint(){
         Storm world(731,false,1);
         auto& p=world.people[0];
@@ -737,7 +811,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return masonryCheckpoint() && bronzeCheckpoint() && historyCheckpoint() && currencyCheckpoint() && restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && professionCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && sanitationCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && birthCheckpoint() && mortalityCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && professionCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && entranceCheckpoint() && sanitationCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && birthCheckpoint() && mortalityCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);
