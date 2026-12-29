@@ -6,7 +6,7 @@ The [architectural review](Architecture.md) describes the original build. This r
 
 The main view has two controls, one for the camp and one for time and weather. Select a person to open the inspector. Use **Follow** to keep them in view, **Log** for the chronicle and **?** for shortcuts. Tabs, short lists, hover text and **More details** keep secondary information accessible. Body gauges use amber for high needs. Windows and tab indicators animate on a separate clock even when the simulation is paused.
 
-Setup now previews the actual seed and roster. **Village** groups the overview, people and saves. **Decisions** separates provider controls, overrides, activity and privacy. The earlier bindings are listed in the [launch guide](../README.md).
+Setup now previews the actual seed and roster. **Village** groups the overview, people and saves. **Decisions** separates provider controls, overrides, activity and privacy. The earlier bindings are listed in the [original launch guide](https://github.com/DanielssonThomas/Genisis/blob/6c000c2f0234af58dd651715eb06bd7453d57b8f/README.md#observer-controls).
 
 The UE5.7.4 Win64 Development build captured nine interface states at 1280 × 720 and 1920 × 1080. The local workspace has a silent 16-second 1280 × 720 walkthrough at `Saved/Interface/Genisis-UI.mp4` and selected PNGs beside it. These are scripted in-engine captures. The camera, pause, step, selection, follow, inspector and chronicle also have input-driven checks. The scripted tour doesn't exercise every mouse target. Smaller windows and unusual aspect ratios remain unverified.
 
@@ -37,13 +37,13 @@ A short rules-only profile on the packaged 30-person 5× route used native 1920 
 
 ## Reproduce
 
-Use the [build and test commands](../README.md#milestone-4-procedure) and run `./Tools/Check.ps1`. The portable suite now includes `Contracts`. Launch one process at a time with the flags below in addition to `-OfflineLock -windowed -ForceRes -unattended -NoSound`. Use the direct Development target for automation. Read each gate's log message, since an application exit code alone is insufficient.
+Use the [build and test commands](../docs/validation.md#build-the-editor) and run `./Tools/Check.ps1`. The portable suite now includes `Contracts`. Launch one process at a time with the flags below in addition to `-OfflineLock -windowed -ForceRes -unattended -NoSound`. Use the direct Development target for automation. Read each gate's log message, since an application exit code alone is insufficient.
 
 | Additional flags | Check |
 |---|---|
 | `-UIReview -ResX=1280 -ResY=720` | Nine PNGs under `Genisis/Saved/Screenshots/Windows` in the package. Repeat at 1920 × 1080. |
 | `-UIReview -UIFilm -benchmark -fps=30 -seconds=20 -ResX=1280 -ResY=720` | Optional capture of 480 consecutive frames from `CampUI0007.png` through `CampUI0486.png`. |
-| `-StormTrace -RecordRun -benchmark -fps=60 -seconds=10` | Run once as written, once with `-ExecCmds=showhud` and once with `-ExecCmds=showhud,showhud`. Compare the three exports and use the [replay verifier](../README.md#replay). |
+| `-StormTrace -RecordRun -benchmark -fps=60 -seconds=10` | Run once as written, once with `-ExecCmds=showhud` and once with `-ExecCmds=showhud,showhud`. Compare the three exports and use the [replay verifier](../docs/validation.md#offline-route-and-replay). |
 | `-TickCheck -RecordRun` | Synthetic response, stepping and pause. |
 | `-TickCheck -CheckpointDelay=250 -ExecCmds=showhud` | Overlapping storage commands in the isolated OverlapTest slot. |
 | `-StorageCheck` | Recovery, roster, profile and publication checks in StorageTest. |
