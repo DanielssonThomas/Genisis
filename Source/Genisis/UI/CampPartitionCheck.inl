@@ -20,7 +20,24 @@ void AStormView::CampPartitionCheck(){
     const int run=CheckFrame/20,frame=CheckFrame%20;
     const int camps=1+run%3,roster=run<3?8:30;
     ++CheckFrame;
+    const FString folder=FPaths::ConvertRelativePathToFull(FPaths::GetPath(VillageFiles::worldPath(TEXT("capture"))));
+    auto imagePath=[&](const TCHAR* stage){
+        return folder/FString::Printf(TEXT("Roster%d-Camps%d-%s.png"),roster,camps,stage);
+    };
+    auto capture=[&](const TCHAR* stage){
+        FScreenshotRequest::RequestScreenshot(imagePath(stage),false,false);
+    };
+    auto captured=[&](const TCHAR* stage){
+        const FString path=imagePath(stage);
+        if(FScreenshotRequest::IsScreenshotRequested() || IFileManager::Get().FileSize(*path)<=0){
+            UE_LOG(LogTemp,Error,TEXT("CampPartition missing capture %s"),*path);
+            return false;
+        }
+        UE_LOG(LogTemp,Display,TEXT("CampPartition capture %s"),*path);
+        return true;
+    };
     if(frame==0){
+        if(!IFileManager::Get().MakeDirectory(*folder,true)){finish(false,TEXT("capture directory"));return;}
         if(OpeningCamps!=1){finish(false,TEXT("default camp count"));return;}
         state.Voices=false;
         state.Rate=0;
@@ -38,15 +55,66 @@ void AStormView::CampPartitionCheck(){
     if(camps>=2) press(4,EKeys::K);
     if(camps==3) press(6,EKeys::K);
     press(8,roster==8?EKeys::Two:EKeys::Three);
-    press(14,EKeys::Enter);
-    if(state.Setup) Observer(Canvas->SizeX,Canvas->SizeY,false);
+    press(13,EKeys::Enter);
+    press(15,EKeys::Tab);
+    if(state.Setup){
+        const auto preview=PreviewWorld;
+        Observer(Canvas->SizeX,Canvas->SizeY,false);
+        if(!state.Setup && (!preview || preview->homeCamp!=world.homeCamp)){
+            finish(false,TEXT("seeded preview membership changed at launch"));
+            return;
+        }
+    }
     state.Rate=0;
     if(frame==12 && (!state.Setup || OpeningCamps!=camps || world.size()!=roster ||
         !PreviewWorld || PreviewWorld->size()!=roster || PreviewWorld->campCount()!=camps)){
         UE_LOG(LogTemp,Error,TEXT("CampPartition preview mismatch roster=%d camps=%d"),roster,camps);
         DesktopPassed=false;
     }
+    if(frame==12) capture(TEXT("Setup"));
+    if(frame==14 && !captured(TEXT("Setup"))){finish(false,TEXT("setup capture"));return;}
+    if(frame>=14 && frame<=16){
+        if(state.Setup || world.size()!=roster || world.campCount()!=camps || world.speaker()<0 ||
+           world.meetingCamp!=0 || world.listener>=0){
+            finish(false,TEXT("opening meeting unavailable"));
+            return;
+        }
+        if(frame==14){
+            Grove=GetWorld()->SpawnActor<AGrove>();
+            Grove->Create(world,Graphics,EnvironmentEffects);
+            Grove->SetRange(DrawMetres[RenderPreset]);
+            Focus=world.meetingCenter(0);
+            const FVector target=Grove->Ground(Focus);
+            const FRotator view(-40,0,0);
+            Eye->SetActorLocationAndRotation(target-view.Vector()*2100,view);
+            Grove->ClearSight(Eye->GetActorLocation(),target,true);
+            Grove->Sync(world,UIDelta,target,0);
+            return;
+        }
+        if(frame==15){
+            Chronicle=true;
+            ChatTab=1;
+            LogSlide=1;
+            Interface();
+            capture(TEXT("Meeting"));
+            return;
+        }
+        if(!captured(TEXT("Meeting"))){finish(false,TEXT("meeting capture"));return;}
+        // Skip the slide animation so the plan is readable even at high frame rates.
+        InspectorSlide=1;
+        Interface();
+        if(!Inspect || Inspected!=Subject::Resident || Page!=0 || LastPerson!=Selected ||
+           Selected<0 || Selected>=roster || world.campOf(Selected)<0 || world.campOf(Selected)>=camps){
+            finish(false,TEXT("resident plan inspector"));
+            return;
+        }
+        UE_LOG(LogTemp,Display,TEXT("CampPartition roster=%d camps=%d selected=%d camp=%d"),
+            roster,camps,Selected+1,world.campOf(Selected)+1);
+        capture(TEXT("Selected"));
+        return;
+    }
     if(frame!=17) return;
+    if(!captured(TEXT("Selected"))){finish(false,TEXT("resident capture"));return;}
     if(state.Setup || world.size()!=roster || world.campCount()!=camps || OpeningCamps!=1){
         finish(false,TEXT("setup launch or picker reset"));
         return;
@@ -69,6 +137,17 @@ void AStormView::CampPartitionCheck(){
            loaded->profileId!=world.profileId || loaded->snapshot()!=world.snapshot()){
             finish(false,TEXT("disk round trip"));
             return;
+        }
+        if(loaded->homeCamp!=world.homeCamp || loaded->speaker()!=speaker || loaded->meetingCamp!=c){
+            finish(false,TEXT("meeting membership after reload"));
+            return;
+        }
+        for(int i=0;i<roster;++i){
+            if(loaded->people[i].story!=world.people[i].story ||
+               loaded->participant(i)!=world.sameCamp(speaker,i)){
+                finish(false,TEXT("private memories or participants after reload"));
+                return;
+            }
         }
         world=MoveTemp(*loaded);
         UE_LOG(LogTemp,Display,TEXT("CampPartition roster=%d camps=%d meeting=%d speaker=%d size=%d x=%.2f y=%.2f disk=PASS"),

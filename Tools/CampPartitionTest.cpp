@@ -73,6 +73,13 @@ static void independentPlans(Storm world){
         assert(!world.proposePlan(i,forged));
         assert(world.proposePlan(i,proposal));
         assert(world.scheduled(i));
+        // Interrupt before the next council acts, with earlier claims still live.
+        Storm resumed;
+        assert(resumed.restore(world.snapshot()));
+        assert(resumed.homeCamp==world.homeCamp && resumed.scheduled(i));
+        assert(resumed.people[i].offer.claimant==j+1);
+        assert(!resumed.reserveStock(outside+1,p.id));
+        world=std::move(resumed);
     }
     Storm back;
     assert(back.restore(world.snapshot()));
@@ -88,9 +95,9 @@ static void independentPlans(Storm world){
 // Keep the opening independent of later movement and encounters. Check the
 // actual occupied seats, not a second copy of the centre-placement algorithm.
 static void openingSeats(){
-    for(auto biome:{Forest,Marsh,Ridge}) for(unsigned seed:{4u,97u,731u,1907u}){
+    for(int camps:{2,3}) for(auto biome:{Forest,Marsh,Ridge}) for(unsigned seed:{4u,97u,731u,1907u}){
         Storm world(seed,false,30,biome,false,2);
-        world.settle(3);
+        world.settle(camps);
         for(int i=0;i<world.size();++i){
             auto pos=world.people[i].pos;
             assert(world.reachable(pos) && world.lakeBank(pos)>0 && !world.low(pos));
