@@ -528,7 +528,10 @@ struct Storm : Watershed, CampCouncil {
                 advanceMeeting();
                 return;
             }
-        } else if(chanceEncounter()) return;
+        } else {
+            // A silent final commitment can close the floor between steps.
+            if(advanceMeeting() || chanceEncounter()) return;
+        }
         if(!time && fireside) for(int c=0;c<campCount();++c)
             if(council(c).leader>=0) organizeSearch(c);
         auto engaged=[&](int i){return discussion && (participant(i) || waiting[i] || (approaching.contains(i)));};

@@ -42,6 +42,9 @@ void openMeeting(int c){
     turns=campSize(c);
     finishedSpeaking=0;
 }
-void advanceMeeting(){
-    if(!talking() && listener<0 && meetingCamp+1<campCount()) openMeeting(meetingCamp+1);
+bool advanceMeeting(){
+    if(talking() || listener>=0 || meetingCamp+1>=campCount()) return false;
+    if(session!=meetingCamp+1 || !turn || !finishedSpeaking) return false;
+    openMeeting(meetingCamp+1);
+    return true;
 }
