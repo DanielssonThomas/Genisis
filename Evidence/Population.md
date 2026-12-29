@@ -1,6 +1,6 @@
 # M6 population comparison
 
-The [route procedure](../README.md#measuring-a-settlement) exercises the 30-adult game. The [portable probes](../Tools/Release/Population.cpp) verify the constructor limit, deterministic stepping and reload. A request above the cap that produces 30 adults is **unsupported**. Only a rendered run with real provider traffic can supply model rates.
+The [route procedure](../docs/validation.md#measuring-a-settlement) exercises the 30-adult game. The [portable probes](../Tools/Release/Population.cpp) verify the constructor limit, deterministic stepping and reload. A request above the cap that produces 30 adults is **unsupported**. Only a rendered run with real provider traffic can supply model rates.
 
 ## Capture contract
 
@@ -24,7 +24,7 @@ The first draw starts the window. Each CSV row reports the current age of the ol
 
 ### Same workload, fresh measurements
 
-One 1× run per policy on 30 adults at [`b424370`](https://github.com/DanielssonThomas/Genisis/commit/b4243708b16b34c64ee551bc468a35677bdd33bc) on 29 December 2026. A fresh UE 5.7 Development editor used the #200 machine and model, cloud disabled on loopback. Run `./Tools/Route.ps1 population -Label Window206A` and report `Window206A/offline Window206A/continuous Window206A/strict` as in the [capture procedure](../README.md#measuring-a-settlement). Keep each policy’s raw files together.
+One 1× run per policy on 30 adults at [`b424370`](https://github.com/DanielssonThomas/Genisis/commit/b4243708b16b34c64ee551bc468a35677bdd33bc) on 29 December 2026. A fresh UE 5.7 Development editor used the #200 machine and model, cloud disabled on loopback. Run `./Tools/Route.ps1 population -Label Window206A` and report `Window206A/offline Window206A/continuous Window206A/strict` as in the [capture procedure](../docs/validation.md#measuring-a-settlement). Keep each policy’s raw files together.
 
 | Policy | World s / wall s | FPS | Frame p95 / p99 / max ms | Sim p95 ms | Board reserve MiB | Requests / decoded / applied | Participants / eligible | Accepted p95 s | Peak pending / oldest s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -97,7 +97,7 @@ Means in wall seconds. **Load includes startup.** Ollama attributed about 73% of
 
 ### Reproduction and limits
 
-1. Follow the [population procedure](../README.md#measuring-a-settlement) with the same model on a fresh isolated cloud-disabled server. Keep default server stdout and stderr separately. Run `./Tools/Route.ps1 population -Label Waits200`, then `python -B Tools/Report.py Waits200/offline Waits200/continuous Waits200/strict`. Keep the CSV, metadata, logs, board readings and replay private. Run `./Intermediate/Replay.exe` on each tape after the full source checks.
+1. Follow the [population procedure](../docs/validation.md#measuring-a-settlement) with the same model on a fresh isolated cloud-disabled server. Keep default server stdout and stderr separately. Run `./Tools/Route.ps1 population -Label Waits200`, then `python -B Tools/Report.py Waits200/offline Waits200/continuous Waits200/strict`. Keep the CSV, metadata, logs, board readings and replay private. Run `./Intermediate/Replay.exe` on each tape after the full source checks.
 2. Rebuild separately for diagnostics. In `Council::advance` record monotonic time for queue entry, dispatch, expiry, consumption and acceptance. Join by slot and queue timestamp up to dispatch, then by request serial. Track controlled decision boundaries before reservation and deferral, including those open at sample entry. Count the union of eligible slots over the sample. Use the same first/last counter slices for accepted participants. In `Council::invoke` record only numeric durations and token counts on loopback. Keep prompts, replies, identities and private context out of the trace.
 3. Repeat with `./Tools/Route.ps1 population -Label Probe200 -Policy continuous,strict`. Align events to changes in the capture counters within a frame. For the timing means select call ordinals strictly above the initial call count through the final completion count, inclusive (12–44 and 15–53 respectively). Divide response `load_duration`, `prompt_eval_duration`, `eval_duration` and `total_duration` by 10⁹. Other server time is total less the three named components. Client time is dispatch to consumption less total. Check each prompt and generation count against the runner and their sum against replay usage. Restore both files byte for byte and rebuild.
 
@@ -190,7 +190,7 @@ The [admission fixture](../Tools/Release/RosterTest.cpp) round-tripped a 30-adul
 
 ### Rendered results at 30 adults
 
-Capture label `Tier45` on 28 December 2026. Fresh Development editor and portable measurements at `43df0a7` (same tree as `cd11c16`, game from `363da75`). Use the [route and report commands](../README.md#measuring-a-settlement) with the three policy names under that label. Windows 10.0.26300, UE 5.7, Core i7-14700K, 32,451 MiB visible RAM, GeForce RTX 4070 SUPER 12,282 MiB, driver 610.88. Local runs used Ollama 0.40.5, cloud disabled, one loopback worker, `qwen3-vl:4b-instruct` digest prefix `ee4b975b58c1`, Q4_K_M, 8,192 context.
+Capture label `Tier45` on 28 December 2026. Fresh Development editor and portable measurements at `43df0a7` (same tree as `cd11c16`, game from `363da75`). Use the [route and report commands](../docs/validation.md#measuring-a-settlement) with the three policy names under that label. Windows 10.0.26300, UE 5.7, Core i7-14700K, 32,451 MiB visible RAM, GeForce RTX 4070 SUPER 12,282 MiB, driver 610.88. Local runs used Ollama 0.40.5, cloud disabled, one loopback worker, `qwen3-vl:4b-instruct` digest prefix `ee4b975b58c1`, Q4_K_M, 8,192 context.
 
 | Policy at 1× | Wall s | World s | Speed × | FPS | Frame p50 / p95 / p99 ms | Worst ms | Sim p95 ms | GPU p95 ms | RSS / board peak MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -230,7 +230,7 @@ One full trial per policy on fresh GenisisEditor Development from `21b5467` with
 
 Both local trials **failed** the 1× speed target. All three met the sampled frame, simulation and board targets with zero hitches. Both local tapes contained usage for every decoded reply through exit, 50 and 47 respectively, with one more dispatch than completion in each launch. Latency omits queueing. Queue age, eligible actor denominator, system RAM headroom, input responsiveness and repeatability remain **unverified**. The first growth probe is **blocked**.
 
-The initial offline trial completed but the legacy packaged guard rejected Medium's `r.ShadowQuality=3`. The source route explicitly applies quality level 1, which resolves to that CVar on this engine. The rerun verified the editor setting while retaining the historical package check. Local discovery used a foreground loopback server and it exited before the repeated offline capture. To reproduce the recorded labels, use the [README commands](../README.md#measuring-a-settlement) with `-Label M6Local -Policy continuous,strict` and `-Label M6Rules -Policy offline` in separate captures. Report `M6Rules/offline M6Local/continuous M6Local/strict`.
+The initial offline trial completed but the legacy packaged guard rejected Medium's `r.ShadowQuality=3`. The source route explicitly applies quality level 1, which resolves to that CVar on this engine. The rerun verified the editor setting while retaining the historical package check. Local discovery used a foreground loopback server and it exited before the repeated offline capture. To reproduce the recorded labels, use the [population commands](../docs/validation.md#measuring-a-settlement) with `-Label M6Local -Policy continuous,strict` and `-Label M6Rules -Policy offline` in separate captures. Report `M6Rules/offline M6Local/continuous M6Local/strict`.
 
 The offline, continuous and strict tapes all reproduced byte-identical final states in `Intermediate/Replay.exe` at world seconds 402, 198 and 179 respectively. Full `./Tools/Check.ps1 -Replay Saved/Routes/M6Local/strict.replay` passed including the portable save and migration suite.
 
