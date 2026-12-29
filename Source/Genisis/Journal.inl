@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=43;
+static constexpr int CurrentSchema=44;
 void archiveHistory(Record& r){
     auto& h=history;
     auto work=[&](History::Work& w){r(w.at,w.worker,w.job,w.result);};
@@ -308,6 +308,8 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         trimReports();
     }
     if(schema>=42) archiveHistory(r);
+    if(schema>=44) r(currency.exchanges,currency.proposedAt,currency.issuer,currency.name,
+                     currency.accepted,currency.supporters,currency.opponents);
     if(schema>=39) r(deposits[0].units,deposits[1].units,freshBatches);
     if(schema>=20){
         r(groupPlan.planner,groupPlan.goal,nextParty);
@@ -455,7 +457,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         for(auto q:next.patches) if(!next.dryTreeSite(q)) return false;
     }
     if(next.bankStone < -1 || next.bankStone > Shelves*ShelfUnits+Loose) return false;
-    if(!next.validBronze(schema)) return false;
+    if(!next.validBronze(schema) || !next.validCurrency()) return false;
     if(schema<12 && next.fireside) next.stockWilds();
     if(!in.data || (!next.population() && std::none_of(next.people.begin(),next.people.end(),[](auto& p){return p.deathCause;})) || (slotLimit==PublicPopulation && !next.publicRoster()) || next.trees.size()<90 ||
        next.biome>Marsh || next.weather>Frost) return false;

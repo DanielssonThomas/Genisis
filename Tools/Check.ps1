@@ -125,6 +125,10 @@ try {
     if($LASTEXITCODE){throw 'HydrationTest compile failed'}
     & ./Intermediate/HydrationTest.exe
     if($LASTEXITCODE){throw 'HydrationTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/CurrencyTest.cpp /Fo:Intermediate/CurrencyTest.obj /Fe:Intermediate/CurrencyTest.exe
+    if($LASTEXITCODE){throw "CurrencyTest compile failed"}
+    & ./Intermediate/CurrencyTest.exe
+    if($LASTEXITCODE){throw "CurrencyTest failed"}
 } finally {
     Pop-Location
 }

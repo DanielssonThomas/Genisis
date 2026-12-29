@@ -29,8 +29,8 @@ void AStormView::WorldOverview(){
         return;
     }
     ui.text(frame.x+18,top+24,frame.rail-36,TEXT("World"),Paper,Section,true);
-    const TCHAR* headings[]={TEXT("World status"),TEXT("World tree"),TEXT("Age history")};
-    for(int tab=0;tab<3;tab++){
+    const TCHAR* headings[]={TEXT("World status"),TEXT("World tree"),TEXT("Age history"),TEXT("Currency")};
+    for(int tab=0;tab<4;tab++){
         float left=frame.x+12,y=top+46+tab*34,w=frame.rail-24;
         bool active=WorldTab==tab;
         if(ui.focus(left,y,w,30) || ui.hit(left,y,w,30)) WorldTab=tab;
@@ -39,7 +39,10 @@ void AStormView::WorldOverview(){
             ui.box(left+1,y+1,w-2,28,Hovered,Corner);
         }
         auto color=active?Mint:Paper;
-        if(tab==2){
+        if(tab==3){
+            ui.box(left+12,y+7,16,16,color,8);
+            ui.box(left+15,y+10,10,10,Hovered,5);
+        } else if(tab==2){
             ui.line(left+12,y+15,left+28,y+15,color,1);
             for(float dx:{12.f,19.f,26.f}) ui.box(left+dx,y+13,4,4,color,2);
         } else if(tab){
@@ -55,6 +58,10 @@ void AStormView::WorldOverview(){
     }
     ui.text(x,top+22,width,headings[WorldTab],Paper,18,true);
     ui.box(x,top+46,width,1,Rule);
+    if(WorldTab==3){
+        #include "Currency.inl"
+        return;
+    }
     if(WorldTab==2){
         #include "History.inl"
         return;
