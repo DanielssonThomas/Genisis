@@ -18,7 +18,7 @@ bool archiveTitles(Record& r){
         r(site);
         r.list(entry.holders,[&](int& actor){r(actor);},unsigned(size()));
         r.list(entry.grants,[&](SiteGrant& g){r(g.issuer,g.recipient,g.rights,g.until);});
-        r(entry.candidate,entry.replace);
+        r(entry.candidate,entry.replace,entry.expires);
         r.list(entry.approvals,[&](int& actor){r(actor);},unsigned(size()));
         if(!r.data || !validTitle(site,entry)) return reject();
         if(r.reading && !staged.emplace(site,std::move(entry)).second) return reject();

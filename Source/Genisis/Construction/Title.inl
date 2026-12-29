@@ -10,6 +10,13 @@ struct SiteTitle {
     std::vector<SiteGrant> grants;
     int candidate=-1;
     bool replace=false;
+    int expires=0;
+    void clearProposal(){
+        candidate=-1;
+        replace=false;
+        expires=0;
+        approvals.clear();
+    }
     std::vector<int> approvals;
     bool holds(int actor) const {
         return std::find(holders.begin(),holders.end(),actor)!=holders.end();
@@ -63,6 +70,21 @@ bool grantSite(int site,int issuer,const std::vector<int>& parties,int rights,in
     }
     return true;
 }
+bool willingHolders(const SiteTitle& t) const {
+    return std::all_of(t.holders.begin(),t.holders.end(),[&](int actor){
+        return adult(actor) && people[actor].consent;
+    });
+}
+bool pendingTitle(const SiteTitle& t) const {
+    return t.candidate>=0 && time<=t.expires && adult(t.candidate) &&
+        people[t.candidate].consent && willingHolders(t);
+}
+void declineTitle(int holder,int candidate,const std::string& action){
+    auto it=titles.find(offeredSite(holder,action));
+    if(it==titles.end()) return;
+    auto& t=it->second;
+    if(t.candidate==candidate && t.replace==action.starts_with("transfer-")) t.clearProposal();
+}
 bool titleOffer(int site,int holder,int candidate,bool replace) const {
     if(!adult(holder) || !adult(candidate) || holder==candidate || !people[holder].consent ||
        !people[candidate].consent || !holdsTitle(site,holder) || people[site].work!=180 ||
@@ -71,12 +93,19 @@ bool titleOffer(int site,int holder,int candidate,bool replace) const {
     if(it==titles.end()) return true;
     auto& t=it->second;
     if(replace && t.holders.size()==1 && t.holds(candidate)) return false;
-    return t.candidate<0 || (t.candidate==candidate && t.replace==replace &&
+    if(!willingHolders(t)) return false;
+    return !pendingTitle(t) || (t.candidate==candidate && t.replace==replace &&
         std::find(t.approvals.begin(),t.approvals.end(),holder)==t.approvals.end());
 }
 bool approveTitle(int site,int holder,int candidate,bool replace,bool accepted){
     if(!accepted || !titleOffer(site,holder,candidate,replace)) return false;
     auto& t=titles.try_emplace(site,SiteTitle{{site}}).first->second;
+    if(!pendingTitle(t)){
+        t.clearProposal();
+        // Keep the first request's reply window across all signatures.
+        auto& offer=inbox[candidate];
+        t.expires=offer.sender==holder && titleActionName(offer.choice.action)?offer.expires:time+offerWindow;
+    }
     t.candidate=candidate;
     t.replace=replace;
     t.approvals.push_back(holder);
@@ -86,9 +115,7 @@ bool approveTitle(int site,int holder,int candidate,bool replace,bool accepted){
     if(t.approvals.size()==t.holders.size()){
         if(replace) t.holders.clear();
         t.holders.push_back(candidate);
-        t.approvals.clear();
-        t.candidate=-1;
-        t.replace=false;
+        t.clearProposal();
         logEvent(holder,Cooperation,replace?"transferred shelter title":"shared shelter title",candidate);
     }else logEvent(holder,Promises,"approved shelter title / awaiting other holders",candidate);
     return true;
@@ -138,9 +165,9 @@ bool validTitle(int site,const SiteTitle& t) const {
     std::set<int> seen;
     for(int actor:t.holders) if(!validSlot(actor) || !seen.insert(actor).second) return false;
     if(t.candidate==-1){
-        if(t.replace || !t.approvals.empty()) return false;
+        if(t.expires || t.replace || !t.approvals.empty()) return false;
     }else{
-        if(!validSlot(t.candidate) || (!t.replace && t.holds(t.candidate)) ||
+        if(t.expires<=0 || !validSlot(t.candidate) || (!t.replace && t.holds(t.candidate)) ||
            t.approvals.empty() || t.approvals.size()>=t.holders.size()) return false;
         seen.clear();
         for(int actor:t.approvals) if(!t.holds(actor) || !seen.insert(actor).second) return false;

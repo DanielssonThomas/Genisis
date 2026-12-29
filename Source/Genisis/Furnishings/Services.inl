@@ -7,8 +7,11 @@ bool installed(const Person& owner,Item fixture) const {
 Point fittingSite(const Person& owner) const {
     return owner.project.claimed()?owner.project.entry(owner.site):owner.site;
 }
+bool atFitting(const Person& actor,const Person& site) const {
+    return actor.pos.distance(site.site)<(fireside?houseRadius+.2:1.) && !flooded(actor.pos);
+}
 bool atFitting(const Person& owner) const {
-    return owner.pos.distance(owner.site)<(fireside?houseRadius+.2:1.) && !flooded(owner.pos);
+    return atFitting(owner,owner);
 }
 bool replayBeforeSanitation=false;
 static bool knowsPrivy(const Person& p){
@@ -51,10 +54,21 @@ double sleepRecovery(int i,int host) const {
     if(!replayBeforeFurnishings && room.furniture[Roll] && covered(i)) recovery*=1.+kit[Roll].comfort;
     return .025*recovery;
 }
+// Visiting cooks must already be on site. Only a personal hearth starts a trip.
+int cookingSite(int i) const {
+    auto& cook=people[i];
+    for(auto& [site,title]:titles){
+        auto& room=people[site];
+        if(site!=i && atFitting(cook,room) && permits(site,i,UseSite) &&
+           installed(room,Hearth) && !flooded(fittingSite(room))) return site;
+    }
+    return permits(i,i,UseSite) && installed(cook,Hearth) && !flooded(fittingSite(cook))?i:-1;
+}
 bool canCook(const Person& p) const {
     if(!p.skills[Meal] || !p.sticks || !p.provisions) return false;
     if(replayBeforeFurnishings) return p.work==180 && p.project.safe() && p.furniture[Hearth];
-    return installed(p,Hearth) && reachable(fittingSite(p)) && !flooded(fittingSite(p));
+    int site=cookingSite(p.id-1);
+    return site>=0 && reachable(fittingSite(people[site]));
 }
 bool startMeal(Person& p){
     if(p.job.type>=0 || !canCook(p)) return false;
@@ -64,16 +78,19 @@ bool startMeal(Person& p){
     return true;
 }
 
-bool workAtHearth(int i){
+bool workAtHearth(int i,int& site){
     auto& p=people[i];
+    site=i;
     if(replayBeforeFurnishings){
         if(!p.project.safe()) cancelJob(i);
         return p.project.safe();
     }
-    if(!installed(p,Hearth) || flooded(fittingSite(p))){
+    site=cookingSite(i);
+    if(site<0){
         cancelJob(i);
         return false;
     }
+    if(site!=i) return true;
     if(!atFitting(p)) navigate(p,fittingSite(p),1.1);
     return atFitting(p);
 }

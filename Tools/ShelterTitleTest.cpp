@@ -1,8 +1,39 @@
-#include "../Source/Genisis/Storm.h"
+#include "../Source/Genisis/Construction/ExtensionReview.h"
 #include <cassert>
 #include <iostream>
 
 using namespace Clearing;
+
+static void visitingCook(){
+    Storm camp;
+    assert(Construction::fullHousehold(camp));
+    auto& room=camp.people[0];
+    auto& cook=camp.people[2];
+    camp.start=camp.time+180;
+    room.furniture.set(Hearth);
+    room.furniture.set(Rack);
+    room.rack.sticks=2;
+    room.rack.packWood.add(Oak,2);
+    room.project.walls.condition=.55;
+    room.project.walls.moisture=0;
+    cook.pos=room.site;
+    cook.task=Think;
+    cook.skills.set(Meal);
+    cook.provisions=cook.sticks=1;
+    cook.foodExpiry=camp.time+120;
+    cook.packWood.add(Oak,1);
+    assert(!camp.canCook(cook));
+    assert(camp.grantSite(0,0,{2},Storm::UseSite,camp.time+1));
+    assert(!camp.canMoveStock(2,Storm::Good::Stick,false));
+    assert(camp.startMeal(cook) && !cook.sticks && !cook.provisions);
+    Storm expired=camp;
+    ++expired.time;
+    expired.advanceJob(2);
+    assert(expired.people[2].job.type<0 && expired.people[0].rack.sticks==2);
+    camp.advanceJob(2);
+    assert(room.project.fire.active() && room.rack.sticks==1);
+    assert(!cook.project.fire.active() && cook.job.type<0);
+}
 
 int main(){
     Storm world(731,false,3,Marsh);
@@ -78,6 +109,7 @@ int main(){
         assert(!pending.holdsTitle(0,0) && pending.holdsTitle(0,1));
         assert(!pending.collectStock(2,1) && pending.ownedStock(1,Storm::Good::Stick)==1);
     }
+    visitingCook();
     assert(!world.executeOffer(0,2,"transfer-title"));
     assert(world.executeOffer(0,2,"transfer-title",true));
     assert(world.holdsTitle(0,0) && world.holdsTitle(0,1) && !world.holdsTitle(0,2));

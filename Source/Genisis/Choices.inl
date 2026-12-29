@@ -20,6 +20,7 @@ struct Event {
 enum Topic { Shelter, Needs, Moves, Cooperation, Refused, Learning, Promises, Strategy };
 std::vector<Event> events;
 #include "Retention.inl"
+static constexpr int offerWindow=20;
 struct Proposal {
     int sender=-1,expires=0;
     Choice choice;
@@ -599,6 +600,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         if(verb=="decline"){
             if(people[k-1].offer.awaitingReply && people[k-1].offer.claimant==p.id)
                 revokeStock(people[k-1].id);
+            if(titleActionName(offer.choice.action)) declineTitle(k-1,i,offer.choice.action);
             logEvent(i,Refused,"declined "+offer.choice.action,k-1);
         }
         recipients[offer.sender].remove(i);
@@ -615,7 +617,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
             if(verb=="offer-food" && !replayBeforeStock && !holdGift(p,people[k-1],time+20)) return false;
             if(inbox[k-1].sender>=0) recipients[inbox[k-1].sender].remove(k-1);
             recipients[i].add(k-1);
-            inbox[k-1]={i,time+20,c};
+            inbox[k-1]={i,time+offerWindow,c};
             logEvent(i,Cooperation,"offered "+verb,k-1);
         } else if(!executeOffer(i,k-1,verb)) return false;
     }

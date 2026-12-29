@@ -329,8 +329,8 @@ void AStormView::Details(float w,float h){
             auto agreement=s.titles.find(Selected);
             if(agreement!=s.titles.end()){
                 auto& title=agreement->second;
-                if(title.candidate>=0)
-                    field(title.replace?TEXT("Transfer to"):TEXT("Share with"),resident(title.candidate));
+                if(s.pendingTitle(title))
+                    field(title.replace?TEXT("Transfer to"):TEXT("Share with"),resident(title.candidate)+TEXT(" until ")+stamp(title.expires));
                 for(auto& grant:title.grants){
                     if(grant.until && grant.until<=s.time) continue;
                     FString terms;
