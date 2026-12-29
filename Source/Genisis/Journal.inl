@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=44;
+static constexpr int CurrentSchema=45;
 void archiveHistory(Record& r){
     auto& h=history;
     auto work=[&](History::Work& w){r(w.at,w.worker,w.job,w.result);};
@@ -57,6 +57,14 @@ void archiveHistory(Record& r){
     }
 }
 
+void archivePayments(Record& r){
+    auto& c=currency;
+    r(c.issued,c.retired,c.reserve,c.sales,c.declines);
+    r.list(c.wallets,[&](int& n){r(n);},unsigned(size()));
+    r.list(receipts,[&](UnitReceipt& a){
+        r(a.sequence,a.at,a.action,a.actor,a.peer,a.agreement,a.species);
+    },receiptLimit);
+}
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -310,6 +318,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=42) archiveHistory(r);
     if(schema>=44) r(currency.exchanges,currency.proposedAt,currency.issuer,currency.name,
                      currency.accepted,currency.supporters,currency.opponents);
+    if(schema>=45) archivePayments(r);
     if(schema>=39) r(deposits[0].units,deposits[1].units,freshBatches);
     if(schema>=20){
         r(groupPlan.planner,groupPlan.goal,nextParty);
@@ -526,8 +535,9 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     for(auto& e:next.events) if(e.at<0 || e.at>next.time || e.actor<0 || !valid(e.actor) ||
         !valid(e.other) || e.topic<Shelter || e.topic>Strategy || e.count<1 ||
         !std::isfinite(e.location.x) || !std::isfinite(e.location.y)) return false;
-    for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>(schema>=34?TimberDispute:schema>=22?SharedHome:Lesson) || evt.outcome< -2 || evt.outcome>1 ||
+    for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>(schema>=45?PaidTimber:schema>=34?TimberDispute:schema>=22?SharedHome:Lesson) || evt.outcome< -2 || evt.outcome>1 ||
        evt.from<0 || evt.to<0 || !valid(evt.from) || !valid(evt.to)) return false;
+    if(schema>=45 && !next.validPayments()) return false;
     if(schema>=34 && !next.validDisputes()) return false;
     if(schema>=22 && !next.validHouseholds()) return false;
     if(schema>=32 && !next.validNames()) return false;

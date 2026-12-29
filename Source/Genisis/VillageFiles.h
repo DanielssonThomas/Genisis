@@ -378,6 +378,19 @@ public:
         if(!currencyAgreement(loaded) || !currencyAgreement(world) || loaded.snapshot()!=world.snapshot() ||
            save(world)!=TEXT("Camp saved") || load(loaded)!=TEXT("Camp restored") ||
            loaded.snapshot()!=world.snapshot()) return false;
+        if(!paymentMarket(world)) return false;
+        int issuer=world.currency.issuer-1;
+        int seller=issuer==0?1:0;
+        int outsider=(issuer+1)%world.size();
+        if(!world.settleUnit(world.unitRequest(Storm::DepositUnit,issuer,issuer)) ||
+           !world.settleUnit(world.unitRequest(Storm::OfferUnit,issuer,outsider)) ||
+           world.balance(issuer)!=1 || world.currency.declines!=1) return false;
+        auto sale=world.unitRequest(Storm::OfferUnit,issuer,seller);
+        if(!world.settleUnit(sale) || save(world)!=TEXT("Camp saved") || load(loaded)!=TEXT("Camp restored") ||
+           loaded.snapshot()!=world.snapshot() || loaded.settleUnit(sale) || loaded.balance(seller)!=1 ||
+           loaded.balance(issuer) || loaded.currency.sales!=1 || loaded.modelDecisions) return false;
+        UE_LOG(LogTemp,Display,TEXT("Payment gate: PASS / 1 bronze deposited / 1 refusal / paid #%d once / agreement #%d / disk restored"),
+            seller+1,loaded.receipts.back().agreement);
         UE_LOG(LogTemp,Display,TEXT("Currency gate: PASS seed 97 / rejected, bartered, adopted, restored / %s / issuer #%d"),
             UTF8_TO_TCHAR(loaded.currency.name.c_str()),loaded.currency.issuer);
         return true;
