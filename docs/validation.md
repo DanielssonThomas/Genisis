@@ -47,16 +47,19 @@ function Invoke-OfflineGame([string]$name, [string]$flags) {
     $log = Get-Content -Raw -LiteralPath "$run/$name.log"
     if ($log -match 'Fatal error|Ensure condition failed|LogTemp: Error|gate: FAIL') { throw "Inspect $run/$name.log" }
 }
-Invoke-OfflineGame route ('-Route=5 -QuickRoute -RecordRun -Samples="{0}/route.csv"' -f $run)
+Invoke-OfflineGame route ('-Route=5 -RecordRun -Samples="{0}/route.csv"' -f $run)
 ```
 
-[QuickRoute](../Source/Genisis/Route.inl) warms up for five seconds and samples for twenty wall seconds after startup. Expect a 1920×1080 route at rate 5, five camera legs, advancing simulation and zero provider activity. Extract the exact export from this launch. A stale tape can match a different session.
+Use the [full route](../Source/Genisis/Route.inl) at 1920×1080. It warms up for 60 wall seconds from the first draw, then requests 5× speed for five 36-second camera legs. With `-QuickRoute`, a cold launch can spend the five-second warm-up and entire legs waiting for the next draw. Keep the CSV, log and tape from any failed attempt. Start a fresh run directory for each retry.
+
+Require the first sample within the first second, the last at or beyond 180 seconds, all five legs, advancing simulation time and zero provider activity. Verify only the tape named in this launch's log.
 
 ```powershell
 $rows = Import-Csv "$run/route.csv"
-if (($rows.leg | Sort-Object -Unique) -join ',' -ne '0,1,2,3,4' -or
-    [double]$rows[-1].seconds -lt 20 -or [int]$rows[-1].time -le [int]$rows[0].time -or
-    ($rows | Where-Object { [int]$_.calls -or [int]$_.validated })) { throw 'Check offline route' }
+if ([double]$rows[0].seconds -ge 1 -or [double]$rows[-1].seconds -lt 180 -or
+    ($rows.leg | Sort-Object -Unique) -join ',' -ne '0,1,2,3,4' -or
+    [int]$rows[-1].time -le [int]$rows[0].time -or
+    ($rows | Where-Object { $_.calls -ne '0' -or $_.validated -ne '0' })) { throw 'Check offline route' }
 $entries = @(Select-String -Path "$run/route.log" -Pattern 'LogTemp: Display: Replay (.+\.txt)\s*$')
 if ($entries.Count -ne 1) { throw 'Expected one replay path' }
 $tape = (Get-Item -LiteralPath $entries[0].Matches[0].Groups[1].Value).FullName
@@ -64,7 +67,7 @@ $tape = (Get-Item -LiteralPath $entries[0].Matches[0].Groups[1].Value).FullName
 if ($LASTEXITCODE) { throw 'Replay failed' }
 ```
 
-Require `MATCH` with `validated=0` and positive decisions. Compare final simulation time with the last sample. For `DIVERGED` check matching source, tape completeness and unsupported edits. The [verifier](../Tools/Replay.cpp) makes no model calls. Use `./Tools/Check.ps1 -Replay $tape` to include the same private file in the complete suite. See [format limits](saves.md#replay).
+Require `MATCH` with `validated=0`, positive decisions and `t` equal to `time` in the last sample. For `DIVERGED` check matching source, tape completeness and unsupported edits. The [verifier](../Tools/Replay.cpp) makes no model calls. Use `./Tools/Check.ps1 -Replay $tape` to include the same private file in the complete suite. See [format limits](saves.md#replay).
 
 ## Current and older saves
 
