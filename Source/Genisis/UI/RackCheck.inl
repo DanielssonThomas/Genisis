@@ -36,13 +36,23 @@ if(frame==1){
     Recreate();
 }
 auto& resident=s.people[0];
-// Look inward from the exposed face. The legacy owner's site rotates seven degrees.
-Focus={resident.site.x+.19,resident.site.y-1.54};
 ManualCamera=true;
 Following=false;
 Angle=-173;
 Tilt=27;
 Zoom=Desired=81;
+if(Grove){
+    // StormView aims 140 cm above terrain at this zoom. Back up along
+    // the sightline until that elevated pivot and the middle board align.
+    const FVector exterior=FRotator(0,7,0).Vector();
+    const FVector middle=Grove->Ground(resident.site)+exterior*155.+FVector(0,0,56);
+    Focus={middle.Y*.01,-middle.X*.01};
+    for(int pass=0;pass<6;++pass){
+        const double rise=Grove->Ground(Focus).Z+140.-middle.Z;
+        const FVector pivot=middle+exterior*(rise/FMath::Tan(FMath::DegreesToRadians(double(Tilt))));
+        Focus={pivot.Y*.01,-pivot.X*.01};
+    }
+}
 if(frame==100){
     for(auto kind:{Inventory::Good::Stone,Inventory::Good::Fibre,Inventory::Good::Stick}){
         for(int unit=0;unit<2;++unit){
