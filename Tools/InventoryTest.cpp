@@ -317,7 +317,7 @@ static void craftedGear(World world){
                 found=true;
                 break;
             }
-            world.trialsRng();
+            (void)world.trialsRng();
             roll=world.trialsRng;
         }
         assert(found);
@@ -413,6 +413,80 @@ static void craftedGear(World world){
     }
 }
 
+// Only this fixture opts in until Journal can persist gear choices.
+template<class World>
+static void gearChoices(World world){
+    if constexpr(requires { world.gearChoicesEnabled=true; }){
+        using Gear=typename World::Gear;
+        using Choice=typename World::Choice;
+        for(auto& p:world.people) p.pos={};
+        auto listed=[](const World& s,int actor,Choice action){
+            auto choices=s.menu(actor);
+            return std::find(choices.begin(),choices.end(),action)!=choices.end();
+        };
+        auto choose=[&](int actor,Choice action){
+            assert(listed(world,actor,action));
+            assert(world.commit(actor,action,world.options(actor)));
+        };
+        auto& maker=world.people[0];
+        maker.fibre=1;
+        maker.skills.set(Rope);
+        const Choice weave{"weave-basket"};
+        assert(!listed(world,0,weave));
+        world.gearChoicesEnabled=true;
+        maker.skills.reset(Rope);
+        assert(!listed(world,0,weave));
+        maker.skills.set(Rope);
+        World historical=world;
+        historical.replayBeforeGear.active=true;
+        assert(!listed(historical,0,weave));
+        assert(!historical.commit(0,weave,historical.options(0)));
+        assert(historical.people[0].fibre==1);
+        World trial=world;
+        assert(listed(trial,0,weave) && trial.commit(0,weave,trial.options(0)));
+        auto& worker=trial.people[0];
+        assert(worker.job.type==78 && worker.job.remaining==12 && !worker.fibre);
+        assert(trial.advanceJob(0));
+        trial.cancelJob(0);
+        assert(worker.job.type<0 && !worker.fibre && !worker.gearCount(Gear::Basket));
+
+        auto& carrier=world.people[1];
+        carrier.equipment={{Gear::Basket,{3,0}},{Gear::Pack,{4,0}}};
+        choose(1,{"equip-basket"});
+        assert(carrier.gear()==Gear::Basket && !listed(world,1,{"equip-pack"}));
+        carrier.pos={1,0};
+        choose(1,{"equip-pack"});
+        assert(carrier.gear()==Gear::Pack && carrier.gearCount(Gear::Basket)==1);
+        carrier.stone=6;
+        maker.stone=1;
+        assert(world.offerStock(1,{2},Good::Stone,1) && world.reserveStock(2,1));
+        choose(1,{"unequip"});
+        assert(carrier.gear()==Gear::Pockets && carrier.stone==6);
+        const Choice accept{"accept-overload",1};
+        World refused=world;
+        assert(refused.commit(1,{"refuse-stock",1},refused.options(1)));
+        assert(refused.people[1].stone==6 && refused.ownedStock(1,Good::Stone)==1);
+        assert(!refused.people[0].offer.claimant && !listed(world,2,accept));
+        const auto safeRisk=carrier.risk(0,0,false);
+        choose(1,accept);
+        assert(carrier.stone==7 && carrier.overloaded() && !world.ownedStock(1,Good::Stone));
+        assert(carrier.risk(0,0,false)>safeRisk+.1);
+        assert(world.offerStock(2,{3},Good::Stone,1) && world.reserveStock(3,2));
+        const int stone=int(Good::Stone);
+        choose(1,{"drop",stone});
+        assert(carrier.stone==5 && carrier.offer.claimant==3 && carrier.offer.goods.units==1);
+        assert(world.placedStock(2,Good::Stone)==1 && !carrier.overloaded());
+        carrier.pos={60,60};
+        assert(!listed(world,1,{"pickup-overload",stone}));
+        carrier.pos={1,0};
+        choose(1,{"pickup-overload",stone});
+        assert(carrier.stone==6 && carrier.overloaded() && !world.placedStock(2,Good::Stone));
+        assert(carrier.offer.claimant==3 && carrier.offer.goods.units==1);
+    }else{
+        assert(false && "Missing opt-in carrying choices");
+    }
+}
+
 int main(){
     pendingGift();
     voluntaryGift();
@@ -423,5 +497,6 @@ int main(){
     carryingGear();
     knownPackTrial();
     craftedGear(Storm(97,false,3));
+    gearChoices(Storm(97,false,3));
     std::cout<<"Shared pack inventory passed\n";
 }
