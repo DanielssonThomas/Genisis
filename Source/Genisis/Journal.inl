@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=39;
+static constexpr int CurrentSchema=40;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -94,8 +94,14 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
     r(p.stone,p.fibre,p.sticks,p.injury,p.collapse,
       p.detours,p.visits,p.house,p.host,p.proposal,p.trip,p.nextTalk,p.nextStudy,p.obligation,
       p.roomTime,p.riverTrips,p.styleRoof,p.styleWall,p.styleFloor,p.styleTrim,p.pack,p.tool,
-      p.consent,p.localRain,p.mood,p.comfort,p.protection,p.crowding,p.joy,p.furniture,
-      p.job.type,p.job.other,p.job.skill,p.job.remaining,p.story,p.status,p.goal,p.symptom);
+      p.consent,p.localRain,p.mood,p.comfort,p.protection,p.crowding,p.joy);
+    if(schema>=40) r(p.furniture);
+    else {
+        std::bitset<Privy> oldFixtures(p.furniture.to_ulong());
+        r(oldFixtures);
+        if(r.reading) p.furniture=oldFixtures.to_ulong();
+    }
+    r(p.job.type,p.job.other,p.job.skill,p.job.remaining,p.story,p.status,p.goal,p.symptom);
     if(schema>=33) r(p.payer,p.offer.priced);
     if(schema>=26) r(p.rack.stone,p.rack.fibre,p.rack.sticks,p.rack.packWood.count);
     if(schema>=25){
@@ -125,7 +131,11 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
 }
 void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology,int slotLimit=PublicPopulation){
     r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
-    for(auto& def:kit) r(def.id,def.wood,def.stone,def.fibre,def.capacity,def.footprint,def.protection,def.comfort,def.tag);
+    int definitions=schema<40?Privy:ItemCount;
+    for(int k=0;k<definitions;++k){
+        auto& d=kit[k];
+        r(d.id,d.wood,d.stone,d.fibre,d.capacity,d.footprint,d.protection,d.comfort,d.tag);
+    }
     for(auto& site:resources) r(site.x,site.y);
     if(schema>=30) r(spring.units,spring.ready,springWaste,coverage.eligible,coverage.covered,coverage.streak,coverage.repeatedMiss);
     if(schema>=16) r(bankStone);
@@ -513,7 +523,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(p.trip<0||p.trip>4 || (p.trip==4 && p.task==Study && p.source<0)) return false;
         if(p.job.other>=0 && (p.obligation<=0 || next.people[p.job.other].job.other!=i)) return false;
         if(p.job.type==MakeAxe && (schema<38 || !p.ready(StoneAxe))) return false;
-        if(p.job.type>=100+ItemCount || p.job.skill< -1 || p.job.skill>=TechniqueCount) return false;
+        if(p.job.type>=100+(schema<40?Privy:ItemCount) || p.job.skill< -1 || p.job.skill>=TechniqueCount) return false;
         int committed=p.job.type>=100?next.kit[p.job.type-100].wood:0;
         if(p.cargo<Oak || p.cargo>Unsorted || (!p.load && p.cargo!=Unsorted) ||
            !p.packWood.valid(p.sticks) || !p.jobWood.valid(committed) || !a.fittings.valid(a.fitted)) return false;

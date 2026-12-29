@@ -22,6 +22,16 @@ bool treatWater(int i){
     return true;
 }
 void closeSupplyDay(){
+    // Each discharge lasts until the next daily round. Test the spring
+    // even if today's drinks all came from rain or stored water.
+    const bool exposed=springWaste;
+    if(!replayBeforeSanitation){
+        springWaste=false;
+        for(int i=0;i<size();++i){
+            if(member(i) && people[i].intake.consumed.first()!=Inventory::FoodGroup::Unknown)
+                usePrivy(i);
+        }
+    }
     int streak=coverage.streak;
     coverage={};
     for(int i=0;i<size();++i){
@@ -41,7 +51,8 @@ void closeSupplyDay(){
         else day.surplusDays=0;
         day.grown=day.eaten=day.collected=day.drunk=0;
     }
-    if(coverage.eligible && !coverage.repeatedMiss && 10*coverage.covered>=9*coverage.eligible)
+    const bool separated=replayBeforeSanitation || (!exposed && !springWaste);
+    if(separated && coverage.eligible && !coverage.repeatedMiss && 10*coverage.covered>=9*coverage.eligible)
         coverage.streak=streak+1;
 }
 

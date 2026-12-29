@@ -82,7 +82,7 @@ struct Replay {
         struct ReplayGuard {
             Storm& world;
             ~ReplayGuard(){
-                world.replayBeforeBronze=false;
+                world.replayBeforeSanitation=world.replayBeforeBronze=false;
                 world.replayBeforeProfessions=world.replayBeforeMortality=false;
                 world.replayBeforePlans=world.replayBeforeBays=false;
                 world.replayBeforeHouseholds=world.replayBeforeSections=false;
@@ -93,6 +93,7 @@ struct Replay {
             }
         } guard{s};
         s.replayBeforeProfessions=schema<38;
+        s.replayBeforeSanitation=schema<40;
         s.replayBeforeBronze=schema<39;
         s.replayBeforeMortality=schema<37;
         s.replayBeforePlans=previous;

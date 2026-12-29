@@ -109,7 +109,11 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         const TCHAR* yields[]={TEXT("Drinks"),TEXT("Food"),TEXT("Stone"),TEXT("Fibre")};
         title=sources[id];
         field(TEXT("Provides"),yields[id]);
-        if(id==Clearing::Storm::StoneNode && s.bankStone>=0){
+        if(id==0 && s.trackSupplies()){
+            field(TEXT("Drinks left"),number(s.spring.units));
+            field(TEXT("Waste"),s.springWaste?TEXT("Contaminated"):TEXT("Clear"));
+            field(TEXT("Water"),s.springSource()==Clearing::Inventory::WaterSource::Contaminated?TEXT("Boil first"):TEXT("Protected"));
+        } else if(id==Clearing::Storm::StoneNode && s.bankStone>=0){
             if(ObjectPart>Storm::Shelves) title=TEXT("Loose stone");
             field(TEXT("Loose"),number(s.looseCount()));
             field(TEXT("In rock"),number(s.bankStone-s.looseCount()));
@@ -168,6 +172,19 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         auto k=Construction::stage(p.progress());
         title=a.claimed()?str(a.plan().label):p.work==180?str(s.kit[p.house].id):FString(TEXT("Building site"));
         field(TEXT("Owner"),name(id));
+        if(p.work==180){
+            using Service=Storm::PrivyService;
+            if(p.furniture[Privy]){
+                auto service=s.privyService(id,id);
+                field(TEXT("Privy"),service==Service::Closed?TEXT("Room closed"):
+                    service==Service::TooClose?TEXT("Near spring"):
+                    service==Service::Empty?TEXT("Needs fibre"):TEXT("Ready"));
+                field(TEXT("Owner cover"),number(p.fibre)+TEXT(" uses"));
+            } else {
+                field(TEXT("Privy"),s.nearSpring(p.site)?TEXT("Near spring"):
+                    !s.knowsPrivy(p)?TEXT("Stone + joinery"):TEXT("Unbuilt"));
+            }
+        }
         if(a.claimed()){
             field(TEXT("Site choice"),str(a.choice));
             auto land=s.assessGround(p.site);

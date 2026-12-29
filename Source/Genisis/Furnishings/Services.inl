@@ -10,6 +10,41 @@ Point fittingSite(const Person& owner) const {
 bool atFitting(const Person& owner) const {
     return owner.pos.distance(owner.site)<(fireside?houseRadius+.2:1.) && !flooded(owner.pos);
 }
+bool replayBeforeSanitation=false;
+static bool knowsPrivy(const Person& p){
+    return p.skills[Masonry] && p.skills[Timber];
+}
+// Use the same 1.15 m collection ring as accessClear, even for direct walkers.
+bool nearSpring(Point spot) const {
+    return spot.distance(resources[0])<=houseRadius+1.15;
+}
+bool privySiteReady(const Person& p) const {
+    return trackSupplies() && !replayBeforeSanitation && knowsPrivy(p) && p.work==180 &&
+        !p.project.fire.active() && !flooded(p.site) && !nearSpring(p.site);
+}
+enum class PrivyService { Closed, TooClose, Empty, Ready };
+PrivyService privyService(int host,int user) const {
+    auto& owner=people[host];
+    if(!installed(owner,Privy)) return PrivyService::Closed;
+    if(nearSpring(owner.site)) return PrivyService::TooClose;
+    return people[user].availableStock(Good::Fibre)?PrivyService::Ready:PrivyService::Empty;
+}
+bool usePrivy(int i){
+    if(!member(i) || people[i].collapse) return false;
+    int host=place(i);
+    if(host<0 || !covered(i) || flooded(people[i].pos)) return false;
+    if(privyService(host,i)==PrivyService::Ready){
+        people[i].takeStock(Good::Fibre,1);
+        note(i,"used the privy / one fibre for cover");
+        return true;
+    }
+    if(nearSpring(people[host].site)){
+        springWaste=true;
+        note(i,"uncontained waste reached the spring");
+    }
+    return false;
+}
+
 double sleepRecovery(int i,int host) const {
     double recovery=ecology()?exposureAt(i).recovery:1.;
     auto& room=people[host];
