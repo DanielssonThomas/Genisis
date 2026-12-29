@@ -41,6 +41,10 @@ try {
     if($LASTEXITCODE){throw 'EcologyTest compile failed'}
     & "Intermediate/EcologyTest.exe"
     if($LASTEXITCODE){throw 'EcologyTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/ResourceRegionsTest.cpp /Fo:Intermediate/ResourceRegionsTest.obj /Fe:Intermediate/ResourceRegionsTest.exe
+    if($LASTEXITCODE){throw 'ResourceRegionsTest compile failed'}
+    & "Intermediate/ResourceRegionsTest.exe"
+    if($LASTEXITCODE){throw 'ResourceRegionsTest failed'}
     & "$PSScriptRoot/Integration/Verify.ps1"
     & "$PSScriptRoot/Package.ps1" -CheckOnly
     & "$PSScriptRoot/Release/Population.ps1" -Quick
