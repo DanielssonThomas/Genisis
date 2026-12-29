@@ -70,7 +70,10 @@ void injureParticipant(int i){
     wound[i]=1+(seed+i+time/60)%4;
     p.task=Rest;
     p.collapse=18;
-    p.injury=30;
+    // A second blow before the previous injury heals compounds the trauma.
+    p.injury=(!replayBeforeMortality && p.injury>0)?31:30;
+    p.careSeconds=p.rescue=0;
+    p.dressed=false;
     p.symptom=wounds[wound[i]];
     note(i,"wounded / "+p.symptom);
     logEvent(i,Needs,p.last);

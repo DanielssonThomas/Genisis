@@ -40,7 +40,7 @@ struct SaveInfo {
             date=modified.ToString(TEXT("%Y-%m-%d  %H:%M UTC"));
             valid=true;
             seed=snapshot.seed;
-            count=snapshot.size();
+            count=snapshot.population();
             time=snapshot.time;
             land=snapshot.biome==Forest?TEXT("Woodland"):snapshot.biome==Ridge?TEXT("Rocky upland"):TEXT("Wetland");
             conditions=snapshot.rain()?TEXT("Rain"):snapshot.windy()?TEXT("Wind"):snapshot.freeze()?TEXT("Cold"):TEXT("Clear");

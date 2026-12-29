@@ -89,6 +89,10 @@ try {
     if($LASTEXITCODE){throw 'GestationTest compile failed'}
     & ./Intermediate/GestationTest.exe
     if($LASTEXITCODE){throw 'GestationTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/GriefTest.cpp /Fo:Intermediate/GriefTest.obj /Fe:Intermediate/GriefTest.exe
+    if($LASTEXITCODE){throw 'GriefTest compile failed'}
+    & ./Intermediate/GriefTest.exe
+    if($LASTEXITCODE){throw 'GriefTest failed'}
 } finally {
     Pop-Location
 }

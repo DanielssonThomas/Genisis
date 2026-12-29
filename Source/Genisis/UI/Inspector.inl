@@ -65,6 +65,19 @@ void AStormView::Details(float w,float h){
         if(p.obligation) field(TEXT("Agreement"),TEXT("#")+number(p.obligation));
         if(!p.last.empty()) note(str(p.last),Muted);
     } else if(Page==1){
+        if(p.deathCause){
+            field(TEXT("Died"),number(p.diedAt)+TEXT(" s"),Gold);
+            field(TEXT("Cause"),str(s.causeOfDeath(p.deathCause)));
+            field(TEXT("Resident ID"),number(p.id));
+        }
+        if(p.mourns){
+            field(s.grieving(Selected)?TEXT("Grieving"):TEXT("Remembering"),resident(p.mourns-1),Gold);
+            field(TEXT("Learned at"),number(p.learnedAt)+TEXT(" s"));
+            auto& lost=s.people[p.mourns-1];
+            field(TEXT("Died at"),number(lost.diedAt)+TEXT(" s"));
+            field(TEXT("Cause"),str(s.causeOfDeath(lost.deathCause)));
+        }
+        if(p.rescue) field(TEXT("Rescue window"),number(p.rescue)+TEXT(" s"),Gold);
         field(TEXT("Age"),FString::Printf(TEXT("%lld y / %lld s"),s.ageSeconds(Selected)/s.yearSeconds,s.ageSeconds(Selected)%s.yearSeconds));
         auto& attempt=p.gestation;
         if(attempt.started && !attempt.lost){
@@ -88,7 +101,7 @@ void AStormView::Details(float w,float h){
             field(TEXT("Generation"),number(p.generation));
             field(TEXT("Birth parents"),number(p.parents[0])+TEXT(" / ")+number(p.parents[1]));
         }
-        if(!s.adult(Selected)){
+        if(s.member(Selected) && !s.adult(Selected)){
             auto needs=s.support(Selected);
             field(TEXT("Caregiver"),resident(needs.caregiver-1));
             if(needs.needsCare) note(TEXT("Seeking supervision"),Gold);

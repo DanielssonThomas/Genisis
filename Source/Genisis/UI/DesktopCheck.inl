@@ -213,6 +213,24 @@ void AStormView::InspectionCheck(){
         FScreenshotRequest::RequestScreenshot(TEXT("GestationBody.png"),false,false);
     }
     if(CheckFrame==263){
+        expect(Households::careOpening(s),TEXT("household before bereavement"));
+        s.controlled.fill(true);
+        s.people[2].consent=false;
+        s.people[0].thirst=1.2;
+        for(int tick=0;tick<37;++tick) s.step();
+        Recreate();
+        Inspect=true;
+        Inspected=Subject::Resident;
+        Selected=2;
+        Page=1;
+        DetailOffset=0;
+    }
+    if(CheckFrame==280){
+        expect(Inspect && Selected==2 && Page==1 && !owner.Minds.Calls && s.grieving(2) && !s.member(0),
+            TEXT("offline bereaved partner Body inspector"));
+        FScreenshotRequest::RequestScreenshot(TEXT("GriefBody.png"),false,false);
+    }
+    if(CheckFrame==286){
         UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
         UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
     }

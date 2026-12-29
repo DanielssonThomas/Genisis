@@ -7,7 +7,9 @@ int population() const {
     return int(std::count_if(people.begin(),people.end(),[](auto& p){return !p.departed;}));
 }
 bool publicRoster() const {
-    return size()<=PublicPopulation && population()==size();
+    return size()<=PublicPopulation && std::none_of(people.begin(),people.end(),[](auto& p){
+        return p.departed && !p.deathCause;
+    });
 }
 void resizeRoster(int count){
     people.resize(count);
@@ -78,6 +80,10 @@ int appendResident(bool surveyNow){
 
 bool leave(int i){
     if(!member(i) || population()==1 || talking() || tactical()) return false;
+    retireResident(i);
+    return true;
+}
+void retireResident(int i){
     auto& p=people[i];
     if(trips[i].guide==i) endTrip(i,false);
     else trips[i]={};
@@ -117,8 +123,16 @@ bool leave(int i){
     p.cooking=Inventory::FoodGroup::Unknown;
     withdrawPermission(p.id);
     p.departed=true;
+    if(p.deathCause){
+        for(auto& home:agreements){
+            if(home.kind==TimberDispute && !home.outcome && (home.from==i || home.to==i)){
+                home.outcome=-2;
+                home.finished=time;
+            }
+        }
+        for(auto& q:people) if(q.helped==i && q.task==Rest && !q.collapse) q.task=Think;
+    }
     if(p.gestation.at>=0 || reservations()) reviewFamilies();
     for(auto& child:people) if(child.carer==p.id) child.carer=0;
     rebuildRecipients();
-    return true;
 }

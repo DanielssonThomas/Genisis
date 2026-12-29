@@ -106,6 +106,7 @@ void giveAid(int j,int i){
     q.task=Rest;
     q.helped=i;
     q.helpedAt=time;
+    if(!replayBeforeMortality) people[i].dressed=true;
     people[i].collapse-=4;
     recordReflection(j,"First aid","My work can wait. They need someone here.",i);
     note(j,"helped dress a wound");

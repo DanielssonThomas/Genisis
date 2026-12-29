@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=36;
+static constexpr int CurrentSchema=37;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -112,6 +112,8 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         p.tool=false;
     }
     if(schema>=24) r(p.departed);
+    if(schema>=37)
+        r(p.deathCause,p.diedAt,p.rescue,p.dressed,p.losses,p.mourns,p.learnedAt,p.pauseDue);
     if(schema>=35)
         r(p.bornAt,p.parents[0],p.parents[1],p.generation,p.carer,p.lastHelper,p.lastCare,p.unmet);
     if(schema>=36){
@@ -375,7 +377,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     }
     if(next.bankStone < -1 || next.bankStone > Shelves*ShelfUnits+Loose) return false;
     if(schema<12 && next.fireside) next.stockWilds();
-    if(!in.data || !next.population() || (slotLimit==PublicPopulation && !next.publicRoster()) || next.trees.size()<90 ||
+    if(!in.data || (!next.population() && std::none_of(next.people.begin(),next.people.end(),[](auto& p){return p.deathCause;})) || (slotLimit==PublicPopulation && !next.publicRoster()) || next.trees.size()<90 ||
        next.biome>Marsh || next.weather>Frost) return false;
     auto valid=[&](int j){return j>=-1 && j<next.size();};
     if(next.time<0 || next.phaseIndex<0 || next.phaseIndex>5 || next.events.size()>960) return false;
@@ -467,6 +469,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
            (schema<22 && pending.choice.action=="share-home") ||
            (schema<27 && pending.choice.action.starts_with("home-")) ||
            (pending.sender>=0 && pending.choice.target!=i+1)) return false;
+        if(!next.validMortality(i)) return false;
         if(p.departed && (p.partner>=0 || p.bed>=0 || p.guest>=0 || bay.guest>=0 || p.obligation ||
            p.job.type>=0 || p.source>=0 || p.load)) return false;
         auto& day=p.supplies;

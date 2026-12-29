@@ -297,6 +297,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     return result;
 }
 std::string options(int i,bool preview=false) const {
+    if(!member(i)) return {};
     if(tactical()) return tacticalPrompt(i);
     auto& p=people[i];
     std::ostringstream s;
@@ -311,6 +312,7 @@ std::string options(int i,bool preview=false) const {
         s<<(p.giving>.5?"generous":"reserved")
          <<" | "<<(p.social>.5?"outgoing":"independent")<<" | "<<introduction(personalProfile[i]);
         s<<viewData(i);
+        if(grieving(i)) s<<" | You are grieving for "<<people[p.mourns-1].name<<".";
         if(preview) s<<" | You are still walking. Choose your next action for arrival at "<<destination[i].x<<","<<destination[i].y<<".";
         if(leader>=0) s<<" | "<<government<<" "<<people[leader].name;
         if(!talking()){

@@ -554,9 +554,19 @@ bool emergency(int i){
     auto& p=people[i];
     const bool collapseRisk=!legacy || p.job.type>=0 || p.task==Study;
     if(p.collapse>0){
+        if(!replayBeforeMortality && p.collapse==1 && criticalCondition(i)){
+            if(!p.rescue){
+                p.rescue=rescueWindow;
+                note(i,"Critical / rescue needed");
+                logEvent(i,Needs,"Critical / rescue needed");
+            }else --p.rescue;
+            return true;
+        }
         --p.collapse;
         p.tired=std::max(0.,p.tired-.025);
         if(p.collapse==0){
+            p.rescue=0;
+            p.dressed=false;
             p.task=Think;
             p.injury=wound[i]?12-p.careSeconds:0;
             p.careSeconds=0;
@@ -569,12 +579,24 @@ bool emergency(int i){
         release(p.partner>=0 && p.source<0?p.partner:i);
         p.collapse=18;
         p.task=Rest;
-        if(adult(i)){
+        if(adult(i) && (replayBeforeMortality || !criticalCondition(i))){
             p.hunger=std::min(.88,p.hunger);
             p.thirst=std::min(.9,p.thirst);
         }
         note(i,"collapsed / recovering");
         return true;
+    }
+    if(!replayBeforeMortality && adult(i) && p.partner<0 && !legacy && p.task!=Drink && p.task!=Eat &&
+       (p.task==Walk || p.task==Gather || p.task==Build || p.task==Deliver || (p.task==Sleep && (p.thirst>.72 || p.hunger>.75)) || urgent(p)) &&
+       (p.job.type<0 || urgent(p))){
+        auto need=survivalTrip(p);
+        if(need!=Think){
+            cancelJob(i);
+            release(i);
+            p.task=need;
+            p.reason=need==Drink?"Leave early for water":"Leave early for food";
+            decision(i,"Emergency",p.reason);
+        }
     }
     if(p.job.type>=0 && std::max(p.thirst,p.hunger)>=.96) cancelJob(i);
     if(p.partner>=0){
@@ -586,6 +608,10 @@ bool emergency(int i){
         }
     }
     if(!adult(i)) return false;
+    if(!replayBeforeMortality && p.partner<0 && p.thirst>=1 && p.water && p.task==Eat){
+        p.task=Drink;
+        p.reason="Pause for carried water";
+    }
     if(p.task!=Drink && p.task!=Eat && (p.thirst>=1 || p.hunger>=1)){
         release(i);
         p.task=p.thirst>=p.hunger?Drink:Eat;

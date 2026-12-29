@@ -59,7 +59,7 @@ void fireResponse(int i,DecisionFlags& busy){
             busy[j]=true;
         }else if(adult(j) && !restrictedWork(j) && responder<0 && f.phase==Blaze::RackFlame && mainRange<4 && q.water && q.skills[Bucket] &&
                  q.consent && q.partner<0 && !busy[j] && !q.obligation &&
-                 (sees(q,p.site) || (!p.collapse && hears(i,j))) &&
+                 (sees(q,p.site) || (member(i) && !p.collapse && hears(i,j))) &&
                  q.job.type<0 && q.thirst<.96 && !flooded(q.pos) &&
                  q.pos.distance(a.entry(p.site))<1.6){
             responder=j;
