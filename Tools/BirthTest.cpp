@@ -182,6 +182,7 @@ static void siblings(){
 
     // Free the original bay by moving the older sibling to a willing host.
     auto& host=world.people[3];
+    host.task=Think;
     host.project=world.people[0].project;
     host.project.extension={};
     host.house=Hut;
@@ -229,6 +230,79 @@ static void siblings(){
     assert(reload(world).events.back().text==objection.text);
 }
 
+static bool profileEdits(){
+    auto camp=opening();
+    int child=birth(camp,true);
+    auto& p=camp.people[child];
+    assert(p.fullName()=="Pending Name" && !p.locked);
+    bool passed=true;
+    for(bool reroll:{false,true}){
+        auto edited=camp;
+        auto& profile=edited.people[child];
+        if(reroll){
+            edited.rerollProfile(child);
+            assert(profile.giving!=p.giving);
+        }else edited.changeName(child);
+        Storm copy;
+        if(!copy.restore(edited.snapshot()) || copy.snapshot()!=edited.snapshot() ||
+           profile.fullName()!="Pending Name" || profile.nameRecord!=p.nameRecord){
+            fprintf(stderr,"Pending child lost identity on %s: %s\n",reroll?"reroll":"name edit",profile.fullName().c_str());
+            passed=false;
+        }
+    }
+    const int home=camp.household(0)->id;
+    assert(camp.proposeName(home,1,{"Lee","Oak"},p.nameRecord));
+    assert(camp.proposeName(home,3,{"Lee","Oak"},p.nameRecord));
+    camp.changeName(child);
+    assert(p.name!="Lee" && p.surname()=="Oak" && p.formerName=="Pending Name");
+    reload(camp);
+    return passed;
+}
+
+static bool laterPartner(){
+    auto world=opening();
+    const int start=world.time;
+    int child=birth(world);
+    int born=world.time;
+    world.die(0,Person::Dehydration);
+    world.time=start+Storm::yearSeconds;
+    auto& host=world.people[3];
+    host.task=Think;
+    host.project=world.people[0].project;
+    host.project.extension={};
+    host.house=Hut;
+    host.work=180;
+    host.wood=6;
+    host.site=world.people[0].site;
+    host.furniture[Roll]=true;
+    host.female=true;
+    host.style|=1;
+    host.assignVoice(host.voiceId);
+    world.controlled.fill(true);
+    int gift=world.promise(3,2,Gift);
+    world.fact(gift)->outcome=1;
+    world.fact(gift)->finished=world.time;
+    assert(world.formHousehold(3,2));
+    world=reload(world);
+    assert(world.tryFamily(3,2,true,true,0,0));
+    Storm loaded;
+    if(!loaded.restore(world.snapshot())){
+        fprintf(stderr,"Failed to reload completed birth after surviving parent's new attempt\n");
+        return false;
+    }
+    assert(loaded.snapshot()==world.snapshot() && loaded.reservations()==1);
+    assert(loaded.people[0].gestation.delivered==child+1);
+    identity(loaded,child,born);
+    auto invalid=loaded;
+    invalid.people[0].gestation.roll=invalid.people[0].gestation.odds;
+    assert(!world.restore(invalid.snapshot()));
+    invalid=loaded;
+    --invalid.people[child].bornAt;
+    assert(!world.restore(invalid.snapshot()));
+    assert(world.snapshot()==loaded.snapshot());
+    return true;
+}
+
 int main(){
     noInitiation();
     finalPlace();
@@ -236,5 +310,8 @@ int main(){
     siblings();
     Storm panel;
     assert(Households::siblingOpening(panel));
+    const bool profiles=profileEdits();
+    const bool history=laterPartner();
+    assert(profiles && history);
     puts("PASS isolated controlled births, capacity, care, siblings and offline replay");
 }

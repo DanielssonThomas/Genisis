@@ -255,7 +255,10 @@ bool validFamilies() const {
             if(f.pending || f.lost || f.shelter || f.helper || f.review!=-1) return false;
             continue;
         }
-        if(!f.femaleAtAttempt || other.at!=f.at || f.pending!=(!f.lost && !f.delivered && time-f.at>=3*gestationStageSeconds) ||
+        // A later attempt can replace the peer's record after delivery.
+        // The child's permanent links and due time were checked above.
+        if(!f.femaleAtAttempt || f.roll>=f.odds || (!f.delivered && other.at!=f.at) ||
+           f.pending!=(!f.lost && !f.delivered && time-f.at>=3*gestationStageSeconds) ||
            (!f.lost && !f.delivered && !f.pending && p.departed) || (f.lost && (!p.departed || f.shelter || f.helper)) ||
            f.review<f.at || f.review>time || f.shelter<0 || f.shelter>size() ||
            (f.shelter && ageSeconds(f.shelter-1)<18*yearSeconds) ||
