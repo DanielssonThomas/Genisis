@@ -40,6 +40,44 @@ int main(){
     assert(!world.executeOffer(0,1,"share-title"));
     assert(world.executeOffer(0,1,"share-title",true));
     assert(world.holdsTitle(0,0) && world.holdsTitle(0,1));
+    builder.sticks=1;
+    builder.packWood.add(Oak,1);
+    assert(!world.collectStock(2,1) && world.ownedStock(1,Storm::Good::Stick)==1);
+
+    // Every signature must still be valid when the last holder agrees.
+    for(int reason=0;reason<3;reason++){
+        Storm stale=world;
+        assert(stale.executeOffer(0,2,"transfer-title",true));
+        auto& signer=stale.people[0];
+        if(reason==0) signer.consent=false;
+        else {
+            signer.departed=true;
+            if(reason==2) signer.deathCause=1;
+        }
+        assert(!stale.executeOffer(1,2,"transfer-title-1",true));
+        assert(stale.holdsTitle(0,0) && stale.holdsTitle(0,1) && !stale.holdsTitle(0,2));
+    }
+
+    // Declining or letting the second request expire permits a fresh agreement.
+    for(bool decline:{true,false}){
+        Storm pending=world;
+        assert(pending.commit(0,{"transfer-title",3},pending.options(0)));
+        assert(pending.commit(2,{"accept",1},pending.options(2)));
+        assert(pending.holdsTitle(0,0) && pending.holdsTitle(0,1));
+        pending.people[2].job={};
+        assert(pending.commit(1,{"transfer-title-1",3},pending.options(1)));
+        auto reply=pending.options(2);
+        if(decline) assert(pending.commit(2,{"decline",2},reply));
+        else pending.time=pending.inbox[2].expires+1;
+        assert(!pending.commit(2,{"accept",2},reply));
+        assert(pending.holdsTitle(0,0) && pending.holdsTitle(0,1) && !pending.holdsTitle(0,2));
+        pending.people[0].job={};
+        pending.people[1].job={};
+        assert(pending.commit(0,{"transfer-title",2},pending.options(0)));
+        assert(pending.commit(1,{"accept",1},pending.options(1)));
+        assert(!pending.holdsTitle(0,0) && pending.holdsTitle(0,1));
+        assert(!pending.collectStock(2,1) && pending.ownedStock(1,Storm::Good::Stick)==1);
+    }
     assert(!world.executeOffer(0,2,"transfer-title"));
     assert(world.executeOffer(0,2,"transfer-title",true));
     assert(world.holdsTitle(0,0) && world.holdsTitle(0,1) && !world.holdsTitle(0,2));
