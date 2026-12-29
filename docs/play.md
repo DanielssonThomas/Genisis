@@ -38,6 +38,7 @@ Fresh camps use terrain generation 3. Keep the biome, roster and tree density fi
 | Inspect | Left-click a settler, animal, resource or structure. **Z** cycles overlapping targets. Click a settler and press **Tab** to cycle inspector pages. **[** and **]** change settlers. |
 | Track movement | **F** toggles follow for the selected settler or animal. Pan to release. **Home** centres once and ends follow. |
 | Read the village record | **F2** toggles the village panel. **K** opens the Chronicle. Switch between **Events**, **Meetings** and **Group chats**. |
+| Edit a settler | Pause play and select a settler. Press **F4** to start editing and **F4** again to finish. |
 | Save and return | **F5** saves the camp manually. **F9** loads a manual save. **F10** loads a daily autosave once one exists. In **Saves**, select the world and checkpoint before loading. Save before **N** opens fresh setup. |
 | Change the view | **F1** shows help. **F8** opens settings. **F3** toggles debug information. **H** hides or restores the interface. **Esc** closes the current view, then opens the pause menu. |
 
