@@ -41,6 +41,9 @@ def validate(capture, enabled):
                     fallback=False, dropped=0, final_active=0,
                     backend='nonrealtime' if enabled else 'NoSound',
                     device='internal' if enabled else None)
+    if enabled:
+        expected.update(deterministic=True, module='NonRealtimeAudioRenderer',
+                        platform='NonRealtime', initialized=True, writer=False)
     for key, value in expected.items():
         if type(capture[key]) is not type(value) or capture[key] != value:
             raise ValueError(f'Unexpected {key}')
@@ -53,6 +56,10 @@ def validate(capture, enabled):
     for key in ('frames', 'blocks', 'admissions'):
         if not isinstance(capture[key], list):
             raise ValueError(f'Invalid {key}')
+    if enabled:
+        submitted = number(capture, 'submitted_frames', integer=True)
+        if submitted != len(capture['blocks']) * capture['block_size']:
+            raise ValueError('Sink submissions disagree with rendered frames')
     for key in ('rejected', 'completed_voices'):
         if bool(number(capture, key, integer=True)) != enabled:
             raise ValueError(f'Unexpected {key}')
@@ -155,7 +162,10 @@ def render_cost(capture, crossings, reserved):
         if index != i * size or leg >= len(VIEWS):
             raise ValueError(f'Unexpected render index at block {i}')
         view = VIEWS[leg]
-        costs[view].append(number(block, 'render_ms'))
+        render_ms = number(block, 'render_ms')
+        if not render_ms:
+            raise ValueError(f'Missing render CPU time at block {i}')
+        costs[view].append(render_ms)
         sources = number(block, 'mixed_sources', True)
         if sources > reserved:
             raise ValueError(f'Mix exceeds UE reservation at block {i}')

@@ -48,6 +48,7 @@ static void AcceptanceReceipt(const FString& name,bool passed){
 #include "Chronicle.inl"
 #include "Route.inl"
 #include "UI/DisplayCheck.inl"
+#include "Release/SoundBudget.inl"
 #include "Selection/Review.inl"
 #include "Lakeside/Review.inl"
 
@@ -150,6 +151,7 @@ void AStormMode::StopSpeech(){
     VoiceJob.Empty();
 }
 bool AStormMode::SpeechBusy(){
+    if(FParse::Param(FCommandLine::Get(),TEXT("SoundBudget"))) return false;
     if(Setup || !Sim.hold || !Voices || FParse::Param(FCommandLine::Get(),TEXT("NoSound"))){
         if(Speaker.IsValid()) StopSpeech();
         return false;
@@ -1084,6 +1086,13 @@ void AStormView::DrawHUD(){
 
 void AStormMode::BeginPlay(){
     Super::BeginPlay();
+    if(FParse::Param(FCommandLine::Get(),TEXT("SoundBudget"))){
+        Voices=false;
+        Minds.ForcedOffline=true;
+        SetActorTickEnabled(false);
+        RejectSoundBudget(GetWorld());
+        return;
+    }
     GConfig->GetBool(TEXT("Genisis.Playback"),TEXT("PaceDialogue"),PaceDialogue,GGameUserSettingsIni);
     if(FParse::Param(FCommandLine::Get(),TEXT("FieldTrial"))) PaceDialogue=FParse::Param(FCommandLine::Get(),TEXT("PaceDialogue"));
     Minds.ForcedOffline=FParse::Param(FCommandLine::Get(),TEXT("OfflineLock"));
