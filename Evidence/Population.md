@@ -205,6 +205,24 @@ The initial offline trial completed but the legacy packaged guard rejected Mediu
 
 The offline, continuous and strict tapes all reproduced byte-identical final states in `Intermediate/Replay.exe` at world seconds 402, 198 and 179 respectively. Full `./Tools/Check.ps1 -Replay Saved/Routes/M6Local/strict.replay` passed including the portable save and migration suite.
 
+## Offline hitch at 30 adults • #201
+
+**The original run failed the zero-hitch gate.** Neither repeat reproduced the stall. On 29 December 2026 all three used `353b3a6` and the same hardware, driver and [capture settings](#capture-contract). After `./Tools/Check.ps1` and a fresh Development editor build, run `./Tools/Route.ps1 population -Policy offline -Label Hitch201A`, then repeat with `Hitch201B`. Use [Report.py](../Tools/Report.py) on each label’s `offline` capture and `./Intermediate/Replay.exe` on its recording.
+
+| 1× offline | Wall s | Frames | FPS | Frame p95 / p99 / max ms | >100 ms | World s | Speed × | RSS / board peak MiB | Requests | Exact replay end |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Waits200 | 180.00184 | 42,135 | 234.08 | 5.82 / 6.93 / 188.42 | 1 | 222–402 | 0.99999 | 2,746 / 5,486 | 0 | 402 |
+| Hitch201A | 179.99910 | 46,026 | 255.70 | 5.05 / 5.55 / 24.49 | 0 | 222–402 | 1.00001 | 2,774 / 5,105 | 0 | 402 |
+| Hitch201B | 180.00095 | 45,967 | 255.37 | 5.04 / 5.53 / 26.09 | 0 | 223–403 | 0.99999 | 2,791 / 4,599 | 0 | 403 |
+
+In `Waits200/offline.csv` line 977, the first camera leg crossed world second 226 → 227 between 4.324714 and 4.513137 wall seconds. The 188.4228 ms frame includes a 0.1709 ms game-thread simulation sample covering scheduling and any snapshot copy. The route lacks separate worker and rendering CPU timings. The GPU reading was 3.3982 ms. These counters can overlap, so subtracting both cannot measure idle time. The adjacent frames took 5.7620 and 3.6098 ms. The log recorded no event in the gap.
+
+All three recordings share the opening snapshot and first 93 step records through world second 257. Each 226 → 227 step added 19 steering requests and seven decisions. In A and B the matching frame took 3.86 and 2.78 ms, with simulation at 0.096 and 0.099 ms and GPU at 3.34 and 3.35 ms. The longest frames across world seconds 226–228 were 188.42, 16.46 and 17.17 ms in trial order. The same wall interval as the hitch peaked at 4.50 and 4.64 ms in the repeats. Each tape matched its own final snapshot.
+
+The other original frames above 33.3 ms ended at 60.071 and 60.121 s (37.11 and 49.28 ms), 120.096 s (36.22 ms) and 138.054 s (69.88 ms). Across those four rows simulation peaked at 0.0101 ms and GPU at 3.49 ms. Both repeats slowed around 60 and 120 s, with peaks of 24.49 / 18.22 ms in A and 26.09 / 18.00 ms in B. Both stayed below 5 ms from 137.95 to 138.10 s.
+
+The cause remains unknown. The route lacks per-thread waits, presentation timing and available system RAM. If the hitch recurs, capture a separate diagnostic Unreal Insights trace with CPU, task, frame and GPU timing and correlate the blocked interval with thread scheduling and presentation before changing code. Keep the failed sample and the 30-adult cap.
+
 ## Growth gates
 
 The owner requires **all three policies** to sustain at least 60 FPS and 99% of requested world speed before raising the cap. Continuous achieved 13.9% and strict 7.2% of the requested rate. Both independently block growth. The additional test budgets below apply at **every** probe. The present route hardcodes 30. A larger run requires evidence of the exact accepted count, seed, route and same measurements from the expanded simulation before it can count.

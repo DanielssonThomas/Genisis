@@ -82,7 +82,55 @@ void AStormView::InspectionCheck(){
             expect(WorldOpen && WorldTab==3 && s.currency.adopted() && !owner.Minds.Calls,TEXT("adopted charter"));
             FScreenshotRequest::RequestScreenshot(TEXT("CurrencyAdopted.png"),false,false);
         }
-        if(CheckFrame==472){
+        if(CheckFrame==471){
+            expect(paymentMarket(s),TEXT("issuer and merchants meet"));
+            Recreate();
+        }
+        auto press=[&](int frame,FVector2D target){
+            if(CheckFrame==frame) pc->SetMouseLocation(FMath::RoundToInt(target.X),FMath::RoundToInt(target.Y));
+            clickAt(frame);
+        };
+        press(474,MarketToggle);
+        if(CheckFrame==480){
+            expect(MarketOpen,TEXT("open payments"));
+            expect(MarketBuyer==s.currency.issuer-1,TEXT("issuer selected as holder"));
+        }
+        // A complete lap in each direction crosses both the holder and slot zero.
+        const int alternatives=s.size()-1;
+        if(CheckFrame==481) MarketOrigin=MarketSeller;
+        for(int k=0;k<2*alternatives;++k){
+            const int tick=481+k*7;
+            bool backward=k<alternatives;
+            press(tick,backward?MarketPrevious:MarketNext);
+            if(CheckFrame==tick+6){
+                int steps=(k+1)%alternatives;
+                if(backward) steps=-steps;
+                int expected=MarketOrigin;
+                for(int n=0;n<FMath::Abs(steps);++n){
+                    expected=(expected+s.size()+(backward?-1:1))%s.size();
+                    if(expected==MarketBuyer) expected=(expected+s.size()+(backward?-1:1))%s.size();
+                }
+                expect(MarketSeller==expected && MarketSeller!=MarketBuyer,TEXT("wrap seller without selecting holder"));
+            }
+        }
+        const int depositFrame=481+14*alternatives;
+        press(depositFrame,MarketDeposit);
+        if(CheckFrame==depositFrame+6) expect(s.currency.reserve==1 && s.currency.issued==1,TEXT("one bronze deposited"));
+        press(depositFrame+9,MarketSale);
+        if(CheckFrame==depositFrame+16){
+            Storm restored;
+            expect(s.currency.sales==1 && s.balance(MarketSeller)==1 && !s.balance(MarketBuyer) &&
+                !owner.Minds.Calls && restored.restore(s.snapshot()) && restored.snapshot()==s.snapshot(),
+                TEXT("seller paid once after reload"));
+            if(restored.currency.sales==1){
+                s=std::move(restored);
+                Recreate();
+            }
+        }
+        if(CheckFrame==depositFrame+23){
+            FScreenshotRequest::RequestScreenshot(TEXT("CurrencyPaid.png"),false,false);
+        }
+        if(CheckFrame==depositFrame+30){
             UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
             UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
         }

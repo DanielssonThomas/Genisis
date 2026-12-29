@@ -178,6 +178,9 @@ class AStormView : public AHUD
     void WeatherInput(FKey Key);
     bool WorldOpen=false;
     int WorldTab=0,RankOffset=0,ChartDay=-1,HistoryOffset=0,CurrencyOffset=0;
+    bool MarketOpen=false;
+    FVector2D MarketToggle{},MarketDeposit{},MarketSale{},MarketPrevious{},MarketNext{};
+    int MarketBuyer=-1,MarketSeller=-1,MarketOrigin=-1,ReceiptOffset=0;
     void WorldOverview();
     void Interface();
     void SettlementMark(CampUI::Sheet& UI);
