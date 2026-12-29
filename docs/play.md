@@ -68,4 +68,8 @@ $env:OLLAMA_MAX_LOADED_MODELS = '1'
 ollama serve
 ```
 
+In continuous mode, while the clock runs, a queued local request can start between simulation steps. The queue waits at least 150 ms after each local reply, including one that returns after cancellation. The simulation checks and applies replies only at the next decision update.
+
+Other settlers keep working while a request stalls. If everyone is waiting for routine decisions, the clock holds after eight simulation seconds. Encounter turns use the existing queue and provider timeouts while the world keeps moving. Strict mode waits immediately and keeps individual choices.
+
 For a stalled strict session, open **F8** and choose the offline lock or continuous mode to let rules take over. Check a settler’s **Model** page to see how they made a choice.

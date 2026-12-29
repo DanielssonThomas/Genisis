@@ -439,9 +439,51 @@ static void routeMeasurement(){
     assert(!route.sample(world,waiting,queued,21).eligible);
 }
 
+// A new threat can overtake an existing routine wait during one of the
+// five perception cohorts. Refresh must never observe the other cohorts.
+static void betweenSteps(){
+    Storm world(731,false,3);
+    world.settle();
+    world.turns=0;
+    world.leader=-1;
+    world.beasts.clear();
+    for(int i=0;i<world.size();++i){
+        auto& p=world.people[i];
+        p.seen=false;
+        p.pos={100.,double(i)};
+        p.thirst=p.hunger=p.tired=.1;
+        p.task=i?Walk:Think;
+        world.destination[i]={190.,double(i)};
+        world.facing[i]=0;
+        world.controlled[i]=true;
+        world.observe(p);
+    }
+    DecisionSchedule schedule;
+    std::vector<bool> waiting{true,false,false};
+    std::vector<double> queued{10,0,0};
+    RouteMeasurement route;
+    assert(route.sample(world,waiting,queued,11).eligible==1);
+    assert(!world.boundary(1) && !world.boundary(2));
+    world.beasts={{{107,1},Storm::Boar}};
+    for(int phase=0;phase<5;++phase){
+        world.sense();
+        auto snapshot=world.snapshot();
+        schedule.refresh(world);
+        assert(world.phaseIndex==phase+1 && world.snapshot()==snapshot);
+        assert(world.boundary(1)==(phase>=1));
+        assert(world.boundary(2)==(phase>=2));
+        if(phase>=1) assert(schedule.priority(world,1)>schedule.priority(world,0));
+        if(phase>=2) assert(schedule.deferred(world,2));
+        auto sample=route.sample(world,waiting,queued,11+.2*phase);
+        assert(sample.eligible==1 && std::abs(sample.age-(1+.2*phase))<1e-8);
+    }
+    assert(!world.time && !world.modelDecisions);
+}
+
 int main(){
     routeMeasurement();
     stalledWitness();
+    betweenSteps();
     Storm world(731,false,4);
     world.settle();
     world.turns=0;
