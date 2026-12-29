@@ -103,6 +103,35 @@ Means in wall seconds. **Load includes startup.** Ollama attributed about 73% of
 
 Investigate the zero-fatigue rest cycle in [#202](https://github.com/DanielssonThomas/Genisis/issues/202) and measure continuous handoffs separately in [#203](https://github.com/DanielssonThomas/Genisis/issues/203). The 27 gaps above include 22.957 s beyond the normal spacing. That is a bound for those gaps, with no guaranteed saving. Preserve all legal choices, validation, strict waits and per-call unload. Repeat the same comparison after each reviewed change. Strict generation alone consumed 37.20 s across 39 complete calls on the clean build. [Resident isolation](Inference.md) remains unresolved. Full token budgets, input timing, system headroom and repeatability remain open.
 
+## Discarded continuous replies at 30 adults • #210
+
+These are the existing 1× continuous recordings from [#200](https://github.com/DanielssonThomas/Genisis/issues/200) and [#206](https://github.com/DanielssonThomas/Genisis/issues/206). Counter deltas span 179.9955 and 180.000752 wall seconds after warm-up.
+
+| Capture | Calls | Completed | Applied | Stale or infeasible | Queue expiries | Applied calls / time | Rejected calls / time |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Waits200 · `353b3a6` | 33 | 33 | 14 | 19 | 100 | 14 / 60.999 s | 18 / 80.010 s |
+| Window206A · `b424370` | 26 | 26 | 12 | 14 | 114 | 12 / 72.004 s | 13 / 78.013 s |
+
+Warm-up left 12 calls, 11 completions and four applications on the counters in #200 and 8, 7 and 2 in #206. In each sample the first completion was a rejection dispatched before entry. One call remained open at exit. Exclude both from timing. The failure counter rose by 119 and 128. [Council](../Source/Genisis/Council.cpp) also counts queue expiry. In #200 and #206 respectively, seven and nine accepted replies shared a frame with a failure. The sums include transport and polling from dispatch through consumption. They give no estimate of recoverable time.
+
+**The reconstructed actor observation changed on all 31 fully timed rejections.** Across all 57 intervals the actors were still waiting at valid decision boundaries. On all 26 applications the observation matched and the recorded pair was available at both ends. In these non-fireside runs, continuous local decisions pass the dispatch snapshot to [commit](../Source/Genisis/Choices.inl). This check fails before the action and target lookup when the full options string differs.
+
+| Change among rejected requests | #200 calls / seconds | #206 calls / seconds |
+| --- | ---: | ---: |
+| Identical ordered menu, changed actor information | 4 / 18.006 | 4 / 24.005 |
+| Additions only, all original pairs retained | 3 / 15.004 | 2 / 12.001 |
+| At least one pair removed, including replacements | 11 / 47.000 | 7 / 42.007 |
+
+In the eight identical menus the actor's brief changed five times. In the other three the printed need flags, inventory or work changed. Compare the ordinary branch of `options` before its list of allowed pairs, including the brief and all four need flags. The fireside view and its need scores were absent. The [local decoder](../Source/Genisis/Local.cpp) checks the actor, serial and offered pair. For 13 rejections all original pairs survived. The tape records rejected usage without the chosen action. **Zero to 18** could have lost their selected pair. The two replies carried into the samples lack an observed dispatch.
+
+### Reproduce offline
+
+1. Export each metadata revision with `git archive`, compile [Replay.cpp](../Tools/Replay.cpp) and check the continuous tape. Both matched at second 402. Join consecutive log serials 2–45 and 2–34 to usage records (`T`) in order, matching the actor on each immediately following commit (`C`) and the world second on each rejection. Record the first frame of each dispatch and completion increment. Subtract the dispatch timestamp from the completion timestamp for the same call number. Both counters rose one at a time on a separate frame under 10 ms.
+2. In disposable copies of [Replay](../Source/Genisis/Storage/Replay.h), inspect the actor identified by token usage at the dispatch step (`S`) before stepping and at `T` before applying the reply. The simulation second at either event equals the sampled world second minus one. Confirm a single step and the waiting actor at dispatch and match the tape time at completion. Approximate Council's admission observation by calling `observe` when a waiting bit rises. Deferral or expiry followed by readmission can hide an arrival. Observed rises left options unchanged. Compare `options` byte for byte and `menu` by action and target. Both final checkpoints still matched. Keep only aggregate numbers.
+3. On isolated copies at each of the 57 completions, a feasible control passed with fresh options and failed with different options. The same validator rejected an invalid actor index, a member below adult age and a target missing from the current menu. All 26 removed pairs also failed against fresh options. These controls test rejection paths without applying any hypothetical reply to the replay.
+
+Investigate whether less time in service reduces changes before consumption in a matched continuous run. Retain the full authorized observation, every legal choice, exact freshness and live validation, strict waits and all growth gates. The 30-adult wait failures still stand.
+
 ## Offline hydration at 30 adults • #178
 
 On `e9d263f`, two early supply trips lost time against fixed obstacles. A legal step around a wall could reverse the previous step. The traveller kept moving, so the crowd counter never requested a detour. The urgent route search eventually found a way out. By then neither traveller could reach the spring before collapse.
