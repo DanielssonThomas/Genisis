@@ -77,9 +77,15 @@ void AGrove::LakeOutfit(int i,const Person& p){
         }
         return Asset<USkeletalMesh>(*(FString(body)+suffix));
     };
+    // A wardrobe swap can keep the same number of targets but changes
+    // their UObject identities. Never reuse the outgoing active map.
+    Actors[i]->ActiveMorphTargets.Reset();
+    Actors[i]->MorphTargetWeights.Reset();
     Actors[i]->SetSkinnedAssetAndUpdate(skin(TEXT("")));
     if(variant) FitKeys(Actors[i],look,false);
     if(Cords[i]){
+        Cords[i]->ActiveMorphTargets.Reset();
+        Cords[i]->MorphTargetWeights.Reset();
         Cords[i]->SetSkinnedAssetAndUpdate(skin(TEXT("Cord")));
         Cords[i]->SetLeaderPoseComponent(Actors[i],true);
         if(variant) FitKeys(Cords[i],look,true);

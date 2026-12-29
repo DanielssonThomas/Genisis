@@ -169,11 +169,10 @@ void startCare(int caregiver,int patient){
 // It expires as time advances, and is never part of a save or replay input.
 int careAt=-1;
 std::vector<std::pair<int,int>> careActions;
-int treating(int caregiver) const {
-    if(careAt==time && member(caregiver))
-        for(auto [giver,patient]:careActions)
-            if(giver==caregiver && member(patient) && people[patient].collapse) return patient;
-    return -1;
+template<class Visit> void eachTreatment(Visit visit) const {
+    if(careAt!=time) return;
+    for(auto [giver,patient]:careActions)
+        if(member(giver) && member(patient) && people[patient].collapse) visit(giver,patient);
 }
 
 // A volunteer gives up one work second per second of assisted rest.

@@ -134,6 +134,9 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
             const double rest=.09*(p.id%4)+.24*p.tired;
             beat=FMath::Min(1.,fmod(elapsed,cycle+rest)/cycle);
         }
+        // Stay lowered through care instead of returning to standing between
+        // every two motions. Transition owns entering and leaving the crouch.
+        if(action==Action::Tend && look.patient>=0) beat=.5+.09*sin(elapsed*4);
         if(action==Action::Guard) beat=.48+.04*sin(time*3);
         m.phase=beat;
         if(moving || action==Action::Haul){
@@ -194,6 +197,11 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
             Plant(*this,actor,pose,actor->GetBoneIndex(TEXT("BootR")));
             Plant(*this,actor,pose,actor->GetBoneIndex(TEXT("BootL")));
         }
+    }
+    if(action==Action::Tend && look.patient>=0){
+        const double reach=sin((Clock-m.began)*4);
+        Rotate(actor,pose,actor->GetBoneIndex(TEXT("ArmR")),FRotator(26+6*reach,0,0).Quaternion());
+        Rotate(actor,pose,actor->GetBoneIndex(TEXT("ArmL")),FRotator(26-6*reach,0,0).Quaternion());
     }
     // Ease from a seated scoot into the ordinary stride. Keep the same
     // armature and clothing. The push follows distance, even at fast rates.

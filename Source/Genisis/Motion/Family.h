@@ -15,12 +15,27 @@ struct Appearance {
     bool variant() const {return child || expecting || recovering;}
 };
 
-inline int attending(const Clearing::Storm& s,int i){
+// Build once per sync, including while paused. The one-based IDs match
+// lastHelper and carer, with zero meaning no visit in this second.
+struct Visits {
+    struct Targets {int treatment=0,dependent=0;};
+    std::array<Targets,Clearing::RosterReadLimit> byHelper;
+    explicit Visits(const Clearing::Storm& s){
+        s.eachTreatment([&](int i,int patient){byHelper[i].treatment=patient+1;});
+        for(int j=0;j<s.size();++j){
+            const auto& q=s.people[j];
+            if(q.lastCare==s.time && q.carer==q.lastHelper && s.member(q.carer-1) && s.member(j))
+                byHelper[q.carer-1].dependent=j+1;
+        }
+    }
+};
+
+inline int attending(const Clearing::Storm& s,int i,const Visits& visits){
     using namespace Clearing;
     const auto& p=s.people[i];
     if(!s.adult(i) || p.collapse || (p.task!=Think && p.task!=Rest) || p.load || p.job.type>=0) return -1;
-    const int treated=s.treating(i);
-    if(treated>=0) return treated;
+    const auto& targets=visits.byHelper[i];
+    if(targets.treatment) return targets.treatment-1;
     // Require a recorded offer in progress. A household bond or past seconds
     // of treatment alone cannot identify the current helper.
     if(p.task==Rest && s.member(p.helped) && s.time>=p.helpedAt &&
@@ -29,14 +44,14 @@ inline int attending(const Clearing::Storm& s,int i){
         if(patient.collapse && (patient.careSeconds || patient.dressed || p.helpedAt==s.time) &&
            s.nearPatient(i,p.helped)) return p.helped;
     }
-    for(int j=0;j<s.size();++j){
-        const auto& q=s.people[j];
-        if(q.lastCare==s.time && q.lastHelper==p.id && q.carer==p.id && s.member(j)) return j;
-    }
-    return -1;
+    return targets.dependent-1;
 }
 
-inline Appearance appearance(const Clearing::Storm& s,int i){
+inline int attending(const Clearing::Storm& s,int i){
+    return attending(s,i,Visits{s});
+}
+
+inline Appearance appearance(const Clearing::Storm& s,int i,const Visits* visits=nullptr){
     using namespace Clearing;
     Appearance a;
     if(!s.member(i)) return a;
@@ -64,7 +79,7 @@ inline Appearance appearance(const Clearing::Storm& s,int i){
     a.bandaged=a.wounded && p.dressed;
     a.hurt=std::min(1.,p.injury/8.);
     if(s.grieving(i)) a.mourning=smooth(double(Storm::mourningWindow-(s.time-p.learnedAt))/30);
-    a.patient=attending(s,i);
+    a.patient=visits?attending(s,i,*visits):attending(s,i);
     return a;
 }
 }

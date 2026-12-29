@@ -135,11 +135,14 @@ if(FParse::Value(args,TEXT("FamilyStudy="),study)){
             ++s.time;
             for(int i:{0,4}) if(i<s.size()){
                 s.people[i].task=Walk;
-                s.people[i].pos.y+=1.;
+                if(cohort) s.navigate(s.people[i],{s.people[i].pos.x,1.},1.);
+                else s.people[i].pos.y+=1.;
             }
         }
         Angle=generated?(order?-78:-155):(order?68:22);
         Focus={order?4.:4.32,at<48?0.:.45};
+        if(cohort && !sample && at>=49 && at<=76 && (at-49)%3==0)
+            shot(FString::Printf(TEXT("Scoot_%02d"),at));
         if(at==42 || at==65)
             shot(FString::Printf(TEXT("%02d_%s"),sample,at==42?TEXT("Idle"):TEXT("Walk")));
         return;

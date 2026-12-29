@@ -597,7 +597,8 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
     WinterMesh.resize(S.size());
     GrowthMesh.resize(S.size());
     Family.resize(S.size());
-    for(int i=0;i<S.size();++i) Family[i]=Motion::appearance(S,i);
+    const Motion::Visits visits(S);
+    for(int i=0;i<S.size();++i) Family[i]=Motion::appearance(S,i,&visits);
     Alternate.resize(S.size());
     Heading.resize(S.size());
     Stride.resize(S.size());
@@ -1262,13 +1263,14 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
     const double characters=costs?FPlatformTime::Seconds():0;
     if(costs) costs->Buildings=(characters-buildings)*1000;
     Targets.handheld.Reset();
+    const Motion::Visits visits(S);
     for(int i=0;i<S.size();i++){
         auto& p=S.people[i];
         auto& look=Family[i];
         // Static generated bodies need a new shell only at visible changes.
         auto cut=[](double value){return FMath::RoundToInt(32*value);};
         auto prior=look;
-        look=Motion::appearance(S,i);
+        look=Motion::appearance(S,i,&visits);
         if(look.outfit(p.outfit)!=Wardrobe[i] || (!Actors[i] &&
            (cut(prior.fit)!=cut(look.fit) || cut(prior.youth)!=cut(look.youth)))) Dress(i,p);
         V site=Ground(p.site);
@@ -1345,6 +1347,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             pos.Z=Height(pos.Y*.01,-pos.X*.01);
         }
         if(!S.fireside && p.partner>=0 && p.task==Carry) pos.Y+=p.source<0?55:-55;
+        const bool resumed=Last[i].IsZero() && (p.collapse || look.patient>=0 || look.child || look.mourning);
         double previousYaw=Heading[i];
         if(Last[i].IsZero()) Heading[i]=atan2(p.pos.y,-p.pos.x)*180/PI;
         if(work.active || (!p.project.claimed() && (p.task==Build || p.job.type>=100))) Heading[i]=workYaw;
@@ -1443,7 +1446,8 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             int partner=i==S.initiator?S.listener:S.initiator;
             Heading[i]=(dialogueSpot(partner)-Last[i]).Rotation().Yaw;
         }
-        if(!previous.IsZero()) Heading[i]=previousYaw+ease*FMath::FindDeltaAngleDegrees(previousYaw,Heading[i]);
+        if(resumed) previousYaw=Heading[i];
+        else if(!previous.IsZero()) Heading[i]=previousYaw+ease*FMath::FindDeltaAngleDegrees(previousYaw,Heading[i]);
         bool running=walking && offset.Size2D()>220;
         double length=look.scale*(Actors[i]?(p.female?96.8:103.5):(running?225.:155.));
         Stride[i]+=FVector::Dist2D(previous,Last[i])*2*PI/length;

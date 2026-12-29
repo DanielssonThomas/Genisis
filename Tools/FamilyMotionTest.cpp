@@ -5,6 +5,15 @@
 
 using namespace Clearing;
 
+static void compareCare(const Storm& world){
+    const Motion::Visits visits(world);
+    for(int i=0;i<world.size();++i){
+        auto look=Motion::appearance(world,i,&visits);
+        assert(look.patient==Motion::appearance(world,i).patient);
+        assert(Motion::work(world,i,&look)==Motion::work(world,i));
+    }
+}
+
 static void assistance(){
     Storm world;
     assert(Households::careOpening(world));
@@ -18,12 +27,14 @@ static void assistance(){
     Storm loaded;
     assert(loaded.restore(world.snapshot()));
     assert(Motion::work(loaded,2)==Motion::Action::Tend);
+    compareCare(loaded);
     // A prior second of treatment survives an interruption. Neither that
     // history nor a close bond with a patient is an active offer of help.
     auto interrupted=loaded;
     interrupted.controlled.fill(true);
     interrupted.people[2].task=Think;
     assert(interrupted.people[0].careSeconds && interrupted.household(0)==interrupted.household(2));
+    compareCare(interrupted);
     assert(Motion::appearance(interrupted,2).patient<0);
     assert(Motion::work(interrupted,2)==Motion::Action::Idle);
     loaded.controlled=world.controlled;
@@ -41,7 +52,8 @@ static void automaticCare(){
     const auto saved=world.snapshot();
     assert(Motion::work(world,2)==Motion::Action::Tend);
     assert(Motion::appearance(world,2).patient==0);
-    assert(world.careActions.size()==1 && world.treating(2)==0);
+    compareCare(world);
+    assert(world.careActions.size()==1 && world.careActions.front()==std::make_pair(2,0));
     assert(Motion::appearance(world,1).patient<0 && Motion::appearance(world,3).patient<0);
     assert(world.snapshot()==saved);
 
@@ -51,6 +63,7 @@ static void automaticCare(){
     assert(Motion::appearance(loaded,2).patient<0);
     auto lost=world;
     lost.die(0,Person::Trauma);
+    compareCare(lost);
     assert(Motion::appearance(lost,2).patient<0);
     lost=world;
     lost.die(2,Person::Starvation);
@@ -61,6 +74,7 @@ static void automaticCare(){
     world.step();
     loaded.step();
     assert(world.snapshot()==loaded.snapshot());
+    compareCare(world);
     assert(world.people[0].careSeconds==1 && Motion::appearance(world,2).patient<0);
     loaded.controlled[2]=world.controlled[2]=false;
     world.step();
@@ -159,6 +173,7 @@ static void losses(){
     assert(child==4);
     for(int i=0;i<4;i++) world.people[i].consent=i==0;
     world.step();
+    compareCare(world);
     assert(Motion::appearance(world,0).patient==child);
     world.die(0,Person::Starvation);
     assert(Motion::appearance(world,child).mourning>0);
