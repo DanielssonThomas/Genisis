@@ -140,7 +140,9 @@ bool arrangeHousing(int host,int guest){
 bool nearPatient(int caregiver,int patient) const {
     auto& p=people[patient];
     auto& q=people[caregiver];
-    return p.collapse>=2 && p.careSeconds<CareLimit && q.pos.distance(p.pos)<=3 && sees(q,p.pos);
+    bool rescue=!replayBeforeMortality && criticalCondition(patient);
+    return (rescue || (p.collapse>=2 && p.careSeconds<CareLimit)) &&
+        p.collapse && q.pos.distance(p.pos)<=3 && sees(q,p.pos);
 }
 bool mayOfferCare(int caregiver,int patient) const {
     return !replayBeforeCare && member(caregiver) && member(patient) && caregiver!=patient &&
@@ -170,6 +172,26 @@ bool provideCare(int caregiver,int patient,DecisionFlags& recovering){
     }
     if(!volunteered && (!freeForHome(caregiver) || q.assist(patient)<=.9)) return false;
     recovering[caregiver]=true;
+    if(!replayBeforeMortality && criticalCondition(patient)){
+        if(p.thirst>1.18 && q.availableStock(Good::Water)>int(q.thirst>=.35)){
+            p.consumeWater(q.takeStock(Good::Water,1).drinks.first());
+            ++stockRevision;
+            logEvent(caregiver,Cooperation,"Brought a drink during collapse",patient);
+        }else if(p.hunger>1.18 && canContribute(caregiver,patient,Good::Food)){
+            bool stale=q.stale(time);
+            p.consumeFood(q.takeStock(Good::Food,1).food.first());
+            p.hunger=stale?p.hunger*.5:0;
+            ++stockRevision;
+            logEvent(caregiver,Cooperation,"Brought a meal during collapse",patient);
+        }else if(wound[patient] && !p.dressed){
+            p.dressed=true;
+            logEvent(caregiver,Cooperation,"Dressed a severe wound",patient);
+        }
+        if(p.collapse==1 || p.careSeconds==CareLimit){
+            if(volunteered) q.task=Think;
+            return true;
+        }
+    }
     ++p.careSeconds;
     --p.collapse;
     p.tired=std::max(0.,p.tired-.025);

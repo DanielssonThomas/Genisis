@@ -1,7 +1,8 @@
 static constexpr int yearSeconds=12*720;
 static constexpr int careInterval=180;
 long long ageSeconds(int i) const {
-    return static_cast<long long>(time)-people[i].bornAt;
+    auto& p=people[i];
+    return static_cast<long long>(p.deathCause?p.diedAt:time)-p.bornAt;
 }
 bool adult(int i) const {
     return member(i) && ageSeconds(i)>=18*yearSeconds;

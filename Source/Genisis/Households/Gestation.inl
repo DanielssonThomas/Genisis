@@ -175,7 +175,8 @@ void reviewFamilies(){
         auto& p=people[i];
         auto& f=p.gestation;
         if(!f.started || f.lost) continue;
-        if(!member(i) && !f.pending){
+        if(!member(i) && (!f.pending || p.deathCause)){
+            f.pending=false;
             f.lost=true;
             f.helper=f.shelter=0;
             p.remember("Family loss / place released");

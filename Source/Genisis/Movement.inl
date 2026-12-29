@@ -183,7 +183,9 @@ bool travel(Person& p,Point goal,double speed){
         }
         return false;
     };
-    if(crowd.blocked==3 && !passing && !obstacles.empty() && detour()) return progress();
+    const bool rescueTrip=!replayBeforeMortality && (p.task==Drink || p.task==Eat) && urgent(p);
+    if((crowd.blocked==3 || (rescueTrip && crowd.best+.15<distance)) && !passing &&
+       !obstacles.empty() && detour()) return progress();
     for(double fraction:{1.,.52,.24}){
         double stride=std::min(speed*fraction,distance-std::max(0.,reach-.07));
         for(int offset:{0,1,-1,2,-2,3,-3,4,-4,5,-5,6,-6,7,-7,8,-8}){
@@ -195,6 +197,17 @@ bool travel(Person& p,Point goal,double speed){
         }
     }
     if(!hitResident && !crowd.blocked && !obstacles.empty() && detour()) return progress();
+    // An urgent trip can start in a closing gap between two walls and a
+    // tree. Extend the fan behind the traveller without relaxing any sweep.
+    if(rescueTrip){
+        for(double fraction:{1.,.52,.24}) for(int offset:{9,-9,10,-10,11,-11,12,-12,13}){
+            double direction=angle+side*offset*.245;
+            Point next{p.pos.x+speed*fraction*cos(direction),p.pos.y+speed*fraction*sin(direction)};
+            if(!clear(next)) continue;
+            p.pos=next;
+            return progress();
+        }
+    }
     // Every heading and stride failed. Crowd recovery already handles temporary queues.
     if(!hitResident && index>=0 && index<size() && time>=warned[index]){
         signalDecision(index);

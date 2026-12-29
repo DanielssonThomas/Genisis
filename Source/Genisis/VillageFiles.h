@@ -118,11 +118,13 @@ private:
     }
     static bool journal(Storm& s,const FString& directory){
         std::ostringstream roster;
-        roster<<"Camp exports 1 / time "<<s.time<<" / residents "<<s.size()<<"\n";
+        roster<<"Camp exports 1 / time "<<s.time<<" / residents "<<s.population()<<"\n";
         for(auto& p:s.people){
             auto resident=FString::Printf(TEXT("Settler-%03d"),p.id);
             auto path=directory/resident;
-            roster<<TCHAR_TO_UTF8(*resident)<<" "<<p.fullName()<<"\n";
+            roster<<TCHAR_TO_UTF8(*resident)<<" "<<p.fullName();
+            if(p.deathCause) roster<<" / died at "<<p.diedAt<<" / "<<s.causeOfDeath(p.deathCause);
+            roster<<"\n";
             Record state,skills,links,memory;
             state.data<<"identity "<<Storm::CurrentSchema<<' ';
             Storm::individual(state,p);
@@ -490,6 +492,33 @@ public:
                plain.people[0].tired,p.tired);
         return true;
     }
+    static bool mortalityCheckpoint(){
+        Storm world;
+        if(!Households::careOpening(world)) return false;
+        world.controlled.fill(true);
+        world.people[2].consent=false;
+        world.people[0].thirst=1.2;
+        for(int tick=0;tick<36;++tick) world.step();
+        if(world.people[0].rescue!=1 || save(world)!=TEXT("Camp saved")) return false;
+        Storm copy;
+        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=world.snapshot()) return false;
+        copy.controlled.fill(true);
+        copy.step();
+        world.step();
+        if(copy.member(0) || !copy.grieving(2) || copy.people[2].mourns!=1 ||
+           copy.modelDecisions || copy.snapshot()!=world.snapshot() || save(copy)!=TEXT("Camp saved") ||
+           load(world)!=TEXT("Camp restored") || world.snapshot()!=copy.snapshot()) return false;
+        Storm last(731,false,1);
+        last.settle();
+        last.turns=0;
+        last.beasts.clear();
+        last.people[0].hunger=1.2;
+        for(int tick=0;tick<37;++tick) last.step();
+        if(last.population() || save(last)!=TEXT("Camp saved") || load(copy)!=TEXT("Camp restored") ||
+           copy.population() || copy.snapshot()!=last.snapshot() || copy.boundary(0)) return false;
+        UE_LOG(LogTemp,Display,TEXT("Mortality gate: PASS offline rescue reload / witness grief / last death preserved on disk"));
+        return true;
+    }
     static bool gestationCheckpoint(){
         Storm world;
         if(!Households::familyOpening(world) || !world.tryFamily(0,2,true,true,0,0)) return false;
@@ -562,7 +591,7 @@ public:
         for(int t=0;t<40;t++) restored.step();
         return restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
              !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint();
+             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && mortalityCheckpoint();
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);

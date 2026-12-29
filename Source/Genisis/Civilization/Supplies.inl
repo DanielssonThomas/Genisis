@@ -57,9 +57,24 @@ void supplyHome(int i,bool home){
     p.tendStores(time,home,true);
 }
 
+// Share each new batch by current need among those actually at the source.
+// Keep the original iteration order when supply covers every waiting actor.
+bool waitForSupply(const Person& actor,Task need,int units) const {
+    if(replayBeforeMortality || units>=size()) return false;
+    int ahead=0;
+    int node=need==Drink?0:1;
+    auto demand=[need](const Person& q){return need==Drink?q.thirst:q.hunger;};
+    for(auto& q:people){
+        if(!member(q.id-1) || q.task!=need || q.collapse || (need==Drink?q.water:q.provisions) ||
+           q.pos.distance(resources[node])>.06) continue;
+        if(demand(q)>demand(actor) || (demand(q)==demand(actor) && q.id<actor.id)) ++ahead;
+    }
+    return ahead>=units;
+}
 void drinkAtSource(int i){
     auto& p=people[i];
     auto source=springSource();
+    if(waitForSupply(p,Drink,spring.units)) return;
     if(!spring.take(time,10)) return;
     ++p.riverTrips;
     ++p.supplies.collected;

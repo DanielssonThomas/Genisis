@@ -4,8 +4,9 @@ bool replayBeforeDisputes=false;
 bool validDisputes() const {
     std::set<std::pair<int,int>> unpaid;
     for(auto& a:agreements) if(a.kind==TimberDispute){
-        if(a.from==a.to || a.started<0 || a.started>time ||
-           (a.outcome!=0 && a.outcome!=1)) return false;
+        if(a.from<0 || a.to<0 || a.from>=size() || a.to>=size() || a.from==a.to || a.started<0 || a.started>time ||
+           (a.outcome!=0 && a.outcome!=1 && !(a.outcome==-2 &&
+            (people[a.from].deathCause || people[a.to].deathCause)))) return false;
         if(a.outcome){
             if(a.finished<a.started || a.finished>time) return false;
         }else if(a.finished || !unpaid.emplace(a.from,a.to).second ||

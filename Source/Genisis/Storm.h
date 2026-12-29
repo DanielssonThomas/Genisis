@@ -20,6 +20,12 @@ namespace Clearing {
 enum Task { Think, Drink, Eat, Rest, Gather, Deliver, Lift, Carry, Build, Sleep, Study, Walk };
 struct Person : Life {
     bool departed=false;
+    enum Cause { Alive, Starvation, Dehydration, Trauma, OldAge };
+    int deathCause=Alive,diedAt=-1,rescue=0;
+    bool dressed=false;
+    ActorSet losses;
+    int mourns=0,learnedAt=-1;
+    bool pauseDue=false;
     Point pos,site;
     Inventory::Stock rack;
     Construction::Project project;
@@ -273,6 +279,7 @@ struct Storm : Watershed {
     #include "Roster/Membership.inl"
     #include "Households/Dependents.inl"
     #include "Households/Gestation.inl"
+    #include "Households/Mortality.inl"
     #include "Journal.inl"
     int roofs() const {
         int n=0;
@@ -493,6 +500,10 @@ struct Storm : Watershed {
         phaseIndex=0;
         for(int k=0;k<size();k++) tickStart[k]=people[k].pos;
         advanceWeather();
+        if(!replayBeforeMortality){
+            for(int i=0;i<size();++i) if(member(i) && naturalDeath(i)) die(i,Person::OldAge);
+            for(int i=0;i<size();++i) if(people[i].deathCause && time%5==0) shareLosses(i);
+        }
         reviewFamilies();
         if(trackSupplies() && time%720==0) closeSupplyDay();
         // Thirty residents can each need one drink per ~90 seconds.
@@ -513,10 +524,12 @@ struct Storm : Watershed {
             }
         }
         // Both partners must clear emergencies before either advances shared work.
+        DecisionFlags deadline(size());
+        for(int i=0;i<size();++i) deadline[i]=people[i].rescue==1 && !engaged(i);
         DecisionFlags recovering(size());
         for(int i=0;i<size();i++) recovering[i]=!member(i)||engaged(i)||emergency(i);
         if(!replayBeforeFire) for(int i=0;i<size();++i)
-            if(member(i) && people[i].project.fire.active()) fireResponse(i,recovering);
+            if((member(i) || people[i].deathCause) && people[i].project.fire.active()) fireResponse(i,recovering);
         for(int i=0;i<size();++i){
             if(!member(i) || adult(i) || (recovering[i] && !people[i].collapse)) continue;
             reviewDependent(i,recovering);
@@ -527,6 +540,10 @@ struct Storm : Watershed {
             dispatchSupport(recovering);
             dispatchHouseholds(recovering);
         }
+        // A rescuer can still intervene on the final second. Resolve the
+        // deadline only after all caregiver actions have committed.
+        for(int i=0;i<size();++i) if(deadline[i] && member(i) && criticalCondition(i))
+            die(i,criticalCondition(i));
         if(!discussion && !replayBeforeNames){
             for(auto& home:agreements) if(home.kind==SharedHome) discussNames(home);
             for(auto& talk:nameTalks) if(talk.child) discussNames(*fact(talk.home),talk.child);
@@ -553,7 +570,7 @@ struct Storm : Watershed {
             if(!controlled[i] && !legacy && p.work>=180 && p.guest>=0 && time%40==0 &&
                p.pos.distance(people[p.guest].pos)<4 && people[p.guest].ties[i].breach &&
                p.forgive>.5) interact(p.guest,i,Sorry);
-            if(occupied) continue;
+            if(occupied || mourn(i)) continue;
             if(p.partner>=0 && p.source<0) continue;
             if(p.task==Think && controlled[i] && !waiting[i] && !fallback[i] && (boundary(i) || (discussion && !urgent(p)))) continue;
             if(p.task==Think && (waiting[i] || awaitingAnswer(i)) && !urgent(p)) continue;
@@ -612,8 +629,11 @@ struct Storm : Watershed {
                 } else if(arrive(resources[1])){
                     if(ecology()){
                         auto& crop=harvest[Berries];
-                        if(!crop.take(time,crops[Berries].interval)){
-                            if(p.thirst>.7 && p.known[0]){p.task=Drink;p.reason="Thirst / waiting for fruit";}
+                        if(waitForSupply(p,Eat,crop.units) || !crop.take(time,crops[Berries].interval)){
+                            if(p.thirst>.7 && p.known[0] && (replayBeforeMortality || p.hunger<.96 || p.thirst>=p.hunger)){
+                                p.task=Drink;
+                                p.reason="Thirst / waiting for fruit";
+                            }
                             break;
                         }
                         ++stockRevision;
@@ -644,6 +664,13 @@ struct Storm : Watershed {
                 if(!legacy && p.tired<.16 && !warming(p) && (!p.localRain || p.cold<.3) && time%20==0) p.task=Think;
                 if(p.thirst>.72||p.hunger>.75){
                     p.task=p.thirst>.72?Drink:Eat;
+                    if(!replayBeforeMortality && rain() && p.thirst>.5 && p.known[0] && !p.provisions &&
+                       p.pos.distance(resources[0])<p.pos.distance(resources[1])) p.task=Drink;
+                    // Exhaustion can interrupt a trip close to a full berry
+                    // stand. Finish the nearer urgent meal before leaving.
+                    if(!replayBeforeMortality && p.hunger>.75 && p.hunger>p.thirst &&
+                       (p.provisions || (p.known[1] && p.pos.distance(resources[1])<p.pos.distance(resources[0]))))
+                        p.task=Eat;
                     p.reason=p.task==Drink?"Thirst interrupted sleep":"Hunger interrupted sleep";
                     decision(i,"Emergency",p.reason);
                 }
