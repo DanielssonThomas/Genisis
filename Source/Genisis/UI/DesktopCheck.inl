@@ -230,7 +230,23 @@ void AStormView::InspectionCheck(){
             TEXT("offline bereaved partner Body inspector"));
         FScreenshotRequest::RequestScreenshot(TEXT("GriefBody.png"),false,false);
     }
-    if(CheckFrame==286){
+    if(CheckFrame==283){
+        s=professionClearing();
+        for(int tick=0;tick<6;++tick) s.step();
+        Recreate();
+        Inspect=true;
+        Inspected=Subject::Resident;
+        Selected=1;
+        Page=2;
+        DetailOffset=0;
+    }
+    if(CheckFrame==302){
+        expect(Inspect && Selected==1 && Page==2 && !owner.Minds.Calls &&
+            s.people[1].job.type==Storm::MakeAxe && s.people[0].offer.goods.units==1,
+            TEXT("offline toolmaker Pack inspector"));
+        FScreenshotRequest::RequestScreenshot(TEXT("ToolmakerPack.png"),false,false);
+    }
+    if(CheckFrame==308){
         UE_LOG(LogTemp,Display,TEXT("Inspection gate: %s"),DesktopPassed?TEXT("PASS"):TEXT("FAIL"));
         UKismetSystemLibrary::QuitGame(this,pc,EQuitPreference::Quit,false);
     }

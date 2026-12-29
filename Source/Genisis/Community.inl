@@ -148,6 +148,7 @@ void cancelJob(int i){
     auto& p=people[i];
     int other=p.job.other;
     if(p.job.type<0) return;
+    if(p.job.type==MakeAxe && p.payer) revokeStock(p.payer);
     if(other>=0){
         auto& q=people[other];
         closePromise(i,-2);
@@ -190,7 +191,7 @@ double successChance(int i) const {
         return learner.trials[job.skill]==1?teachingOdds(teacher?p:q,learner)/1000.:1.;
     }
     if(job.type==77) return p.trials[job.skill]==1?trialOdds(p)/100.:1.;
-    if(job.type==79 || (p.task==Think && job.type<0)) return -1;
+    if(job.type==MakeAxe || job.type==79 || (p.task==Think && job.type<0)) return -1;
     if(!legacy && (p.task==Lift || p.task==Gather)){
         if(p.source<0 && p.partner<0) return -1;
         auto& carrier=p.source>=0?p:people[p.partner];
@@ -296,6 +297,7 @@ bool advanceJob(int i){
     auto& p=people[i];
     auto job=p.job;
     if(job.type<0) return false;
+    if(job.type==MakeAxe) return advanceAxe(i);
     if(job.other>=0){
         auto& q=people[job.other];
         if(p.pos.distance(q.pos)>3 || !q.consent || !p.consent ||

@@ -24,6 +24,71 @@ bool canTrade(int i,int j,const std::string& action) const {
     return action=="barter-timber"?worker.sticks>0:
         worker.skills[Branches] && mayStudy(worker,4) && localStand(j)>=0;
 }
+bool replayBeforeProfessions=false;
+static constexpr int MakeAxe=81;
+
+bool axePartners(int i,int j) const {
+    auto& buyer=people[i];
+    auto& maker=people[j];
+    return adult(i) && adult(j) && !controlled[i] && !controlled[j] &&
+        buyer.consent && maker.consent && !buyer.collapse && !maker.collapse &&
+        !urgent(buyer) && !urgent(maker) && !scheduled(i) && !scheduled(j) &&
+        !buyer.obligation && !maker.obligation && !restrictedWork(j) && !buyer.payer && (!maker.payer || maker.payer==buyer.id) &&
+        !(talking() && (participant(i) || participant(j))) && !buyer.rescue && !maker.rescue &&
+        buyer.pos.distance(maker.pos)<=3 && !buyer.tool && !buyer.skills[StoneAxe] &&
+        needsPick() && maker.skills[StoneAxe] && maker.ready(StoneAxe) &&
+        !maker.offer.goods.units && maker.canStoreFood() && !openCut(i,j);
+}
+bool beginAxe(int i,int j){
+    auto& buyer=people[i];
+    auto& maker=people[j];
+    if(maker.payer || buyer.provisions<2 || buyer.stale(time) || maker.provisions || maker.hunger<.4 ||
+       !freeForHome(i) || !freeForHome(j) || !axePartners(i,j)) return false;
+    if(time>std::numeric_limits<int>::max()-offerLifetime ||
+       !holdGift(buyer,maker,time+recipes[StoneAxe].seconds)) return false;
+    buyer.offer.priced=true;
+    buyer.offer.awaitingReply=false;
+    maker.payer=buyer.id;
+    maker.job={MakeAxe,-1,StoneAxe,recipes[StoneAxe].seconds};
+    maker.reason="Make a stone axe for one serving";
+    buyer.reason="One serving for a stone axe";
+    logEvent(j,Cooperation,"started a stone axe for food",i);
+    return true;
+}
+bool tryAxeOrder(int i){
+    auto& p=people[i];
+    if(replayBeforeProfessions || !needsPick() || !fireside || talking() || controlled[i]) return false;
+    // Either partner can plan first. Find a match before taking unrelated work.
+    if(p.provisions>=2 && !p.tool){
+        for(int j=0;j<size();++j) if(i!=j && beginAxe(i,j)) return true;
+    }else if(!p.provisions && p.hunger>=.4 && p.skills[StoneAxe]){
+        for(int j=0;j<size();++j) if(i!=j && beginAxe(j,i)) return true;
+    }
+    return false;
+}
+bool advanceAxe(int j){
+    auto& maker=people[j];
+    int i=workerIndex(maker.payer);
+    if(i<0 || !axePartners(i,j) || !people[i].offer.fresh(time) ||
+       !contracted(people[i],maker)){
+        cancelJob(j);
+        return true;
+    }
+    // The job occupies the maker, so the materials stay in the pack until
+    // settlement. Rechecking stock avoids both fabricated inputs and refunds.
+    if(--maker.job.remaining) return true;
+    auto& buyer=people[i];
+    const auto& bill=recipes[StoneAxe];
+    maker.spendMaterials(bill.sticks,bill.stone,bill.fibre);
+    buyer.tool=true;
+    maker.receiveStock(buyer.offer.goods);
+    buyer.offer={};
+    maker.payer=0;
+    maker.job={};
+    maker.reason="Made a stone axe for one serving";
+    logEvent(j,Cooperation,"delivered a stone axe for one serving",i);
+    return true;
+}
 bool tryOfflineTrade(int i){
     auto& p=people[i];
     if(!fireside || replayBeforeBarter || controlled[i] || talking() || p.payer || p.sticks ||
@@ -70,8 +135,9 @@ bool holdPrice(Person& buyer,Person& worker){
 bool contracted(const Person& buyer,const Person& worker) const {
     auto& a=buyer.offer;
     return a.priced && !a.awaitingReply && a.claimant==worker.id && worker.payer==buyer.id &&
-        worker.task==Study && worker.trip==4 && worker.source>=0 &&
-        worker.source<int(trees.size()) && trees[worker.source].owner==worker.id-1;
+        (worker.job.type==MakeAxe ||
+         (worker.task==Study && worker.trip==4 && worker.source>=0 &&
+          worker.source<int(trees.size()) && trees[worker.source].owner==worker.id-1));
 }
 bool canDeliverCut(const Person& buyer,const Person& worker,const Tree& tree) const {
     return contracted(buyer,worker) && buyer.consent && worker.consent &&

@@ -62,6 +62,7 @@ void cancelWork(const Person& buyer){
         if(j>=0 && people[j].payer==buyer.id){
             auto& worker=people[j];
             worker.payer=0;
+            if(worker.job.type==MakeAxe) worker.job={};
             if(worker.task==Study && worker.trip==4 && worker.source>=0){
                 trees[worker.source].owner=-1;
                 worker.source=-1;

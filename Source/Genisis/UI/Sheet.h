@@ -37,6 +37,7 @@ inline const TCHAR* task(const Clearing::Person& p){
     if(p.job.type==Clearing::Lesson) return TEXT("Learning together");
     if(p.job.type==Clearing::Design) return TEXT("Designing a home");
     if(p.job.type>=100) return TEXT("Improving home");
+    if(p.job.type==Clearing::Storm::MakeAxe) return TEXT("Making stone axe");
     if(p.job.type==80) return TEXT("Cooking");
     if(p.job.type==79) return TEXT("Waiting");
     if(p.job.type>=0) return TEXT("Experimenting");

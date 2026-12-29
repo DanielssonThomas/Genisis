@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=37;
+static constexpr int CurrentSchema=38;
 enum class Layout18 { Construction, Ecology };
 static void profile(Record& r,Identity& p){
     r(p.id,p.style,p.rolls,p.name,p.female,p.locked);
@@ -309,6 +309,8 @@ bool validWork(int i) {
     }
     if(job.type==77) return job.skill>=Rope && job.skill<Footings && job.remaining<=recipes[job.skill].seconds;
     if(job.type==79) return job.skill==0 && job.remaining<=4;
+    if(job.type==MakeAxe) return p.payer && p.task==Think && job.skill==StoneAxe &&
+        p.skills[StoneAxe] && job.remaining<=recipes[StoneAxe].seconds;
     if(job.type==80) return job.skill==Meal && job.remaining<=9;
     return job.type>100 && job.type<100+ItemCount && job.skill==0;
 }
@@ -505,6 +507,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(!std::isfinite(p.pos.x) || !std::isfinite(p.pos.y) || std::abs(p.pos.x)>600 || std::abs(p.pos.y)>600) return false;
         if(p.trip<0||p.trip>4 || (p.trip==4 && p.task==Study && p.source<0)) return false;
         if(p.job.other>=0 && (p.obligation<=0 || next.people[p.job.other].job.other!=i)) return false;
+        if(p.job.type==MakeAxe && (schema<38 || !p.ready(StoneAxe))) return false;
         if(p.job.type>=100+ItemCount || p.job.skill< -1 || p.job.skill>=TechniqueCount) return false;
         int committed=p.job.type>=100?next.kit[p.job.type-100].wood:0;
         if(p.cargo<Oak || p.cargo>Unsorted || (!p.load && p.cargo!=Unsorted) ||
