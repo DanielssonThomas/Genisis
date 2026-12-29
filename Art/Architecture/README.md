@@ -70,6 +70,43 @@ cleared the deck plane by 0.423 cm. The probe samples each cap centre and
 perimeter vertices. A negative sample indicates overlap with the timber.
 This test does not establish fastening readability or interior path clearance.
 
+### Fitted joint measurements
+
+On the reopened scene at 9417fae, the same Blender 5.3.1 probe measured
+the following signed foot / head distances in centimetres. The seated and
+detached contact controls and the door and floor controls passed.
+
+| Frame | +Y | −Y |
+| --- | --- | --- |
+| Croft | −3.706 / −2.476 | −3.785 / −2.609 |
+| Lodge | −3.859 / −2.631 | −3.695 / −2.766 |
+| Stilt | −3.532 / −2.580 | −3.733 / −2.715 |
+| Bough | −3.261 / −1.773 | −3.137 / −1.913 |
+
+BraceExport.py found no differences in the 21 companion mesh snapshots.
+The source and reimported FBX each had 784 vertices, 772 faces, no material
+slots, a zero pivot and dimensions of 37.558 × 279.772 × 181.563 cm.
+Maximum indexed position error was 0.000022 cm. UV and sRGB corner
+differences were zero. Workshop.blend grew from 832,933 to 843,713 bytes.
+Brace.fbx was 39,676 bytes. Brace.uasset grew from 25,242 to 51,139 bytes.
+
+The fresh UE 5.7.4 editor build imported only Brace. The first read-only
+reopen failed because the commandlet had no StaticMeshEditorSubsystem.
+That probe also assumed source and render vertex counts would match and
+expected 1,512 triangles. The four octagonal caps and 768 quads yield
+1,560 triangles. The retry used Geometry Script on LOD0 render data in a
+fresh process without reimporting. It reported 2,624 render vertices,
+1,560 triangles, one section and one M_WoodPaint slot, with zero warnings
+or errors.
+
+The reopened local bounds ran from (−122.803, −139.886, 36.243) to
+(−85.245, 139.886, 217.806) cm. No triangle crossed the centre plane.
+The inner edges at Y = ±68.885 cm left 22.402 cm on +Y and 22.885 cm
+on −Y beyond the Croft jambs. The lowest vertex cleared the 26 cm deck
+by 10.243 cm. These measurements cover mesh fit only.
+
+### Regenerate and inspect the repair
+
 For a Brace-only update use Blender 5.3.1 on a clean copy. Set $blender to
 the executable and $original to the absolute path of a separate unchanged
 Workshop.blend from 45da58c. Run each line separately at the project root.
