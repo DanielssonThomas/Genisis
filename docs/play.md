@@ -45,6 +45,14 @@ Click the stakes to see a reserved lot. Watch the builder bring wood to the pile
 
 Use **Bonds** to see who shares supplies, **Inner thought** to read a settler’s decisions and **Tech tree** to see what they know. Open **World status** to compare the village’s goals and age history. Each settler can accept a job, suggest another or refuse. The Chronicle records how the work unfolds.
 
+## Watch an encounter
+
+When a boar defends its territory, a hungry bear charges or two settlers fight, watch the encounter panel for each turn and the outcome. A defender can guard, strike or withdraw. A rival can also try to calm the fight. A nearby helper can cover the defender, distract the animal or stand clear.
+
+In continuous play, the defender, opponent and any helper hold their positions while the current actor considers a reply. Hunger, thirst and fatigue still change. Watch a scout keep walking or a builder continue work. When several settlers spot the same predator, one witness considers whether to stop. The others keep their own choices about work and requests.
+
+A change in range, visibility or readiness can invalidate a reply. Loading a checkpoint discards the old request and resumes the saved turn. Offline rules choose actions when models are disabled or a continuous request falls back. In strict mode, the game holds the clock for a reply. Press **Space** to pause or resume play.
+
 ## Optional models and speech
 
 Launch again without `-OfflineLock` to allow discovery. Setup can try to start Ollama locally. Select **Offline rules** to keep scripted decisions or click **World model** to choose an available provider. Use **Refresh** to scan again.

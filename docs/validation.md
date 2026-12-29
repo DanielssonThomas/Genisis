@@ -113,6 +113,10 @@ For interactive review add one switch below to `& $editor $project -game -NoLive
 | `-DecisionCheck` | Require `Decision fixtures: PASS`, Decisions.png and no transport. Fixtures exercise invalid, stale, wrong-actor and disconnected responses. Require `Encounter wall deadlines PASS` with nine world seconds, one call and one validated reply before the provider deadline. The separate `-EncounterStudy` comparison enables the eight-world-second cutoff only for its local trial. |
 | `-InteriorCheck -UseFixedTimeStep -fps=30` | Require `Interior gate: PASS`, a room reload, roof, mesh, light and tick counts, the Interior screenshots and validation of `Saved/Validation/InteriorReplay.txt`. |
 
+For the optional stalled-turn comparison, launch a fresh process with `-DecisionCheck -OfflineLock -EncounterStudy`. At both 1× and 25×, the same three settlers face a bear with one delayed offline guard reply. Compare the ordinary pending-action path from #29 with the trial that holds participant positions for up to eight world seconds. Only the trial uses this cutoff. At every playback speed, encounters in continuous play use the [existing queue and provider deadlines](architecture.md).
+
+Compare the `Encounter study` log lines for wall time, queue age, world seconds per wall second, calls, positions, work progress, eligibility, choices and fallback. Check `world_limit` and `provider_wall_s` separately.
+
 For a single portable case use the VS 2022 x64 developer prompt after building. Run these commands separately with each name substituted for VillageTest as needed. Keep assertions enabled.
 
 ```bat
@@ -124,7 +128,7 @@ StormTest covers First Storm. CampTrial compares one, eight and thirty people wi
 
 ## Measuring a settlement
 
-Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Local decisions](../README.md#local-decisions). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
+Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Optional models and speech](play.md#optional-models-and-speech). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
 
 ```powershell
 ./Tools/Release/Population.ps1
@@ -179,7 +183,7 @@ For a short local recording run `./Tools/Route.ps1 localtest`. Resolve the Repla
 & $python -B Tools/Release/FrameReport.py Saved/Release/Town1/frames.csv
 ```
 
-Use a fresh label for every editor or packaged run. Add `-Game $game` for the actual packaged binary and omit `-Board` without NVIDIA tooling. **Early** starts with eight adults after 260 steps on seed 473. **Building** and **Town** use thirty adults after 929 and 6,400 steps on seed 44. Select `-Camera Close`, `Village`, `Overview` or `Travel`, rate 1, 5 or 25 and tier 0–3. The private 1080p run defaults offline. Optional `-Local` uses the installed Qwen model specified in [Capture.ps1](../Tools/Release/Capture.ps1) with cloud disabled. Frame percentiles exclude setup and settling. Compare frame intervals, simulation steps and world time separately.
+Use a fresh label for every editor or packaged run. Add `-Game $game` for the actual packaged binary and omit `-Board` without NVIDIA tooling. **Early** starts with eight adults after 260 steps on seed 473. **Building** and **Town** use thirty adults after 929 and 6,400 steps on seed 44. Select `-Camera Close`, `Village`, `Overview` or `Travel`, rate 1, 5 or 25 and tier 0–3. The private 1080p run defaults offline. Optional `-Local` uses the installed Qwen model specified in [Capture.ps1](../Tools/Release/Capture.ps1) with cloud disabled. Frame percentiles exclude setup and settling. Compare frame intervals, simulation steps and world time separately. Discussions and strict decision waits can hold the world clock while frames continue.
 
 ## Visual and asset review
 
