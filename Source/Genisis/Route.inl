@@ -33,7 +33,7 @@ void AStormView::StartRoute(){
     set(TEXT("r.VSync"),0);
     set(TEXT("t.MaxFPS"),0);
     Setup=false;
-    Sim=Storm(731,false,30);
+    Sim=Storm(731,false,Clearing::RouteMeasurement::RouteSeats);
     Message=Clearing::VillageFiles::definitions(Sim);
     while(Sim.time<165) Sim.step();
     if(FParse::Param(args,TEXT("RouteLocal")) && !Minds.ForcedOffline){
@@ -62,24 +62,27 @@ void AStormView::Route(){
         UE_LOG(LogTemp,Display,TEXT("Route %dx%d scale=%d vsync=%d shadows=%d rate=%d %s %s"),
             Canvas->SizeX,Canvas->SizeY,get(TEXT("r.ScreenPercentage")),get(TEXT("r.VSync")),get(TEXT("r.ShadowQuality")),
             RouteRate,*Minds.Global,*Message);
+        UE_LOG(LogTemp,Display,TEXT("Route adults=%d"),Sim.size());
     }
     if(elapsed>=0){
         if(now>NextMemory){
             Resident=FPlatformMemory::GetStats().UsedPhysical/(1024*1024);
             NextMemory=now+1;
         }
+        auto frame=Minds.Measurement.sample(Sim,Minds.Waiting,Minds.Queued,now);
+        int64 mask=Sim.size()==Clearing::RouteMeasurement::RouteSeats ? int64(frame.eligible) : -1;
         Samples.Add({elapsed,LastFrame?(now-LastFrame)*1000:0,SimMs,FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()),
             Seconds,Sim.time,Sim.pathRequests,Resident,Minds.Arrivals,Minds.Calls,Minds.Completed,Sim.modelDecisions,
-            Sim.decisions,Minds.Failed,Minds.Blocked,Sim.roofs(),int(leg),Minds.Age});
+            Sim.decisions,Minds.Failed,Minds.Blocked,Sim.roofs(),int(leg),frame.age,frame.peak,mask});
         LastFrame=now;
     }
     if(elapsed>=duration && !Finished){
         Finished=owner.Finished=true;
-        FString data=TEXT("seconds,frame,gamems,gpu,backlog,time,paths,rss,arrivals,calls,completed,validated,decisions,failed,queue,roofs,leg,queue_age_s\n");
+        FString data=TEXT("seconds,frame,gamems,gpu,backlog,time,paths,rss,arrivals,calls,completed,validated,decisions,failed,queue,roofs,leg,queue_age_s,queue_peak_s,eligible_mask\n");
         for(auto& row:Samples)
-            data.Appendf(TEXT("%.6f,%.4f,%.5f,%.4f,%.4f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.6f\n"),
+            data.Appendf(TEXT("%.6f,%.4f,%.5f,%.4f,%.4f,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%.9f,%.9f,%lld\n"),
                 row.Seconds,row.Frame,row.Sim,row.Gpu,row.Backlog,row.Time,row.Paths,row.Memory,row.Arrivals,row.Calls,
-                row.Completed,row.Validated,row.Decisions,row.Failed,row.Queue,row.Roofs,row.Leg,row.QueueAge);
+                row.Completed,row.Validated,row.Decisions,row.Failed,row.Queue,row.Roofs,row.Leg,row.QueueAge,row.QueuePeak,row.EligibleMask);
         if(!FFileHelper::SaveStringToFile(data,*SamplePath,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)){
             UE_LOG(LogTemp,Error,TEXT("Cannot write route results"));
         }
