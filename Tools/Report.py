@@ -113,10 +113,12 @@ def package_valid(log, run, rate, data):
         if settings[0].count(key) != 1:
             return False
     seconds = data['seconds']
+    legs = data['leg']
     target = 20 if quick else 180
     return (0 <= seconds[0] and target - .1 <= seconds[-1] - seconds[0] <= target + .1
             and seconds[-2] < target <= seconds[-1] + .1
             and all(a < b for a, b in zip(seconds, seconds[1:]))
+            and all(a <= b for a, b in zip(legs, legs[1:]))
             and all(col in data for col in ('queue_age_s', 'queue_peak_s', 'eligible_mask')))
 
 
