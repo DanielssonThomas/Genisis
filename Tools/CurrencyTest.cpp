@@ -64,7 +64,9 @@ static void ballot(Storm& world,bool beforeEntrances){
         p.ties[maker].trust=1;
     }
     int outsider=(maker+1)%world.size();
-    world.people[outsider].consent=false;
+    // The historical market needs a dissenting voter for the payment checks.
+    if(beforeEntrances) world.people[outsider].trust=0;
+    else world.people[outsider].consent=false;
     auto opening=world.snapshot();
     Replay tape;
     const wchar_t* path=L"Intermediate/CurrencyReplay.txt";
