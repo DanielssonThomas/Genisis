@@ -233,6 +233,12 @@ In `Saved/Lake`, compare the same child at birth and ages 6, 13 and 18 on the ca
 
 Run `-LocalCheck` in a separate process with the offline lock removed only for this check. With a verified, cloud-disabled local model expect three validated actions and zero failures in strict mode. With the server stopped check disconnected discovery and zero generation calls. Record each condition separately. See [inference evidence](../Evidence/Inference.md) for what the historical probe covered.
 
+## Matched decision trials
+
+After `./Tools/Check.ps1` builds `Intermediate/Scenario.exe`, run `python -B Tools/Routing/Compare.py` offline. Expect six rules records, one routine and one interrupt decision for each seed from 731 through 733.
+
+The [matched trial](../Evidence/Routing.md#repeat) explains how to add both local models with `--local`. Only with separate authorization, add `--hosted-luna` to the same command for up to six serial requests after local shutdown. This uses ChatGPT plan quota.
+
 ## Record the result
 
 Keep the exact command, commit and working changes, build target, mode, hardware, flags, provider ID when applicable, observed values and artifact location. Cite the applicable report in [Evidence](../Evidence) with its original revision. Keep profiles, private tapes and local HTML reviews out of public links.
