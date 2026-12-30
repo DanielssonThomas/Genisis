@@ -2,7 +2,8 @@ static constexpr int EntranceSchema=49;
 static constexpr int JourneySchema=50;
 static constexpr int CharterSchema=51;
 static constexpr int SurveySchema=52;
-static constexpr int CurrentSchema=SurveySchema;
+static constexpr int DissentSchema=53;
+static constexpr int CurrentSchema=DissentSchema;
 static constexpr int fixtureCount(int schema){
     return schema<40?Privy:schema<EntranceSchema?WovenFlap:ItemCount;
 }
@@ -218,6 +219,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         r(f.at,f.peer,f.roll,f.odds,f.femaleAtAttempt,f.started,f.pending,f.lost,f.shelter,f.helper,f.review);
     }
     if(schema>=43) r(p.gestation.delivered,p.nameRecord);
+    if(schema>=DissentSchema) r(p.gameReport);
     for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
 }
 void archiveParty(Record& r,CampCouncil& board){
@@ -261,7 +263,7 @@ void archiveCamps(Record& r,int schema){
 bool validCouncils() const {
     for(int c=0;c<campCount();++c){
         auto& board=council(c);
-        if(!validCharter(c) || !validSurvey(c)) return false;
+        if(!validCharter(c) || !validSurvey(c) || !validLimit(c)) return false;
         if(board.leader< -1 || (board.leader>=0 && (!adult(board.leader) || campOf(board.leader)!=c)) ||
            board.nextParty<0 || (board.nextParty>time && board.nextParty-time>60) ||
            !validPlan(board.groupPlan,c)) return false;
@@ -406,6 +408,10 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         r(law.duties,law.firstDuty,law.form,law.yes,law.enrolled,law.question,law.unanimous,law.pause,law.work,law.stock);
         r.list(law.officers,[&](int& slot){r(slot);},3);
         r(law.dispute,law.target);
+        if(schema>=DissentSchema){
+            auto& limit=council(c).gameLimit;
+            r(limit.yes,limit.voters,limit.until,limit.workVotes,limit.witnesses,limit.duration);
+        }
         if(schema>=SurveySchema){
             r(law.workUntil,law.stockUntil);
             auto& board=council(c);
@@ -421,6 +427,10 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
 }
 std::string snapshot(int schema=CurrentSchema){
     if(schema<46 && campCount()>1) return {};
+    if(schema<DissentSchema){
+        for(auto& p:people) if(p.gameReport>=0) return {};
+        for(int c=0;c<campCount();++c) if(council(c).gameLimit.voters) return {};
+    }
     if(schema<SurveySchema){
         for(int c=0;c<campCount();++c) if(council(c).groupPlan.civic) return {};
         for(auto& actor:people) if(actor.offer.marker) return {};
@@ -586,6 +596,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         for(int i=0;i<next.size();++i)
             if(next.finishedSpeaking.contains(i) && next.campOf(i)!=next.meetingCamp) return false;
     }
+    for(auto& p:next.people) if(p.gameReport< -1 || p.gameReport>next.time) return false;
     if(!next.validCouncils() || next.extraReplies<0 || next.extraReplies>2) return false;
     for(int k=0;k<next.size();k++) if((next.workPlan[k] && !next.adult(k)) || next.workPlan[k]<0 || next.workPlan[k]>4 ||
         next.ballots[k]<0 || next.ballots[k]>3*next.size() ||

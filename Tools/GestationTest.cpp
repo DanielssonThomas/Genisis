@@ -15,7 +15,8 @@ static Storm opening(){
     assert(world.snapshot(49).starts_with("Genisis 2 49 0 0 "));
     assert(world.snapshot(50).starts_with("Genisis 2 50 0 0 "));
     assert(world.snapshot(51).starts_with("Genisis 2 51 0 0 "));
-    assert(world.snapshot().starts_with("Genisis 2 52 0 0 "));
+    assert(world.snapshot(52).starts_with("Genisis 2 52 0 0 "));
+    assert(world.snapshot().starts_with("Genisis 2 53 0 0 "));
     Storm migrated;
     assert(migrated.restore(world.snapshot(35)));
     assert(migrated.snapshot()==world.snapshot());

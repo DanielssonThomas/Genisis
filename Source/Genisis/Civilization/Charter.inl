@@ -48,6 +48,9 @@ bool civicSupport(int i,int actor,int motion,int rules) const {
 // The observer requests a question, never a result. Only binding decisions
 // use this ballot. A single resident can put an existing grant under review.
 bool convene(int actor,int motion,int rules=0,int officer=-1){
+    if(motion==Charter::GameReport && !rules && officer==-1) return discussGame(actor,motion,0);
+    if(motion==Charter::HuntLimit && officer==-1 && (rules==0 || rules==1))
+        return discussGame(actor,motion,rules?reportLife/2:reportLife);
     if(motion==Charter::Pledge && !rules) return pledgeMarker(actor,officer);
     if(motion==Charter::SurveyVote && officer==-1) return approveSurvey(actor,rules);
     if(!member(actor) || !fireside || talking() || tactical() || motion<Charter::Assembly || motion>Charter::Resolve ||
@@ -62,6 +65,14 @@ bool convene(int actor,int motion,int rules=0,int officer=-1){
         law.dispute=motion==Charter::Recall?Charter::Appoint:motion==Charter::ContestWork?Charter::Work:Charter::Stock;
         if(motion==Charter::Recall) law.target=officer;
         refreshSurvey(camp);
+        auto& board=council(camp);
+        if(!replayBeforeDissent && board.groupPlan.civic){
+            int chair=board.groupPlan.planner-1;
+            bool halted=!civicPower(chair,Charter::Work) || !surveyMandate(camp,Charter::Work);
+            bool held=board.trailSurvey.reserved && (!civicPower(chair,Charter::Stock) || !surveyMandate(camp,Charter::Stock));
+            logEvent(actor,Strategy,halted?"Survey on hold pending vote":held?"Marker on hold pending vote":
+                "Survey continues pending vote",officer);
+        }
         std::string action=Charter::label(motion);
         if(officer>=0) action+=" / "+people[officer].name;
         logEvent(actor,Strategy,action+(law.pause?" / suspended":" / continues"),officer);
@@ -82,6 +93,7 @@ bool convene(int actor,int motion,int rules=0,int officer=-1){
     bool passed=law.yes>law.enrolled/2;
     int reviewedGrant=motion==Charter::Resolve?law.dispute:0;
     int target=law.target;
+    int planner=council(camp).groupPlan.civic?council(camp).groupPlan.planner-1:-1;
     if(motion==Charter::Resolve){
         if(passed){
             if(law.dispute==Charter::Work){law.work=false;law.workUntil=0;}
@@ -100,7 +112,9 @@ bool convene(int actor,int motion,int rules=0,int officer=-1){
         else if(motion==Charter::Stock){law.stock=true;law.stockUntil=time+Charter::term;}
     }
     refreshSurvey(camp);
+    if(reviewedGrant && !replayBeforeDissent) witnessReview(actor,reviewedGrant,target,planner,passed);
     std::string result=Charter::label(motion);
+    if(reviewedGrant && !replayBeforeDissent) result+=passed?" / revoked":" / upheld";
     if(reviewedGrant) result+=" / "+std::string(Charter::label(reviewedGrant));
     if(target>=0) result+=" / "+people[target].name;
     logEvent(actor,Strategy,result+(passed?" passed / ":" failed / ")+

@@ -35,6 +35,73 @@ static Storm councilWorld(int rules=0){
 }
 
 int main(){
+    auto care=councilWorld();
+    care.people[4].collapse=4;
+    care.startCare(1,4);
+    assert(care.convene(0,Charter::SurveyVote,4));
+    assert(!care.scheduled(1) && care.people[1].last.find("urgent care")!=std::string::npos);
+    auto challenge=councilWorld(2);
+    challenge.people[3].pos={20,0};
+    assert(challenge.convene(0,Charter::SurveyVote,4));
+    assert(challenge.convene(5,Charter::Recall,0,0));
+    assert(challenge.people[1].ties[0].trust==0);
+    for(auto& p:challenge.people) p.trust=.1;
+    challenge.people[1].ties[0].trust=0;
+    assert(challenge.convene(5,Charter::Resolve));
+    assert(challenge.groupPlan.members.empty());
+    assert(challenge.people[1].ties[0].trust<0 && challenge.people[3].ties[0].trust==0);
+    assert(challenge.people[1].last.find("cancelled")!=std::string::npos);
+    for(auto& p:challenge.people) p.trust=1;
+    challenge.people[3].pos={};
+    assert(challenge.convene(0,Charter::Appoint));
+    assert(challenge.convene(0,Charter::SurveyVote,5));
+    assert(!challenge.scheduled(1) && challenge.people[1].last.find("distrust")!=std::string::npos);
+    assert(challenge.scheduled(3));
+
+    auto hunt=councilWorld(1);
+    for(auto& beast:hunt.beasts) if(beast.kind==Storm::Hare) beast.pos={70,0};
+    hunt.people[5].pos={20,0};
+    assert(!hunt.convene(0,Charter::HuntLimit));
+    assert(hunt.convene(3,Charter::GameReport));
+    assert(hunt.people[0].gameReport==hunt.time && hunt.people[5].gameReport==-1);
+    assert(hunt.convene(0,Charter::HuntLimit));
+    assert(!hunt.gameLimit.until);
+    hunt.people[2].consent=true;
+    hunt.people[2].hunger=.62;
+    hunt.people[3].pos={20,0};
+    hunt.people[3].social=hunt.people[3].giving=0;
+    hunt.people[4].hunger=.95;
+    assert(hunt.convene(0,Charter::HuntLimit) && !hunt.gameLimit.until);
+    assert(hunt.convene(0,Charter::HuntLimit,1) && hunt.gameLimit.until-hunt.time==60);
+    assert(!hunt.gameLimit.witnesses.contains(3) && !hunt.spareHare(3));
+    assert(hunt.gameLimit.until>hunt.time && hunt.spareHare(1) && !hunt.spareHare(4));
+    assert(hunt.people[4].last.find("hungry")!=std::string::npos);
+    assert(hunt.convene(3,Charter::ContestWork) && hunt.convene(3,Charter::Resolve));
+    Storm back;
+    assert(back.restore(hunt.snapshot()) && back.snapshot()==hunt.snapshot());
+    assert(hunt.snapshot(52).empty());
+    back.gameLimit.witnesses.remove(0);
+    assert(!back.restore(back.snapshot()));
+    assert(back.restore(hunt.snapshot()));
+    back.time=back.gameLimit.until;
+    back.refreshSurvey(0);
+    assert(!back.limitActive(1) && !back.gameLimit.until);
+    auto informal=councilWorld();
+    informal.charter={};
+    informal.beasts={{Point{},Storm::Hare}};
+    assert(informal.convene(3,Charter::GameReport) && informal.spareHare(0));
+    assert(!informal.convene(0,Charter::HuntLimit));
+    for(auto* world:{&informal,&hunt}){
+        int hunter=world==&hunt?4:0;
+        auto& p=world->people[hunter];
+        p.pos={25,0};
+        p.skills[Snaring]=true;
+        p.sticks=p.fibre=1;
+        world->beasts={{p.pos,Storm::Hare}};
+        world->wildlifeStep();
+        assert(world->beasts[0].keeper==(world==&hunt?hunter:-1));
+        assert(p.fibre==(world==&hunt?0:1));
+    }
     for(int rules=0;rules<4;++rules){
         auto world=councilWorld(rules);
         assert(world.pledgeMarker(5,0));
@@ -168,9 +235,16 @@ int main(){
     live.people[3].sticks=2;
     live.people[3].packWood={};
     live.people[3].packWood.add(Oak,2);
-    auto initial=live.snapshot();
+    Storm previous;
+    assert(previous.restore(live.snapshot(52)) && previous.snapshot()==live.snapshot());
     Replay recorder;
     recorder.out.open("Intermediate/SurveyReplay.txt");
+    for(auto& beast:live.beasts) if(beast.kind==Storm::Hare) beast.pos={35,0};
+    auto initial=live.snapshot();
+    assert(live.convene(3,Charter::GameReport));
+    recorder.civic(live,3,Charter::GameReport,0);
+    assert(live.convene(0,Charter::HuntLimit,1) && live.limitActive(0));
+    recorder.civic(live,0,Charter::HuntLimit,1);
     assert(live.convene(3,Charter::Pledge,0,0));
     recorder.civic(live,3,Charter::Pledge,0,0);
     assert(live.convene(0,Charter::SurveyVote,5) && live.groupPlan.members.size()==4);

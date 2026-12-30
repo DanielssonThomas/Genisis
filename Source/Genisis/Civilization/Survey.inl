@@ -36,17 +36,20 @@ bool voteSurvey(int i,int limit){
 
 // Keep the original denominator. A replacement needs a fresh decision
 // and cannot contribute a predecessor's signature to a live appropriation.
-bool surveyMandate(int c,int power,bool includePause=true) const {
+bool mandate(int c,const WorkBallot& book,const ActorSet& voters,int power,bool includePause) const {
     auto& board=council(c);
     auto& law=board.charter;
-    auto& book=board.trailSurvey;
-    auto& voters=power==Charter::Work?book.workVotes:book.stockVotes;
     int supporting=0;
     for(int j=0;j<size();++j){
         if(!voters.contains(j) || !adult(j) || (law.form!=Charter::Assembly && !law.seated(j))) continue;
         if(!includePause || civicPower(j,power)) ++supporting;
     }
     return book.passed(law.form==Charter::Council && law.unanimous,supporting);
+}
+
+bool surveyMandate(int c,int power,bool includePause=true) const {
+    auto& book=council(c).trailSurvey;
+    return mandate(c,book,power==Charter::Work?book.workVotes:book.stockVotes,power,includePause);
 }
 
 // A pledge is the contributor's own decision. Never appropriate an ordinary
@@ -144,6 +147,9 @@ void expireGrants(int c){
 }
 void refreshSurvey(int c){
     auto& board=council(c);
+    auto& limit=board.gameLimit;
+    if(limit.until && (time>=limit.until || !board.charter.work ||
+       !mandate(c,limit,limit.workVotes,Charter::Work,false))) limit.until=0;
     auto& plan=board.groupPlan;
     if(!plan.civic) return;
     int chair=workerIndex(plan.planner);

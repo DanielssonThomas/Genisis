@@ -39,6 +39,12 @@ One [survey request](../Source/Genisis/Civilization/Survey.inl) puts a volunteer
 
 A [pledge](../Source/Genisis/Inventory/Operations.inl) reserves one named contributor's stick. The planner must meet that contributor while a volunteer is on the survey. A paused stock challenge lets surveying continue. A successful revocation or lapse returns the pending marker. Installed timber stays in the camp's cumulative survey account, including species, across subsequent motions.
 
+## Challenges and dissent
+
+The [decision on interim powers](https://github.com/DanielssonThomas/Genisis/issues/52#issuecomment-8180439308) governs survey dispatch, marker handover and the temporary rest on snaring. Local witnesses record the outcome of a challenge when the adults resolve it. A resident may refuse a survey while treating a patient or after losing trust in the planner.
+
+The snare proposal is routine business under an active work grant. Its supporters must have heard a recent local report and the motion. Missing voters count in the denominator. The mandate follows the survey signature rule and the office and work challenges. A resident can follow an informal warning, honour a vote or snare a hare despite it. The [temporary report fixture](../Source/Genisis/Civilization/Dissent.inl) samples visible wild hares until #112 provides field reports.
+
 ## Current camp rules
 
 The [opening meeting](../Source/Genisis/Delegation.inl) records each settler's own job. A unique top endorsement count wins. A tie leaves the camp without a leader. Crown endorsements need a majority among the winner's supporters. For example, two crown votes and four abstentions can produce a monarch today. Those votes alone grant no civic power under this decision.

@@ -153,6 +153,11 @@ bool nearPatient(int caregiver,int patient) const {
     return (rescue || (p.collapse>=2 && p.careSeconds<CareLimit)) &&
         p.collapse && q.pos.distance(p.pos)<=3 && sees(q,p.pos);
 }
+bool urgentCare(int i) const {
+    auto& q=people[i];
+    return q.task==Rest && member(q.helped) && q.helpedAt<=time && time-q.helpedAt<=CareLimit &&
+        nearPatient(i,q.helped);
+}
 bool mayOfferCare(int caregiver,int patient) const {
     return !replayBeforeCare && member(caregiver) && member(patient) && caregiver!=patient &&
         controlled[caregiver] && household(caregiver) && household(caregiver)==household(patient) &&

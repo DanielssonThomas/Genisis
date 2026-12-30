@@ -70,7 +70,11 @@ void AStormView::Details(float w,float h){
         if(Selected==board.leader) note(str(board.government),Gold);
         auto& law=board.charter;
         field(TEXT("Shared duties"),number(law.duties)+TEXT(" / 2"),Gold);
-        if(s.charterReady(s.campOf(Selected))){
+        if(s.heardGame(Selected)) note(TEXT("Few hares nearby"),Gold);
+        if(CivicMotion==Charter::HuntLimit) field(TEXT("J  /  rest"),number(CivicRules&1?s.reportLife/2:s.reportLife)+TEXT(" s"));
+        if(board.gameLimit.voters) field(TEXT("Snare support"),number(board.gameLimit.yes)+TEXT(" / ")+number(board.gameLimit.voters));
+        if(s.limitActive(Selected)) field(TEXT("Rest snares"),number(board.gameLimit.until-s.time)+TEXT(" s"));
+        if(CivicMotion==Charter::GameReport || s.charterReady(s.campOf(Selected))){
             field(TEXT("Charter"),str(Charter::label(law.form)),Mint);
             field(TEXT("G  /  V to ask"),str(Charter::label(CivicMotion)),Gold);
             int rules=law.form?int(law.unanimous)+2*int(law.pause):CivicRules;

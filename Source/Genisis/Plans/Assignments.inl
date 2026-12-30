@@ -99,6 +99,7 @@ bool reviewParty(int i,GroupPlan proposal){
     }
     std::erase_if(proposal.members,[&](Assignment& a){
         int j=workerIndex(a.actor);
+        if(proposal.civic && refuseSurvey(j,i)) return true;
         auto answer=respondToPlan(j,a,i);
         reportResponse(j,i,duty(a.kind),answer==Response::Refuse?"refuse":answer==Response::Counter?
             "counter accepted at "+std::to_string(a.start):"accepted");
@@ -136,6 +137,8 @@ bool dispatchAssignment(int i,Assignment& a){
 bool advanceAssignment(int i,Assignment& a){
     auto& p=people[i];
     if(a.finished) return false;
+    auto& plan=councilFor(i).groupPlan;
+    if(plan.civic && !a.running && refuseSurvey(i,plan.planner-1)) return true;
     if(a.kind==1 && !canWork(i,Gather)) return true;
     if(a.running){
         if(p.task==Think && !p.collapse) return false;

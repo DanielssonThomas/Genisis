@@ -23,6 +23,10 @@ struct CampCouncil : CampMarket {
     GroupPlan groupPlan;
     Charter charter;
     Survey trailSurvey;
+    struct HuntingVote : WorkBallot {
+        ActorSet witnesses;
+        int duration=0;
+    } gameLimit;
     int leader=-1,nextParty=0;
     std::string government;
 };

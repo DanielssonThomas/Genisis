@@ -52,6 +52,16 @@ The work and stock grants last one camp day (720 simulation seconds). The Plan p
 3. Check both tallies on **Plan**. Work and markers need separate support. An elected council uses the routine threshold in its charter. The assembly uses an adult majority. A single confirmed officer can decide within the grants. Routine approval keeps its original denominator if an officer departs. A new officer cannot stand in for a missing yes vote. Stock approval covers at most one marker. The crew can leave without it.
 4. Work starts after five seconds. Keep the donor close to the planner for handover. During the 30-second approval window, a paused challenge to stock can hold the marker while the crew walks. A paused work challenge stops scouting. Request **Resolve challenge** to settle it. Check the volunteer count, remaining seconds and **Markers used** before and after **F5** and **F9**. The owner recovers any unspent reservation when the plan ends. A contributor outside the crew may leave for other work before handover. **All markers** includes earlier surveys, even after a recall or a failed vote.
 
+## Dissent and game reports
+
+A resident treating a collapsed patient can turn down an invitation to survey. Read the resident's explanation on **Plan** or in their recent memories. A worker who distrusts the planner may also refuse.
+
+Check **K** when an officer or grant is challenged. The first entry describes the temporary effect on scouting or a marker. **Resolve challenge** records the final count. Look at nearby listeners' memories and trust in the planner or recalled officer. Someone outside hearing range can keep a different opinion even after the survey closes.
+
+* On **Plan**, use **G** to select **Report scarce hares** and **V** to ask an adult to speak. Until #112 supplies field reports, this tests a local sample of at most one visible wild hare within 12 metres. Nearby campmates remember the warning for 120 simulation seconds. They may leave a hare alone even without a charter.
+* Choose a coordinator who heard the report and has work authority. Select **Rest hare snares**. **J** switches between 120 and 60 seconds. **V** asks the usual authorized voters. A hungry councillor may turn down a long rest and accept a shorter one. Check **Snare support** and propose a revision after a rejection.
+* Watch a settler with Snaring, a stick and fibre meet a hare. A hungry hunter who heard the result may still snare it and explain why. Someone who missed the vote can follow a private warning. **Challenge work** applies the charter's interim rule. Revocation or loss of the voting mandate ends the limit. The limit also expires at the end of the grant.
+
 ## Observer controls
 
 Close menus with **Esc** before using world shortcuts. During setup **1**, **2** and **3** select 1, 8 and 30 settlers. **B** cycles landscapes. Click the seed, type a number and press **Enter** to finish editing it.

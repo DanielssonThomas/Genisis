@@ -692,7 +692,7 @@ void AStormView::DrawHUD(){
     if(!Panel && key(EKeys::LeftBracket)) Selected=CampUI::cycleResident(Sim,Selected,-1);
     if(!Panel && key(EKeys::RightBracket)) Selected=CampUI::cycleResident(Sim,Selected,1);
     if(!Panel && !SettingsPage && Inspect && Inspected==Subject::Resident && Page==0 && Selected>=0 && Selected<Sim.size()){
-        if(key(EKeys::G)) CivicMotion=CivicMotion%Clearing::Charter::SurveyVote+1;
+        if(key(EKeys::G)) CivicMotion=CivicMotion%Clearing::Charter::HuntLimit+1;
         auto& law=Sim.councilFor(Selected).charter;
         if(key(EKeys::J)){
             if(CivicMotion==Charter::Recall || CivicMotion==Charter::Pledge) ++RecallIndex;
@@ -702,6 +702,7 @@ void AStormView::DrawHUD(){
         if(key(EKeys::V)){
             int rules=CivicMotion<=Clearing::Charter::Crown?CivicRules:0;
             if(CivicMotion==Charter::SurveyVote) rules=SurveyLimit;
+            if(CivicMotion==Charter::HuntLimit) rules=CivicRules&1;
             int officer=CivicMotion==Charter::Recall?law.recallCandidate(RecallIndex):-1;
             if(CivicMotion==Charter::Pledge) officer=Sim.markerPlanner(Selected,RecallIndex);
             if(Sim.convene(Selected,CivicMotion,rules,officer)) Minds.Tape.civic(Sim,Selected,CivicMotion,rules,officer);

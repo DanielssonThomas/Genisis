@@ -242,13 +242,14 @@ void wildlifeStep(){
         }
         if(closest<0){forageWild(b,k);continue;}
         auto& p=people[closest];
-        if(b.kind==Hare && p.skills[Snaring] && p.fibre && p.sticks && !p.collapse){
+        if(b.kind==Hare && p.skills[Snaring] && p.fibre && p.sticks && !p.collapse && !spareHare(closest)){
             p.spendMaterials(1,0,1,Willow);
             b.keeper=closest;
             b.activity="Tamed";
             ++herd[closest];
-            note(closest,"snared hare / began raising livestock");
-            logEvent(closest,Learning,p.last);
+            if(!councilFor(closest).gameLimit.witnesses.contains(closest) || !limitActive(closest))
+                note(closest,"snared hare / began raising livestock");
+            logEvent(closest,Learning,"snared hare / began raising livestock");
         } else if(b.prey() || p.collapse || trips[closest].guide>=0 || p.job.other>=0 ||
                   (b.kind==Boar && range>3) || (b.kind==Bear && range>4 && b.hunger<.45)){
             scatter(b,p.pos);

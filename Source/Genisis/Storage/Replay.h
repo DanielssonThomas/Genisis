@@ -109,7 +109,7 @@ struct Replay {
                 world.replayBeforeHouseholds=world.replayBeforeSections=false;
                 world.replayBeforePayments=false;
                 world.replayBeforeEntrances=false;
-                world.replayBeforeJourneys=world.replayBeforeCharters=false;
+                world.replayBeforeJourneys=world.replayBeforeCharters=world.replayBeforeDissent=false;
                 world.replayBeforeGear.active=false;
                 world.replayBeforeStock=world.replayBeforeFurnishings=world.replayBeforeDuties=false;
                 world.replayBeforeCare=world.replayBeforeNutrition=world.replayBeforeFire=false;
@@ -130,6 +130,7 @@ struct Replay {
         s.replayBeforePayments=schema<45;
         s.replayBeforeEntrances=schema<Storm::EntranceSchema;
         s.replayBeforeJourneys=schema<Storm::JourneySchema;
+        s.replayBeforeDissent=schema<Storm::DissentSchema;
         s.replayBeforeCharters=schema<Storm::CharterSchema;
         // Schema 47 first records gear choices and their physical consequences.
         s.replayBeforeGear.active=schema<47;
@@ -165,6 +166,7 @@ struct Replay {
             } else if(kind=='G'){
                 int actor,motion,rules,officer;
                 if(schema<Storm::CharterSchema || !(in>>actor>>motion>>rules>>officer) ||
+                   (schema<Storm::DissentSchema && motion>Charter::SurveyVote) ||
                    (schema<Storm::SurveySchema && motion>Charter::Resolve) ||
                    !s.convene(actor,motion,rules,officer)) return false;
             } else if(kind=='P'){
