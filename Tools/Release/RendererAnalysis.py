@@ -144,7 +144,7 @@ def _mix(main, children):
     for values, observed in (([sqrt(e) for e, p in children.values()], sqrt(main[0])),
                              ([p for e, p in children.values()], main[1])):
         total = fsum(values)
-        _require(0 < observed <= total and observed >= 2 * max(values) - total,
+        _require(max(0, 2 * max(values) - total) <= observed <= total,
                  'Inconsistent mix')
 
 
