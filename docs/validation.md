@@ -150,9 +150,13 @@ For interactive review add one switch below to `& $editor $project -game -NoLive
 | `-InspectionCheck` | Follow a moving boar, inspect berries, house and dropped timber. Check the three offers, outfits, age, pregnancy and grief. Inspect PackOffer, CohortBody, GestationBody, GriefBody, BronzePack and CurrencyRejected, CurrencyAdopted and CurrencyPaid images. Require Inspection gate PASS. |
 | `-RosterCheck` and separately `-VillageCheck` | Capture setup, then exercise the Regression slot. The latter changes and repairs a test SOUL and starts a seed 731 wetland trial in heavy rain. Inspect Village gate and totals for 30 people at 1,200 seconds and VillageCheck.png. |
 | `-StormCheck` and separately `-ObserverCheck` | Run eight residents to 720 seconds. Check scripted pause, step, follow and previous-day inspection in Observer gate and Chronicle.png. For a manual classic run launch at 1280×720 and press D. |
-| `-DecisionCheck` | Require `Decision fixtures: PASS`, Decisions.png and no transport. Fixtures exercise invalid, stale, wrong-actor and disconnected responses. |
+| `-DecisionCheck` | Require `Decision fixtures: PASS`, Decisions.png and no transport. Fixtures exercise invalid, stale, wrong-actor and disconnected responses. Require `Encounter wall deadlines PASS` with nine world seconds, one call and one validated reply before the provider deadline. The separate `-EncounterStudy` comparison enables the eight-world-second cutoff only for its local trial. |
 | `-ShelterTitleCheck -OfflineLock -UseFixedTimeStep -fps=30` | Require `Shelter title gate: PASS provider calls=0`. Review Home in ShelterTitle20/40/60/80/100.png for the guest, restored joint title and proposed transfer, expired proposal, restored sole holder and ended extraction terms. Compare the logged row widths and full names with the 170-unit value column. Long entries use a hover readout. Two manual checkpoints live under `Saved/Validation/ShelterTitle`. |
 | `-InteriorCheck -UseFixedTimeStep -fps=30` | Require `Interior gate: PASS`, a room reload, roof, mesh, light and tick counts, the Interior screenshots and validation of `Saved/Validation/InteriorReplay.txt`. |
+
+For the optional stalled-turn comparison, launch a fresh process with `-DecisionCheck -OfflineLock -EncounterStudy`. At both 1× and 25×, the same three settlers face a bear with one delayed offline guard reply. Compare the ordinary pending-action path from #29 with the trial that holds participant positions for up to eight world seconds. Only the trial uses this cutoff. At every playback speed, encounters in continuous play use the [existing queue and provider deadlines](architecture.md).
+
+Compare the `Encounter study` log lines for wall time, queue age, world seconds per wall second, calls, positions, work progress, eligibility, choices and fallback. Check `world_limit` and `provider_wall_s` separately.
 
 For a single portable case use the VS 2022 x64 developer prompt after building. Run these commands separately with each name substituted for VillageTest as needed. Keep assertions enabled.
 
@@ -232,7 +236,7 @@ For a short local recording run `./Tools/Route.ps1 localtest`. Resolve the Repla
 & $python -B Tools/Release/FrameReport.py Saved/Release/Town1/frames.csv
 ```
 
-Use a fresh label for every editor or packaged run. Add `-Game $game` for the actual packaged binary and omit `-Board` without NVIDIA tooling. **Early** starts with eight adults after 260 steps on seed 473. **Building** and **Town** use thirty adults after 929 and 6,400 steps on seed 44. Select `-Camera Close`, `Village`, `Overview` or `Travel`, rate 1, 5 or 25 and tier 0–3. The private 1080p run defaults offline. Optional `-Local` uses the installed Qwen model specified in [Capture.ps1](../Tools/Release/Capture.ps1) with cloud disabled. Frame percentiles exclude setup and settling. Compare frame intervals, simulation steps and world time separately.
+Use a fresh label for every editor or packaged run. Add `-Game $game` for the actual packaged binary and omit `-Board` without NVIDIA tooling. **Early** starts with eight adults after 260 steps on seed 473. **Building** and **Town** use thirty adults after 929 and 6,400 steps on seed 44. Select `-Camera Close`, `Village`, `Overview` or `Travel`, rate 1, 5 or 25 and tier 0–3. The private 1080p run defaults offline. Optional `-Local` uses the installed Qwen model specified in [Capture.ps1](../Tools/Release/Capture.ps1) with cloud disabled. Frame percentiles exclude setup and settling. Compare frame intervals, simulation steps and world time separately. Discussions and strict decision waits can hold the world clock while frames continue.
 
 ## Visual and asset review
 

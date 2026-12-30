@@ -5,6 +5,66 @@ namespace Clearing {
 // Scheduling metadata lives only for this provider session. A sighting identifies
 // an animal, never a shared prompt, response or instruction to other witnesses.
 struct DecisionSchedule {
+    // Only one encounter can own the tactical slot. Reserve at admission,
+    // before dispatch, so the reservation also protects queued participants.
+    struct Turn {
+        static constexpr int CandidateLimit=8;
+        int limit=0; // Gameplay uses wall deadlines only. The study opts into a world limit.
+        unsigned long long generation=0;
+        int actor=-1,round=-1,defender=-1,opponent=-1,assistant=-1,animal=-1,start=0;
+        int species=-1,resolve=0,keeper=-1;
+        Point defenderPos,opponentPos,assistantPos;
+        void reserve(const Storm& world){
+            generation=world.encounterGeneration;
+            actor=world.turnActor();
+            round=world.turnRound;
+            defender=world.combatant;
+            opponent=world.rival;
+            assistant=world.helper;
+            animal=world.adversary;
+            start=world.time;
+            defenderPos=world.people[defender].pos;
+            opponentPos=opponent>=0?world.people[opponent].pos:world.beasts[animal].pos;
+            if(assistant>=0) assistantPos=world.people[assistant].pos;
+            if(animal>=0){
+                auto& b=world.beasts[animal];
+                species=b.kind;
+                resolve=b.resolve;
+                keeper=b.keeper;
+            }
+        }
+        bool current(const Storm& world) const {
+            return actor>=0 && generation==world.encounterGeneration && actor==world.turnActor() &&
+                round==world.turnRound && defender==world.combatant && opponent==world.rival &&
+                assistant==world.helper && animal==world.adversary && world.time>=start;
+        }
+        bool eligible(const Storm& world) const {
+            if(!current(world) || !world.encounterIntact() || !world.readyForTurn(actor)) return false;
+            if(!world.readyForTurn(defender)) return false;
+            if(opponent>=0 && !world.readyForTurn(opponent)) return false;
+            if(assistant>=0 && (!world.helperAvailable() || assistantPos.distance(world.people[assistant].pos)!=0)) return false;
+            if(animal>=0){
+                auto& b=world.beasts[animal];
+                if(b.kind!=species || b.resolve!=resolve || b.keeper!=keeper) return false;
+            }
+            Point target=opponent>=0?world.people[opponent].pos:world.beasts[animal].pos;
+            return defenderPos.distance(world.people[defender].pos)==0 && opponentPos.distance(target)==0;
+        }
+        bool due(const Storm& world) const {
+            return limit>0 && current(world) && world.time-start>=limit;
+        }
+    };
+    Turn turn;
+    // A turn reaching the queue ahead of a busy model owns its wait from
+    // this boundary onward. Repeated world ticks cannot restart its deadline.
+    bool admit(const Storm& world,int i,bool pending,bool fallback){
+        if(fallback || (pending && (!world.tactical() || turn.current(world)))) return false;
+        if(world.tactical()){
+            if(i!=world.turnActor()) return false;
+            turn.reserve(world);
+        }
+        return true;
+    }
     struct Sighting {
         int observer=-1,until=0;
         bool admitted=false;

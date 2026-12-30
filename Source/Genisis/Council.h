@@ -111,6 +111,8 @@ private:
     // Only the built-in fixture supplies a transport. All paths share admission and validation.
     TFunction<TFuture<Reply>(int,int)> FixtureTransport;
     bool FixturePreview=false;
+    bool UnreservedTrace=false;
+    static bool encounterStudy();
     static bool walkingFixtures();
     static bool schedulingFixtures();
     static bool handoffFixtures();

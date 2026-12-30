@@ -20,7 +20,8 @@ Construction::Anchor constructionAnchor(int i) const {
     using namespace Construction;
     auto& p=people[i];
     auto& a=p.project;
-    if(!a.claimed() || !canAlterProject(i) || p.collapse || tactical() || talking() ||
+    if(!a.claimed() || !canAlterProject(i) || p.collapse || talking() ||
+       (tactical() && (committedToTurn(i) || !continuousTurnWait())) ||
        p.load || p.partner>=0 || p.pos.distance(a.entry(p.workSite()))>.38) return {};
     const bool upgrade=p.job.type>=100 && p.job.type<100+ItemCount;
     if(upgrade){

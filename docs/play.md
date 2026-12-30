@@ -64,6 +64,14 @@ Select a settler and open **World → Currency** to see their home camp’s bron
 
 Open **World status** to compare the village’s goals and age history. Each settler can accept a job, suggest another or refuse. The Chronicle records how the work unfolds.
 
+## Watch an encounter
+
+When a boar defends its territory, a hungry bear charges or two settlers fight, watch the encounter panel for each turn and the outcome. A defender can guard, strike or withdraw. A rival can also try to calm the fight. A nearby helper can cover the defender, distract the animal or stand clear.
+
+In continuous play, the defender, opponent and any helper hold their positions while the current actor considers a reply. Hunger, thirst and fatigue still change. Watch a scout keep walking or a builder continue work. When several settlers spot the same predator, one witness considers whether to stop. The others keep their own choices about work and requests.
+
+A change in range, visibility or readiness can invalidate a reply. Loading a checkpoint discards the old request and resumes the saved turn. Offline rules choose actions when models are disabled or a continuous request falls back. In strict mode, the game holds the clock for a reply. Press **Space** to pause or resume play.
+
 ## Read a settler’s posture
 
 Press **F** to follow a settler and **H** to hide the interface. A tired settler lowers their head and shoulders. A rust-coloured cuff marks a wound. Watch the helper crouch during first aid. A linen wrap appears when the wound is dressed and disappears when it clears. The settler may still limp until the injury heals. When relatives learn of a loss, look for a bowed head and a hand drawn toward the chest.
@@ -106,7 +114,7 @@ ollama serve
 
 In continuous mode, while the clock runs, a queued local request can start between simulation steps. The queue waits at least 150 ms after each local reply, including one that returns after cancellation. The simulation checks and applies replies only at the next decision update.
 
-Other settlers keep working while a request stalls. If everyone is waiting, the clock holds after eight simulation seconds. Strict mode waits immediately and keeps individual choices.
+Other settlers keep working while a request stalls. If everyone is waiting for routine decisions, the clock holds after eight simulation seconds. Encounter turns use the existing queue and provider timeouts while the world keeps moving. Strict mode waits immediately and keeps individual choices.
 
 For a stalled strict session, open **F8** and choose the offline lock or continuous mode to let rules take over. Check a settler’s **Model** page to see how they made a choice.
 
