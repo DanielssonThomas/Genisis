@@ -14,13 +14,14 @@ enum Biome { Forest, Ridge, Marsh, Surprise };
 enum Climate { Fair, Shower, Gale, Frost };
 enum class Outfit { Summer, Winter, Unclothed };
 enum Technique { Branches, Rope, Pack, Masonry, Timber, Fire, Meal, StoneAxe, Bucket, Barrel, Farming, Snaring, Defence, Footings, TechniqueCount };
-enum Item { Lean, Hut, Cabin, Hearth, Roll, Rack, Mat, Post, Pot, Hanging, Screen, Privy, ItemCount };
+enum Item { Lean, Hut, Cabin, Hearth, Roll, Rack, Mat, Post, Pot, Hanging, Screen, Privy, WovenFlap, PivotDoor, ItemCount };
 enum Meeting { Kept, Broken, Gift, Sorry, Invite, Camp, Chat, Ask, Depart, Design, Lesson, SharedHome, TimberDispute, PaidTimber };
 struct Definition {
     std::string id;
     int wood,stone,fibre,capacity;
     double footprint,protection,comfort;
     std::string tag;
+    int fittingSeconds() const {return 12+4*wood;}
 };
 using Kit=std::array<Definition,ItemCount>;
 inline Kit defaults(){
@@ -36,7 +37,9 @@ inline Kit defaults(){
         {"pot",0,1,1,0,.5,0,.03,"flowers"},
         {"hanging",0,0,1,0,1,0,0,"colour"},
         {"screen",2,0,1,0,2,.22,0,"sheltered"},
-        {"privy",2,1,0,0,1,0,0,"sanitation"}
+        {"privy",2,1,0,0,1,0,0,"sanitation"},
+        {"flap",0,0,1,0,1,0,0,"woven"},
+        {"door",2,0,1,0,1,0,0,"lashed"}
     }};
 }
 struct Recipe {

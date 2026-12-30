@@ -36,7 +36,7 @@ Construction::Anchor constructionAnchor(int i) const {
     Point joint=a.local(p.workSite(),bough?1.09:1.07,bough?1.26:.54);
     if(upgrade){
         const auto& item=kit[p.job.type-100];
-        double effort=12+item.wood*4;
+        double effort=item.fittingSeconds();
         auto implement=p.bronzeAxes && item.wood && p.job.remaining>12?Tool::Axe:Tool::Hands;
         return {true,joint,a.out(),1.05,unit(1-p.job.remaining/effort),effort,k,item.id.c_str(),implement};
     }

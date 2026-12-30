@@ -70,6 +70,19 @@ Press **F** to follow a settler and **H** to hide the interface. A tired settler
 
 Ordinary play keeps population growth off. In the [controlled family review](validation.md#family-motion), the tunic changes gradually through pregnancy and eases back during recovery. Moving house or changing caregivers preserves that progress. **Body** shows the stage and due time from the simulation clock.
 
+### Watch the household choose an entrance
+
+Homes from older saves start with an open entrance. Settlers can keep it open for free to save time and supplies. Later, the builder of a finished home can choose one fitting. Click the building and use **Next** if needed to find **flap** or **door** under **Installed**.
+
+| Fitting | What the builder must know | Supplies from the builder’s pack | Fitting time |
+| --- | --- | --- | --- |
+| Woven flap | Cordage | 1 fibre from reeds | 12 seconds |
+| Lashed wooden door on wooden pivots | Cordage and Joinery | 2 sticks and 1 fibre | 20 seconds, or 16 with a bronze axe |
+
+Under **Offline rules**, builders use spare supplies they already carry and put urgent needs first. If they have a clue to a new skill, they save the sticks and fibre needed to try it, even while gathering the rest or waiting to study. The builder needs alteration rights and both adults in a household must agree throughout the work. If permission lapses, either withdraws consent or the site becomes unsafe, the builder gets the reserved materials back.
+
+The fitting stays through repairs. When settlers dismantle the home, they recover a share of the building’s combined materials.
+
 ## Scout for ore
 
 In an ecology camp, try seed 97 and follow a settler beyond the opening bank. Compare access to water, plants, animals and rock in mountain passes, valleys, deserts and swamps.

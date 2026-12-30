@@ -267,6 +267,7 @@ bool canUpgrade(int i,int item) const {
     if(item<=Cabin && p.extending()) return false;
     if(item<=Cabin && item<=p.house) return false;
     if(item==Cabin && !p.skills[Footings]) return false;
+    if(entranceItem(item) && !entranceReady(i,item)) return false;
     if(item==Privy && !privySiteReady(p)) return false;
     if(item==Hearth && !p.skills[Fire]) return false;
     if(item==Hut && !p.skills[Timber]) return false;
@@ -279,7 +280,7 @@ bool upgrade(int i,int item){
     auto& p=people[i];
     auto& d=kit[item];
     p.jobWood=p.spendMaterials(d.wood,d.stone,d.fibre,Construction::fittingWood(item));
-    p.job={100+item,-1,0,12+d.wood*4};
+    p.job={100+item,-1,0,d.fittingSeconds()};
     p.reason="Improve home / "+d.id;
     return true;
 }
@@ -318,7 +319,8 @@ bool advanceJob(int i){
         if(fact(p.obligation)->from!=i) return true;
         q.job.remaining--;
     }
-    if(job.type==100+Privy && !privySiteReady(p)){
+    if((job.type==100+Privy && !privySiteReady(p)) ||
+       (hasEntranceWork(p) && !entranceReady(i,job.type-100))){
         cancelJob(i);
         return true;
     }
@@ -444,12 +446,27 @@ void startTrial(Person& p,int k){
     p.consume(k);
     p.job={77,-1,k,recipes[k].seconds};
 }
-bool canTry(const Person& p,int k) const {
+bool wantsTrial(const Person& p,int k) const {
     if(k==Pack && !replayBeforeGear)
-        return (p.skills[k] || p.clues[k]) && !p.gearCount(Gear::Pack) && p.ready(k);
-    return !p.skills[k] && p.clues[k] && p.ready(k);
+        return (p.skills[k] || p.clues[k]) && !p.gearCount(Gear::Pack);
+    return !p.skills[k] && p.clues[k];
+}
+bool canTry(const Person& p,int k) const {
+    return wantsTrial(p,k) && p.ready(k);
 }
 static constexpr Item fixtureOrder[]={Screen,Privy,Roll,Hearth,Hut,Cabin,Hanging,Mat,Rack,Post,Pot};
+bool fitSpareEntrance(int i,int item){
+    const auto& p=people[i];
+    const auto& fitting=kit[item];
+    // Keep gathered inputs for a known trial, even while another input or study is pending.
+    for(int k=Rope;k<Footings;k++){
+        if(!wantsTrial(p,k)) continue;
+        const auto& trial=recipes[k];
+        if(fitting.fibre && p.fibre<fitting.fibre+trial.fibre) return false;
+        if(fitting.wood && p.sticks<fitting.wood+trial.sticks) return false;
+    }
+    return upgrade(i,item);
+}
 bool pursue(int i){
     if(!adult(i)) return false;
     auto& p=people[i];
@@ -470,6 +487,7 @@ bool pursue(int i){
             break;
         }
     }
+    bool deferStudy=false;
     if(p.work==180){
         if(canCook(p) && p.hunger>.32 && (p.mealAt==0||time-p.mealAt>380)){
             startMeal(p);
@@ -481,20 +499,27 @@ bool pursue(int i){
             if(item==Hanging && p.colour<0) continue;
             if(upgrade(i,item)) return true;
         }
-        if(p.nextStudy>time || p.thirst>.48 || p.hunger>.48) return false;
-        if(p.bed>=0 && p.roomTime>120 && p.joy<0 && p.mood<.38){
+        deferStudy=p.nextStudy>time || p.thirst>.48 || p.hunger>.48;
+        if(!deferStudy && p.bed>=0 && p.roomTime>120 && p.joy<0 && p.mood<.38){
             leaveBed(i);
             note(i,"left an uncomfortable home");
         }
     }
-    for(int k=Rope;k<Footings;k++){
-        if(canTry(p,k)){
-            startTrial(p,k);
-            p.reason=recipes[k].clue;
-            note(i,"trying a technique");
-            return true;
+    if(!deferStudy){
+        for(int k=Rope;k<Footings;k++){
+            if(canTry(p,k)){
+                startTrial(p,k);
+                p.reason=recipes[k].clue;
+                note(i,"trying a technique");
+                return true;
+            }
         }
     }
+    // A ready trial gets first use of supplies. Fitting needs no study or gathering trip.
+    if(p.work==180 && !controlled[i] && p.consent && !urgent(p) &&
+       (fitSpareEntrance(i,PivotDoor) || fitSpareEntrance(i,WovenFlap)))
+        return true;
+    if(deferStudy) return false;
     if(p.work<180 && p.clues[Rope]) return false;
     // Reserve room for the next trial before gathering decoration materials.
     int resource=4;
