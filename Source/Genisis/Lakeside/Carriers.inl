@@ -48,10 +48,10 @@ struct Frame {
         const bool winter=outfit==Outfit::Winter;
         const bool sculpt=detail==3;
         const FVector scale=bare?FVector(1.15,1.04,1):
-            winter?(sculpt?FVector(1.31,1.06,1):FVector(1.42,1.22,1)):
+            winter?(sculpt?FVector(1.31,1.11,1):FVector(1.42,1.27,1)):
             sculpt?FVector(1.12,1.01,1):FVector(1.2,1.13,1);
         const FVector offset=bare?FVector(0,0,-4):
-            winter?(sculpt?FVector(-4.8,0,-1.8):FVector(-4.3,0,3.8)):
+            winter?(sculpt?FVector(-3.85,0,-1.8):FVector(-2.25,0,3.8)):
             sculpt?FVector(-1,0,-4):FVector(-1.6,0,-3);
         wear(p,FTransform(FQuat::Identity,offset,scale)*torso,fallback(outfit));
     }
