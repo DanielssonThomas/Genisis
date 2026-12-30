@@ -128,7 +128,72 @@ static void namedHarvest(){
     assert(world.restore(loaded.snapshot()) && world.productSpecies(Berries)==PlantSpecies::Unknown);
 }
 
+static void localSeasons(){
+    Storm world(473,false,8),loaded;
+    world.settle();
+    constexpr int quarter=Storm::yearSeconds/4;
+    world.start=quarter*3-100;
+    world.end=world.start+240;
+    world.weather=Shower;
+    for(Point site:{Point{-260,180},Point{220,-280},Point{-215,-240}}){
+        world.time=quarter*3;
+        auto winter=world.climateAt(site);
+        auto soil=world.assessGround(site);
+        world.time-=quarter;
+        world.start-=quarter;
+        world.end-=quarter;
+        auto autumn=world.climateAt(site);
+        std::cout<<soil.zone()<<" altitude "<<soil.elevation<<" autumn / winter C "<<autumn.air<<"/"<<winter.air
+                 <<" moisture "<<autumn.moisture(soil)<<"/"<<winter.moisture(soil)
+                 <<" rain "<<autumn.rain<<"/"<<winter.rain<<" wind "<<autumn.wind<<"/"<<winter.wind<<"\n";
+        assert(autumn.air>winter.air);
+        assert(autumn.rain>winter.rain && autumn.wind<winter.wind);
+        if(soil.habitat!=Habitat::Shore) assert(autumn.moisture(soil)>winter.moisture(soil));
+        world.start+=quarter;
+        world.end+=quarter;
+    }
+    // Match the same shower at a draining spring and a reed bed.
+    Storm before=world;
+    for(int date:{quarter*2,quarter*3}){
+        world=before;
+        world.time=date-1;
+        world.start=date-100;
+        world.end=world.start+240;
+        world.spring={0,date};
+        world.harvest[Reeds]={0,date};
+        for(int steps=0;world.time<date && steps<100;++steps) world.step();
+        assert(world.time==date);
+        std::cout<<"Season boundary "<<date<<" spring "<<world.spring.units<<" reeds "<<world.harvest[Reeds].units<<"\n";
+        assert(world.spring.units==(date==quarter*2?9:3));
+        assert(world.harvest[Reeds].units==(date==quarter*2?1:0));
+        assert(world.harvest[Reeds].ready==(date==quarter*2?date+world.productSpec(Reeds).interval/2:date));
+    }
+    world=before;
+    world.time=quarter*3-1;
+    auto& fruit=world.harvest[Berries];
+    auto& type=world.productSpec(Berries);
+    assert(fruit.take(world.time,type.interval,type.capacity));
+    assert(loaded.restore(world.snapshot()));
+    for(int boundary:{quarter*3,quarter*4}){
+        // Discussions and tactical decisions can hold the world clock.
+        for(int steps=0;world.time<boundary && steps<2*quarter;++steps){
+            world.step();
+            loaded.step();
+        }
+        assert(world.time==boundary);
+        assert(world.snapshot()==loaded.snapshot());
+        auto actual=world.climateAt(world.productSite(Berries));
+        auto resumed=loaded.climateAt(loaded.productSite(Berries));
+        assert(actual.air==resumed.air && actual.rain==resumed.rain && actual.wind==resumed.wind &&
+               actual.frozen==resumed.frozen && world.spring.units==loaded.spring.units);
+        assert(fruit.ready==loaded.harvest[Berries].ready && fruit.units==loaded.harvest[Berries].units);
+        assert(world.inSeason(Berries)==(boundary==quarter*4));
+        assert(fruit.units==(boundary==quarter*4?type.flush:0));
+    }
+}
+
 int main(){
+    localSeasons();
     migration();
     exposure();
     namedHarvest();

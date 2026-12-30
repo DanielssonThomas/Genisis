@@ -1,9 +1,11 @@
 double breeze() const {return windy()?intensity:rain()?.45*intensity:.12;}
-double ambient(Point at) const {
-    auto land=terrain().sample(at.x,at.y);
-    return climateBalance.air(time,rain()?intensity:0,breeze(),freeze()?intensity:0)
-        -.08*land.elevation*.01-land.wet*1.3-land.canopy*daylight(time).day*1.7;
+LocalClimate climateAt(Point at) const {
+    // The closed village uses fixed regional weather with its single staple.
+    auto& season=fireside?seasons[seasonIndex(time,yearSeconds)]:regionalWeather;
+    return localClimate(time,season,terrain().sample(at.x,at.y),
+        rain()?intensity:0,breeze(),freeze()?intensity:0);
 }
+double ambient(Point at) const {return climateAt(at).air;}
 Exposure exposureAt(int i) const {
     auto& p=people[i];
     int owner=place(i);
@@ -19,7 +21,8 @@ Exposure exposureAt(int i) const {
     double effort=p.load || p.task==Build || p.task==Lift || p.task==Gather?1.:
         p.task==Sleep || p.task==Rest?0.:.43;
     double clothing=p.outfit==Outfit::Winter?1.:p.outfit==Outfit::Summer?.48:0;
-    return climateBalance.sample(ambient(p.pos),rain()?intensity:0,breeze(),p.wet,clothing,effort,
+    auto local=climateAt(p.pos);
+    return climateBalance.sample(local.air,local.rain,local.wind,p.wet,clothing,effort,
         p.task==Sleep && admitted && !bayWork && inside,warmth,inside?(bayWork?roomShelter(i,true):shelter(owner,i)):ShelterSample{});
 }
 void exposureStep(int i){

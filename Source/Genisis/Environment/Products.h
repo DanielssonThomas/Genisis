@@ -4,8 +4,11 @@
 
 namespace Clearing {
 inline constexpr int allSeasons=15;
+constexpr int seasonIndex(int now,int year){
+    return (now%year)*4/year;
+}
 constexpr bool growsIn(int mask,int now,int year){
-    return (mask & (1<<((now%year)*4/year)))!=0;
+    return (mask & (1<<seasonIndex(now,year)))!=0;
 }
 struct TimberSpec {
     const char *name,*use;

@@ -92,17 +92,32 @@ void seedPlants(){
         if(tree.stock<type.yield) tree.ready=type.renew/type.yield;
     }
 }
+struct Regrowth {
+    int delay,flush;
+};
+Regrowth regrowth(int kind) const {
+    auto& type=productSpec(kind);
+    // Closed village staple and generic checkpoints retain their original rates.
+    if(!fireside || productSpecies(kind)==PlantSpecies::Unknown){
+        int delay=rain() && (kind==Fungi || kind==Reeds)?type.interval/2:type.interval;
+        return {delay,freeze()?type.flush/2:type.flush};
+    }
+    Point site=productSite(kind);
+    auto local=climateAt(site);
+    double water=local.moisture(assessGround(site));
+    int delay=type.interval;
+    if(local.rain>0 && (kind==Fungi || kind==Reeds)) delay/=2;
+    else if(water<.15) delay*=2;
+    return {delay,local.frozen?type.flush/2:type.flush};
+}
 void growPlants(){
     if(!ecology() || time%5) return;
     // Weathering replenishes hand pickups, never the exposed seams.
     if(time%(rain()?45:90)==0 && scree<Loose){++scree;++bankStone;}
     for(int k=0;k<ProductCount;++k){
-        if(!inSeason(k)) continue;
-        auto& type=productSpec(k);
-        int delay=type.interval;
-        if(rain() && (k==Fungi || k==Reeds)) delay/=2;
-        int flush=freeze()?type.flush/2:type.flush;
-        if(flush && harvest[k].grow(time,type.capacity,delay,flush)) ++stockRevision;
+        if(!harvest[k].ready || time<harvest[k].ready || !inSeason(k)) continue;
+        auto growth=regrowth(k);
+        if(growth.flush && harvest[k].grow(time,productSpec(k).capacity,growth.delay,growth.flush)) ++stockRevision;
     }
     // The closed-inventory village scenario has no living woodland. Only
     // settled camps generate the surrounding forest and recruit new timber.

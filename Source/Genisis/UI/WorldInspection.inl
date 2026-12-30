@@ -61,8 +61,12 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         title=str(type.name);
         field(TEXT("Habitat"),str(s.assessGround(s.productSite(kind)).zone()));
         field(TEXT("Available"),number(s.harvest[kind].units)+TEXT(" / ")+number(type.capacity));
-        field(TEXT("Regrowth"),s.inSeason(kind)?
-            number(type.flush)+TEXT(" per ")+number(type.interval)+TEXT(" s"):FString(TEXT("Out of season")));
+        if(!s.inSeason(kind)) field(TEXT("Regrowth"),TEXT("Out of season"));
+        else {
+            auto growth=s.regrowth(kind);
+            field(TEXT("Regrowth"),growth.flush?
+                number(growth.flush)+TEXT(" per ")+number(growth.delay)+TEXT(" s"):FString(TEXT("Frozen")));
+        }
     };
     switch(Inspected){
     case Subject::Ground:{
@@ -71,7 +75,7 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         field(TEXT("Soil"),str(g.soil()));
         field(TEXT("Elevation"),FString::Printf(TEXT("%.1f m"),g.elevation));
         field(TEXT("Grade"),percent(g.slope));
-        field(TEXT("Moisture"),percent(g.moisture));
+        field(TEXT("Moisture"),percent(s.climateAt(ObjectSpot).moisture(g)));
         field(TEXT("Drainage"),percent(g.drainage));
         field(TEXT("Fertility"),percent(g.fertility));
         field(TEXT("Planting"),percent(g.planting));
@@ -290,7 +294,13 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         break;
     default:return;
     }
-    if(s.ecology()) field(TEXT("Air"),FString::Printf(TEXT("%.1f °C"),s.ambient(ObjectSpot)));
+    if(s.ecology()){
+        auto local=s.climateAt(ObjectSpot);
+        if(s.fireside) field(TEXT("Season"),str(local.season.name));
+        field(TEXT("Air"),FString::Printf(TEXT("%.1f °C"),local.air));
+        field(TEXT("Rain"),local.frozen?FString(TEXT("Frozen")):percent(local.rain));
+        field(TEXT("Wind"),FString::Printf(TEXT("%.2f x"),local.wind));
+    }
     field(TEXT("Ground"),s.flooded(ObjectSpot)?TEXT("Flooded"):TEXT("Above flood"));
     field(TEXT("Location"),FString::Printf(TEXT("%.1f, %.1f m"),ObjectSpot.x,ObjectSpot.y));
     const int perPage=FMath::Max(3,int((ui.h-y-115)/22));

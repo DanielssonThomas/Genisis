@@ -606,7 +606,11 @@ struct Storm : Watershed, CampCouncil {
         if(trackSupplies() && time%720==0) closeSupplyDay();
         // Thirty residents can each need one drink per ~90 seconds.
         // Leave headroom for carrying, irrigation and temporary demand spikes.
-        if(trackSupplies() && spring.grow(time,36,10,rain()?9:6)) ++stockRevision;
+        if(trackSupplies() && spring.ready && time>=spring.ready){
+            auto local=climateAt(resources[0]);
+            int refill=fireside?(local.frozen?3:6+int(3*local.rain)):(rain()?9:6);
+            if(spring.grow(time,36,10,refill)) ++stockRevision;
+        }
         if(fireside) for(int i=0;i<size();++i) if(member(i)) inspectStructure(i);
         growPlants();
         for(int i=0;i<size();i++) {
