@@ -1,5 +1,5 @@
 # Recreate the optional offline voice runtime in a source checkout.
-param([string]$Python = "$env:ProgramFiles/Epic Games/UE_5.7/Engine/Binaries/ThirdParty/Python3/Win64/python.exe")
+param([string]$Python = "D:/Epic Games/UE_5.9/Engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe")
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $runtime=Join-Path $root 'Saved/VoiceRuntime'

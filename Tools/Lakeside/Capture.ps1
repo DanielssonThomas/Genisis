@@ -1,7 +1,7 @@
 param(
     [ValidateSet('Stills','Bench','Study','Pilot','Fit','Winter','Swap','Film','Hare','Zoom','Click','Live','Quarry','Relief','Uniform','Sampling','Angles','Garden','Field','Turn','Orbit','FieldRun','FieldBench','Proof','Atlas','Targets','Track','All')]
     [string]$Mode='Stills',
-    [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine',
+    [string]$Engine='D:/Epic Games/UE_5.9/Engine',
     [string]$Game='',
     [ValidateRange(0,3)][int]$Tier=3,
     [string]$Project='',
@@ -31,7 +31,7 @@ if(!$Game){
     if(!$Project){$Project="$root/Genisis.uproject"}
     $base=@("`"$Project`"",'-game')+$base
 }
-$python="$Engine/Binaries/ThirdParty/Python3/Win64/python.exe"
+$python="$Engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe"
 $cases=if($Mode -eq 'All'){'Stills','Study','Bench','Pilot','Fit','Winter','Swap','Film','Hare','Zoom','Click','Live','Quarry','Relief','Uniform','Sampling','Angles','Garden','Field','Turn','Orbit','FieldRun'}else{$Mode}
 foreach($case in $cases){
     $out="$root/Saved/Lake/$Label$case"

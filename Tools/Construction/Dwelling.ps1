@@ -5,7 +5,7 @@ param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label,
 $ErrorActionPreference='Stop'
 if($Overhead -and $Reverse){throw 'Choose one supplemental camera per run'}
 if(!$engine -or !$project){throw 'Invoke within the machine lock with $engine and $project set'}
-$python="$engine/Binaries/ThirdParty/Python3/Win64/python.exe"
+$python="$engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe"
 if(!(Test-Path -LiteralPath $python -PathType Leaf)){throw "Engine Python missing: $python"}
 $root=Split-Path -LiteralPath $project
 $folder="$root/Saved/Validation/$Label"

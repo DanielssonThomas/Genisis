@@ -1,7 +1,7 @@
 param([Parameter(Mandatory)][ValidateSet('Package','Replay','Gates','SourceGates','Film','After')][string]$Job)
 $ErrorActionPreference='Stop'
-$engine='C:/Program Files/Epic Games/UE_5.7/Engine'
-$python="$engine/Binaries/ThirdParty/Python3/Win64/python.exe"
+$engine='D:/Epic Games/UE_5.9/Engine'
+$python="$engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe"
 Push-Location (Resolve-Path "$PSScriptRoot/../..")
 try{
     if($Job -eq 'Package'){

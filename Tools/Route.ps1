@@ -5,7 +5,7 @@ param(
     [ValidateSet('offline','continuous','strict')][string[]]$Policy=@('offline','continuous','strict'),
     [ValidateSet(1,5,25)][int]$Speed=1,
     [ValidateSet(1,2)][int]$Camps,
-    [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine'
+    [string]$Engine='D:/Epic Games/UE_5.9/Engine'
 )
 $ErrorActionPreference="Stop"
 if($Camps -and ($Mode -ne 'population' -or $Speed -ne 1)){throw 'Paired camps require population at 1x'}
@@ -41,7 +41,7 @@ function Measure-Clearing([string]$name,[int]$rate,[string]$flags) {
             throw "Check $out.log"
         }
     }
-    $python="$Engine/Binaries/ThirdParty/Python3/Win64/python.exe"
+    $python="$Engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe"
     if($Mode -eq 'population'){
         & $python -B "$PSScriptRoot/Report.py" --check-population "$out.log" $rate
     } else {

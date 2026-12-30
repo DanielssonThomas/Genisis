@@ -1,5 +1,5 @@
 param([int[]]$Studies=1..11,[ValidateRange(0,3)][int]$Tier=3,[ValidateRange(2,30)][int]$Population=8,[string]$Label='Study',[string]$Game='',
-      [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine')
+      [string]$Engine='D:/Epic Games/UE_5.9/Engine')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $base=@('-windowed','-ForceRes','-NoLiveCoding','-NoSound','-NoSplash','-unattended',
@@ -28,7 +28,7 @@ foreach($s in $Studies){
         if($file.Length -ne 3686400 -or $file.LastWriteTime -lt $start){throw "Missing sample $file"}
         $file.FullName
     }
-    & "$Engine/Binaries/ThirdParty/Python3/Win64/python.exe" "$PSScriptRoot/Encode.py" $path $count
+    & "$Engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe" "$PSScriptRoot/Encode.py" $path $count
     if($LASTEXITCODE){throw "Encoding failed $path"}
     Remove-Item -LiteralPath $raw
     "Recorded $path.mp4 ($count frames)"
