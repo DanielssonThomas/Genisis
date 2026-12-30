@@ -228,6 +228,27 @@ public:
            restored.personalProfile[0]!=b.personalProfile[0]) return false;
         return eraseWorld(y);
     }
+    static bool charterCheckpoint(){
+        auto probe=MakeUnique<Storm>(731,false,6);
+        probe->settle();
+        for(int tick=0;probe->talking() && tick<200;++tick) probe->step();
+        for(auto& actor:probe->people){
+            actor.social=actor.giving=actor.trust=1;
+            actor.consent=true;
+        }
+        probe->civicDuty(0);
+        for(int tick=0;tick<600 && (probe->time<60 || probe->talking());++tick) probe->step();
+        probe->civicDuty(0);
+        if(!probe->convene(0,Charter::Council,3) || !probe->convene(0,Charter::Appoint) ||
+           !probe->convene(0,Charter::Work) || !probe->convene(0,Charter::Stock) ||
+           !probe->convene(1,Charter::ContestWork) || save(*probe)!=TEXT("Camp saved")) return false;
+        FString key=UTF8_TO_TCHAR(probe->profileId.c_str());
+        auto resumed=MakeUnique<Storm>();
+        bool ok=load(*resumed,false,key)==TEXT("Camp restored") && resumed->snapshot()==probe->snapshot() &&
+            resumed->charter.unanimous && resumed->charter.pause &&
+            !resumed->civicPower(0,Charter::Work) && resumed->civicPower(0,Charter::Stock);
+        return eraseWorld(key) && ok;
+    }
     static bool personalNameCheckpoint(){
         Storm rules;
         if(!Households::careOpening(rules) || !rules.household(0)) return false;

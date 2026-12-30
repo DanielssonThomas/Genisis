@@ -1,6 +1,7 @@
 static constexpr int EntranceSchema=49;
 static constexpr int JourneySchema=50;
-static constexpr int CurrentSchema=JourneySchema;
+static constexpr int CharterSchema=51;
+static constexpr int CurrentSchema=CharterSchema;
 static constexpr int fixtureCount(int schema){
     return schema<40?Privy:schema<EntranceSchema?WovenFlap:ItemCount;
 }
@@ -258,6 +259,7 @@ void archiveCamps(Record& r,int schema){
 bool validCouncils() const {
     for(int c=0;c<campCount();++c){
         auto& board=council(c);
+        if(!validCharter(c)) return false;
         if(board.leader< -1 || (board.leader>=0 && (!adult(board.leader) || campOf(board.leader)!=c)) ||
            board.nextParty<0 || (board.nextParty>time && board.nextParty-time>60) ||
            !validPlan(board.groupPlan,c)) return false;
@@ -396,6 +398,12 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=JourneySchema) for(auto& actor:people){
         auto& j=actor.journey;
         r(j.source,j.started,j.finished,j.seconds,j.units,j.delivered,j.metres,j.outbound,j.inbound);
+    }
+    if(schema>=CharterSchema) for(int c=0;c<campCount();++c){
+        auto& law=council(c).charter;
+        r(law.duties,law.firstDuty,law.form,law.yes,law.enrolled,law.question,law.unanimous,law.pause,law.work,law.stock);
+        r.list(law.officers,[&](int& slot){r(slot);},3);
+        r(law.dispute,law.target);
     }
 }
 std::string snapshot(int schema=CurrentSchema){

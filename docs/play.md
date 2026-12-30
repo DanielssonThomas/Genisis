@@ -35,6 +35,14 @@ Run commands from the repository root. Both Windows launchers use Windows PowerS
 
 To make a package after a successful editor build, run `.\Tools\Package.ps1` from a clean checkout in PowerShell. Use `-Archive MyBuild` for a new folder under `Saved`. The launcher looks in the default `Package` folder. See the [package procedure](../Evidence/Integration.md#reproduce).
 
+## Settlement charters
+
+Select an adult, open **Plan** and scroll to **Shared duties**. Accepting tasks or following a guide, keeping agreements, contributing to a household or completing group jobs counts toward the two duties needed in that camp, at least 60 seconds apart. The opening title only coordinates voluntary plans.
+
+Use **G** to cycle questions, **J** to choose council majority or unanimity and whether challenges pause the disputed power or let it continue, and **V** to put the question. Wait for conversation and combat to finish. Try an assembly, elected council, nominated leader or crown. The last tally shows support among all local adults. Consent, trust and willingness to share affect each ballot. Ties fail. Settlers can continue without a charter.
+
+An assembly votes directly. For other forms, select each candidate with **[** or **]** and request **Confirm office**. A council has up to three seats. A leader or crown needs a new majority for every replacement. Request **Grant work** and **Grant stock** separately. Any member can challenge a grant or request recall. Select the challenger and press **J** on **Recall officer** to choose the officer. Use **Resolve challenge** to ask the adult majority to revoke it. **K** shows the result.
+
 ## Observer controls
 
 Close menus with **Esc** before using world shortcuts. During setup **1**, **2** and **3** select 1, 8 and 30 settlers. **B** cycles landscapes. Click the seed, type a number and press **Enter** to finish editing it.

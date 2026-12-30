@@ -218,9 +218,11 @@ void resolveExchange(int i,const Choice& c,const std::string* spoken=nullptr){
     } else if(verb=="unknown") words="I haven't found any "+std::string(topicName(subject))+" yet.";
     else if(verb=="accept-order"){
         assignOrder(i);
+        if(sameCamp(i,other)) civicDuty(campOf(i));
         words="All right, I'll do that now.";
     } else if(verb=="follow"){
         bool first=!accepted;
+        if(sameCamp(i,other)) civicDuty(campOf(i));
         accepted.add(i);
         words=first?"I'll follow you.":"I'm coming too.";
     } else if(verb=="unable") words="I can't do that right now.";

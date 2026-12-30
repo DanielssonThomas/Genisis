@@ -18,6 +18,8 @@ In **New clearing**, press **2** for eight settlers. Keep **Offline rules** sele
 
 In **New clearing**, press **K** to choose two camps. Click a settler and press **F** to follow. Open **Plan** to compare estimated and actual trip times and see how much wood arrived. **Space** pauses or resumes play. Press **.** while paused to advance one step. **K** opens the Chronicle. **F5** saves your camp and **F9** restores a manual checkpoint. Open the Pack page for a selected settler to compare the visible basket or pack with its contents, capacity and fatigue. See the [observer controls](docs/play.md#observer-controls).
 
+Select an adult and scroll down **Plan** after two shared duties. Press **G** to cycle civic questions, **J** to compare charter rules and **V** to request a vote. Settlers can decline and continue voluntary work. See [settlement charters](docs/play.md#settlement-charters).
+
 ## Gameplay gallery
 
 [![Paths connect timber homes around a campfire in a village of 30 settlers.](docs/gallery/village.jpg)](docs/gallery/README.md)

@@ -68,6 +68,22 @@ void AStormView::Details(float w,float h){
         auto& board=s.councilFor(Selected);
         if(s.campCount()>1 && trip.started<0) note(TEXT("Camp ")+FString::FromInt(s.campOf(Selected)+1),Gold);
         if(Selected==board.leader) note(str(board.government),Gold);
+        auto& law=board.charter;
+        field(TEXT("Shared duties"),number(law.duties)+TEXT(" / 2"),Gold);
+        if(s.charterReady(s.campOf(Selected))){
+            field(TEXT("Charter"),str(Charter::label(law.form)),Mint);
+            field(TEXT("G  /  V to ask"),str(Charter::label(CivicMotion)),Gold);
+            int rules=law.form?int(law.unanimous)+2*int(law.pause):CivicRules;
+            field(law.form?TEXT("Rules"):TEXT("J  /  rules"),FString(rules&1?TEXT("All"):TEXT("Majority"))+
+                (rules&2?TEXT(" / pause"):TEXT(" / continue")));
+            if(law.question) field(str(Charter::label(law.question)),number(law.yes)+TEXT(" yes of ")+number(law.enrolled));
+            if(CivicMotion==Charter::Recall) field(TEXT("J  /  recall"),resident(law.recallCandidate(RecallIndex)));
+            if(law.target>=0) field(TEXT("Under review"),resident(law.target));
+            if(law.seated(Selected)) note(TEXT("Confirmed officer"),Mint);
+            if(law.work) note(TEXT("Work grant"),Mint);
+            if(law.stock) note(TEXT("Stock grant"),Mint);
+            if(law.dispute) field(TEXT("Challenged"),str(Charter::label(law.dispute)),Gold);
+        }
         if(!p.goal.empty()) field(TEXT("Goal"),str(p.goal),Mint);
         if(p.task==Clearing::Walk){
             auto point=s.destination[Selected];

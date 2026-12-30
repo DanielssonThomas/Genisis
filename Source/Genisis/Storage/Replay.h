@@ -65,6 +65,11 @@ struct Replay {
         if(s.campCount()>1) out<<s.council(camp).currency.issuer-1;
         out<<'\n';
     }
+    void civic(Storm& s,int actor,int motion,int rules,int officer=-1){
+        if(!out.is_open()) return;
+        input(s,'G');
+        out<<actor<<' '<<motion<<' '<<rules<<' '<<officer<<'\n';
+    }
     void step(Storm& s,const Storm::DeferredWitnesses& deferred={}){
         if(!out.is_open()) return;
         input(s,'S');
@@ -104,7 +109,7 @@ struct Replay {
                 world.replayBeforeHouseholds=world.replayBeforeSections=false;
                 world.replayBeforePayments=false;
                 world.replayBeforeEntrances=false;
-                world.replayBeforeJourneys=false;
+                world.replayBeforeJourneys=world.replayBeforeCharters=false;
                 world.replayBeforeGear.active=false;
                 world.replayBeforeStock=world.replayBeforeFurnishings=world.replayBeforeDuties=false;
                 world.replayBeforeCare=world.replayBeforeNutrition=world.replayBeforeFire=false;
@@ -125,6 +130,7 @@ struct Replay {
         s.replayBeforePayments=schema<45;
         s.replayBeforeEntrances=schema<Storm::EntranceSchema;
         s.replayBeforeJourneys=schema<Storm::JourneySchema;
+        s.replayBeforeCharters=schema<Storm::CharterSchema;
         // Schema 47 first records gear choices and their physical consequences.
         s.replayBeforeGear.active=schema<47;
         s.replayBeforeStock=schema<25;
@@ -156,6 +162,10 @@ struct Replay {
                 q.action=Storm::UnitAction(action);
                 q.quotedAt=time;
                 if(!s.settleUnit(q)) return false;
+            } else if(kind=='G'){
+                int actor,motion,rules,officer;
+                if(schema<Storm::CharterSchema || !(in>>actor>>motion>>rules>>officer) ||
+                   !s.convene(actor,motion,rules,officer)) return false;
             } else if(kind=='P'){
                 int camp=0;
                 if(s.campCount()>1){

@@ -166,6 +166,7 @@ void finishCampPlan(int c){
         if(a.running && i>=0 && people[i].task==Think && !people[i].collapse){
             a.running=false;
             a.finished=true;
+            if(plan.members.size()>1) civicDuty(c);
             logEvent(i,Cooperation,"Finished / "+std::string(duty(a.kind)),councilFor(i).leader);
         }
     }

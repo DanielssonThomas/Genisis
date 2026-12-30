@@ -420,6 +420,10 @@ void AStormView::DrawHUD(){
     if(FParse::Param(FCommandLine::Get(),TEXT("WorldLibraryCheck"))){
         if(!CheckFrame++){
             bool passed=VillageFiles::libraryCheck();
+            if(FParse::Param(FCommandLine::Get(),TEXT("CharterCheck"))){
+                passed=passed && VillageFiles::charterCheckpoint();
+                UE_LOG(LogTemp,Display,TEXT("Charter checkpoint: %s provider calls=%d"),passed?TEXT("PASS"):TEXT("FAIL"),Minds.Calls);
+            }
             AcceptanceReceipt(TEXT("WorldLibrary"),passed && !Minds.Calls);
             UE_LOG(LogTemp,Display,TEXT("Library gate: %s"),passed?TEXT("PASS"):TEXT("FAIL"));
             UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
@@ -687,6 +691,20 @@ void AStormView::DrawHUD(){
     if(key(EKeys::Tab) && !Panel){Page=Inspect?(Page+1)%9:0;Inspect=true;InspectorMore=false;}
     if(!Panel && key(EKeys::LeftBracket)) Selected=CampUI::cycleResident(Sim,Selected,-1);
     if(!Panel && key(EKeys::RightBracket)) Selected=CampUI::cycleResident(Sim,Selected,1);
+    if(!Panel && !SettingsPage && Inspect && Inspected==Subject::Resident && Page==0 && Selected>=0 && Selected<Sim.size()){
+        if(key(EKeys::G)) CivicMotion=CivicMotion%Clearing::Charter::Resolve+1;
+        auto& law=Sim.councilFor(Selected).charter;
+        if(key(EKeys::J)){
+            if(CivicMotion==Charter::Recall) ++RecallIndex;
+            else CivicRules=(CivicRules+1)%4;
+        }
+        if(key(EKeys::V)){
+            int rules=CivicMotion<=Clearing::Charter::Crown?CivicRules:0;
+            int officer=CivicMotion==Charter::Recall?law.recallCandidate(RecallIndex):-1;
+            if(Sim.convene(Selected,CivicMotion,rules,officer)) Minds.Tape.civic(Sim,Selected,CivicMotion,rules,officer);
+            else Message=TEXT("Check duties, meeting, office and grants");
+        }
+    }
     if(key(EKeys::Period) && !Panel && !Rate){Seconds=1;Minds.StepRequested=true;}
     if(!SettingsPage) for(auto button:{EKeys::T,EKeys::C,EKeys::I}) if(key(button)) WeatherInput(button);
     if(!SettingsPage && key(EKeys::F5)){SaveCamp(false);Panel=true;}

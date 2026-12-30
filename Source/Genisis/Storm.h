@@ -302,6 +302,7 @@ struct Storm : Watershed, CampCouncil {
     #include "Furnishings/Entrances.inl"
     #include "Construction/Title.inl"
     #include "Construction/TitleRecord.inl"
+    #include "Civilization/Charter.inl"
     #include "Community.inl"
     #include "Construction/Hauling.inl"
     #include "Choices.inl"

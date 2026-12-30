@@ -1,6 +1,6 @@
 # Settlement authority
 
-[Owner decision for #27](https://github.com/DanielssonThomas/Genisis/issues/27#issuecomment-8147378447) in [epic #5](https://github.com/DanielssonThomas/Genisis/issues/5). This record defines future civic rules. The examples illustrate possible charters.
+[Owner decision for #27](https://github.com/DanielssonThomas/Genisis/issues/27#issuecomment-8147378447) in [epic #5](https://github.com/DanielssonThomas/Genisis/issues/5). This record defines civic rules. The examples illustrate possible charters.
 
 ## Owner decisions
 
@@ -25,9 +25,13 @@ Suppose a settlement needs volunteers to repair a shared shelter and has pooled 
 
 A member can challenge the wood release alone. If four of six enrolled adults revoke the stock power before release, the coordinator can still invite volunteers. The coordinator cannot draw the wood. Even with both powers intact, a fifth unit needs further approval and a worker can decline.
 
+## Charter choices
+
+[The owner ruling](https://github.com/DanielssonThomas/Genisis/issues/52#issuecomment-8180439308) lets adults select majority or unanimity for routine council business and pause or continuation during a challenge. Materials already used belong in the project account.
+
 ## Recommendations for implementation
 
-Have each charter specify how its council makes routine decisions. Recheck the grant and available pool before spending. The owner decision leaves council procedure, the handling of pending challenges and the treatment of goods already spent open.
+Have each charter specify how its council makes routine decisions. Recheck the grant and available pool before spending. The selected charter controls all pending challenges in its camp.
 
 ## Current camp rules
 

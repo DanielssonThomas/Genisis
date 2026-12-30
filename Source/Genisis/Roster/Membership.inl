@@ -124,6 +124,7 @@ void retireResident(int i){
     p.job={};
     p.cooking=Inventory::FoodGroup::Unknown;
     withdrawPermission(p.id);
+    leaveOffice(i);
     p.departed=true;
     if(p.deathCause){
         for(auto& home:agreements){

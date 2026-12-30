@@ -41,6 +41,7 @@ bool handOver(Agreement& home,int i,int peer,Good kind,const std::string& label)
         return false;
     }
     ++home.deliveriesMade;
+    civicDuty(campOf(i));
     logEvent(i,Cooperation,"Household #"+std::to_string(home.id)+" / delivered "+label,peer);
     return true;
 }

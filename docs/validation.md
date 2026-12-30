@@ -112,6 +112,8 @@ Require `Storage gate: PASS provider calls=0` and 18 `Migration PASS m*.txt` ent
 Invoke-OfflineGame library '-WorldLibraryCheck'
 ```
 
+For charter continuity, add `-CharterCheck` to the isolated `-WorldLibraryCheck` command. Require `Charter checkpoint: PASS provider calls=0`. The probe advances a local camp through sixty seconds, asks for a council and independent grants, then restores a suspended work grant and live stock permission from its own disk slot. [CharterTest](../Tools/CharterTest.cpp) exercises optional formation, two kinds of majority, office challenges, succession, cross-version restore and replay.
+
 Expect `Library gate: PASS` in `$run/library.log` for separate worlds and restore. See [checkpoint recovery](saves.md) before touching a real camp. If the graphics backend cannot initialize offscreen, report that mode as blocked. A visible run has different conditions.
 
 

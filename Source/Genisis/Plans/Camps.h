@@ -1,6 +1,7 @@
 #pragma once
 #include "../Watershed.h"
 #include "../Civilization/Market.h"
+#include "../Civilization/Charter.h"
 #include <vector>
 #include <string>
 
@@ -18,6 +19,7 @@ struct CampCouncil : CampMarket {
         std::vector<Assignment> members;
     };
     GroupPlan groupPlan;
+    Charter charter;
     int leader=-1,nextParty=0;
     std::string government;
 };
