@@ -268,8 +268,8 @@ bool validCouncils() const {
 }
 // The preceding aggregate is retained for historical projections. Verify
 // every unit and its nutrition against the lot extension on current reads.
-static void archiveLots(Record& r,Inventory::Lots& lots,int units,int expiry,
-                        const Inventory::Portions<Inventory::FoodGroup>& groups,int schema){
+void archiveLots(Record& r,Inventory::Lots& lots,int units,int expiry,
+                        const Inventory::Portions<Inventory::FoodGroup>& groups,int schema) const {
     using namespace Inventory;
     if(!r.data || !units) return;
     if(schema<LotSchema){
@@ -282,8 +282,11 @@ static void archiveLots(Record& r,Inventory::Lots& lots,int units,int expiry,
     Portions<FoodGroup> observed;
     const FoodLot* previous=nullptr;
     r.list(records,[&](FoodLot& lot){
-        r(lot.units,lot.expiry,lot.group,lot.plant);
+        r(lot.units,lot.expiry,lot.group,lot.plant,lot.harvested,lot.preparation);
         if(!r.data || lot.units<=0 || lot.units>units || lot.expiry<0 ||
+           lot.harvested< -1 || lot.harvested>time || (lot.expiry && lot.harvested>=lot.expiry) ||
+           (lot.preparation!=Preparation::Unknown && lot.preparation!=Preparation::Fresh &&
+            lot.preparation!=Preparation::WoodlandFood) ||
            lot.group<FoodGroup::Fruit || lot.group>FoodGroup::Unknown ||
            lot.plant<PlantSpecies::Unknown || lot.plant>=PlantSpecies::Count ||
            (lot.plant!=PlantSpecies::Unknown &&

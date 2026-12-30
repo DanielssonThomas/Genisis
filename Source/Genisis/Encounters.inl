@@ -159,7 +159,7 @@ void resolveTactics(){
                 if(p.historicalFood){
                     if(!p.provisions) p.foodExpiry=time+600;
                     ++p.provisions;
-                }else p.receiveStock(Inventory::serving(Inventory::FoodGroup::Unknown,time+600));
+                }else p.receiveStock(Inventory::serving(Inventory::FoodGroup::Unknown,time+600,1,PlantSpecies::Unknown,time));
                 outcome+="Recovered provisions";
                 b.awayUntil=time+300;
                 b.activity="Gone";

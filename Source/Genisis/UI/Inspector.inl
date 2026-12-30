@@ -203,6 +203,7 @@ void AStormView::Details(float w,float h){
         auto foodRows=[&](const TCHAR* custody,const Inventory::Lots& lots){
             for(auto& lot:lots){
                 FString batchCondition=lot.expiry?number(lot.expiry-s.time)+TEXT(" s"):TEXT("Unknown age");
+                if(lot.harvested>=0) batchCondition+=TEXT(" / age ")+number(s.time-lot.harvested)+TEXT(" s");
                 field(custody,number(lot.units)+TEXT(" x ")+str(lot.name())+TEXT(" / ")+batchCondition);
             }
         };

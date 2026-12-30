@@ -197,10 +197,11 @@ struct Life : Identity, Inventory::Stock {
         ++supplies.drunk;
         thirst=0;
     }
-    void gatherFood(int now){
+    void gatherFood(int now,PlantSpecies plant=PlantSpecies::Unknown){
         if(!historicalFood){
             if(canStoreFood() && (skills[Barrel] || !carriedStock(Good::Food)))
-                receiveStock(Inventory::serving(Inventory::FoodGroup::Unknown,now+(skills[Barrel]?1800:600)));
+                receiveStock(Inventory::serving(plant==PlantSpecies::Unknown?Inventory::FoodGroup::Unknown:
+                    Inventory::FoodGroup::Fruit,now+(skills[Barrel]?1800:600),1,plant,now));
             return;
         }
         if(skills[Barrel]){
@@ -250,8 +251,8 @@ struct Life : Identity, Inventory::Stock {
                 takeStock(Good::Water,1);
                 int pulses=yield>1?yield/2:(harvestAt/600)%2;
                 int expiry=now+(skills[Barrel]?1800:600);
-                if(pulses) receiveStock(Inventory::serving(Inventory::FoodGroup::Pulses,expiry,pulses));
-                if(yield>pulses) receiveStock(Inventory::serving(Inventory::FoodGroup::Roots,expiry,yield-pulses));
+                if(pulses) receiveStock(Inventory::serving(Inventory::FoodGroup::Pulses,expiry,pulses,PlantSpecies::Unknown,now));
+                if(yield>pulses) receiveStock(Inventory::serving(Inventory::FoodGroup::Roots,expiry,yield-pulses,PlantSpecies::Unknown,now));
                 supplies.grown+=yield;
                 ++supplies.work;
             }else{
@@ -259,7 +260,7 @@ struct Life : Identity, Inventory::Stock {
                 if(historicalFood || !skills[Barrel]) gatherFood(now);
                 else {
                     int units=5-carriedStock(Good::Food);
-                    if(units>0) receiveStock(Inventory::serving(Inventory::FoodGroup::Roots,now+1800,units));
+                    if(units>0) receiveStock(Inventory::serving(Inventory::FoodGroup::Roots,now+1800,units,PlantSpecies::Unknown,now));
                 }
             }
             harvestAt=now+600;

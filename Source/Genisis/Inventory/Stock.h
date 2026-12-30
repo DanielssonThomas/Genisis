@@ -50,6 +50,8 @@ struct FoodLot {
     int units=0,expiry=0;
     FoodGroup group=FoodGroup::Unknown;
     PlantSpecies plant=PlantSpecies::Unknown;
+    int harvested=-1;
+    Preparation preparation=Preparation::Unknown;
 
     bool before(const FoodLot& other) const {
         return expiry && (!other.expiry || expiry<other.expiry);
@@ -127,10 +129,11 @@ struct Batch {
         }
     }
 };
-inline Batch serving(FoodGroup group,int expiry,int count=1,PlantSpecies plant=PlantSpecies::Unknown){
+inline Batch serving(FoodGroup group,int expiry,int count=1,PlantSpecies plant=PlantSpecies::Unknown,
+                     int harvested=-1,Preparation preparation=Preparation::Fresh){
     Batch batch{Good::Food,count,expiry};
     batch.food.add(group,count);
-    batch.lots.push_back({count,expiry,group,plant});
+    batch.lots.push_back({count,expiry,group,plant,harvested,harvested<0?Preparation::Unknown:preparation});
     return batch;
 }
 inline Batch drink(WaterSource source,int count=1){

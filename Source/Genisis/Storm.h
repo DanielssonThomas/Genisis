@@ -753,11 +753,11 @@ struct Storm : Watershed, CampCouncil {
                         if(trackSupplies()) pickBerries(p,crop);
                         else {
                             int stored=p.provisions;
-                            if(crop.units || p.historicalFood) p.gatherFood(time);
+                            if(crop.units || p.historicalFood) p.gatherFood(time,productSpecies(Berries));
                             p.provisions=stored+std::min(crop.units,p.provisions-stored);
                             crop.units-=p.provisions-stored;
                         }
-                    }else p.gatherFood(time);
+                    }else p.gatherFood(time,productSpecies(Berries));
                     p.hunger=0;
                     p.task=Think;
                     note(i,"ate berries");

@@ -119,6 +119,6 @@ void pickBerries(Person& p,Growth& crop){
     int stored=std::min({room,crop.units,productSpec(Berries).yield-1});
     if(stored>0){
         crop.take(time,productSpec(Berries).interval,stored);
-        p.receiveStock(Inventory::serving(FoodGroup::Fruit,time+(p.skills[Barrel]?1800:600),stored,productSpecies(Berries)));
+        p.receiveStock(Inventory::serving(FoodGroup::Fruit,time+(p.skills[Barrel]?1800:600),stored,productSpecies(Berries),time));
     }
 }

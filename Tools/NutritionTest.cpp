@@ -309,6 +309,8 @@ static void independentHarvests(){
     assert(recipient.food.first()==FoodGroup::Fruit);
     auto& fruit=world.people[0].offer.goods.lots.back();
     fruit.plant=world.productSpecies(Berries);
+    fruit.harvested=world.time;
+    fruit.preparation=Preparation::Fresh;
     assert(fruit.plant!=PlantSpecies::Unknown);
     assert(loaded.restore(world.snapshot()));
     assert(loaded.people[0].offer.goods.lots.back().plant==fruit.plant);
@@ -319,10 +321,13 @@ static void independentHarvests(){
     assert(loaded.people[0].lots.back().plant==fruit.plant);
     assert(loaded.dropStock(1,Good::Food,2) && loaded.pickUpStock(1,Good::Food,1));
     assert(loaded.people[0].deposits[0].goods.lots[0].plant==fruit.plant);
+    auto& placed=loaded.people[0].deposits[0].goods.lots[0];
+    assert(placed.harvested==world.time && placed.preparation==Preparation::Fresh);
     Storm migrated;
     assert(migrated.restore(world.snapshot(51)));
     assert(migrated.people[0].provisions==1 && migrated.people[0].offer.goods.units==3);
     assert(migrated.people[0].offer.goods.expiry==expiry);
+    assert(migrated.people[0].lots.front().harvested==-1);
     assert(migrated.restore(migrated.snapshot()) && migrated.ownedStock(1,Good::Food)==4);
     receiver.skills.set(Barrel);
     receiver.gatherFood(world.time);
