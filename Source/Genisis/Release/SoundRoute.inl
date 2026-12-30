@@ -51,6 +51,18 @@ void AStormView::DrawSoundRoute(double stamp){
        policy.Completed || policy.Arrivals || policy.Failed || policy.Blocked || world.modelDecisions ||
        owner.Voices || owner.Rate!=1) return stop(TEXT("invalid viewport or offline policy"));
 
+    // The setup draw can precede the first hardware update by a long stall.
+    // Anchor both diagnostic arms on the next draw, before that update.
+    if(LastFrame>0){
+        if(!RouteStart) RouteStart=stamp;
+
+        while(stamp<RouteStart){
+            FPlatformProcess::SleepNoStats(float(RouteStart-stamp));
+            stamp=FPlatformTime::Seconds();
+        }
+        // Keep missed deadlines on the original timeline so late draws catch up.
+        RouteStart+=1./30.;
+    }
     if(LastFrame>0 && stamp-LastFrame>=45.) return stop(TEXT("draw gap"));
     if(!SoundPath.IsSet()){
         PrepareRoute();
