@@ -2,13 +2,13 @@
 from pathlib import Path
 import sys
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).absolute().parent))
 CAST = Path(__file__).absolute().parents[2] / 'Art/Lakeside'
 FITS = {'Mara': 0, 'MaraWinter': 1, 'Medium': 2, 'Finn': 4, 'FinnWinter': 5}
-from Preview import POSES, surface
+from Preview import surface
 
 
 def check(path, name, depth):
@@ -25,6 +25,7 @@ def check(path, name, depth):
     body = bpy.data.objects[name]
     chest = rig.pose.bones['Chest']
     failures = []
+    loops = []
     for sign in (-1, 1):
         ids = {i for i in band if sign * mesh.vertices[i].co.y > 0}
         faces = [p.vertices[:] for p in mesh.polygons if p.vertices[0] in ids]
@@ -37,28 +38,32 @@ def check(path, name, depth):
         heights = [mesh.vertices[i].co.z for face in seams for i in face]
         if not heights or min(heights) > -15 or max(heights) < -5:
             failures.append(('missing upper or lower seam', sign))
-        for action, frame in POSES + [('Walk', k) for k in (4, 7, 9, 12, 19, 22, 23, 24, 27)]:
-            clip = bpy.data.actions[action]
-            rig.animation_data.action = clip
-            rig.animation_data.action_slot = clip.slots[0]
+        loops.append((sign, strap, points))
+
+    count = 0
+    for action in ('Walk', 'Reach'):
+        clip = bpy.data.actions[action]
+        rig.animation_data.action = clip
+        rig.animation_data.action_slot = clip.slots[0]
+        first, last = map(int, clip.frame_range)
+        for frame in range(first, last+1):
+            count += 1
             bpy.context.scene.frame_set(frame)
             model = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
             pose = rig.matrix_world @ chest.matrix @ chest.bone.matrix_local.inverted()
             cast = surface(model.data, pose.inverted() @ model.matrix_world)
-            if frame == 8 and path.stem == 'Basket' and sign == 1 and len(points) % 12 == 0:
-                for j in range(0, len(points), 12):
-                    row = points[j:j+12]
-                    center = sum(row, Vector()) / 12
-                    def distance(v):
-                        near, n, _, dist = cast.find_nearest(v)
-                        return dist if (v-near).dot(n) > 0 else -dist
-                    print('row', name, j//12, *(round(c, 2) for c in center), round(min(map(distance, row)), 2), round(distance(center), 2))
-            hits = strap.overlap(cast)
-            if hits:
-                sample = [mount @ mesh.vertices[faces[i][0]].co for i, _ in hits]
-                failures.append((sign, action, frame, len(hits),
-                                 sorted({round(p.z) for p in sample})))
-    print('Fit', path.stem, name, failures or 'PASS', flush=True)
+            for sign, strap, points in loops:
+                hits = strap.overlap(cast)
+                if hits:
+                    failures.append((sign, action, frame, len(hits)))
+                # A non-intersecting loop could still be suspended in midair.
+                # Require leather within one centimetre at the crown and breast.
+                if frame == first:
+                    for part, patch in [('shoulder', [p for p in points if abs(p.x) < 4 and p.z > 125]),
+                                        ('front', [p for p in points if p.x > 10 and 108 < p.z < 116])]:
+                        if not patch or min(cast.find_nearest(p)[3] for p in patch) > 1:
+                            failures.append(('loose', part, sign))
+    print('Fit', path.stem, name, count, 'frames', failures or 'PASS', flush=True)
     return not failures
 
 
