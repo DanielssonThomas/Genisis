@@ -56,6 +56,14 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
     TArray<Fact,TInlineAllocator<16>> facts;
     auto field=[&](FString label,FString value){facts.Add(Fact{label,value});};
     auto name=[&](int i){return i>=0 && i<s.size()?str(s.people[i].fullName()):FString(TEXT("None"));};
+    auto patchDetails=[&](int kind){
+        auto& type=s.productSpec(kind);
+        title=str(type.name);
+        field(TEXT("Habitat"),str(s.assessGround(s.productSite(kind)).zone()));
+        field(TEXT("Available"),number(s.harvest[kind].units)+TEXT(" / ")+number(type.capacity));
+        field(TEXT("Regrowth"),s.inSeason(kind)?
+            number(type.flush)+TEXT(" per ")+number(type.interval)+TEXT(" s"):FString(TEXT("Out of season")));
+    };
     switch(Inspected){
     case Subject::Ground:{
         auto g=s.assessGround(ObjectSpot);
@@ -77,10 +85,7 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         break;
     }
     case Subject::Patch:
-        title=str(crops[id].name);
-        field(TEXT("Use"),str(crops[id].use));
-        field(TEXT("Pick by hand"),number(s.harvest[id].units));
-        field(TEXT("Regrowth"),number(crops[id].interval)+TEXT(" s / unit"));
+        patchDetails(id);
         break;
     case Subject::Wildlife:{
         if(id>=int(s.beasts.size())){Inspect=false;return;}
@@ -120,9 +125,8 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
             field(TEXT("Gather with"),!s.bankStone?TEXT("Depleted"):s.needsPick()?TEXT("Stone tool or axe"):TEXT("By hand"));
         } else if(s.ecology() && (id==1 || id==3)){
             int kind=id==1?Berries:Reeds;
-            field(TEXT("Available"),number(s.harvest[kind].units));
+            patchDetails(kind);
             field(TEXT("Gather with"),id==3?TEXT("Hand / axe"):TEXT("By hand"));
-            field(TEXT("Regrowth"),number(crops[kind].flush)+TEXT(" per ")+number(crops[kind].interval)+TEXT(" s"));
         } else field(TEXT("Supply"),TEXT("Unlimited"));
         int known=0;
         for(auto& p:s.people) known+=int(p.known[id]);

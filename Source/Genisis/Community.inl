@@ -749,9 +749,9 @@ bool live(int i){
             } else if(p.trip==3){
                 int picked=std::min(int(p.spaceLeft()/.6),(biome==Marsh?3:2)+int(p.skills[StoneAxe]));
                 if(ecology()){
-                    picked=std::min(picked,harvest[Reeds].units);
-                    if(!picked){p.task=Think;p.nextStudy=time+crops[Reeds].interval;return true;}
-                    harvest[Reeds].take(time,crops[Reeds].interval,picked);
+                    picked=std::min({picked,harvest[Reeds].units,productSpec(Reeds).yield});
+                    if(!picked){p.task=Think;p.nextStudy=time+productSpec(Reeds).interval;return true;}
+                    harvest[Reeds].take(time,productSpec(Reeds).interval,picked);
                     ++stockRevision;
                 }
                 p.fibre+=picked;

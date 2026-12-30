@@ -61,6 +61,7 @@ static void noInitiation(){
     const int residents=camp.size();
     Storm migrated;
     assert(migrated.restore(camp.snapshot(35)));
+    for(auto& id:camp.plantIds) id=PlantSpecies::Unknown;
     assert(migrated.snapshot()==camp.snapshot());
     for(int refusal:{0,2}){
         auto declined=camp;

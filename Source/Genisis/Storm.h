@@ -728,7 +728,7 @@ struct Storm : Watershed, CampCouncil {
                 } else if(arrive(resources[1])){
                     if(ecology()){
                         auto& crop=harvest[Berries];
-                        if(waitForSupply(p,Eat,crop.units) || !crop.take(time,crops[Berries].interval)){
+                        if(waitForSupply(p,Eat,crop.units) || !crop.take(time,productSpec(Berries).interval)){
                             if(p.thirst>.7 && p.known[0] && (replayBeforeMortality || p.hunger<.96 || p.thirst>=p.hunger)){
                                 p.task=Drink;
                                 p.reason="Thirst / waiting for fruit";

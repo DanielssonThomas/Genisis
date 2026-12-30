@@ -1,6 +1,7 @@
 static constexpr int EntranceSchema=49;
 static constexpr int JourneySchema=50;
-static constexpr int CurrentSchema=JourneySchema;
+static constexpr int PlantSchema=51;
+static constexpr int CurrentSchema=PlantSchema;
 static constexpr int fixtureCount(int schema){
     return schema<40?Privy:schema<EntranceSchema?WovenFlap:ItemCount;
 }
@@ -288,6 +289,10 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         r(density,scree);
         for(auto& c:harvest) r(c.units,c.ready);
         for(auto& location:patches) r(location.x,location.y);
+        for(auto& id:plantIds){
+            if(schema>=PlantSchema) r(id);
+            else if(r.reading) id=PlantSpecies::Unknown;
+        }
     }
     r.list(trees,[&](Tree& t){
         r(t.pos.x,t.pos.y,t.stock,t.owner);
@@ -537,7 +542,10 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(!(next.density>=.35 && next.density<=1.65)) return false;
         for(int k=0;k<ProductCount;++k){
             auto& crop=next.harvest[k];
-            if(crop.units<0 || crop.units>crops[k].capacity || crop.ready<0) return false;
+            auto id=next.productSpecies(k);
+            if(id<PlantSpecies::Unknown || id>=PlantSpecies::Count) return false;
+            if(id!=PlantSpecies::Unknown && plantSpec(id).product!=k) return false;
+            if(crop.units<0 || crop.units>next.productSpec(k).capacity || crop.ready<0) return false;
         }
         for(auto q:next.patches) if(!next.dryTreeSite(q)) return false;
     }

@@ -2,6 +2,26 @@
 double density=1;
 Growth harvest[ProductCount]{};
 Point patches[2]{};
+PlantSpecies plantIds[ProductCount]{};
+PlantSpecies productSpecies(int kind) const {return plantIds[kind];}
+const CropSpec& productSpec(int kind) const {
+    auto id=productSpecies(kind);
+    return id==PlantSpecies::Unknown?crops[kind]:plantSpec(id);
+}
+bool inSeason(int kind) const {
+    return growsIn(productSpec(kind).seasonMask,time,yearSeconds);
+}
+PlantSpecies nativePlant(int kind) const {
+    if(kind==Reeds) return PlantSpecies::CommonReed;
+    if(kind==Herbs) return PlantSpecies::Yarrow;
+    if(kind==Fungi) return PlantSpecies::Chanterelle;
+    auto habitat=assessGround(productSite(kind)).habitat;
+    for(int id=1;id<int(PlantSpecies::Count);++id){
+        auto& type=plantSpec(PlantSpecies(id));
+        if(type.product==kind && type.habitat==habitat) return PlantSpecies(id);
+    }
+    return PlantSpecies::Unknown;
+}
 Point productSite(int kind) const {
     return kind<Herbs?resources[kind==Berries?1:3]:patches[kind-Herbs];
 }
@@ -31,7 +51,8 @@ void seedPlants(){
     // Keep near-bank staples in sight of the opening camp.
     if(terrainVersion==2) resources[3]={-16.,8.};
     for(int k=0;k<ProductCount;++k){
-        harvest[k].units=crops[k].capacity;
+        plantIds[k]=nativePlant(k);
+        harvest[k].units=productSpec(k).capacity;
         if(k<Herbs) continue;
         double best=-1;
         std::mt19937 local(seed+3021+k);
@@ -73,10 +94,12 @@ void growPlants(){
     // Weathering replenishes hand pickups, never the exposed seams.
     if(time%(rain()?45:90)==0 && scree<Loose){++scree;++bankStone;}
     for(int k=0;k<ProductCount;++k){
-        int delay=crops[k].interval;
+        if(!inSeason(k)) continue;
+        auto& type=productSpec(k);
+        int delay=type.interval;
         if(rain() && (k==Fungi || k==Reeds)) delay/=2;
-        int flush=freeze()?crops[k].flush/2:crops[k].flush;
-        if(flush && harvest[k].grow(time,crops[k].capacity,delay,flush)) ++stockRevision;
+        int flush=freeze()?type.flush/2:type.flush;
+        if(flush && harvest[k].grow(time,type.capacity,delay,flush)) ++stockRevision;
     }
     // The closed-inventory village scenario has no living woodland. Only
     // settled camps generate the surrounding forest and recruit new timber.
@@ -85,6 +108,7 @@ void growPlants(){
         auto& tree=trees[k];
         if(!tree.ready || time<tree.ready) continue;
         auto& type=timber(tree.species);
+        if(!growsIn(type.seasonMask,time,yearSeconds)) continue;
         tree.stock=std::min(type.yield,tree.stock+1);
         tree.ready=tree.stock<type.yield?time+type.renew/type.yield:0;
         ++stockRevision;
@@ -102,8 +126,8 @@ void gatherNearby(int i){
     auto& p=people[i];
     for(int k=Herbs;k<=Fungi;++k){
         if((k==Herbs?p.tired:p.hunger)<.38 || p.pos.distance(productSite(k))>1.8) continue;
-        if(!harvest[k].take(time,crops[k].interval)) continue;
-        if(k==Herbs) p.tired-=.14;
+        if(!harvest[k].take(time,productSpec(k).interval)) continue;
+        if(productSpec(k).preparation==Preparation::Restorative) p.tired-=.14;
         else {
             p.hunger-=.33;
             if(trackSupplies()){

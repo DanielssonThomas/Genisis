@@ -75,9 +75,63 @@ static size_t trunks(const Storm& world){
     return count;
 }
 
+static void namedHarvest(){
+    auto invalid=plantSpec(PlantSpecies::Blackberry);
+    invalid.interval=0;
+    assert(!invalid.valid());
+    invalid=plantSpec(PlantSpecies::Chanterelle);
+    invalid.flush=invalid.capacity+1;
+    assert(!invalid.valid());
+    invalid=plantSpec(PlantSpecies::CommonReed);
+    invalid.seasonMask=0;
+    assert(!invalid.valid());
+    Storm world(473,false,8),loaded;
+    world.settle();
+    auto& fruit=world.harvest[Berries];
+    auto& type=world.productSpec(Berries);
+    assert(world.productSpecies(Berries)!=PlantSpecies::Unknown);
+    assert(type.habitat==world.assessGround(world.productSite(Berries)).habitat);
+    assert(world.productSpec(Reeds).habitat!=world.productSpec(Herbs).habitat);
+    auto& picker=world.people[0];
+    for(int k:{Herbs,Fungi}){
+        auto& patch=world.harvest[k];
+        picker.pos=world.productSite(k);
+        picker.tired=picker.hunger=.7;
+        world.gatherNearby(0);
+        assert(patch.units==world.productSpec(k).capacity-1 && patch.ready==world.productSpec(k).interval);
+    }
+    world.time=Storm::yearSeconds/4;
+    world.growPlants();
+    assert(world.harvest[Herbs].units==world.productSpec(Herbs).capacity);
+    assert(world.harvest[Fungi].units==world.productSpec(Fungi).capacity-1);
+    world.time=Storm::yearSeconds/2;
+    world.growPlants();
+    assert(world.harvest[Fungi].units==world.productSpec(Fungi).capacity);
+    assert(fruit.take(world.time,type.interval,type.capacity) && !fruit.take(world.time,type.interval));
+    world.time=Storm::yearSeconds*3/4;
+    world.growPlants();
+    assert(!world.inSeason(Berries) && !fruit.units);
+    world.time=Storm::yearSeconds;
+    world.growPlants();
+    assert(world.inSeason(Berries) && fruit.units==type.flush);
+    assert(loaded.restore(world.snapshot()) && loaded.snapshot()==world.snapshot());
+    auto original=world.productSpecies(Berries);
+    for(auto bad:{PlantSpecies::Count,PlantSpecies::Yarrow,PlantSpecies(-1)}){
+        world.plantIds[Berries]=bad;
+        assert(!loaded.restore(world.snapshot()));
+    }
+    world.plantIds[Berries]=original;
+    assert(loaded.snapshot()==world.snapshot());
+    assert(loaded.restore(world.snapshot(50)));
+    assert(loaded.productSpecies(Berries)==PlantSpecies::Unknown);
+    assert(loaded.harvest[Berries].units==fruit.units);
+    assert(world.restore(loaded.snapshot()) && world.productSpecies(Berries)==PlantSpecies::Unknown);
+}
+
 int main(){
     migration();
     exposure();
+    namedHarvest();
     Storm world(473,false,8);
     world.settle();
     Storm loaded;
