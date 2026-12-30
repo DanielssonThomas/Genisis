@@ -337,6 +337,149 @@ bool Council::groupFixture(){
     return world.groupPlan.members.empty() && offline.groupPlan.members.empty() && world.modelDecisions==offline.modelDecisions;
 }
 
+// Both the Tick gate and the Council checks start from a real running update.
+// Hold the local slot until the fixture explicitly opens the spacing gate.
+bool Council::queuedFixture(Storm& world,Council& test){
+    world=Storm(731,false,2);
+    world.settle();
+    world.turns=0;
+    world.leader=-1;
+    world.beasts.clear();
+    for(auto& worker:world.people){
+        worker.task=Think;
+        worker.thirst=.55;
+        worker.hunger=worker.tired=.1;
+        worker.water=1;
+        worker.remember("PRIVATE_ACTOR_"+std::to_string(worker.id));
+    }
+    test.FixtureTransport=[](int actor,int token){
+        Reply answer;
+        answer.Actor=actor+1;
+        answer.Serial=token;
+        answer.Action={"drink",0};
+        answer.Tokens=17;
+        return MakeFulfilledPromise<Reply>(MoveTemp(answer)).GetFuture();
+    };
+    test.Locked=test.ForcedOffline=test.Strict=false;
+    test.Global=TEXT("fixture");
+    test.Models.Add(test.Global);
+    test.Next=FPlatformTime::Seconds()+3600;
+    return test.advance(world,true) && world.time==1 && test.Waiting[0] && test.Waiting[1] &&
+        test.Arrivals==2 && !test.Calls && !test.Pending.IsValid();
+}
+
+bool Council::handoffFixtures(){
+    Storm world(731,false,2);
+    Council test;
+    if(!queuedFixture(world,test)) return false;
+    auto frame=[&](){test.serviceLocalQueue(world);};
+    frame();
+    if(test.Calls) return false;
+    test.Next=0;
+    test.Strict=true;
+    frame();
+    test.Strict=false;
+    test.ForcedOffline=true;
+    frame();
+    test.ForcedOffline=false;
+    test.Locked=true;
+    frame();
+    test.Locked=false;
+    test.ProviderPaused=true;
+    frame();
+    test.ProviderPaused=false;
+    test.StepRequested=true;
+    frame();
+    test.StepRequested=false;
+    test.Models.Reset();
+    frame();
+    test.Models.Add(test.Global);
+    test.Global=TEXT("ChatGPT / fixture");
+    test.Models.Add(test.Global);
+    frame();
+    test.Global=TEXT("fixture");
+    if(test.Calls || test.Issued || test.Failed) return false;
+
+    // Let just the first resident see the world. The second keeps the exact
+    // menu and memories already present, without an extra perception update.
+    world.sense();
+    test.Cursor=1;
+    auto before=world.snapshot();
+    if(before.empty()) return false;
+    auto queued=test.Queued;
+    frame();
+    if(test.Calls!=1 || test.Active!=1 || !test.Pending.IsValid() || test.Snapshot!=world.options(1) ||
+       test.Snapshot.find("PRIVATE_ACTOR_1")!=std::string::npos || test.Snapshot.find("PRIVATE_ACTOR_2")==std::string::npos){
+        UE_LOG(LogTemp,Error,TEXT("Local handoff: expected queued actor 2 before next step, calls=%d active=%d"),test.Calls,test.Active);
+        return false;
+    }
+    for(int i=0;i<5;i++) frame();
+    if(test.Calls!=1 || test.Completed || test.Tokens || test.Arrivals!=2 || test.Queued!=queued ||
+       world.snapshot()!=before || world.phaseIndex!=1 || world.time!=1 || world.modelDecisions) return false;
+    test.advance(world,true);
+    if(world.modelDecisions!=1 || world.usage.bySettler[1]!=17 || test.Completed!=1 || test.Calls!=1 ||
+       test.Next<test.Sent+.15 || test.PerTokens[1]!=17) return false;
+
+    // A changed active actor can lose its wait between draws. Keep the peak
+    // and the original denominator even when no decision was applied.
+    test.Next=0;
+    frame();
+    if(test.Active!=0 || test.Calls!=2) return false;
+    double now=FPlatformTime::Seconds();
+    test.Queued[0]=now-9;
+    auto start=test.Measurement.sample(world,test.Waiting,test.Queued,now);
+    world.people[0].task=Rest;
+    frame();
+    auto end=test.Measurement.sample(world,test.Waiting,test.Queued,FPlatformTime::Seconds());
+    if(test.Waiting[0] || start.eligible!=end.eligible || end.peak<9 || end.age>=9 ||
+       test.Completed!=2 || test.Pending.IsValid() || test.Calls!=2 ||
+       world.modelDecisions!=1 || world.usage.lifetime.local!=34 || world.usage.bySettler[0]!=17) return false;
+    test.advance(world,true);
+    if(test.Completed!=2 || world.modelDecisions!=1 || world.usage.lifetime.local!=34) return false;
+
+    // A cancelled local reply still occupies the provider until collection.
+    // Keep a second eligible settler queued to expose a same-frame dispatch.
+    Council cancelled;
+    if(!queuedFixture(world,cancelled)) return false;
+    world.sense();
+    cancelled.Next=0;
+    cancelled.serviceLocalQueue(world);
+    if(cancelled.Active!=0 || cancelled.Calls!=1 || !cancelled.Pending.IsValid() ||
+       !cancelled.Pending.IsReady() || !cancelled.Waiting[1]) return false;
+    world.people[0].task=Rest;
+    auto otherQueued=cancelled.Queued[1];
+    double collected=FPlatformTime::Seconds();
+    cancelled.serviceLocalQueue(world);
+    if(cancelled.Calls!=1 || cancelled.Pending.IsValid() || cancelled.Next<collected+.15-1e-6){
+        UE_LOG(LogTemp,Error,TEXT("Cancelled local reply: expected 150 ms before actor 2, calls=%d active=%d gap=%.6f"),
+            cancelled.Calls,cancelled.Active,cancelled.Next-collected);
+        return false;
+    }
+    if(cancelled.Waiting[0] || !cancelled.Waiting[1] || cancelled.Queued[1]!=otherQueued ||
+       cancelled.Arrivals!=2 || cancelled.Completed!=1 || cancelled.Failed || world.time!=1 ||
+       world.modelDecisions || world.usage.lifetime.local!=17 || world.usage.bySettler[0]!=17) return false;
+
+    cancelled.Next=0;
+    cancelled.serviceLocalQueue(world);
+    cancelled.serviceLocalQueue(world);
+    if(cancelled.Active!=1 || cancelled.Calls!=2 || cancelled.PerCalls[1]!=1 || !cancelled.Pending.IsValid() ||
+       cancelled.Completed!=1 || cancelled.Arrivals!=2 || cancelled.Queued[1]!=otherQueued ||
+       world.time!=1 || world.modelDecisions || world.usage.lifetime.local!=17) return false;
+    cancelled.advance(world,true);
+    if(cancelled.Completed!=2 || cancelled.Calls!=2 || cancelled.Failed || world.modelDecisions!=1 ||
+       world.usage.lifetime.local!=34 || world.usage.bySettler[0]!=17 || world.usage.bySettler[1]!=17) return false;
+
+    Council expired;
+    if(!queuedFixture(world,expired)) return false;
+    expired.Next=0;
+    expired.Queued[0]-=9;
+    expired.Override[1]=TEXT("");
+    expired.serviceLocalQueue(world);
+    if(expired.Calls || expired.Failed || !expired.Waiting[0] || expired.Fallback[0]) return false;
+    expired.advance(world,true);
+    return expired.Failed==1 && !expired.Calls;
+}
+
 bool Council::schedulingFixtures(){
     for(int limit:{1,2}){
         Storm camp(731,false,2);
@@ -488,9 +631,18 @@ bool Council::schedulingFixtures(){
     if(cancelled.peak<9 || cancelled.age) return false;
     bool recovered=stale.Calls==1 && stale.Failed==1 && !interrupted.stance.empty();
     if(!recovered) UE_LOG(LogTemp,Error,TEXT("Tactical cancellation fixture calls=%d failures=%d"),stale.Calls,stale.Failed);
-    return recovered;
+    return recovered && handoffFixtures();
 }
 bool Council::advance(Storm& world,bool running){
+    return update(world,running?Update::Step:Update::Poll);
+}
+
+void Council::serviceLocalQueue(Storm& world){
+    update(world,Update::LocalQueue);
+}
+
+bool Council::update(Storm& world,Update mode){
+    const bool running=mode==Update::Step;
     ensureSlots(world.size());
     double now=FPlatformTime::Seconds();
     Measurement.beforeUpdate(Waiting,Queued,now);
@@ -523,6 +675,10 @@ bool Council::advance(Storm& world,bool running){
     bool travelling=Active>=0 && Preview && world.previewWalk(Active);
     if(Pending.IsValid() && Pending.IsReady() && !travelling && (running || Active<0)){
         auto answer=Pending.Get();
+        // Every provider returns the issued serial even on failure. Zero carries no request identity.
+        if(answer.Serial!=0 && answer.Serial!=Serial && TrackUsage && !OnlineRequest && !Strict && !Locked && !ForcedOffline){
+            Next=FMath::Max(Next,now+.15);
+        }
         if(TrackUsage && world.member(RequestActor)){
             world.usage.add(world.time/720,RequestActor,answer.Tokens,OnlineRequest,answer.Price);
             Tape.usage(world,RequestActor,answer.Tokens,OnlineRequest,answer.Price);
@@ -606,12 +762,21 @@ bool Council::advance(Storm& world,bool running){
         }
     }
     promote();
-    if(!running || ProviderPaused) return false;
-    Blocked=0;
-    Age=0;
+    if(mode==Update::Poll || ProviderPaused) return false;
+    // Between steps the simulation still owns perception, admission, fallback
+    // and reply application. Only look for work when a local slot can open.
+    if(!running && (Strict || StepRequested || Locked || ForcedOffline || !Blocked ||
+        Pending.IsValid() || !Retired.IsEmpty() || now<Next || Models.IsEmpty())) return false;
+    if(running){
+        Blocked=0;
+        Age=0;
+        for(int i=0;i<world.size();i++) world.controlled[i]=world.member(i) && !effective(i).IsEmpty();
+    }
     Storm::DeferredWitnesses deferred{};
     int next=-1;
-    for(int i=0;i<world.size();i++) world.controlled[i]=world.member(i) && !effective(i).IsEmpty();
+    auto consider=[&](int i){
+        if(next<0 || Schedule.priority(world,i)>Schedule.priority(world,next)) next=i;
+    };
     if(!Locked && !ForcedOffline) Schedule.refresh(world,Strict);
     // Admit the planner first, even when parallel work or the rotating
     // scheduler would otherwise dispatch member prompts before its response.
@@ -628,23 +793,32 @@ bool Council::advance(Storm& world,bool running){
         auto& p=world.people[i];
 
         bool preview=FixturePreview && !world.tactical() && world.previewWalk(i);
-        Measurement.boundary(world,i);
+        if(running) Measurement.boundary(world,i);
         bool held=!Waiting[i] && !busy(i) && !Fallback[i] && Correction[i].empty() &&
             !world.urgent(p) && !world.reconsider(i) && world.inbox[i].sender<0 &&
             i!=world.councilFor(i).leader && std::find(reserved.begin(),reserved.end(),i)!=reserved.end();
         if(held) continue;
         if(world.controlled[i] && Schedule.deferred(world,i) && !busy(i) && !Fallback[i] && Correction[i].empty()){
+            if(!running) continue;
             deferred[i]=true;
             Waiting[i]=false;
             continue;
         }
         if(!world.controlled[i] || (!world.boundary(i) && !preview)){
+            if(!running) continue;
             Fallback[i]=false;Correction[i].clear();
             if(i==Active && Waiting[i]){
                 ++Serial;
                 Active=-1;
             }
             Waiting[i]=false;
+            continue;
+        }
+        if(!running){
+            // Rank newly urgent boundaries too. If one wins, leave it for
+            // admission at the next step instead of sending a routine job.
+            if(!Fallback[i] && !effective(i).IsEmpty() &&
+               !(Waiting[i] && Schedule.queueExpired(world,now-Queued[i]))) consider(i);
             continue;
         }
         if(!Waiting[i] && !Fallback[i]){
@@ -678,11 +852,12 @@ bool Council::advance(Storm& world,bool running){
         Age=FMath::Max(Age,now-Queued[i]);
         ++Blocked;
         if(busy(i)) continue;
-        if(next<0 || Schedule.priority(world,i)>Schedule.priority(world,next)) next=i;
+        consider(i);
     }
     if(next>=0 && Retired.IsEmpty() && now>=Next){
         auto model=effective(next);
         bool online=model.StartsWith(TEXT("ChatGPT / "));
+        if(!running && (!Waiting[next] || online || !Models.Contains(model))) return false;
         bool full=Pending.IsValid() && (Active<0 || !OnlineRequest || !online || Queue.Num()+1>=Parallelism ||
             world.tactical() || world.talking());
         if(!full){
@@ -718,6 +893,7 @@ bool Council::advance(Storm& world,bool running){
             promote();
         }
     }
+    if(!running) return false;
     // Pace only when everyone is waiting. Unrelated work still gets a tick.
     Pacing=Pacing && Blocked==world.population();
     if(Pacing || (world.tactical() && Blocked)) return false;
