@@ -237,6 +237,8 @@ struct FRendererProbe {
         voice->SetAutoActivate(false);
         voice->bAutoDestroy=false;
         voice->bAllowSpatialization=false;
+        // Stock preview gain still observes device mute in the mixer.
+        voice->bIsPreviewSound=true;
         voice->AudioDeviceID=device.GetDeviceID();
         voice->SetSound(wave);
         listener=MakeShared<RendererWitness::Source,ESPMode::ThreadSafe>(tap,admitted+1);
@@ -249,7 +251,12 @@ struct FRendererProbe {
         joined=0;
         UE_LOG(LogTemp,Display,TEXT("RendererCheck admit event=%d component=%llu ns=%lld samples=%d"),
             admitted,voice->GetAudioComponentID(),ns,input.Num());
+        UE_LOG(LogTemp,Display,TEXT("RendererCheck gain event=%d muted=%d primary=%g preview=%d"),
+            admitted,int(device->IsAudioDeviceMuted()),device->GetPrimaryVolume(),int(voice->bIsPreviewSound));
         voice->Play();
+        // Queue exhaustion produces silence indefinitely. Keep the one-second
+        // fallback and retain every callback after the scheduled stop.
+        voice->StopDelayed(wave->Duration);
         return true;
     }
 
@@ -263,7 +270,12 @@ struct FRendererProbe {
                 stopping=true;
             }
             if(listener->released){
-                if(!inspect() || !joined) return false;
+                if(!inspect()) return false;
+                if(!joined){
+                    UE_LOG(LogTemp,Display,TEXT("RendererCheck missing join event=%d source=%d muted=%d primary=%g"),
+                        admitted,listener->sourceId.load(),int(device->IsAudioDeviceMuted()),device->GetPrimaryVolume());
+                    return false;
+                }
                 UE_LOG(LogTemp,Display,TEXT("RendererCheck release event=%d source=%d joined=%d ns=%lld"),
                     admitted,listener->sourceId.load(),joined,listener->released.load());
                 component->DestroyComponent();
