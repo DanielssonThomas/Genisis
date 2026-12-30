@@ -1,7 +1,8 @@
 static constexpr int EntranceSchema=49;
 static constexpr int JourneySchema=50;
 static constexpr int PlantSchema=51;
-static constexpr int CurrentSchema=PlantSchema;
+static constexpr int LotSchema=52;
+static constexpr int CurrentSchema=LotSchema;
 static constexpr int fixtureCount(int schema){
     return schema<40?Privy:schema<EntranceSchema?WovenFlap:ItemCount;
 }
@@ -265,6 +266,40 @@ bool validCouncils() const {
     }
     return true;
 }
+// The preceding aggregate is retained for historical projections. Verify
+// every unit and its nutrition against the lot extension on current reads.
+static void archiveLots(Record& r,Inventory::Lots& lots,int units,int expiry,
+                        const Inventory::Portions<Inventory::FoodGroup>& groups,int schema){
+    using namespace Inventory;
+    if(!r.data || !units) return;
+    if(schema<LotSchema){
+        if(r.reading && groups.valid(units)) lots=legacyLots(units,expiry,groups);
+        return;
+    }
+    Lots fallback;
+    if(!r.reading && lots.empty()) fallback=legacyLots(units,expiry,groups);
+    auto& records=fallback.empty()?lots:fallback;
+    Portions<FoodGroup> observed;
+    const FoodLot* previous=nullptr;
+    r.list(records,[&](FoodLot& lot){
+        r(lot.units,lot.expiry,lot.group,lot.plant);
+        if(!r.data || lot.units<=0 || lot.units>units || lot.expiry<0 ||
+           lot.group<FoodGroup::Fruit || lot.group>FoodGroup::Unknown ||
+           lot.plant<PlantSpecies::Unknown || lot.plant>=PlantSpecies::Count ||
+           (lot.plant!=PlantSpecies::Unknown &&
+            !((lot.group==FoodGroup::Fruit && plantSpec(lot.plant).product==Berries) ||
+              (lot.group==FoodGroup::Fungi && plantSpec(lot.plant).product==Fungi))) ||
+           (previous?lot.before(*previous):expiry!=lot.expiry)){
+            r.data.setstate(std::ios::failbit);
+            return;
+        }
+        units-=lot.units;
+        observed.add(lot.group,lot.units);
+        previous=&lot;
+    },unsigned(units));
+    if(units || !std::equal(std::begin(groups.count),std::end(groups.count),observed.count))
+        r.data.setstate(std::ios::failbit);
+}
 void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology,int slotLimit=PublicPopulation){
     r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
     // Only catalogue rows are editable. Fixed entrance bills come from defaults().
@@ -401,6 +436,17 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=JourneySchema) for(auto& actor:people){
         auto& j=actor.journey;
         r(j.source,j.started,j.finished,j.seconds,j.units,j.delivered,j.metres,j.outbound,j.inbound);
+    }
+    for(auto& actor:people){
+        archiveLots(r,actor.lots,actor.provisions,actor.foodExpiry,actor.food,schema);
+        auto recordBatch=[&](Inventory::Batch& b){
+            if(b.kind==Good::Food) archiveLots(r,b.lots,b.units,b.expiry,b.food,schema);
+        };
+        recordBatch(actor.offer.goods);
+        for(auto& d:actor.deposits){
+            recordBatch(d.goods);
+            if(r.reading) actor.scheduleExpiry(d.goods.expiry);
+        }
     }
 }
 std::string snapshot(int schema=CurrentSchema){

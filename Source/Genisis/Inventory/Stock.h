@@ -1,5 +1,5 @@
 #pragma once
-#include "../Environment/Timber.h"
+#include "../Environment/Products.h"
 #include <algorithm>
 #include <limits>
 #include <vector>
@@ -44,6 +44,52 @@ template<class Kind> struct Portions {
     }
 };
 
+// Lots are sorted by first expiry. Zero means no recorded expiry.
+// Pre-batch inventories retain their group counts and unknown origins.
+struct FoodLot {
+    int units=0,expiry=0;
+    FoodGroup group=FoodGroup::Unknown;
+    PlantSpecies plant=PlantSpecies::Unknown;
+
+    bool before(const FoodLot& other) const {
+        return expiry && (!other.expiry || expiry<other.expiry);
+    }
+    const char* name() const {
+        if(plant!=PlantSpecies::Unknown) return plantSpec(plant).name;
+        constexpr const char* names[]={"Fruit","Fungi","Roots","Pulses","Unidentified"};
+        return names[int(group)];
+    }
+};
+using Lots=std::vector<FoodLot>;
+
+inline Lots legacyLots(int units,int expiry,Portions<FoodGroup> groups){
+    Lots lots;
+    for(int i=0;i<int(FoodGroup::Unknown);++i){
+        int n=groups.count[i];
+        if(n) lots.push_back({n,expiry,FoodGroup(i)});
+        units-=n;
+    }
+    if(units>0) lots.push_back({units,expiry});
+    return lots;
+}
+
+// Move the first servings due to spoil. A split changes only the quantity.
+inline Lots splitLots(Lots& source,int units,Portions<FoodGroup>& groups){
+    Lots result;
+    auto it=source.begin();
+    while(units && it!=source.end()){
+        auto lot=*it;
+        lot.units=std::min(lot.units,units);
+        result.push_back(lot);
+        groups.add(lot.group,lot.units);
+        units-=lot.units;
+        it->units-=lot.units;
+        if(!it->units) ++it;
+    }
+    source.erase(source.begin(),it);
+    return result;
+}
+
 // An offer is one physical batch still carried by its contributor. The free
 // pack counters exclude it, even while no recipient has claimed it.
 struct Batch {
@@ -52,10 +98,39 @@ struct Batch {
     TimberBatch species;
     Portions<FoodGroup> food;
     Portions<WaterSource> drinks;
+    Lots lots;
+
+    Batch split(int count){
+        if(count<=0 || count>units) return {};
+        Batch part{kind,count,expiry};
+        if(kind==Good::Food && !lots.empty()){
+            part.lots=splitLots(lots,count,part.food);
+            food={};
+            for(auto& lot:lots) food.add(lot.group,lot.units);
+            if(!lots.empty()) expiry=lots.front().expiry;
+        }else part.food=food.take(count);
+        part.species=species.take(count);
+        part.drinks=drinks.take(count);
+        units-=count;
+        return part;
+    }
+    void discardExpired(int now){
+        if(!expiry || expiry>now) return;
+        if(lots.empty()) units=0;
+        else {
+            int expired=0;
+            for(auto& lot:lots){
+                if(!lot.expiry || lot.expiry>now) break;
+                expired+=lot.units;
+            }
+            if(expired) split(expired);
+        }
+    }
 };
-inline Batch serving(FoodGroup group,int expiry,int count=1){
+inline Batch serving(FoodGroup group,int expiry,int count=1,PlantSpecies plant=PlantSpecies::Unknown){
     Batch batch{Good::Food,count,expiry};
     batch.food.add(group,count);
+    batch.lots.push_back({count,expiry,group,plant});
     return batch;
 }
 inline Batch drink(WaterSource source,int count=1){
@@ -117,6 +192,22 @@ struct Stock {
     Portions<FoodGroup> food;
     Portions<WaterSource> drinks;
     Offer offer;
+    Lots lots;
+    bool historicalFood=false;
+
+    void ensureLots(){
+        if(lots.empty() && provisions) lots=legacyLots(provisions,foodExpiry,food);
+    }
+    int spoiledUnits(int now) const {
+        if(!foodExpiry || foodExpiry>now) return 0;
+        if(lots.empty()) return provisions;
+        int spoiled=0;
+        for(auto& lot:lots){
+            if(!lot.expiry || lot.expiry>now) break;
+            spoiled+=lot.units;
+        }
+        return spoiled;
+    }
 
     int availableStock(Good kind) const {
         switch(kind){
@@ -174,7 +265,13 @@ struct Stock {
         switch(kind){
             case Good::Food:
                 batch.expiry=foodExpiry;
-                batch.food=food.take(units);
+                if(historicalFood) batch.food=food.take(units);
+                else {
+                    ensureLots();
+                    batch.lots=splitLots(lots,units,batch.food);
+                    for(int i=0;i<int(FoodGroup::Unknown);++i) food.count[i]-=batch.food.count[i];
+                    if(!lots.empty()) foodExpiry=lots.front().expiry;
+                }
                 provisions-=units;
                 break;
             case Good::Water:
@@ -194,7 +291,18 @@ struct Stock {
     void receiveStock(const Batch& batch){
         switch(batch.kind){
             case Good::Food:
-                if(!provisions || (batch.expiry && batch.expiry<foodExpiry)) foodExpiry=batch.expiry;
+                if(historicalFood){
+                    if(!provisions || (batch.expiry && batch.expiry<foodExpiry)) foodExpiry=batch.expiry;
+                }else {
+                    ensureLots();
+                    auto prior=lots.size();
+                    if(batch.lots.empty()){
+                        auto old=legacyLots(batch.units,batch.expiry,batch.food);
+                        lots.insert(lots.end(),old.begin(),old.end());
+                    }else lots.insert(lots.end(),batch.lots.begin(),batch.lots.end());
+                    std::inplace_merge(lots.begin(),lots.begin()+prior,lots.end(),[](const FoodLot& a,const FoodLot& b){return a.before(b);});
+                    foodExpiry=lots.front().expiry;
+                }
                 food.merge(batch.food);
                 provisions+=batch.units;
                 break;

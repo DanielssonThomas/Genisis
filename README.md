@@ -18,7 +18,7 @@ In **New clearing**, press **2** for eight settlers. Keep **Offline rules** sele
 
 Click berry bushes, reeds, herbs or mushrooms to see the local species, habitat and remaining yield. Settlers and wildlife draw from the same patch. Outside its growing season the patch keeps its remaining stock and pauses regrowth. The closed village retains year-round berry renewal for its single staple. Older checkpoints retain generic plant names.
 
-In **New clearing**, press **K** to choose two camps. Click a settler and press **F** to follow. Open **Plan** to compare estimated and actual trip times and see how much wood arrived. **Space** pauses or resumes play. Press **.** while paused to advance one step. **K** opens the Chronicle. **F5** saves your camp and **F9** restores a manual checkpoint. Open the Pack page for a selected settler to compare the visible basket or pack with its contents, capacity and fatigue. See the [observer controls](docs/play.md#observer-controls).
+In **New clearing**, press **K** to choose two camps. Click a settler and press **F** to follow. Open **Plan** to compare estimated and actual trip times and see how much wood arrived. **Space** pauses or resumes play. Press **.** while paused to advance one step. **K** opens the Chronicle. **F5** saves your camp and **F9** restores a manual checkpoint. Open the Pack page for a selected settler to compare the visible basket or pack with its contents, capacity and fatigue. Check the Pack page for available, reserved and placed food. Each harvest keeps its species and remaining seconds through gifts, drops and pickups. Settlers use the earliest expiry first. See the [observer controls](docs/play.md#observer-controls).
 
 ## Gameplay gallery
 

@@ -200,6 +200,15 @@ void AStormView::Details(float w,float h){
         supply(TEXT("Stone"),Good::Stone);
         supply(TEXT("Fibre"),Good::Fibre);
         supply(TEXT("Provisions"),Good::Food);
+        auto foodRows=[&](const TCHAR* custody,const Inventory::Lots& lots){
+            for(auto& lot:lots){
+                FString batchCondition=lot.expiry?number(lot.expiry-s.time)+TEXT(" s"):TEXT("Unknown age");
+                field(custody,number(lot.units)+TEXT(" x ")+str(lot.name())+TEXT(" / ")+batchCondition);
+            }
+        };
+        foodRows(TEXT("Available"),p.lots);
+        foodRows(TEXT("Reserved"),held.lots);
+        for(auto& d:p.deposits) foodRows(TEXT("Placed"),d.goods.lots);
         if(s.trackSupplies()){
             const auto& today=p.intake;
             using Inventory::FoodGroup;

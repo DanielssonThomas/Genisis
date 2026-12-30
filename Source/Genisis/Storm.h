@@ -37,6 +37,19 @@ struct Person : Life {
     struct PlacedGoods { Inventory::Batch goods; Point pos; };
     std::vector<PlacedGear> equipment;
     std::vector<PlacedGoods> deposits;
+    int nextDepositExpiry=0;
+    void scheduleExpiry(int expiry){
+        if(expiry && (!nextDepositExpiry || expiry<nextDepositExpiry)) nextDepositExpiry=expiry;
+    }
+    void expireDeposits(int now){
+        if(!nextDepositExpiry || now<nextDepositExpiry || historicalFood) return;
+        nextDepositExpiry=0;
+        for(auto& d:deposits){
+            d.goods.discardExpired(now);
+            if(d.goods.units) scheduleExpiry(d.goods.expiry);
+        }
+        std::erase_if(deposits,[](const auto& d){return !d.goods.units;});
+    }
     int gearCount(Gear item) const {
         return int(gear()==item)+int(std::count_if(equipment.begin(),equipment.end(),
             [item](const PlacedGear& placed){return placed.item==item;}));
@@ -598,6 +611,7 @@ struct Storm : Watershed, CampCouncil {
         for(int i=0;i<size();i++) {
             if(!member(i)) continue;
             tendOffer(people[i]);
+            people[i].expireDeposits(time);
             bool home=shelter(i).capacity && people[i].pos.distance(people[i].site)<3;
             if(!adult(i)) people[i].tendStores(time,false);
             else if(trackSupplies()) supplyHome(i,home);
@@ -739,7 +753,7 @@ struct Storm : Watershed, CampCouncil {
                         if(trackSupplies()) pickBerries(p,crop);
                         else {
                             int stored=p.provisions;
-                            p.gatherFood(time);
+                            if(crop.units || p.historicalFood) p.gatherFood(time);
                             p.provisions=stored+std::min(crop.units,p.provisions-stored);
                             crop.units-=p.provisions-stored;
                         }

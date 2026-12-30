@@ -105,6 +105,7 @@ struct Replay {
                 world.replayBeforePayments=false;
                 world.replayBeforeEntrances=false;
                 world.replayBeforeJourneys=false;
+                for(auto& p:world.people) p.historicalFood=false;
                 world.replayBeforeGear.active=false;
                 world.replayBeforeStock=world.replayBeforeFurnishings=world.replayBeforeDuties=false;
                 world.replayBeforeCare=world.replayBeforeNutrition=world.replayBeforeFire=false;
@@ -126,6 +127,10 @@ struct Replay {
         s.replayBeforeEntrances=schema<Storm::EntranceSchema;
         s.replayBeforeJourneys=schema<Storm::JourneySchema;
         // Schema 47 first records gear choices and their physical consequences.
+        for(auto& p:s.people){
+            p.historicalFood=schema<Storm::LotSchema;
+            if(p.historicalFood) p.lots.clear();
+        }
         s.replayBeforeGear.active=schema<47;
         s.replayBeforeStock=schema<25;
         s.replayBeforeFurnishings=schema<26;

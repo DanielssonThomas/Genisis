@@ -368,6 +368,9 @@ int main(){
     first.discover(Bucket);
     first.discover(Barrel);
     first.gatherFood(10);
+    assert(first.provisions==2 && first.foodExpiry<1810);
+    first.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,1810,4));
+    first.tendStores(610,false);
     assert(first.provisions==5 && first.foodExpiry==1810);
     first.tendStores(1809,false);
     assert(first.provisions==5);

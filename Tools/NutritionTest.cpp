@@ -288,7 +288,49 @@ static void offlineSurplus(){
     assert(!farmed.people[0].collapse && !gathered.people[0].collapse);
 }
 
+static void independentHarvests(){
+    Storm world(731,false,2);
+    auto& owner=world.people[0];
+    auto& receiver=world.people[1];
+    owner.pos=receiver.pos={};
+    const int expiry=world.time+20;
+    owner.receiveStock(Inventory::serving(FoodGroup::Fruit,expiry+300,2));
+    owner.receiveStock(Inventory::serving(FoodGroup::Roots,expiry,2));
+    assert(world.offerStock(1,{2},Good::Food,3) && world.reserveStock(2,1));
+    Storm loaded;
+    assert(loaded.restore(world.snapshot()));
+    assert(loaded.collectStock(2,1));
+    Storm again;
+    assert(again.restore(loaded.snapshot()) && !again.collectStock(2,1));
+    auto& recipient=again.people[1];
+    recipient.receiveStock(again.people[0].takeStock(Good::Food,1));
+    recipient.tendStores(expiry,false);
+    assert(recipient.provisions==2 && recipient.foodExpiry==expiry+300);
+    assert(recipient.food.first()==FoodGroup::Fruit);
+    auto& fruit=world.people[0].offer.goods.lots.back();
+    fruit.plant=world.productSpecies(Berries);
+    assert(fruit.plant!=PlantSpecies::Unknown);
+    assert(loaded.restore(world.snapshot()));
+    assert(loaded.people[0].offer.goods.lots.back().plant==fruit.plant);
+    loaded.time=expiry;
+    loaded.tendOffer(loaded.people[0]);
+    assert(!loaded.people[0].offer.goods.units && loaded.people[0].provisions==2);
+    assert(loaded.people[0].foodExpiry==expiry+300);
+    assert(loaded.people[0].lots.back().plant==fruit.plant);
+    assert(loaded.dropStock(1,Good::Food,2) && loaded.pickUpStock(1,Good::Food,1));
+    assert(loaded.people[0].deposits[0].goods.lots[0].plant==fruit.plant);
+    Storm migrated;
+    assert(migrated.restore(world.snapshot(51)));
+    assert(migrated.people[0].provisions==1 && migrated.people[0].offer.goods.units==3);
+    assert(migrated.people[0].offer.goods.expiry==expiry);
+    assert(migrated.restore(migrated.snapshot()) && migrated.ownedStock(1,Good::Food)==4);
+    receiver.skills.set(Barrel);
+    receiver.gatherFood(world.time);
+    assert(receiver.provisions==1);
+}
+
 int main(){
+    independentHarvests();
     limitedSupplies();
     crowdedSpring();
     waterSafety();

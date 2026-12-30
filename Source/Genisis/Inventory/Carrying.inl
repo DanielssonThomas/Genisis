@@ -85,6 +85,7 @@ bool dropStock(int actor,Good kind,int units){
     if(!canDropStock(actor,kind,units)) return false;
     auto& p=people[workerIndex(actor)];
     p.deposits.push_back({p.takeStock(kind,units),p.pos});
+    p.scheduleExpiry(p.deposits.back().goods.expiry);
     return true;
 }
 bool nearbyDeposit(const Person& p,const Person::PlacedGoods& d,Good kind) const {
@@ -108,12 +109,7 @@ bool pickUpStock(int actor,Good kind,int units,bool acceptExcess=false){
         if(!nearbyDeposit(p,d,kind)) continue;
         auto& b=d.goods;
         int n=std::min(units,b.units);
-        Inventory::Batch part{kind,n,b.expiry};
-        part.species=b.species.take(n);
-        part.food=b.food.take(n);
-        part.drinks=b.drinks.take(n);
-        p.receiveStock(part);
-        b.units-=n;
+        p.receiveStock(b.split(n));
         units-=n;
         if(!units) break;
     }

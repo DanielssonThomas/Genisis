@@ -198,6 +198,11 @@ struct Life : Identity, Inventory::Stock {
         thirst=0;
     }
     void gatherFood(int now){
+        if(!historicalFood){
+            if(canStoreFood() && (skills[Barrel] || !carriedStock(Good::Food)))
+                receiveStock(Inventory::serving(Inventory::FoodGroup::Unknown,now+(skills[Barrel]?1800:600)));
+            return;
+        }
         if(skills[Barrel]){
             provisions+=std::max(0,5-carriedStock(Good::Food));
             foodExpiry=now+1800;
@@ -226,12 +231,13 @@ struct Life : Identity, Inventory::Stock {
     bool canStoreFood() const {return canCarry(Good::Food,1);}
     bool stale(int now) const {return foodExpiry>0 && foodExpiry-now<=120;}
     void eatStored(int now){
+        bool old=stale(now);
         consumeFood(takeStock(Good::Food,1).food.first());
-        hunger=stale(now)?hunger*.5:0;
+        hunger=old?hunger*.5:0;
     }
     void tendStores(int now,bool home,bool current=false){
-        if(provisions && foodExpiry && now>=foodExpiry){
-            takeStock(Good::Food,provisions);
+        if(int spoiled=spoiledUnits(now)){
+            takeStock(Good::Food,spoiled);
             remember("Discarded spoiled food");
         }
         if(skills[Farming] && home && now>=harvestAt && water && !provisions){
@@ -250,7 +256,11 @@ struct Life : Identity, Inventory::Stock {
                 ++supplies.work;
             }else{
                 takeStock(Good::Water,1);
-                gatherFood(now);
+                if(historicalFood || !skills[Barrel]) gatherFood(now);
+                else {
+                    int units=5-carriedStock(Good::Food);
+                    if(units>0) receiveStock(Inventory::serving(Inventory::FoodGroup::Roots,now+1800,units));
+                }
             }
             harvestAt=now+600;
             remember(current?"Harvested garden servings":"Watered garden and gathered roots");
