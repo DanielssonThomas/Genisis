@@ -4,16 +4,16 @@ Use PowerShell 7 from the repository root in a disposable, full-history Windows 
 
 ## Build the editor
 
-Install UE 5.7, Visual Studio 2022 with Game development with C++ and the Windows SDK. For a custom engine use the lookup in [Play.ps1](../Tools/Play.ps1) and set `$engine` to its Engine directory. Use a checkout with project content and historical Git objects for [Legacy.ps1](../Tools/Integration/Legacy.ps1).
+Install UE 5.9.0, Visual Studio 2022 with Game development with C++ and the Windows SDK. For a custom engine use the lookup in [Engine.ps1](../Tools/Engine.ps1) and set `$engine` to its Engine directory. Use a checkout with project content and historical Git objects for [Legacy.ps1](../Tools/Integration/Legacy.ps1).
 
 ```powershell
 $ErrorActionPreference = 'Stop'
 git rev-parse HEAD
 git status --short
-$engine = 'C:/Program Files/Epic Games/UE_5.7/Engine'
+$engine = (& ./Tools/Engine.ps1)
 $project = "$pwd/Genisis.uproject"
 $editor = "$engine/Binaries/Win64/UnrealEditor.exe"
-$python = "$engine/Binaries/ThirdParty/Python3/Win64/python.exe"
+$python = "$engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe"
 & "$engine/Build/BatchFiles/Build.bat" GenisisEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReloadFromIDE
 if ($LASTEXITCODE) { throw 'Editor build failed' }
 ```
@@ -30,7 +30,7 @@ For a nonstandard install supply `-Python $python -Editor "$engine/Binaries/Win6
 
 ## Offline route and replay
 
-Run the following blocks in order in the same shell after the build and suite. Use the rebuilt editor directly. [Play.ps1](../Tools/Play.ps1) probes loopback even with `-CheckOnly` and launches asynchronously. `-OfflineLock` suppresses in-game discovery. `-RenderOffscreen` still requires a rendering device. Each process gets a fresh user directory. Use a disposable checkout too, since some outputs resolve relative to the project.
+Run the following blocks in order in the same shell after the build and suite. Use the rebuilt editor directly. [Engine.ps1](../Tools/Engine.ps1) probes loopback even with `-CheckOnly` and launches asynchronously. `-OfflineLock` suppresses in-game discovery. `-RenderOffscreen` still requires a rendering device. Each process gets a fresh user directory. Use a disposable checkout too, since some outputs resolve relative to the project.
 
 ```powershell
 $run = (New-Item -ItemType Directory -Path "$pwd/Saved/Validation/Guide-$([guid]::NewGuid().ToString('N'))").FullName
@@ -84,13 +84,13 @@ Seed 731 starts 30 adults at world second 165 after pre-roll. A private simulati
 
 Town pans from (−13, 0) through the origin at zoom 7. It eases toward the first shelter completed in a separate reference run with the storm at world second 260, holds there at measured seconds 130–132 and finishes at (13, 0). Both arms must use this same path regardless of live construction timing. A reference site alone earns no coverage. Require a completed live shelter within the viewport after Town entry. Review `SoundRouteCheck site` for owner, ground point, projection success and pixel coordinates once per world second and at first coverage. Ignore pixels when projection fails. The controller's current projection can lag the requested pose and cannot demonstrate occlusion or presented frames. Missing coverage invalidates a run.
 
-Both isolated sound diagnostics pace HUD draws on the game thread at 30 Hz. The setup draw includes scene creation. The next draw anchors absolute deadlines so late frames can catch up. Stock UE 5.7.4 NonRealtime caches its initial 1/30 s delta and pumps that amount per hardware tick. Confirm the first callback timing on each run. Require the first-to-last pre-render wall interval and corresponding mixer clock difference to agree within one block (1024/48000 s) at completion. Scheduling jitter, sustained slow frames or extra updates can invalidate a capture. Use actual timestamps and exclude both paced arms from uncapped headroom measurements.
+Both isolated sound diagnostics pace HUD draws on the game thread at 30 Hz. The setup draw includes scene creation. The next draw anchors absolute deadlines so late frames can catch up. Verify NonRealtime timing on the installed patch before relying on a 1/30 s delta. Confirm the first callback timing on each run. Require the first-to-last pre-render wall interval and corresponding mixer clock difference to agree within one block (1024/48000 s) at completion. Scheduling jitter, sustained slow frames or extra updates can invalidate a capture. Use actual timestamps and exclude both paced arms from uncapped headroom measurements.
 
 The per-draw UE log adds overhead. Its timestamps, simulation work and eye observations support camera review only. Audio CPU, listener synchronization, mixer activity, submitted frames, comparative budgets and replay equivalence remain unmeasured. Keep these records outside the sound trace validator and the population CSV.
 
 ### Internal renderer observation for #183
 
-Only the designated verifier with an authorized isolated run may use this arm. Before starting the editor, verify the audited stock UE 5.7.4 CL 51494982 factory, clean configuration, no writer or recording requests, no audio endpoint access, no speech process and no provider activity. Monitor those conditions through process exit. UE selects the device before BeginPlay. Reject the launch if isolation cannot be established. Keep the hidden offscreen camera command and timeout above in a separate launcher. Replace only `-NoSound` with `-DeterministicAudio` and `-SoundRouteCheck` with `-SoundRendererCheck`. Give the latter arm its own fresh absolute directory under `Saved/SoundBudget/section_183_<32 hex GUID digits>`. Use its empty `sound-renderer-profile` child for `-UserDir` and its new `sound-renderer.log` for `-abslog`. No additional arguments. Check the original command before launch and the parsed command and device history afterward.
+Only the designated verifier with an authorized isolated run may use this arm. Before starting the editor, verify the audited stock UE 5.9.0 CL 61469031 factory, clean configuration, no writer or recording requests, no audio endpoint access, no speech process and no provider activity. Monitor those conditions through process exit. UE selects the device before BeginPlay. Reject the launch if isolation cannot be established. Keep the hidden offscreen camera command and timeout above in a separate launcher. Replace only `-NoSound` with `-DeterministicAudio` and `-SoundRouteCheck` with `-SoundRendererCheck`. Give the latter arm its own fresh absolute directory under `Saved/SoundBudget/section_183_<32 hex GUID digits>`. Use its empty `sound-renderer-profile` child for `-UserDir` and its new `sound-renderer.log` for `-abslog`. No additional arguments. Check the original command before launch and the parsed command and device history afterward.
 
 Require exactly one first device (ID 1), stock NonRealtime, 48 kHz stereo, 1024 frames per block. Review every `RendererCheck` record. After warm-up, each of the four views admits one mono 6000-sample pseudorandom diagnostic burst with peak at most 1/64. Require four distinct component lifetimes, matching source IDs through release, nonzero source and main energy in the same blocks within each corresponding view, silent idle controls, contiguous block numbers, matching audio clocks, and a final `drain invalid=0` with all four releases followed by camera completion. Reject missing blocks, unmatched boundaries, unexplained energy, stalls, clock drift against wall time and incomplete measurement coverage. Preserve failing traces. Check the two negative launch arms and camera-only arm separately.
 
@@ -210,7 +210,7 @@ Check the result column before comparing runs.
 
 ## Packaged matrix and profiles
 
-For a short offline check, preserve any earlier `after` files first. Run `./Tools/Route.ps1 after` on a fresh UE 5.7 Development package and then `& $python -B Tools/Report.py after`. The driver uses the engine’s Python interpreter for the same checks as the report. Supply `-Engine` for another install. Inspect the log and CSV together. Expect one settings line like this and one `Route adults=30` line.
+For a short offline check, preserve any earlier `after` files first. Run `./Tools/Route.ps1 after` on a fresh UE 5.9.0 Development package and then `& $python -B Tools/Report.py after`. The driver uses the engine’s Python interpreter for the same checks as the report. Supply `-Engine` for another install. Inspect the log and CSV together. Expect one settings line like this and one `Route adults=30` line.
 
 ```text
 Route 1920x1080 scale=100 vsync=0 shadows=3 rate=5 package=v1 sg.ShadowQuality=1 mode=offline quick=1

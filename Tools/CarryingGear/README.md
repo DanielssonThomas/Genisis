@@ -1,7 +1,7 @@
 # Review Basket, Load and Pack in Unreal
 
-[Import.py](Import.py) runs in a Windows Genisis checkout with Unreal 5.7.4 build
-51494982. It checks project paths, source hashes and Content. The reserved runner
+[Import.py](Import.py) runs in a Windows Genisis checkout with Unreal 5.9.0 build
+61469031. It checks project paths, source hashes and Content. The reserved runner
 must verify the checkout revision, use a fresh GenisisEditor build and retain
 timeout and process controls. Record a Content hash inventory before launch.
 
@@ -42,7 +42,7 @@ $mode = 'GearPackReopen'
 $trial = 'Pack-review01'
 $extra = @()
 # For the last row use GearReopen, the Basket trial and $extra = @('-GearPackTrial=Pack-review01')
-$editor = 'C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
+$editor = (Join-Path (& ./Tools/Engine.ps1) 'Binaries/Win64/UnrealEditor-Cmd.exe')
 $log = Join-Path $run "$mode.log"
 if (Test-Path -LiteralPath $log) { throw 'Existing log' }
 & $editor "$PWD/Genisis.uproject" -run=pythonscript "-script=$PWD/Tools/CarryingGear/Import.py" `

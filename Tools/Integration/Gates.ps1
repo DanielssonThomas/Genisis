@@ -1,11 +1,12 @@
 # Run inside the single heavy-work lock. Use a disposable checkout or fresh package.
 param([string]$Game='', [string]$Label='Combined', [string[]]$Checks=@('Storage','WorldLibrary','Decision','Tick','Inspection','Interior','Observer','Desktop','Village'),
-    [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine')
+    [string]$Engine='')
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/UnrealLog.ps1"
 $root=(Get-Location).Path
 if(!(Test-Path -LiteralPath "$root/Genisis.uproject")){throw 'Launch from the project root'}
 $source=!$Game
+if($source -and !$Engine){$Engine=(& "$PSScriptRoot/../Engine.ps1")}
 if($source){$Game="$Engine/Binaries/Win64/UnrealEditor.exe"}
 $folder="$root/Saved/Validation/$Label"
 New-Item -ItemType Directory -Force $folder | Out-Null

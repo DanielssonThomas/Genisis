@@ -1,7 +1,7 @@
 # A real-time stress check on the reference PC, separate from the portable suite.
 param([Parameter(Mandatory,ParameterSetName='Capture')][string]$Label,
       [Parameter(ParameterSetName='Capture')][string]$Game='',
-      [Parameter(ParameterSetName='Capture')][string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine',
+      [Parameter(ParameterSetName='Capture')][string]$Engine='',
       [Parameter(Mandatory,ParameterSetName='Verify')][string]$Frames)
 $ErrorActionPreference='Stop'
 if($PSCmdlet.ParameterSetName -eq 'Capture'){

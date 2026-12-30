@@ -1,11 +1,13 @@
 # Run inside the single heavy-work lock. Exercise the real menu across restarts.
 param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label,
-      [string]$Game='', [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine',
+      [string]$Game='', [string]$Engine='',
       [ValidateRange(80,135)][int]$Scale=100)
+. "$PSScriptRoot/../Integration/UnrealLog.ps1"
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 if(!(Test-Path -LiteralPath "$root/Genisis.uproject")){throw 'Launch from the project root'}
 $source=!$Game
+if($source -and !$Engine){$Engine=(& "$PSScriptRoot/../Engine.ps1")}
 if($source){$Game="$Engine/Binaries/Win64/UnrealEditor.exe"}
 $folder="$root/Saved/Release/$Label"
 if(Test-Path -LiteralPath $folder){throw "Choose a fresh label. $folder exists"}
@@ -43,7 +45,7 @@ foreach($stage in 1..4){
     if($process.ExitCode -or !(Test-Path -LiteralPath $evidence)){throw "Stage $stage exit $($process.ExitCode), missing receipt"}
     Get-Content -LiteralPath $evidence
     if((Get-Content -LiteralPath $evidence -Tail 1) -ne 'PASS'){throw "Display stage $stage failed"}
-    if((Test-Path -LiteralPath $log) -and (Select-String -Quiet -Path $log -Pattern 'LogTemp: Error|Fatal error|Ensure condition failed|Failed to compile Material|Failed to find object .*/Game/')){
+    if((Test-Path -LiteralPath $log) -and (Find-UnrealLogError (Get-Content -Raw -LiteralPath $log) -AdditionalPattern 'Failed to compile Material|Failed to find object .*/Game/')){
         throw "Runtime failure in $log"
     }
     Copy-Item -LiteralPath "$settings/GameUserSettings.ini" -Destination "$folder/Profile$stage.ini"

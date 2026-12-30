@@ -1,4 +1,4 @@
-"""UE 5.7 Python commandlet. Writes only the observer post-process material."""
+"""UE 5.9.0 Python commandlet. Writes only the observer post-process material."""
 import unreal as u
 
 graph = u.MaterialEditingLibrary

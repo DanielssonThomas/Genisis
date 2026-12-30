@@ -2,7 +2,7 @@
 param(
     [ValidateSet('pilot','people','hare','woodland','all')][string]$Family='all',
     [string]$Blender="$env:LOCALAPPDATA/Programs/Blender Foundation/blender-5.3.1-windows-x64/blender.exe",
-    [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine'
+    [string]$Engine=(& "$PSScriptRoot/../Engine.ps1")
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path

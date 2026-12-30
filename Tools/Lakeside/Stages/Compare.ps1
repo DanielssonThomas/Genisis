@@ -5,8 +5,9 @@ param(
     [switch]$Cost,
     [ValidateSet('Views','Cohort','Order','Boundaries','Injury','Automatic','Loss','Handling','Transitions')][string]$Study='Views',
     [ValidatePattern('^[A-Za-z0-9_-]+$')][string]$Label='Family',
-    [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine'
+    [string]$Engine=(& "$PSScriptRoot/../../Engine.ps1")
 )
+. "$PSScriptRoot/../../Integration/UnrealLog.ps1"
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../../..").Path
 if($Cost -and $Study -ne 'Views'){throw 'Measure the comparison loop without screenshots'}
@@ -31,7 +32,7 @@ $proc=Start-Process "$Engine/Binaries/Win64/UnrealEditor.exe" -ArgumentList $opt
 if($proc.ExitCode -or !(Select-String -Quiet "Family $mode end offline=0 generated=$([int]$Generated.IsPresent)" $log)){
     throw "Family editor run failed in $log"
 }
-if(Select-String -Quiet -Pattern 'Rendering changed simulation state|Pose validation|LogTemp: Error|Ensure condition failed|Failed to load.+Growth' -Path $log){
+if(Find-UnrealLogError (Get-Content -Raw -LiteralPath $log) -AdditionalPattern 'Rendering changed simulation state|Pose validation|Failed to load.+Growth'){
     throw "Check runtime invariants in $log"
 }
 if($Cost){

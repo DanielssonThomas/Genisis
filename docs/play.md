@@ -2,7 +2,7 @@
 
 ## Watch your first settlement
 
-1. Install **Unreal Engine 5.7** through the Epic Games Launcher. In Visual Studio Installer, choose **Visual Studio 2022** and **Game development with C++**. Include the MSVC v143 x64/x86 tools and a Windows 10 or 11 SDK.
+1. Install **Unreal Engine 5.9.0** through the Epic Games Launcher. In Visual Studio Installer, choose **Visual Studio 2022** and **Game development with C++**. Include the MSVC v143 x64/x86 tools and a Windows 10 or 11 SDK.
 2. Open PowerShell in the folder containing [Genisis.uproject](../Genisis.uproject). Run the following command. The first build and shader compilation can take several minutes.
 
    ```powershell
@@ -28,7 +28,7 @@ Compare the round-trip estimate with **Time away**. The first number under **Car
 
 Run commands from the repository root. Both Windows launchers use Windows PowerShell.
 
-- **Source.** `.\Play.cmd -FromSource` builds the Win64 Development target `GenisisEditor` and starts Unreal Editor in standalone game mode. Use this after pulling changes. If the launcher cannot find the engine, check the 5.7 installation in the Epic Games Launcher. The script looks for a registered engine or the standard `UE_5.7` folder under Epic Games in Program Files.
+- **Source.** `.\Play.cmd -FromSource` builds the Win64 Development target `GenisisEditor` and starts Unreal Editor in standalone game mode. Use this after pulling changes. If the launcher cannot find the engine, check the 5.9.0 installation in the Epic Games Launcher. [Engine.ps1](../Tools/Engine.ps1) checks registered installs and standard Epic Games folders on C: and D:. Set GENISIS_UE_ROOT to the folder containing Engine for a custom path.
 - **Package.** Double-click [Play.cmd](../Play.cmd) or use `.\Play.cmd -GameArgs "-OfflineLock"`. The launcher prefers `Saved/Package/Windows/Genisis.exe` even if it predates the checkout. Keep the whole Windows folder together, including `Genisis/Binaries/Win64/Genisis.exe`. A complete package runs without the editor. If the outer executable is missing, the launcher selects source. A missing inner executable with the outer one present stops launch. Restore the package or use `-FromSource`.
 - **Git Bash on Windows.** Run `./start.sh -FromSource -GameArgs "-OfflineLock"` for source or `./start.sh` for normal selection. [start.sh](../start.sh) calls `powershell.exe` on Windows. It offers no native Linux build.
 - **Check the choice.** Run `.\Play.cmd -CheckOnly` or `.\Play.cmd -CheckOnly -FromSource`. Read the package or engine path. This probes loopback and checks paths without compiling, validating the toolchain or starting the game.

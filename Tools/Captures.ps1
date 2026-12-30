@@ -3,7 +3,7 @@ param([switch]$CompareGraphics,[switch]$Environment)
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 if ($Environment){
-    $engine=(Get-ItemProperty 'HKCU:/Software/Epic Games/Unreal Engine/Builds').'5.7' + '/Engine'
+    $engine=(& "$PSScriptRoot/Engine.ps1")
     $output="$root/Saved/Environment"
     New-Item $output -ItemType Directory -Force | Out-Null
     $baseline=$null
@@ -25,7 +25,7 @@ if ($Environment){
     }
 }
 if ($CompareGraphics){
-    $engine=(Get-ItemProperty 'HKCU:/Software/Epic Games/Unreal Engine/Builds').'5.7' + '/Engine'
+    $engine=(& "$PSScriptRoot/Engine.ps1")
     $output="$root/Saved/Graphics"
     New-Item $output -ItemType Directory -Force | Out-Null
     foreach($tier in 0..3){

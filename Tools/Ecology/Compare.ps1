@@ -2,7 +2,7 @@ param([string]$Label='After',[ValidateRange(0,3)][int]$Range=3,
       [ValidateRange(0,3)][int[]]$Tiers=@(2,0,1,3),[switch]$TimingOnly)
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
-$editor="C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe"
+$editor=((& "$PSScriptRoot/../Engine.ps1") + '/Binaries/Win64/UnrealEditor.exe')
 foreach($tier in $Tiers){
     foreach($mode in 'Views','Bench'){
         if($mode -eq 'Views' -and ($TimingOnly -or $tier -ne 2)){continue}

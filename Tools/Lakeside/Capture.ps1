@@ -1,7 +1,7 @@
 param(
     [ValidateSet('Stills','Bench','Study','Pilot','Fit','Winter','Swap','Film','Hare','Zoom','Click','Live','Quarry','Relief','Uniform','Sampling','Angles','Garden','Field','Turn','Orbit','FieldRun','FieldBench','Proof','Atlas','Targets','Track','All')]
     [string]$Mode='Stills',
-    [string]$Engine='D:/Epic Games/UE_5.9/Engine',
+    [string]$Engine=(& "$PSScriptRoot/../Engine.ps1"),
     [string]$Game='',
     [ValidateRange(0,3)][int]$Tier=3,
     [string]$Project='',
@@ -22,6 +22,7 @@ param(
     [switch]$Layers,
     [string]$Label='Review'
 )
+. "$PSScriptRoot/../Integration/UnrealLog.ps1"
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $base=@('-windowed','-ForceRes','-NoLiveCoding','-NoSound','-NoSplash','-unattended',
@@ -78,7 +79,7 @@ foreach($case in $cases){
     $proc.WaitForExit()
 
     if($proc.ExitCode -or !(Test-Path $log) -or
-       (Select-String -Quiet 'Fatal error|LogTemp: Error|Lake (selection|disk reload) FAIL|Failed to compile Material|missing bUsedWithMorphTargets' $log)){
+       (Find-UnrealLogError (Get-Content -Raw -LiteralPath $log) -AdditionalPattern 'Lake (selection|disk reload) FAIL|Failed to compile Material|missing bUsedWithMorphTargets')){
         throw "$case failed. See $log"
     }
     if($benchmark){

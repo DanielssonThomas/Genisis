@@ -2,11 +2,13 @@
 
 Genisis is a settlement simulation you play as an observer. Settlers choose their own work, negotiate over supplies and decide whether to help each other. Follow a builder carrying timber, inspect the house as it takes shape and read the Chronicle to see who agreed to help.
 
-The game runs on Windows in Unreal Engine 5.7. You can start with 1–30 adults and play offline without a model or provider account. The [play guide](docs/play.md) covers packages, controls and optional models.
+The game runs on Windows in Unreal Engine 5.9.0. You can start with 1–30 adults and play offline without a model or provider account. The [play guide](docs/play.md) covers packages, controls and optional models.
+
+See the [5.9.0 qualification and rollback guide](docs/engine.md) for exact build requirements.
 
 ## Start an offline village
 
-Install Unreal Engine 5.7 and Visual Studio 2022 with **Game development with C++**, the MSVC v143 x64/x86 tools and a Windows 10 or 11 SDK. Open PowerShell in the folder containing [Genisis.uproject](Genisis.uproject). Build and play from source with the following command.
+Install Unreal Engine 5.9.0 and Visual Studio 2022 with **Game development with C++**, the MSVC v143 x64/x86 tools and a Windows 10 or 11 SDK. Open PowerShell in the folder containing [Genisis.uproject](Genisis.uproject). Build and play from source with the following command.
 
 ```powershell
 .\Play.cmd -FromSource -GameArgs "-OfflineLock"

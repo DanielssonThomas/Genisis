@@ -4,7 +4,7 @@ The working scene is [Workshop.blend](Workshop.blend). In Blender 5.3.1, isolate
 
 ## Reproduction
 
-Run in a separate clean checkout with UE 5.7.4 and Blender 5.3.1 installed as in the repository. Keep the approved environment, materials and animation files from the same commit. Use a fresh Saved/M4/FBX directory. From the project root in PowerShell, run these separately.
+Run in a separate clean checkout with UE 5.9.0 and Blender 5.3.1 installed as in the repository. Keep the approved environment, materials and animation files from the same commit. Use a fresh Saved/M4/FBX directory. From the project root in PowerShell, run these separately.
 
 ```powershell
 ./Tools/Construction/Exclusive.ps1 editor { Build-Editor }

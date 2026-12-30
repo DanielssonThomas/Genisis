@@ -1,6 +1,7 @@
 param([Parameter(Mandatory)][ValidateSet('Package','Replay','Gates','SourceGates','Film','After')][string]$Job)
+. "$PSScriptRoot/../Integration/UnrealLog.ps1"
 $ErrorActionPreference='Stop'
-$engine='D:/Epic Games/UE_5.9/Engine'
+$engine=(& "$PSScriptRoot/../Engine.ps1")
 $python="$engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe"
 Push-Location (Resolve-Path "$PSScriptRoot/../..")
 try{
@@ -31,7 +32,7 @@ try{
             if($gate -eq 'Tick'){$options+='-CheckpointDelay=250'}
             $proc=Start-Process $game -ArgumentList $options -WindowStyle Hidden -PassThru -Wait
             Select-String 'gate: |PASS|FAIL' $log | Select-Object -Last 4 -ExpandProperty Line
-            if($proc.ExitCode -or !(Select-String -Quiet "$gate gate: PASS" $log) -or (Select-String -Quiet 'Fatal error|LogTemp: Error|gate: FAIL' $log)){throw $gate}
+            if($proc.ExitCode -or !(Select-String -Quiet "$gate gate: PASS" $log) -or (Find-UnrealLogError (Get-Content -Raw -LiteralPath $log) -AdditionalPattern 'gate: FAIL')){throw $gate}
         }
         if($source){return}
         foreach($t in 0..3){& ./Tools/Lakeside/Capture.ps1 -Mode Targets -Label "Source$t" -Tier $t -LargeUI:($t -eq 0)}

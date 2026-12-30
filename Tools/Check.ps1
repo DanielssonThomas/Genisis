@@ -1,6 +1,6 @@
-param([string]$Replay,[string]$Python="D:/Epic Games/UE_5.9/Engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe",
+param([string]$Replay,[string]$Python=((& "$PSScriptRoot/Engine.ps1") + '/Binaries/ThirdParty/Python3/3.13/Win64/python.exe'),
       [string]$ReleaseFrames,[string[]]$Overview,[switch]$DistanceMeshes,[string]$ReceiptGame,
-      [string]$Editor='D:/Epic Games/UE_5.9/Engine/Binaries/Win64/UnrealEditor-Cmd.exe')
+      [string]$Editor=((& "$PSScriptRoot/Engine.ps1") + '/Binaries/Win64/UnrealEditor-Cmd.exe'))
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $vswhere="${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"

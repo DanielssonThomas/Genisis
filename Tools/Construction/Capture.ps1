@@ -1,4 +1,5 @@
-param([string]$label,$mode='ConstructionStudy',$n=1,$tier=2,$res='1280',$height='720',$exe='C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe',[switch]$Reel)
+param([string]$label,$mode='ConstructionStudy',$n=1,$tier=2,$res='1280',$height='720',$exe=((& "$PSScriptRoot/../Engine.ps1") + '/Binaries/Win64/UnrealEditor.exe'),[switch]$Reel)
+. "$PSScriptRoot/../Integration/UnrealLog.ps1"
 $ErrorActionPreference='Stop'
 $project="$pwd/Genisis.uproject"
 $out="$pwd/Saved/M4/$label"
@@ -9,7 +10,7 @@ if($mode -in 'ConstructionContacts','ConstructionStory'){$options+='-MotionAudit
 if($exe -like '*UnrealEditor*'){$options=@($project)+$options}
 $started=Get-Date
 $proc=Start-Process $exe -ArgumentList $options -WindowStyle Hidden -PassThru -Wait
-if($proc.ExitCode -or !(Test-Path "$out/log.txt") -or (Select-String 'Fatal error|LogTemp: Error' "$out/log.txt" -Quiet)){throw "view failed: $out"}
+if($proc.ExitCode -or !(Test-Path "$out/log.txt") -or (Find-UnrealLogError (Get-Content -Raw -LiteralPath "$out/log.txt"))){throw "view failed: $out"}
 
 if($mode -eq 'ExtensionRun'){
     foreach($line in 'Bay in-transit restore PASS','Bay live PASS','Bay supply .*delivered=6'){

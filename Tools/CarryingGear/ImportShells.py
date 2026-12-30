@@ -1,4 +1,4 @@
-"""UE 5.7 legacy FBX commandlet. Create once or reopen the fitted shell pairs."""
+"""UE 5.9.0 legacy FBX commandlet. Create once or reopen the fitted shell pairs."""
 from hashlib import sha256
 import json
 from pathlib import Path

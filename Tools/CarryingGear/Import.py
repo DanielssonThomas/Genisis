@@ -1,4 +1,4 @@
-"""UE 5.7.4 create-once and read-only review of Basket + Load, then Pack."""
+"""UE 5.9.0 create-once and read-only review of Basket + Load, then Pack."""
 from hashlib import sha256
 from pathlib import Path
 import re
@@ -175,7 +175,7 @@ def inspect(name, mesh, editor, paint):
 
 def main():
     args = u.SystemLibrary.get_command_line()
-    require(u.SystemLibrary.get_engine_version().startswith('5.7.4-51494982'), 'engine')
+    require(u.SystemLibrary.get_engine_version().startswith('5.9.0-61469031'), 'engine')
     require('-run=pythonscript' in args.lower() and
             all(u.SystemLibrary.parse_param(args, flag) for flag in ('unattended', 'NullRHI', 'NoSound')),
             'headless commandlet flags')

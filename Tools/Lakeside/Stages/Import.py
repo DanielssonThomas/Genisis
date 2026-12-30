@@ -1,4 +1,4 @@
-"""UE 5.7. Keep the pilot isolated and the runtime imports additive."""
+"""UE 5.9.0. Keep the pilot isolated and the runtime imports additive."""
 from pathlib import Path
 import unreal as u
 

@@ -1,5 +1,6 @@
 param([int[]]$Studies=1..11,[ValidateRange(0,3)][int]$Tier=3,[ValidateRange(2,30)][int]$Population=8,[string]$Label='Study',[string]$Game='',
-      [string]$Engine='D:/Epic Games/UE_5.9/Engine')
+      [string]$Engine=(& "$PSScriptRoot/../Engine.ps1"))
+. "$PSScriptRoot/../Integration/UnrealLog.ps1"
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $base=@('-windowed','-ForceRes','-NoLiveCoding','-NoSound','-NoSplash','-unattended',
@@ -19,7 +20,7 @@ foreach($s in $Studies){
     $proc=Start-Process $Game -ArgumentList $options -WindowStyle Hidden -PassThru
     $proc.WaitForExit()
     $done=Select-String "Study finished $s frames=(\d+) calls=0" $log
-    if($proc.ExitCode -or !$done -or (Select-String -Quiet 'Fatal error|LogTemp: Error|Ensure condition failed|Failed to find object' $log)){
+    if($proc.ExitCode -or !$done -or (Find-UnrealLogError (Get-Content -Raw -LiteralPath $log) -AdditionalPattern 'Failed to find object')){
         throw "Failed $path"
     }
     $count=[int]$done.Matches[0].Groups[1].Value

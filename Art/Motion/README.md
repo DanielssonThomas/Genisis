@@ -24,7 +24,7 @@ This folder owns the extra actions. The original scenes and shaders are pinned i
 1. Open [Generated/Mara.blend](Generated/Mara.blend) or [Generated/Hare.blend](Generated/Hare.blend) in Blender 5.3.1. Select Armature and open the Dope Sheet in Action Editor mode. Choose a new action such as Pace or Spring. Play frames 1 through its final key at 30 fps. Frame 1 and the final key bracket a cycle.
 2. Use Save As to create `Art/Motion/Overrides/Mara.blend` or `Art/Motion/Overrides/Hare.blend`. Preserve the armature, hierarchy, scale, action slot, exact case and duration. Give any action you edit a fake user. Keep only the actions you want to override under their original names in that file. Rename or remove the other new actions in the **override copy only**. A full untouched copy with all names will override the whole library. Track the override file in Git.
 3. For procedural edits use [strides.py](strides.py) for gait, jump and hare movement, [hands.py](hands.py) for accents and work. These are local rotation keys plus controlled translation at the hips or spine. Root stays fixed. Overrides win by action name after generation. Check sole clearance again on manual edits.
-4. Close the game and editor. Run the following in PowerShell at the repository root with Git history including the M1 pin available. The project needs the UE 5.7 Python plugin, MSVC and Blender 5.3.1. Pass `-Blender` and `-Engine` to Assets.ps1 if installed elsewhere.
+4. Close the game and editor. Run the following in PowerShell at the repository root with Git history including the M1 pin available. The project needs the UE 5.9.0 Python plugin, MSVC and Blender 5.3.1. Pass `-Blender` and `-Engine` to Assets.ps1 if installed elsewhere.
 
 ```powershell
 ./Tools/Motion/Assets.ps1
@@ -33,7 +33,7 @@ $blender="$env:LOCALAPPDATA/Programs/Blender Foundation/blender-5.3.1-windows-x6
 & $blender -b --factory-startup --python-exit-code 1 --python Tools/Motion/Sections.py
 & $blender -b --factory-startup --python-exit-code 1 --python Tools/Motion/InspectPose.py -- --joints
 ./Tools/Check.ps1
-& 'C:/Program Files/Epic Games/UE_5.7/Engine/Build/BatchFiles/Build.bat' GenisisEditor Win64 Development "-Project=$pwd/Genisis.uproject" -WaitMutex -NoHotReloadFromIDE
+& (Join-Path (& ./Tools/Engine.ps1) 'Build/BatchFiles/Build.bat') GenisisEditor Win64 Development "-Project=$pwd/Genisis.uproject" -WaitMutex -NoHotReloadFromIDE
 ./Tools/Motion/Record.ps1 -Studies 1,2,4,6,7,8
 ```
 

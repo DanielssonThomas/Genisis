@@ -6,7 +6,7 @@ param(
     [ValidateSet(1,5,25)][int]$Speed=1,
     [ValidateSet(1,2)][int]$Camps,
     [switch]$MatchWindow,
-    [string]$Engine='D:/Epic Games/UE_5.9/Engine'
+    [string]$Engine=(& "$PSScriptRoot/Engine.ps1")
 )
 $ErrorActionPreference="Stop"
 if($MatchWindow -and ($Mode -ne 'population' -or $Speed -ne 1 -or $Policy.Count -ne 1 -or $Policy[0] -ne 'offline')){

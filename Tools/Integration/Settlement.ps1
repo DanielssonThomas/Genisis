@@ -1,6 +1,7 @@
 # Controlled targets in the first settled generation-two field.
 param([string]$Game='', [string]$Label='Combined', [ValidateRange(0,3)][int]$Tier=2,
-    [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine')
+    [string]$Engine='')
+. "$PSScriptRoot/UnrealLog.ps1"
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 $out="$root/Saved/Validation/$Label/Settlement$Tier"
@@ -10,13 +11,14 @@ $options=@('-OfflineLock','-NoVSync','-NoSound','-NoSplash','-NoAnalytics','-una
     '-ForceRes','-ResX=1920','-ResY=1080','-Lakeside','-LakeTargets','-LakeField','-SettlementTargets',
     "-Fidelity=$Tier","-LakeOutput=`"$out`"","-abslog=`"$log`"")
 if(!$Game){
+    if(!$Engine){$Engine=& "$PSScriptRoot/../Engine.ps1"}
     $Game="$Engine/Binaries/Win64/UnrealEditor.exe"
     $options=@("`"$root/Genisis.uproject`"",'-game','-NoLiveCoding')+$options
 }
 $start=Get-Date
 $p=Start-Process -FilePath $Game -ArgumentList $options -PassThru -WindowStyle Hidden -Wait
 if($p.ExitCode -or (Get-Item $log).LastWriteTime -lt $start -or
-   (Select-String -Quiet 'Fatal error|Target FAIL|LogTemp: Error|Ensure condition failed|Failed to compile Material' $log) -or
+   (Find-UnrealLogError (Get-Content -Raw -LiteralPath $log) -AdditionalPattern 'Target FAIL|Failed to compile Material') -or
    @(Select-String 'Target PASS .*calls=0' $log).Count -ne 31){
     throw "Settlement targeting failed, see $log"
 }

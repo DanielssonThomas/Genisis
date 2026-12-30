@@ -44,18 +44,12 @@ if (!$FromSource -and (Test-Path -LiteralPath $exe -PathType Leaf)) {
     if ($CheckOnly) { return }
     $working = $package
 } else {
-    $version = (Get-Content -Raw -LiteralPath $project | ConvertFrom-Json).EngineAssociation
-    $builds = Get-ItemProperty 'HKCU:\Software\Epic Games\Unreal Engine\Builds' -ErrorAction SilentlyContinue
-    $installed = Get-ItemProperty "HKLM:\SOFTWARE\EpicGames\Unreal Engine\$version" -ErrorAction SilentlyContinue
-    $engine = @($builds.$version, $installed.InstalledDirectory, "$env:ProgramFiles\Epic Games\UE_$version") |
-        Where-Object { $_ -and (Test-Path -LiteralPath "$_\Engine\Binaries\Win64\UnrealEditor.exe") } |
-        Select-Object -First 1
-    if (!$engine) { throw "Source play requires Unreal Engine $version and Visual Studio 2022 C++ tools. See README.md." }
-    Write-Host "Source build using $engine (requires Visual Studio 2022 C++ tools)"
+    $engine = (& "$PSScriptRoot/Engine.ps1")
+    Write-Host "Source build using UE 5.9.0 at $engine (requires Visual Studio 2022 C++ tools)"
     if ($CheckOnly) { return }
-    & "$engine\Engine\Build\BatchFiles\Build.bat" GenisisEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReloadFromIDE
+    & "$engine\Build\BatchFiles\Build.bat" GenisisEditor Win64 Development "-Project=$project" -WaitMutex -NoHotReloadFromIDE
     if ($LASTEXITCODE) { throw 'Genisis build failed. See the build output above.' }
-    $exe = "$engine\Engine\Binaries\Win64\UnrealEditor.exe"
+    $exe = "$engine\Binaries\Win64\UnrealEditor.exe"
     $GameArgs = "`"$project`" -game -NoLiveCoding $GameArgs"
     $working = $root
 }
