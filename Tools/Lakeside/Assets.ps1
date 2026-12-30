@@ -31,7 +31,7 @@ foreach($kind in 'cast','woodland'){
     $log="$trial/$kind.log"
     $options=@("`"$trial/Genisis.uproject`"",'-run=pythonscript',"-script=`"$PSScriptRoot/$script`"",
         '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False','-unattended',
-        '-NoSound','-NoSplash','-NoLiveCoding','-NullRHI',"-abslog=`"$log`"")
+        '-NoSound','-NoSplash','-NoLiveCoding','-AllowCommandletRendering','-RenderOffscreen',"-abslog=`"$log`"")
     if($kind -eq 'cast'){foreach($p in $parts){if($p -ne 'woodland'){$options+="-Lake$p"}}}
     $proc=Start-Process "$Engine/Binaries/Win64/UnrealEditor-Cmd.exe" -ArgumentList $options -WindowStyle Hidden -PassThru -Wait
     if($proc.ExitCode -or !(Select-String -Quiet 'LAKE import complete' $log)){throw "Import failed in $log"}

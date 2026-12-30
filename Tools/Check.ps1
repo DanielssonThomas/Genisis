@@ -166,6 +166,7 @@ try {
         if($LASTEXITCODE){throw "Family variant integrity failed"}
     } else {Write-Warning 'Blender unavailable. Run Tools/Lakeside/Stages/VerifyGrowth.py before visual sign-off.'}
     & "$PSScriptRoot/Release/RouteLogTest.ps1" -Engine (Split-Path (Split-Path (Split-Path $Editor)))
+    & "$PSScriptRoot/Lakeside/ImportTest.ps1"
 } finally {
     Pop-Location
 }
