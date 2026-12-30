@@ -9,6 +9,9 @@ const CropSpec& productSpec(int kind) const {
     return id==PlantSpecies::Unknown?crops[kind]:plantSpec(id);
 }
 bool inSeason(int kind) const {
+    // Berries are the primary staple in the closed village.
+    // Keep that supply renewable throughout the year, as before species IDs.
+    if(!fireside && kind==Berries) return true;
     return growsIn(productSpec(kind).seasonMask,time,yearSeconds);
 }
 PlantSpecies nativePlant(int kind) const {
