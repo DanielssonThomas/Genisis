@@ -32,12 +32,15 @@ static Storm preRoll(){
     Storm world(731,false,RouteMeasurement::RouteSeats);
     // VillageFiles uses UE paths. Read the same project definitions in Check's root.
     std::ifstream input("Config/Shelters.txt");
-    for(auto& d:world.kit){
+    for(int item=Lean;item<=Privy;++item){
+        auto& d=world.kit[item];
         std::string id;
         assert(input>>id>>d.wood>>d.stone>>d.fibre>>d.capacity
                     >>d.footprint>>d.protection>>d.comfort>>d.tag);
         assert(id==d.id);
     }
+    input >> std::ws;
+    assert(input.eof());
     advance(world,165);
     checkAdults(world);
     return world;
