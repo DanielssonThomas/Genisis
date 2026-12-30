@@ -103,6 +103,7 @@ struct Replay {
                 world.replayBeforePlans=world.replayBeforeBays=false;
                 world.replayBeforeHouseholds=world.replayBeforeSections=false;
                 world.replayBeforePayments=false;
+                world.replayBeforeGear.active=false;
                 world.replayBeforeStock=world.replayBeforeFurnishings=world.replayBeforeDuties=false;
                 world.replayBeforeCare=world.replayBeforeNutrition=world.replayBeforeFire=false;
                 world.replayBeforeNames=world.replayBeforeBarter=world.replayBeforeDisputes=false;
@@ -120,6 +121,8 @@ struct Replay {
         s.replayBeforeHouseholds=schema<22;
         s.replayBeforeSections=schema<23;
         s.replayBeforePayments=schema<45;
+        // Schema 47 first records gear choices and their physical consequences.
+        s.replayBeforeGear.active=schema<47;
         s.replayBeforeStock=schema<25;
         s.replayBeforeFurnishings=schema<26;
         s.replayBeforeDuties=schema<27;

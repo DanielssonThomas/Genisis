@@ -28,6 +28,14 @@ struct Person : Life {
     int mourns=0,learnedAt=-1;
     bool pauseDue=false;
     Point pos,site;
+    struct PlacedGear { Gear item; Point pos; };
+    struct PlacedGoods { Inventory::Batch goods; Point pos; };
+    std::vector<PlacedGear> equipment;
+    std::vector<PlacedGoods> deposits;
+    int gearCount(Gear item) const {
+        return int(gear()==item)+int(std::count_if(equipment.begin(),equipment.end(),
+            [item](const PlacedGear& placed){return placed.item==item;}));
+    }
     Inventory::Stock rack;
     Construction::Project project;
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
@@ -276,6 +284,8 @@ struct Storm : Watershed, CampCouncil {
     #include "Households/Membership.inl"
     #include "Households/Names.inl"
     #include "Inventory/Operations.inl"
+    #include "Inventory/Carrying.inl"
+    #include "Inventory/GearRecord.inl"
     #include "Inventory/Disputes.inl"
     #include "Civilization/Currency.inl"
     #include "Civilization/Payments.inl"
@@ -547,6 +557,7 @@ struct Storm : Watershed, CampCouncil {
         }
         reviewFamilies();
         if(controlledBirths) deliverDue();
+        stockExposure.assign(size(),0.);
         if(trackSupplies() && time%720==0) closeSupplyDay();
         // Thirty residents can each need one drink per ~90 seconds.
         // Leave headroom for carrying, irrigation and temporary demand spikes.
@@ -592,7 +603,10 @@ struct Storm : Watershed, CampCouncil {
         }
         if(fireside && !discussion){
             wildlifeStep();
-            if(tactical()) return;
+            if(tactical()){
+                resolveStockStrain();
+                return;
+            }
         }
         for(int i=0;i<size();i++){
             auto& p=people[i];
@@ -788,6 +802,7 @@ struct Storm : Watershed, CampCouncil {
             default: break;
             }
         }
+        resolveStockStrain();
         finishPlan();
         if(history.bronzeAt>=0) reviewAge();
     }

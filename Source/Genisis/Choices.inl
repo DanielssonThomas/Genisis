@@ -12,6 +12,7 @@ struct Choice {
     }
     bool operator==(const Choice&) const = default;
 };
+#include "Inventory/GearChoices.inl"
 struct Event {
     int at,actor,other,topic,count;
     Point location;
@@ -262,8 +263,10 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     }
     for(int k=2;k<4;k++) if(mayStudy(p,k))
         add(k==2?"stone":"reeds",k);
-    for(int k=Rope;k<Footings;k++) if(canWork(i,Study) && canTry(p,k))
-        add(std::string("try-")+recipes[k].name,k);
+    for(int k=Rope;k<Footings;k++){
+        bool readyToTry=k==Pack && gearMenuActive() ? canTryGear(p,Gear::Pack) : canWork(i,Study) && canTry(p,k);
+        if(readyToTry) add(std::string("try-")+recipes[k].name,k);
+    }
     if(p.work==180 && clearPath(p.site))
         for(int k=Hut;k<ItemCount;k++) if(canUpgrade(i,k)) add("make-"+kit[k].id,k);
     if(p.bed>=0 && p.pos.distance(people[p.bed].pos)<=(fireside?3:12) && p.bed!=i && hosts(p.bed,i)) add("leave",p.bed+1);
@@ -300,6 +303,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         offer("invite");
         for(int k=Branches;k<Footings && int(result.size())<offerLimit;k++) if(p.skills[k]) offer(std::string("teach-")+recipes[k].name);
     }
+    appendGearChoices(p,result);
     return result;
 }
 std::string options(int i,bool preview=false) const {
@@ -418,6 +422,8 @@ std::string options(int i,bool preview=false) const {
          <<". Store or withdraw one unit.";
     if(fireside) s<<" Available choices:";
     auto feasible=menu(i,preview);
+    if(gearMenuActive()) s<<" | Load "<<p.volume()<<"/"<<p.capacityLitres()
+        <<" L. Overload slows travel and increases injury risk. Drop or pick up one unit by goods ID.";
     if(!replayBeforeMasonry && p.skills[Masonry] && p.work==180)
         s<<" | Dressed block "<<p.dressedStone<<", fitted masonry "<<p.project.masonry
          <<". Dress 2 stone with an axe, then fit 1 block and 1 stick to slow wear.";
@@ -517,6 +523,21 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         note(i,verb+" / low reserves");
         return true;
     }
+    // These are immediate custody changes. A timed idle job would block
+    // the carrier from correcting a newly accepted overload at this boundary.
+    if(gearMenuActive()){
+        if(verb=="weave-basket") return startGearTrial(p,Gear::Basket);
+        if(verb=="equip-basket") return equipGear(p.id,Gear::Basket);
+        if(verb=="equip-pack") return equipGear(p.id,Gear::Pack);
+        if(verb=="unequip") return equipGear(p.id,Gear::Pockets);
+        if(verb=="drop") return dropStock(p.id,Good(k),1);
+        if(verb=="pickup" || verb=="pickup-overload") return pickUpStock(p.id,Good(k),1,verb=="pickup-overload");
+        if(verb=="accept-stock" || verb=="accept-overload") return collectStock(p.id,k,verb=="accept-overload");
+        if(verb=="refuse-stock"){
+            people[workerIndex(k)].offer.claimant=0;
+            return true;
+        }
+    }
     if(verb=="first-aid"){
         if(mayOfferCare(i,k-1)) startCare(i,k-1);
         else giveAid(i,k-1);
@@ -557,6 +578,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     } else if(verb=="sticks" || verb=="stone" || verb=="reeds"){
         if(!study(i,verb=="sticks"?4:k,k)) return false;
     } else if(verb.starts_with("try-")){
+        if(k==Pack && gearMenuActive()) return startGearTrial(p,Gear::Pack);
         startTrial(p,k);
     } else if(verb.starts_with("make-")){
         if(!upgrade(i,k)) return false;

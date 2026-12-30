@@ -46,6 +46,8 @@ Fresh camps use terrain generation 3. Keep the biome, roster and tree density fi
 | Save and return | **F5** saves the camp manually. **F9** loads a manual save. **F10** loads a daily autosave once one exists. In **Saves**, select the world and checkpoint before loading. Save before **N** opens fresh setup. |
 | Change the view | **F1** shows help. **F8** opens settings. **F3** toggles debug information. **H** hides or restores the interface. **Esc** closes the current view, then opens the pause menu. |
 
+In **Pack**, **Equipped** shows which carrying space the settler uses (pockets, basket or pack). Compare litres used with capacity, carried mass and fatigue. **Overloaded** warns of slower travel and higher injury risk. **Owned gear** counts equipped items and gear the settler has put down. Use **Next** and **Previous** to browse the contents. Settlers who know Rope can spend one fibre and 12 seconds trying to weave a basket. Settlers decide whether to change gear, accept an overload or put goods down. Settlers can retrieve their own goods when they return to the spot.
+
 ## Follow a home from stakes to shelter
 
 Click the stakes to see a reserved lot. Watch the builder bring wood to the pile, then compare stored timber with boards already fitted. Inspect the finished building for beds and check the resident’s **Home** page for a sleeping place. After rain, compare **Damp** on the building with damp clothing and warmth on **Body**.

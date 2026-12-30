@@ -38,7 +38,7 @@ static void test(const std::string& name){
     }
     auto migrated=s.snapshot();
     assert(s.snapshot(45).starts_with("Genisis 2 45 0 0 "));
-    assert(migrated.starts_with("Genisis 2 46 0 0 "));
+    assert(migrated.starts_with("Genisis 2 47 0 0 "));
     Record previous;
     previous.data<<"Genisis 2 19 0 0 ";
     s.archive(previous,19);
