@@ -182,9 +182,16 @@ static void claimRecovery(){
     world.people[0].stone=1;
     assert(world.offerStock(1,{ally+1},Storm::Good::Stone,1));
     assert(world.reserveStock(ally+1,1));
+    auto old=world.snapshot(46);
+    Storm legacy;
+    assert(legacy.restore(old) && legacy.snapshot(46)==old);
+    world.people[ally].basket=true;
+    world.people[ally].stone=16;
     auto saved=world.snapshot();
     Storm loaded;
     assert(loaded.restore(saved) && loaded.snapshot()==saved);
+    assert(!loaded.collectStock(other+1,1,true) && loaded.people[0].offer.claimant==ally+1);
+    assert(loaded.people[ally].basket && loaded.people[ally].overloaded());
     for(int revoked:{0,ally}){
         auto invalid=world;
         invalid.people[revoked].consent=false;

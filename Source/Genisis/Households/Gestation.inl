@@ -7,7 +7,8 @@ void limitWork(int i){
         p.task=Rest;
         p.reason="Light duties / recover";
     }
-    if(p.job.type>=100 || masonryJob(p.job.type) || metalJob(p.job.type) || p.job.type==77 || p.job.type==Design || p.job.type==Lesson) cancelJob(i);
+    if(p.job.type>=100 || masonryJob(p.job.type) || metalJob(p.job.type) ||
+       p.job.type==77 || p.job.type==WeaveBasket || p.job.type==Design || p.job.type==Lesson) cancelJob(i);
 }
 // Host-only permission for the controlled family check. Never serialized.
 bool controlledBirths=false;

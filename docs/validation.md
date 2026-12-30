@@ -124,6 +124,7 @@ For interactive review add one switch below to `& $editor $project -game -NoLive
 | `-RosterCheck` and separately `-VillageCheck` | Capture setup, then exercise the Regression slot. The latter changes and repairs a test SOUL and starts a seed 731 wetland trial in heavy rain. Inspect Village gate and totals for 30 people at 1,200 seconds and VillageCheck.png. |
 | `-StormCheck` and separately `-ObserverCheck` | Run eight residents to 720 seconds. Check scripted pause, step, follow and previous-day inspection in Observer gate and Chronicle.png. For a manual classic run launch at 1280×720 and press D. |
 | `-DecisionCheck` | Require `Decision fixtures: PASS`, Decisions.png and no transport. Fixtures exercise invalid, stale, wrong-actor and disconnected responses. |
+| `-ShelterTitleCheck -OfflineLock -UseFixedTimeStep -fps=30` | Require `Shelter title gate: PASS provider calls=0`. Review Home in ShelterTitle20/40/60/80/100.png for the guest, restored joint title and proposed transfer, expired proposal, restored sole holder and ended extraction terms. Compare the logged row widths and full names with the 170-unit value column. Long entries use a hover readout. Two manual checkpoints live under `Saved/Validation/ShelterTitle`. |
 | `-InteriorCheck -UseFixedTimeStep -fps=30` | Require `Interior gate: PASS`, a room reload, roof, mesh, light and tick counts, the Interior screenshots and validation of `Saved/Validation/InteriorReplay.txt`. |
 
 For a single portable case use the VS 2022 x64 developer prompt after building. Run these commands separately with each name substituted for VillageTest as needed. Keep assertions enabled.
@@ -134,6 +135,8 @@ Intermediate\VillageTest.exe
 ```
 
 StormTest covers First Storm. CampTrial compares one, eight and thirty people with a mid-run checkpoint. DecisionTest covers personal context, stale choices and refusals. Use the full suite for construction, household, cohort, gestation, loss, pack ownership, disputes and currency cases. In a separate offline forest with eight adults and varied profiles, inspect seed 4 at simulation seconds 1,221, 1,245 and 1,568 for household #12 and food gift #11 on the Bonds page of the second resident, the first delivery and a shared roof. Use seed 97 for copper, tin and bronze. Check remaining work and materials through reload, then compare votes, metal backing, refusals and paid timber in Events and Payments.
+
+For entrances, substitute [FurnishingTest](../Tools/FurnishingTest.cpp) for VillageTest above. Expect `Furnishing checks passed`. The fixture loads a simulated older home with an open entrance, checks title and grant retention in schema 48, refusal, expired alteration rights and withdrawal of consent, and compares offline flap installation across reload and replay. It checks fitting times of 12 seconds for a flap and 20 seconds for a door (16 with a bronze axe), single refunds on cancellation and pooled salvage after repair.
 
 ## Measuring a settlement
 
@@ -230,6 +233,12 @@ In `Saved/Lake`, compare the same child at birth and ages 6, 13 and 18 on the ca
 
 Run `-LocalCheck` in a separate process with the offline lock removed only for this check. With a verified, cloud-disabled local model expect three validated actions and zero failures in strict mode. With the server stopped check disconnected discovery and zero generation calls. Record each condition separately. See [inference evidence](../Evidence/Inference.md) for what the historical probe covered.
 
+## Matched decision trials
+
+After `./Tools/Check.ps1` builds `Intermediate/Scenario.exe`, run `python -B Tools/Routing/Compare.py` offline. Expect six rules records, one routine and one interrupt decision for each seed from 731 through 733.
+
+The [matched trial](../Evidence/Routing.md#repeat) explains how to add both local models with `--local`. Only with separate authorization, add `--hosted-luna` to the same command for up to six serial requests after local shutdown. This uses ChatGPT plan quota.
+
 ## Record the result
 
 Keep the exact command, commit and working changes, build target, mode, hardware, flags, provider ID when applicable, observed values and artifact location. Cite the applicable report in [Evidence](../Evidence) with its original revision. Keep profiles, private tapes and local HTML reviews out of public links.
@@ -240,3 +249,11 @@ Mark each check **passed** with fresh evidence, **failed** for a reproduced mism
 ## Historical reference
 
 Use the [setup record](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#setup-record), [observer baseline](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#observer-regression-and-demo-results) and [original review](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#review-notes) for the recorded toolchain, earlier controls and retired visual criteria. Compare the [release measurements](../Evidence/Release.md) and [storage measurements](../Evidence/Results.md) within each report's revision and workload.
+
+## Carrying gear in the editor
+
+After the editor build, run `./Tools/CarryingGear/Review.ps1 -Label Trip01` in PowerShell 7 from the project root. Use a fresh label per run. Each tier starts an isolated hidden offline game and writes nine stills and a log under `Saved/CarryingGear/Trip01-<tier>`. The editor-only scene pauses three settlers, seeds one pair of owned carriers and fills the basket with fifteen stones. It compares trips in copies, checks the normal choice menu, tests refusal and acceptance, reloads through the camp files, and checks mesh identity, nonblocking collision, counts and insert height. The last image opens the real Pack page.
+
+Review the rear silhouette, empty mouth, load height, body clearance and inspector in the images. Full and excess should differ by four centimetres. Compare Excess and Reload for the same gear and cargo. This paused scene does not measure continuous motion, frame costs, injury frequency or packaged performance.
+
+For fitted straps, add `-FitViews` and use a fresh label. Repeat with `-Woman` to see the necklace and narrower tunic. After the ordinary gameplay and save checks, the editor poses each carrier for front, side, rear, three Walk samples, winter front and three Reach samples. Inspect continuous leather over both shoulders, around each armhole and down to the lower shell. Check both seam heights, neck clearance, sleeves and belt. The optional `-Generated` switch with `-FitViews` replaces this second scene with the Classic procedural bodies. Its stride and reach slots are stationary unclothed and padded coat comparisons. The [Blender fit test](../Art/CarryingGear/README.md#fitted-runtime-shells) checks every Walk and Reach frame on the six approved bodies.

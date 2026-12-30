@@ -1,5 +1,9 @@
-static constexpr int CurrentSchema=46;
-bool validJob(const History::Work& w,bool metal) const {
+static constexpr int EntranceSchema=49;
+static constexpr int CurrentSchema=EntranceSchema;
+static constexpr int fixtureCount(int schema){
+    return schema<40?Privy:schema<EntranceSchema?WovenFlap:ItemCount;
+}
+bool validJob(const History::Work& w,bool metal,int schema) const {
     if(w.at==-1) return w.worker==-1 && !w.job && !w.result;
     if(w.at<0 || w.at>time || w.worker<0 || w.worker>=size() || w.result<1) return false;
     auto& p=people[w.worker];
@@ -8,11 +12,11 @@ bool validJob(const History::Work& w,bool metal) const {
     if(w.job>=0 && w.job<Construction::Occupied)
         return Construction::sequence[w.job].tool==Construction::Tool::Axe && w.result==1;
     if(metal) return w.result==1 && (w.job==History::Brace || w.job==History::Block ||
-        (w.job>=100 && w.job<100+ItemCount && kit[w.job-100].wood));
+        (w.job>=100 && w.job<100+fixtureCount(schema) && kit[w.job-100].wood));
     return (w.job==History::Logs && w.result==2) || (w.job==History::Sticks && w.result<=3) ||
         (w.job==History::Reeds && w.result<=4);
 }
-void archiveHistory(Record& r){
+void archiveHistory(Record& r,int schema){
     auto& h=history;
     auto work=[&](History::Work& w){r(w.at,w.worker,w.job,w.result);};
     work(h.stone);
@@ -24,7 +28,7 @@ void archiveHistory(Record& r){
     if(!r.reading || !r.data) return;
     h.stoneAt=h.stone.at;
     auto invalid=[&](){r.data.setstate(std::ios::failbit);};
-    if(!validJob(h.stone,false) || !validJob(h.bronze,true)) return invalid();
+    if(!validJob(h.stone,false,schema) || !validJob(h.bronze,true,schema)) return invalid();
     int prior=0;
     for(auto& d:h.discoveries){
         if(d.at<prior || d.at>time || d.worker<0 || d.worker>=size() || d.technique<0 ||
@@ -165,11 +169,23 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
       p.detours,p.visits,p.house,p.host,p.proposal,p.trip,p.nextTalk,p.nextStudy,p.obligation,
       p.roomTime,p.riverTrips,p.styleRoof,p.styleWall,p.styleFloor,p.styleTrim,p.pack,p.tool,
       p.consent,p.localRain,p.mood,p.comfort,p.protection,p.crowding,p.joy);
-    if(schema>=40) r(p.furniture);
-    else {
-        std::bitset<Privy> oldFixtures(p.furniture.to_ulong());
-        r(oldFixtures);
-        if(r.reading) p.furniture=oldFixtures.to_ulong();
+    // A bitset extractor also accepts short fields. Require the exact width
+    // so a changed schema header cannot shift a fixture into a job field.
+    const int width=fixtureCount(schema);
+    if(r.reading){
+        std::string bits;
+        if(!(r.data>>std::setw(width+1)>>bits) || int(bits.size())!=width ||
+           bits.find_first_not_of("01")!=std::string::npos){
+            r.data.setstate(std::ios::failbit);
+            return;
+        }
+        p.furniture=std::bitset<ItemCount>(bits);
+    }else {
+        if(schema<EntranceSchema && (hasEntrance(p) || hasEntranceWork(p))){
+            r.data.setstate(std::ios::failbit);
+            return;
+        }
+        r.data<<p.furniture.to_string().substr(ItemCount-width)<<' ';
     }
     r(p.job.type,p.job.other,p.job.skill,p.job.remaining,p.story,p.status,p.goal,p.symptom);
     if(schema>=33) r(p.payer,p.offer.priced);
@@ -207,7 +223,7 @@ void archiveParty(Record& r,CampCouncil& board){
         r(a.actor,a.kind,a.node,a.start,a.priority,a.target.x,a.target.y,a.running,a.paused,a.finished);
     },unsigned(size()));
 }
-void archiveCamps(Record& r){
+void archiveCamps(Record& r,int schema){
     r.list(otherCouncils,[&](CampCouncil& board){
         r(board.leader,board.government);
         archiveParty(r,board);
@@ -229,7 +245,7 @@ void archiveCamps(Record& r){
         r(w.at,w.worker,w.job,w.result);
         if(!r.reading) continue;
         auto& first=history.bronze;
-        if(!campSize(c) || !validJob(w,true) ||
+        if(!campSize(c) || !validJob(w,true,schema) ||
            (w.at>=0 && (campOf(w.worker)!=c || first.at<0 || w.at<first.at)) ||
            (first.at>=0 && campOf(first.worker)==c &&
             (w.at!=first.at || w.worker!=first.worker || w.job!=first.job || w.result!=first.result))){
@@ -249,7 +265,8 @@ bool validCouncils() const {
 }
 void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology,int slotLimit=PublicPopulation){
     r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
-    int definitions=schema<40?Privy:ItemCount;
+    // Only catalogue rows are editable. Fixed entrance bills come from defaults().
+    const int definitions=std::min(fixtureCount(schema),int(WovenFlap));
     for(int k=0;k<definitions;++k){
         auto& d=kit[k];
         r(d.id,d.wood,d.stone,d.fibre,d.capacity,d.footprint,d.protection,d.comfort,d.tag);
@@ -367,12 +384,14 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         for(auto& e:events) if(e.at>=0 && e.topic>=0 && e.topic<8) countReport(e.at,e.topic,e.count);
         trimReports();
     }
-    if(schema>=42) archiveHistory(r);
+    if(schema>=42) archiveHistory(r,schema);
     if(schema>=44) archiveCharter(r,currency);
     if(schema>=45) archivePayments(r,*this);
-    if(schema>=46) archiveCamps(r);
+    if(schema>=46) archiveCamps(r,schema);
     if(schema>=39) r(deposits[0].units,deposits[1].units,freshBatches);
     if(schema>=20) archiveParty(r,*this);
+    if(schema>=47) recordGear(r);
+    if(schema>=48) archiveTitles(r);
 }
 std::string snapshot(int schema=CurrentSchema){
     if(schema<46 && campCount()>1) return {};
@@ -383,7 +402,7 @@ std::string snapshot(int schema=CurrentSchema){
     return out.data.str()+" EndOfCamp";
 }
 // Check cross-references only after all indices are known to be safe.
-bool validWork(int i) {
+bool validWork(int i,int schema) {
     auto& p=people[i];
     auto& job=p.job;
     if(!validHearthFire(p)) return false;
@@ -440,6 +459,8 @@ bool validWork(int i) {
             (job.type==Design?job.skill==Footings:job.skill>=Branches && job.skill<Footings);
     }
     if(job.type==77) return job.skill>=Rope && job.skill<Footings && job.remaining<=recipes[job.skill].seconds;
+    // recordGear validates the trial count, prerequisite and remaining time.
+    if(job.type==WeaveBasket) return schema>=47;
     if(job.type==79) return job.skill==0 && job.remaining<=4;
     if(masonryJob(job.type)) return p.task==Think && !job.skill && job.remaining<=masonrySeconds(job.type) &&
         adult(i) && !restrictedWork(i) && !p.payer && !p.obligation;
@@ -448,7 +469,7 @@ bool validWork(int i) {
     if(job.type==MakeAxe) return p.payer && p.task==Think && job.skill==StoneAxe &&
         p.skills[StoneAxe] && job.remaining<=recipes[StoneAxe].seconds;
     if(job.type==80) return job.skill==Meal && job.remaining<=9;
-    return job.type>100 && job.type<100+ItemCount && job.skill==0;
+    return job.type>100 && job.type<100+fixtureCount(schema) && job.skill==0;
 }
 bool restore(const std::string& raw,int* savedSchema=nullptr){
     return loadRoster(raw,savedSchema,PublicPopulation);
@@ -666,7 +687,8 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(p.trip<0||p.trip>4 || (p.trip==4 && p.task==Study && p.source<0)) return false;
         if(p.job.other>=0 && (p.obligation<=0 || next.people[p.job.other].job.other!=i)) return false;
         if(p.job.type==MakeAxe && (schema<38 || !p.ready(StoneAxe))) return false;
-        if(p.job.type>=100+(schema<40?Privy:ItemCount) || p.job.skill< -1 || p.job.skill>=TechniqueCount) return false;
+        if(p.job.type>=100+fixtureCount(schema) || p.job.skill< -1 || p.job.skill>=TechniqueCount) return false;
+        if(!next.validEntrance(p)) return false;
         int committed=p.job.type>=100?next.kit[p.job.type-100].wood:0;
         if(p.cargo<Oak || p.cargo>Unsorted || (!p.load && p.cargo!=Unsorted) ||
            !p.packWood.valid(p.sticks) || !p.jobWood.valid(committed) || !a.fittings.valid(a.fitted)) return false;
@@ -693,6 +715,6 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     if(next.tactical() && (!next.adult(next.combatant) || (next.helper>=0 && !next.adult(next.helper)) ||
        (next.rival>=0 && !next.adult(next.rival)))) return false;
     if(!next.validFamilies() || !next.validOffers()) return false;
-    for(int i=0;i<next.size();i++) if(!next.validWork(i) || !validRack(next.people[i])) return false;
+    for(int i=0;i<next.size();i++) if(!next.validWork(i,schema) || !validRack(next.people[i])) return false;
     return true;
 }

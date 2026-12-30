@@ -33,6 +33,10 @@ try {
     if($LASTEXITCODE){throw 'ConstructionTest compile failed'}
     & ./Intermediate/ConstructionTest.exe
     if($LASTEXITCODE){throw 'ConstructionTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/ShelterTitleTest.cpp /Fo:Intermediate/ShelterTitleTest.obj /Fe:Intermediate/ShelterTitleTest.exe
+    if($LASTEXITCODE){throw 'ShelterTitleTest compile failed'}
+    & ./Intermediate/ShelterTitleTest.exe
+    if($LASTEXITCODE){throw 'ShelterTitleTest failed'}
     cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/InventoryTest.cpp /Fo:Intermediate/InventoryTest.obj /Fe:Intermediate/InventoryTest.exe
     if($LASTEXITCODE){throw 'InventoryTest compile failed'}
     & ./Intermediate/InventoryTest.exe
@@ -49,6 +53,10 @@ try {
     & "$PSScriptRoot/Package.ps1" -CheckOnly
     & "$PSScriptRoot/Release/Population.ps1" -Quick
     if(!(Test-Path -LiteralPath $Python)){throw 'Supply a Python 3 interpreter with -Python for the release report tests'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/Routing/Scenario.cpp /Fo:Intermediate/Scenario.obj /Fe:Intermediate/Scenario.exe
+    if($LASTEXITCODE){throw 'Routing scenario compile failed'}
+    & $Python -B "$PSScriptRoot/Routing/CompareTest.py"
+    if($LASTEXITCODE){throw 'Offline routing comparison tests failed'}
     & $Python -B "$PSScriptRoot/Release/FrameReportTest.py"
     if($LASTEXITCODE){throw 'Frame report tests failed'}
     & $Python -B "$PSScriptRoot/Release/ReportTest.py"
