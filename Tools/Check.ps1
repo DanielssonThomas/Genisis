@@ -33,6 +33,10 @@ try {
     if($LASTEXITCODE){throw 'ConstructionTest compile failed'}
     & ./Intermediate/ConstructionTest.exe
     if($LASTEXITCODE){throw 'ConstructionTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/ShelterTitleTest.cpp /Fo:Intermediate/ShelterTitleTest.obj /Fe:Intermediate/ShelterTitleTest.exe
+    if($LASTEXITCODE){throw 'ShelterTitleTest compile failed'}
+    & ./Intermediate/ShelterTitleTest.exe
+    if($LASTEXITCODE){throw 'ShelterTitleTest failed'}
     cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/InventoryTest.cpp /Fo:Intermediate/InventoryTest.obj /Fe:Intermediate/InventoryTest.exe
     if($LASTEXITCODE){throw 'InventoryTest compile failed'}
     & ./Intermediate/InventoryTest.exe
@@ -41,10 +45,18 @@ try {
     if($LASTEXITCODE){throw 'EcologyTest compile failed'}
     & "Intermediate/EcologyTest.exe"
     if($LASTEXITCODE){throw 'EcologyTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/ResourceRegionsTest.cpp /Fo:Intermediate/ResourceRegionsTest.obj /Fe:Intermediate/ResourceRegionsTest.exe
+    if($LASTEXITCODE){throw 'ResourceRegionsTest compile failed'}
+    & "Intermediate/ResourceRegionsTest.exe"
+    if($LASTEXITCODE){throw 'ResourceRegionsTest failed'}
     & "$PSScriptRoot/Integration/Verify.ps1"
     & "$PSScriptRoot/Package.ps1" -CheckOnly
     & "$PSScriptRoot/Release/Population.ps1" -Quick
     if(!(Test-Path -LiteralPath $Python)){throw 'Supply a Python 3 interpreter with -Python for the release report tests'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/Routing/Scenario.cpp /Fo:Intermediate/Scenario.obj /Fe:Intermediate/Scenario.exe
+    if($LASTEXITCODE){throw 'Routing scenario compile failed'}
+    & $Python -B "$PSScriptRoot/Routing/CompareTest.py"
+    if($LASTEXITCODE){throw 'Offline routing comparison tests failed'}
     & $Python -B "$PSScriptRoot/Release/FrameReportTest.py"
     if($LASTEXITCODE){throw 'Frame report tests failed'}
     & $Python -B "$PSScriptRoot/Release/ReportTest.py"
@@ -57,6 +69,10 @@ try {
     if($LASTEXITCODE){throw 'RosterTest compile failed'}
     & ./Intermediate/RosterTest.exe
     if($LASTEXITCODE){throw 'RosterTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/CampPartitionTest.cpp /Fo:Intermediate/CampPartitionTest.obj /Fe:Intermediate/CampPartitionTest.exe
+    if($LASTEXITCODE){throw 'CampPartitionTest compile failed'}
+    & ./Intermediate/CampPartitionTest.exe
+    if($LASTEXITCODE){throw 'CampPartitionTest failed'}
     if($ReleaseFrames){& "$PSScriptRoot/Release/Playback.ps1" -Frames $ReleaseFrames}
     if($DistanceMeshes){
         & $Editor "$root/Genisis.uproject" "-ExecutePythonScript=$PSScriptRoot/Release/Distance.py" -NullRHI -NoLiveCoding -Unattended -NoP4 -NoSound -NoSplash -NoAnalytics -stdout
@@ -133,6 +149,18 @@ try {
     if($LASTEXITCODE){throw "CurrencyTest compile failed"}
     & ./Intermediate/CurrencyTest.exe
     if($LASTEXITCODE){throw "CurrencyTest failed"}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/OpeningSeedsTest.cpp /Fo:Intermediate/OpeningSeedsTest.obj /Fe:Intermediate/OpeningSeedsTest.exe
+    if($LASTEXITCODE){throw "OpeningSeedsTest compile failed"}
+    & ./Intermediate/OpeningSeedsTest.exe
+    if($LASTEXITCODE){throw "OpeningSeedsTest failed"}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/FamilyMotionTest.cpp /Fo:Intermediate/FamilyMotionTest.obj /Fe:Intermediate/FamilyMotionTest.exe
+    if($LASTEXITCODE){throw "FamilyMotionTest compile failed"}
+    & ./Intermediate/FamilyMotionTest.exe
+    if($LASTEXITCODE){throw "FamilyMotionTest failed"}
+    if(Test-Path $blender){
+        & $blender -b --factory-startup --python-exit-code 1 --python "$PSScriptRoot/Lakeside/Stages/VerifyGrowth.py"
+        if($LASTEXITCODE){throw "Family variant integrity failed"}
+    } else {Write-Warning 'Blender unavailable. Run Tools/Lakeside/Stages/VerifyGrowth.py before visual sign-off.'}
 } finally {
     Pop-Location
 }

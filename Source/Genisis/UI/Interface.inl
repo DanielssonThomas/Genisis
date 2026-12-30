@@ -1,13 +1,15 @@
 void AStormView::Preview(){
     const auto& world=Camp().Sim;
-    if(!PreviewWorld || PreviewWorld->weather!=world.weather || PreviewWorld->intensity!=world.intensity)
+    const int camps=world.legacy?1:FMath::Min(OpeningCamps,world.size());
+    if(!PreviewWorld || PreviewWorld->campCount()!=camps || PreviewWorld->size()!=world.size() ||
+       PreviewWorld->weather!=world.weather || PreviewWorld->intensity!=world.intensity)
         Previewing=false;
     if(!Previewing && Grove){Grove->Destroy();Grove=nullptr;}
     Previewing=true;
     if(!Grove){
         // Show the selected forecast now, without advancing the simulation or its save.
         PreviewWorld=MakeShared<Storm>(world);
-        if(!world.legacy) PreviewWorld->settle();
+        if(!world.legacy) PreviewWorld->settle(camps);
         PreviewWorld->explored.set();
         PreviewWorld->start=PreviewWorld->time;
         PreviewWorld->end=PreviewWorld->time+240;

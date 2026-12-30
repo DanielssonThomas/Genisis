@@ -1,0 +1,433 @@
+#include "../Source/Genisis/Civilization/CurrencyReview.h"
+#include "../Source/Genisis/Storage/Replay.h"
+#include <cassert>
+#include <cstdio>
+using namespace Clearing;
+
+static std::vector<int> openingGroup(const Storm& world){
+    assert(world.talking() && world.listener<0);
+    std::vector<int> members;
+    for(int i=0;i<world.size();++i)
+        if(world.participant(i)) members.push_back(world.people[i].id);
+    return members;
+}
+
+// Exercise the transport at a decision boundary and through offline transitions.
+static void replayOpening(Storm world,int schema){
+    std::stringstream tape;
+    tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(world.snapshot(schema))<<'\n';
+    auto frame=[&](char action){
+        tape<<action<<' '<<world.time<<' '<<world.start<<' '<<world.end<<' '<<int(world.weather)<<' '
+            <<world.intensity<<' '<<world.phaseIndex<<' '<<Replay::mask(world.controlled)<<' ';
+    };
+    for(int tick=0;tick<200 && (world.talking() || world.time<2);++tick){
+        frame('S');
+        tape<<Replay::mask(world.waiting)<<' '<<Replay::mask(world.fallback)<<" 0\n";
+        world.step();
+    }
+    assert(world.time>=2);
+    frame('E');
+    tape<<std::quoted(world.snapshot(schema))<<'\n';
+    Storm played;
+    assert(Replay::play(tape,played));
+    assert(played.snapshot(schema)==world.snapshot(schema));
+}
+
+// A silent final commitment closes the floor inside commit, before step runs.
+static void silentCouncilHandoff(){
+    Storm world(731,false,8);
+    world.settle(3);
+    const char* offers[]={"propose-water","propose-food","propose-scout"};
+    int chairs[3]={-1,-1,-1};
+    for(int c=0;c<3;++c){
+        assert(world.talking() && world.listener<0 && world.meetingCamp==c);
+        assert(world.session==c+1 && world.turn==0);
+        chairs[c]=world.speaker();
+        assert(chairs[c]>=0 && world.campOf(chairs[c])==c);
+        for(int turn=0;turn<world.campSize(c);++turn){
+            int actor=world.speaker();
+            assert(actor>=0 && world.campOf(actor)==c && !world.workPlan[actor]);
+            assert(world.commit(actor,{turn?"delegate":offers[c],c+2},
+                                world.options(actor),"",world.people[chairs[c]].id));
+        }
+        world.step();
+    }
+    assert(!world.talking() && world.session==3);
+    for(int c=0;c<3;++c) assert(world.council(c).leader==chairs[c]);
+    for(int i=0;i<world.size();++i) assert(world.workPlan[i]==world.campOf(i)+2);
+}
+
+static void independentPlans(Storm world){
+    std::vector<bool> represented(world.size());
+    for(int tick=0;world.talking() && tick<200;++tick){
+        if(int i=world.speaker();i>=0) represented[i]=true;
+        world.step();
+    }
+    assert(!world.talking());
+    for(bool spoke:represented) assert(spoke);
+    for(auto& p:world.people){
+        if(p.source>=0) world.release(p.id-1);
+        p.task=Think;
+        p.consent=true;
+        p.tired=p.hunger=p.thirst=0;
+    }
+    for(int c=0;c<world.campCount();++c){
+        auto& board=world.council(c);
+        std::vector<int> members;
+        for(int i=0;i<world.size();++i) if(world.campOf(i)==c) members.push_back(i);
+        assert(members.size()>=2);
+        int i=members[0],j=members[1],outside=0;
+        while(outside<world.size() && world.sameCamp(i,outside)) ++outside;
+        assert(outside<world.size());
+        board.leader=i;
+        world.workPlan[i]=c+1;
+        auto& p=world.people[i];
+        p.stone=1;
+        assert(!world.offerStock(p.id,{outside+1},Storm::Good::Stone,1));
+        assert(p.stone==1 && world.offerStock(p.id,{j+1},Storm::Good::Stone,1));
+        assert(!world.reserveStock(outside+1,p.id));
+        assert(world.reserveStock(j+1,p.id));
+        int direction=0;
+        while(direction<8 && (!world.reachable(world.waypoint(i,direction)) ||
+              world.flooded(world.waypoint(i,direction)))) ++direction;
+        assert(direction<8);
+        Storm::GroupPlan proposal{p.id,c+1,{{p.id,4,direction,10,2}}};
+        auto forged=proposal;
+        forged.members[0].actor=outside+1;
+        assert(!world.proposePlan(i,forged));
+        assert(world.proposePlan(i,proposal));
+        assert(world.scheduled(i));
+        // Interrupt before the next council acts, with earlier claims still live.
+        Storm resumed;
+        assert(resumed.restore(world.snapshot()));
+        assert(resumed.homeCamp==world.homeCamp && resumed.scheduled(i));
+        assert(resumed.people[i].offer.claimant==j+1);
+        assert(!resumed.reserveStock(outside+1,p.id));
+        world=std::move(resumed);
+    }
+    Storm back;
+    assert(back.restore(world.snapshot()));
+    for(int c=0;c<world.campCount();++c){
+        auto& board=back.council(c);
+        assert(board.groupPlan.goal==c+1 && board.groupPlan.members.size()==1);
+        assert(back.scheduled(board.leader));
+        auto& offer=back.people[board.leader].offer;
+        assert(offer.claimant>0 && back.sameCamp(board.leader,offer.claimant-1));
+    }
+}
+
+// Keep the opening independent of later movement and encounters. Check the
+// actual occupied seats, not a second copy of the centre-placement algorithm.
+static void openingSeats(){
+    for(int camps:{2,3}) for(auto biome:{Forest,Marsh,Ridge}) for(unsigned seed:{4u,97u,731u,1907u}){
+        Storm world(seed,false,30,biome,false,2);
+        world.settle(camps);
+        for(int i=0;i<world.size();++i){
+            auto pos=world.people[i].pos;
+            assert(world.reachable(pos) && world.lakeBank(pos)>0 && !world.low(pos));
+            for(int j=0;j<i;++j){
+                assert(pos.distance(world.people[j].pos)>.01);
+                if(!world.sameCamp(i,j)) assert(!world.hears(i,j) && !world.canChat(i,j));
+            }
+        }
+    }
+}
+
+static void meetingPrivacy(){
+    Storm world(731,false,30,Forest,false,2);
+    world.settle(3);
+    int seen=0;
+    for(int tick=0;world.talking() && tick<400;++tick){
+        if(int actor=world.speaker();actor>=0){
+            int camp=world.meetingCamp;
+            assert(world.listener<0 && world.campOf(actor)==camp);
+            if(camp) assert(world.options(actor).find("campfire")==std::string::npos);
+            seen|=1<<camp;
+            for(int j=0;j<world.size();++j)
+                assert(world.participant(j)==world.sameCamp(actor,j));
+        }
+        world.step();
+        for(auto& line:world.transcript)
+            for(int j=0;j<world.size();++j)
+                if(line.audience.contains(j)) assert(world.sameCamp(line.actor,j));
+    }
+    assert(seen==7 && !world.talking());
+    // Move everyone into sight. Foreign residents must still be excluded
+    // when an actual party is assembled, even if they precede a local ally.
+    for(auto& p:world.people){
+        if(p.source>=0) world.release(p.id-1);
+        p.task=Think;
+        p.pos={};
+        p.hunger=p.thirst=p.tired=0;
+    }
+    for(int c=0;c<3;++c){
+        int chair=0;
+        while(world.campOf(chair)!=c) ++chair;
+        auto& board=world.council(c);
+        board.leader=chair;
+        board.nextParty=0;
+        board.groupPlan={};
+        auto crew=world.workParty(chair);
+        assert(crew.size()>1);
+        for(int j:crew) assert(world.sameCamp(chair,j));
+    }
+}
+
+static void claimRecovery(){
+    Storm world(731,false,8);
+    world.settle(3);
+    int ally=1,other=1;
+    while(!world.sameCamp(0,ally)) ++ally;
+    while(world.sameCamp(0,other)) ++other;
+    world.people[0].stone=1;
+    assert(world.offerStock(1,{ally+1},Storm::Good::Stone,1));
+    assert(world.reserveStock(ally+1,1));
+    auto old=world.snapshot(46);
+    Storm legacy;
+    assert(legacy.restore(old) && legacy.snapshot(46)==old);
+    world.people[ally].basket=true;
+    world.people[ally].stone=16;
+    auto saved=world.snapshot();
+    Storm loaded;
+    assert(loaded.restore(saved) && loaded.snapshot()==saved);
+    assert(!loaded.collectStock(other+1,1,true) && loaded.people[0].offer.claimant==ally+1);
+    assert(loaded.people[ally].basket && loaded.people[ally].overloaded());
+    for(int revoked:{0,ally}){
+        auto invalid=world;
+        invalid.people[revoked].consent=false;
+        assert(!loaded.restore(invalid.snapshot()) && loaded.snapshot()==saved);
+    }
+    for(int claimant:{-1,0,other+1,world.size()+1}){
+        auto invalid=world;
+        auto& offer=invalid.people[0].offer;
+        offer.permitted={claimant};
+        offer.claimant=claimant;
+        assert(!loaded.restore(invalid.snapshot()) && loaded.snapshot()==saved);
+    }
+    for(int bad:{-1,world.size()})
+        assert(!world.sameCamp(bad,0) && !world.sameCamp(0,bad));
+}
+
+static void privateMarket(){
+    Storm world;
+    assert(currencyRefusal(world));
+    Storm market;
+    assert(market.restore(world.snapshot()));
+    assert(currencyAgreement(market) && paymentMarket(market));
+    int issuer=market.currency.issuer-1;
+    int seller=issuer==0?1:0;
+    assert(market.settleUnit(market.unitRequest(Storm::DepositUnit,issuer,issuer)));
+    auto sale=market.unitRequest(Storm::OfferUnit,issuer,seller);
+    assert(market.canRequestUnit(sale) && market.acceptsUnitOffer(issuer,seller));
+    market.partitionCamps(2);
+    if(market.sameCamp(issuer,seller)){
+        int other=0;
+        while(market.sameCamp(issuer,other)) ++other;
+        std::swap(market.homeCamp[seller],market.homeCamp[other]);
+    }
+    assert(!market.sameCamp(issuer,seller));
+    auto saved=market.snapshot();
+    assert(!market.settleUnit(sale) && market.snapshot()==saved);
+}
+
+static void independentCharter(){
+    Storm world(731,false,8);
+    world.settle(2);
+    std::vector<int> local,remote;
+    for(int i=0;i<world.size();++i){
+        (world.campOf(i)==0?local:remote).push_back(i);
+        auto& p=world.people[i];
+        p.trust=1;
+        p.consent=p.pack=true;
+        p.hunger=p.thirst=p.tired=.2;
+        for(auto& tie:p.ties) tie.trust=tie.thanks=tie.anger=0;
+    }
+    for(int i:local) for(int j:remote) assert(!world.hears(i,j) && !world.canChat(i,j));
+
+    // Stage bronze work at home without advancing either camp into contact.
+    // The axe worker wins a tie between two equally trusted smiths.
+    int maker=local[0],rival=local[1];
+    for(int i:{maker,rival}){
+        world.people[i].metalworking=true;
+        ++world.people[i].smelts;
+        ++world.freshBatches;
+        world.history.batches.push_back({world.time,i});
+    }
+    world.bronzeJob(maker,Storm::History::Sticks);
+    assert(!world.currencyReady() && world.nominateIssuer()==maker);
+    world.people[remote[0]].ties[rival].trust=1;
+    bool localNomination=world.nominateIssuer()==maker;
+
+    // One completed sale per camp must not satisfy either camp's threshold.
+    auto barter=[&](int buyer,int seller){
+        world.people[buyer].gatherFood(world.time);
+        Inventory::Batch stick{Inventory::Good::Stick,1};
+        stick.species.add(Oak,1);
+        world.people[seller].receiveStock(stick);
+        assert(world.trade(buyer,seller,"barter-timber"));
+    };
+    barter(local[2],local[3]);
+    assert(!world.currencyReady());
+    barter(remote[2],remote[3]);
+    bool separateExchanges=!world.currencyReady();
+    assert(world.trade(local[3],local[2],"barter-timber"));
+    assert(world.currencyReady());
+
+    world.people[remote[1]].trust=0;
+    assert(world.proposeCurrency());
+    auto& charter=world.currency;
+    bool localVotes=true,localAcceptance=true;
+    for(int i:remote){
+        if(charter.supporters.contains(i) || charter.opponents.contains(i)) localVotes=false;
+        if(charter.accepts(world.people[i].id)) localAcceptance=false;
+    }
+    std::fprintf(stderr,"Camp isolation: local nomination=%d separate exchanges=%d local votes=%d local acceptance=%d\n",
+                 localNomination,separateExchanges,localVotes,localAcceptance);
+    assert(separateExchanges && localNomination && localVotes && localAcceptance);
+    assert(charter.issuer==world.people[maker].id && charter.accepted==int(local.size()));
+
+    // A second camp has two sales but must still demonstrate its own bronze work.
+    int smith=remote[0],alternate=remote[1];
+    assert(world.trade(remote[3],remote[2],"barter-timber"));
+    assert(!world.currencyReady(1) && !world.proposeCurrency(1));
+    for(int i:{smith,alternate}){
+        auto& p=world.people[i];
+        p.metalworking=true;
+        ++p.smelts;
+        ++world.freshBatches;
+        world.history.batches.push_back({world.time,i});
+    }
+    assert(!world.currencyReady(1));
+    world.bronzeJob(alternate,Storm::History::Brace);
+    world.people[maker].ties[smith].trust=1;
+    assert(world.currencyReady(1) && world.nominateIssuer(1)==alternate);
+    for(int i:remote) world.people[i].trust=0;
+    assert(!world.proposeCurrency(1));
+    auto& other=world.council(1).currency;
+    assert(other.opponents.contains(alternate) && !other.accepted && charter.adopted());
+    for(int i:local) assert(!other.opponents.contains(i) && !other.accepts(i+1));
+
+    // Account for staged smelts and use a recorded construction job for reload.
+    world.deposits[0].units-=9*world.freshBatches;
+    world.deposits[1].units-=world.freshBatches;
+    for(int i:{maker,rival,smith,alternate}) world.people[i].bronze=10;
+    world.history.bronze.job=Storm::History::Brace;
+    world.history.localBronze[0].job=Storm::History::Brace;
+    for(int i:remote) world.people[i].trust=1;
+    world.turns=world.hold=0;
+    auto opening=world.snapshot();
+    Storm loaded;
+    assert(loaded.restore(opening) && loaded.snapshot()==opening);
+    assert(!loaded.council(1).currency.adopted() && loaded.currency.adopted());
+
+    std::stringstream tape;
+    tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(opening)<<'\n';
+    auto frame=[&](char action){
+        tape<<action<<' '<<world.time<<' '<<world.start<<' '<<world.end<<' '<<int(world.weather)<<' '
+            <<world.intensity<<' '<<world.phaseIndex<<' '<<Replay::mask(world.controlled)<<' ';
+    };
+    frame('P');
+    auto actorOffset=tape.str().size();
+    tape<<alternate<<'\n';
+    assert(world.proposeCurrency(1) && other.issuer==alternate+1 && other.accepted==int(remote.size()));
+    assert(!world.canRequestUnit(world.unitRequest(Storm::DepositUnit,alternate,maker)));
+    auto deposit=[&](int holder){
+        auto q=world.unitRequest(Storm::DepositUnit,holder,holder);
+        assert(world.settleUnit(q));
+        frame('U');
+        tape<<q.action<<' '<<q.actor<<' '<<q.peer<<' '<<q.sequence<<'\n';
+    };
+    deposit(alternate);
+    assert(world.balance(alternate)==1 && !world.balance(maker) && !charter.reserve);
+    deposit(maker);
+    deposit(alternate);
+    assert(world.balance(alternate)==2 && world.balance(maker)==1 && charter.reserve==1 && other.reserve==2);
+    assert(world.receipts.size()==1 && world.council(1).receipts.size()==2);
+    frame('E');
+    auto saved=world.snapshot();
+    tape<<std::quoted(saved)<<'\n';
+    assert(loaded.restore(saved) && loaded.snapshot()==saved);
+    Storm played;
+    assert(Replay::play(tape,played) && played.snapshot()==saved);
+    for(auto invalid:{std::string(),std::to_string(smith),std::to_string(maker),std::to_string(world.size()),std::string("0 1")}){
+        auto bad=tape.str();
+        bad.replace(actorOffset,bad.find('\n',actorOffset)-actorOffset,invalid);
+        std::stringstream damaged(bad);
+        assert(!Replay::play(damaged,played));
+    }
+    other.opponents.add(maker);
+    assert(!loaded.restore(world.snapshot()) && loaded.snapshot()==saved);
+    other.opponents.remove(maker);
+    world.council(1).receipts.back().actor=maker;
+    assert(!loaded.restore(world.snapshot()) && loaded.snapshot()==saved);
+}
+
+int main(){
+    silentCouncilHandoff();
+    privateMarket();
+    claimRecovery();
+    meetingPrivacy();
+    openingSeats();
+    Storm original(731,false,8);
+    original.settle();
+    assert(openingGroup(original).size()==8);
+    Storm legacy;
+    assert(legacy.restore(original.snapshot(45)));
+    assert(openingGroup(legacy)==openingGroup(original));
+
+    assert(legacy.campCount()==1 && legacy.snapshot(45)==original.snapshot(45));
+    Storm full(731,false,PublicPopulation);
+    full.settle(3);
+    assert(full.size()==30 && full.campSize(0)==10 && full.campSize(1)==10 && full.campSize(2)==10);
+    Storm loaded;
+    assert(loaded.restore(full.snapshot()) && loaded.homeCamp==full.homeCamp);
+    assert(loaded.publicRoster() && loaded.campCount()==3);
+    Storm explicitOne(731,false,8);
+    explicitOne.settle(1);
+    assert(explicitOne.snapshot(45)==original.snapshot(45));
+    replayOpening(original,45);
+    assert(!legacy.restore(original.snapshot(Storm::CurrentSchema+1)));
+
+    for(int count:{2,3}){
+        Storm world(731,false,8);
+        world.settle(count);
+        Storm repeat(731,false,8);
+        repeat.settle(count);
+        assert(world.homeCamp==repeat.homeCamp && world.campCount()==count);
+        for(int c=0;c<count;++c)
+            assert(world.campSize(c)>=8/count && world.campSize(c)<=(8+count-1)/count);
+        replayOpening(world,46);
+        independentPlans(world);
+        assert(world.size()==8);
+        const auto group=openingGroup(world);
+        if(group.size()<8/count || group.size()>(8+count-1)/count){
+            std::fprintf(stderr,"%d camps: opening meeting includes %zu of 8 residents\n",count,group.size());
+            return 1;
+        }
+        const int actor=world.speaker();
+        assert(actor>=0 && world.participant(actor));
+        world.people[actor].remember("Private water survey");
+        assert(world.commit(actor,{"propose-wood",1},world.options(actor),"Let's gather wood for shelter."));
+        for(int i=0;i<world.size();++i)
+            assert(world.transcript.back().audience.contains(i)==world.participant(i));
+
+        Storm restored;
+        assert(restored.restore(world.snapshot()));
+        assert(openingGroup(restored)==group);
+        assert(restored.homeCamp==world.homeCamp && restored.campCount()==count);
+        assert(restored.snapshot()==world.snapshot());
+        assert(world.snapshot(45).empty());
+        auto bad=world;
+        bad.otherCouncils[0].leader=actor;
+        assert(!restored.restore(bad.snapshot()));
+        assert(restored.snapshot()==world.snapshot());
+        int outsider=0;
+        while(world.sameCamp(actor,outsider)) ++outsider;
+        assert(world.people[outsider].story==repeat.people[outsider].story);
+        for(int i=0;i<world.size();++i){
+            assert(restored.people[i].id==world.people[i].id);
+            assert(restored.people[i].story==world.people[i].story);
+        }
+    }
+    independentCharter();
+}

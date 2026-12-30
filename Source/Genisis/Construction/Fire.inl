@@ -8,9 +8,10 @@ bool hearthHazard(const Person& p) const {
         installed(p,Rack) && p.rack.sticks>0 && a.walls.condition<Construction::Project::braceAt &&
         a.walls.moisture<.4 && !rain();
 }
-void igniteRack(int i,Blaze::Source source){
+void igniteRack(int i,Blaze::Source source,int worker=-1){
     auto& p=people[i];
-    if(p.collapse || !hearthHazard(p) || !atFitting(p)) return;
+    auto& actor=people[worker<0?i:worker];
+    if(actor.collapse || !hearthHazard(p) || !atFitting(actor,p)) return;
     auto& a=p.project;
     auto& f=a.fire;
     p.rack.takeStock(Good::Stick,1);

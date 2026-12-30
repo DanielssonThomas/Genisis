@@ -37,7 +37,11 @@ static void test(const std::string& name){
         std::cerr<<"Historical field drift in "<<name<<'\n';std::exit(1);
     }
     auto migrated=s.snapshot();
-    assert(migrated.starts_with("Genisis 2 45 0 0 "));
+    assert(s.snapshot(45).starts_with("Genisis 2 45 0 0 "));
+    assert(s.snapshot(46).starts_with("Genisis 2 46 0 0 "));
+    assert(s.snapshot(47).starts_with("Genisis 2 47 0 0 "));
+    assert(s.snapshot(48).starts_with("Genisis 2 48 0 0 "));
+    assert(migrated.starts_with("Genisis 2 49 0 0 "));
     Record previous;
     previous.data<<"Genisis 2 19 0 0 ";
     s.archive(previous,19);
@@ -61,6 +65,11 @@ static void test(const std::string& name){
     assert(old.restore(s.snapshot(41)) && old.snapshot()==migrated);
     assert(old.restore(s.snapshot(42)) && old.snapshot()==migrated);
     assert(old.restore(s.snapshot(43)) && old.snapshot()==migrated);
+    assert(old.restore(s.snapshot(44)) && old.snapshot()==migrated);
+    assert(old.restore(s.snapshot(45)) && old.snapshot()==migrated);
+    assert(old.restore(s.snapshot(46)) && old.snapshot()==migrated);
+    assert(old.restore(s.snapshot(47)) && old.snapshot()==migrated);
+    assert(old.restore(s.snapshot(48)) && old.snapshot()==migrated);
     Storm reload;
     assert(reload.restore(migrated) && reload.snapshot()==migrated);
     rejected(reload,raw.substr(0,raw.size()-36)+" EndOfCamp");

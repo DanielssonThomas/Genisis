@@ -1,7 +1,6 @@
 // One commitment per settler. A directed follow-up can revise it.
 std::vector<int> workPlan{},ballots{};
-int leader=-1,extraReplies=0;
-std::string government;
+int extraReplies=0;
 #include "Plans/Assignments.inl"
 static const char* duty(int job){
     constexpr const char* labels[]={"undecided","wood for houses","water","food","scouting"};
@@ -15,7 +14,7 @@ std::string endorsement(int ballot) const {
 void startWork(){
     std::vector<int> support(size()),royal(size()),claims(size());
     for(int k=0;k<size();++k){
-        if(!adult(k)) continue;
+        if(!participant(k)) continue;
         int vote=ballots[k];
         if(vote){
             int nominee=(vote-1)%size();
@@ -40,15 +39,18 @@ void startWork(){
             }
         }
     }
+    auto& board=council(meetingCamp);
     int winner=int(std::max_element(support.begin(),support.end())-support.begin());
     int votes=support[winner];
     if(votes && std::count(support.begin(),support.end(),votes)==1){
-        leader=winner;
-        government=royal[winner]>votes/2?"Monarch":claims[winner] && votes==1?"Self-declared leader":"Elected leader";
+        board.leader=winner;
+        board.government=royal[winner]>votes/2?"Monarch":claims[winner] && votes==1?"Self-declared leader":"Elected leader";
     }
-    std::string result=leader<0?"No leader chosen":government+" / "+people[leader].name+" ("+std::to_string(votes)+" backing)";
-    logEvent(leader<0?0:leader,Cooperation,"Delegate work complete / "+result);
-    for(auto& p:people) if(!p.departed) p.remember(result);
+    std::string result=board.leader<0?"No leader chosen":board.government+" / "+people[board.leader].name+" ("+std::to_string(votes)+" backing)";
+    int witness=board.leader<0?0:board.leader;
+    while(campOf(witness)!=meetingCamp) ++witness;
+    logEvent(witness,Cooperation,"Delegate work complete / "+result);
+    for(auto& p:people) if(!p.departed && campOf(p.id-1)==meetingCamp) p.remember(result);
 }
 static int suggestion(const std::string& verb){
     return verb=="propose-wood"?1:verb=="propose-water"?2:verb=="propose-food"?3:verb=="propose-scout"?4:0;

@@ -62,8 +62,36 @@ static bool misses(Point a,Point b,Point center,double radius){
     return nx*nx+ny*ny+1.e-8>=std::min(radius*radius,x*x+y*y) &&
         (x*x+y*y>=radius*radius || b.distance(center)>a.distance(center));
 }
+// Scratch for one simulation step. Direct path queries outside it carry no exposure.
+std::vector<double> stockExposure;
 bool travel(Person& p,Point goal,double speed){
-    if(!fireside) return p.pos.walk(goal,speed);
+    const Point tripOrigin=p.pos;
+    const bool arrived=travelRoute(p,goal,speed);
+    if(!stockExposure.empty() && !replayBeforeGear && !p.load && p.partner<0 && p.overloaded()){
+        const double metres=tripOrigin.distance(p.pos);
+        const int i=workerIndex(p.id);
+        if(metres>0 && i>=0){
+            auto& exposure=stockExposure[i];
+            exposure=std::min(1.,exposure+metres*p.risk(0,sin(tripOrigin.x*.14)*.16,false));
+        }
+    }
+    return arrived;
+}
+void resolveStockStrain(){
+    for(int i=0;i<size();++i){
+        auto& p=people[i];
+        if(stockExposure[i]<=0 || !member(i) || p.injury>=14) continue;
+        const double rollValue=trialsRng()%10000/10000.;
+        if(rollValue<stockExposure[i]*.16){
+            p.injury=14;
+            note(i,"strained shoulder / overloaded");
+        }
+    }
+    stockExposure.clear();
+}
+bool travelRoute(Person& p,Point goal,double speed){
+    const double loadFactor=!replayBeforeGear && p.overloaded()?.48:1.;
+    if(!fireside) return p.pos.walk(goal,speed*loadFactor);
     int index=p.id-1;
     facing[index]=atan2(goal.y-p.pos.y,goal.x-p.pos.x);
     double reach=.06;
@@ -96,6 +124,7 @@ bool travel(Person& p,Point goal,double speed){
         return false;
     };
     if(passing) speed=std::max(speed,3.2);
+    speed*=loadFactor;
     auto collectObstacles=[&](double range){
         obstacles.clear();
         auto obstacle=[&](Point center,double radius){

@@ -9,6 +9,7 @@
 #include "Release/FieldTrial.h"
 #include "Selection/Target.h"
 #include "Interiors/Room.h"
+#include "Selection/OpeningWalk.h"
 #include "StormView.generated.h"
 
 namespace CampUI {struct Sheet;}
@@ -41,6 +42,7 @@ public:
     FString Message,LoadId;
     bool LoadEarlier=false;
     double Seconds=0,SimMs=0;
+    TOptional<FOpeningWalk> Opening;
     int Rate=1,Restores=0;
     bool Setup=true,Finished=false;
     int LoadRequest=-1,TickFrame=0,StorageFrames=0;
@@ -78,6 +80,8 @@ class AStormView : public AHUD
     TArray<Sample> Samples;
     FString SamplePath;
     double RouteStart=0,LastFrame=0,NextMemory=0;
+    bool OpeningWalkReview();
+    void OpeningWalkCamera();
     void TargetReview(const FString& Path,bool Film);
     FIntPoint ReviewPixel=FIntPoint(-1,-1);
     void ReviewPointer(FIntPoint Pixel);
@@ -137,6 +141,7 @@ class AStormView : public AHUD
     int ModelMenu=0,ModelOffset=0,ModelCursor=-1;
     void PickModel(float X,float Y);
     int WorldIndex=0;
+    int OpeningCamps=1;
     int Count=8,Region=0,PreviousRegion=-1;
     unsigned WorldSeed=731;
     void Recreate();
@@ -186,15 +191,20 @@ class AStormView : public AHUD
     void SettlementMark(CampUI::Sheet& UI);
     void InterfaceCheck();
     void DesktopCheck();
+    void CampPartitionCheck();
     void DisplayCheck();
     std::string DisplayOriginal;
     FString DisplayLog;
     uint32 BeforeControls=0;
     void InspectionCheck();
+    void ResourceCheck();
+    int ResourcePackFrame=0;
     FHomeRoom EnteredRoom,CameraRoom;
     double RoomProgress=0;
     void ChooseRoom(FHomeRoom Room);
     void RoomCamera(const Storm& World,double Delta,FVector& Aim,FRotator& View,double& Distance);
+    void ShelterTitleCheck();
+    int TitleGrantEnd=0,TitlePanelFrame=0;
     void InteriorCheck();
     TSharedPtr<Storm> InteriorControl;
     FVector PreviousPosition=FVector::ZeroVector;

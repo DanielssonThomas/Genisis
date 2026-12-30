@@ -1,38 +1,27 @@
-// A request quotes the current sequence. Settlement always checks the live
-// packs and relationships again. Only the result becomes a durable receipt.
-enum UnitAction : int { DepositUnit, RedeemUnit, OfferUnit, DeclinedUnit };
-struct UnitRequest {
-    UnitAction action;
-    int actor,peer,sequence,quotedAt;
-};
-struct UnitReceipt {
-    int sequence=0,at=0;
-    UnitAction action=DepositUnit;
-    int actor=0,peer=0,agreement=0;
-    Wood species=Unsorted;
-};
-static constexpr int receiptLimit=128;
-std::vector<UnitReceipt> receipts;
 bool replayBeforePayments=false;
-int sequenceNumber() const {
-    return currency.issued+currency.retired+currency.sales+currency.declines;
+int sequenceNumber(int camp=0) const {
+    auto& c=council(camp).currency;
+    return c.issued+c.retired+c.sales+c.declines;
 }
 int balance(int i) const {
-    return i>=0 && i<int(currency.wallets.size())?currency.wallets[i]:0;
+    if(i<0 || i>=size()) return 0;
+    auto& wallets=councilFor(i).currency.wallets;
+    return i<int(wallets.size())?wallets[i]:0;
 }
 UnitRequest unitRequest(UnitAction action,int i,int j) const {
-    return {action,i,j,sequenceNumber(),time};
+    return {action,i,j,i>=0 && i<size()?sequenceNumber(campOf(i)):-1,time};
 }
 
 // Check a bounded suffix backwards from the saved balances. Older receipts
 // may have rotated out, but the opening stock still has to balance.
-bool validPayments() {
-    auto& c=currency;
+bool validPayments(int camp=0) {
+    auto& c=council(camp).currency;
+    auto& rows=council(camp).receipts;
     if(c.issued<0 || c.retired<0 || c.retired>c.issued || c.sales<0 || c.declines<0 ||
        c.reserve!=c.issued-c.retired || c.reserve>10*oreLots ||
        1LL*c.issued+c.retired+c.sales+c.declines>std::numeric_limits<int>::max()) return false;
-    int serial=sequenceNumber();
-    if(int(receipts.size())!=std::min(receiptLimit,serial) ||
+    int serial=sequenceNumber(camp);
+    if(int(rows.size())!=std::min(receiptLimit,serial) ||
        (serial && (!c.adopted() || !c.issued || !c.accepts(c.issuer))) ||
        (!serial && !c.wallets.empty())) return false;
     auto validParty=[&](int i){
@@ -57,11 +46,15 @@ bool validPayments() {
     int until=time;
     if(lastAgreement<0) return false;
     int olderThan=0;
+    // Agreements rotate globally, receipts rotate within each camp.
+    auto localSale=[&](const Agreement& deal){
+        return deal.kind==PaidTimber && campOf(deal.to)==camp;
+    };
     auto factIt=agreements.rbegin();
-    for(auto it=receipts.rbegin();it!=receipts.rend();++it){
+    for(auto it=rows.rbegin();it!=rows.rend();++it){
         auto& a=*it;
         if(a.sequence!=serial-- || a.at<c.proposedAt || a.at>until ||
-           !validParty(a.actor) || !adultAtPayment(a.peer,a.at) || !adultAtPayment(a.actor,a.at) ||
+           !validParty(a.actor) || !sameCamp(a.actor,a.peer) || !adultAtPayment(a.peer,a.at) || !adultAtPayment(a.actor,a.at) ||
            (a.action!=DeclinedUnit && !validParty(a.peer)) || a.action<DepositUnit || a.action>DeclinedUnit ||
            a.species<Oak || a.species>Unsorted || (a.action!=OfferUnit && a.species!=Unsorted)) return false;
         until=a.at;
@@ -74,7 +67,7 @@ bool validPayments() {
             if(a.actor==a.peer || (!units[a.peer] && a.action==OfferUnit) ||
                a.agreement<=0 || a.agreement>lastAgreement || (olderThan && a.agreement>=olderThan)) return false;
             olderThan=a.agreement;
-            while(factIt!=agreements.rend() && factIt->kind!=PaidTimber) ++factIt;
+            while(factIt!=agreements.rend() && !localSale(*factIt)) ++factIt;
             bool paid=a.action==OfferUnit;
             if(factIt!=agreements.rend() && factIt->id>=a.agreement){
                 if(factIt->id!=a.agreement || factIt->from!=a.peer || factIt->to!=a.actor ||
@@ -89,8 +82,8 @@ bool validPayments() {
         }
         if(issued<retired || issued-retired>10*oreLots || (!issued && serial)) return false;
     }
-    for(;factIt!=agreements.rend();++factIt) if(factIt->kind==PaidTimber &&
-        (!serial || (olderThan && factIt->id>=olderThan) || factIt->started<currency.proposedAt || factIt->finished!=factIt->started ||
+    for(;factIt!=agreements.rend();++factIt) if(localSale(*factIt) &&
+        (!serial || (olderThan && factIt->id>=olderThan) || factIt->started<c.proposedAt || factIt->finished!=factIt->started ||
          factIt->started>until || factIt->from==factIt->to || !validParty(factIt->to) ||
          !adultAtPayment(factIt->from,factIt->started) || (factIt->outcome==1 && !validParty(factIt->from)) || (factIt->outcome!=1 && factIt->outcome!=-1))) return false;
     return true;

@@ -1,0 +1,264 @@
+#include "../Source/Genisis/Storm.h"
+#include <cassert>
+#include <set>
+
+#include <cstdio>
+#include <map>
+
+using namespace Clearing;
+
+using Region=Storm::ResourceRegion;
+using Distances=std::array<int,3>;
+static bool distinct(const std::map<Region,Distances>& access){
+    std::set<Distances> profiles;
+    for(auto region:{Region::Pass,Region::Valley,Region::Desert,Region::Swamp}){
+        auto it=access.find(region);
+        if(it==access.end()) return false;
+        profiles.insert(it->second);
+    }
+    return profiles.size()==4;
+}
+
+static bool lowGround(const Storm& world,Point pos){
+    for(Point axis:std::array<Point,2>{{{24,0},{0,24}}}){
+        double shoulder=std::min(world.relief(pos.x+axis.x,pos.y+axis.y),
+                                 world.relief(pos.x-axis.x,pos.y-axis.y));
+        if(shoulder>world.relief(pos.x,pos.y)+12) return true;
+    }
+    return false;
+}
+
+static void survey(const Storm& world){
+    const auto camp=world.people[0].pos;
+    std::map<Region,Point> approaches;
+    std::vector<Point> food,animals,ore;
+    std::set<int> forage,wildlife,minerals;
+    int seenAnimals=0,seenOre=0,seenFood=0,seenBanks=0;
+    for(int y=-8;y<=7;++y) for(int x=-8;x<=7;++x){
+        auto chunk=world.resourceChunk(x,y);
+        assert(chunk==world.resourceChunk(x,y));
+        assert(chunk.traversable && world.reachable(chunk.approach));
+        assert(world.inResourceChunk(chunk.approach,x,y));
+        assert(world.resourceRegion(chunk.approach)==chunk.region);
+        auto it=approaches.find(chunk.region);
+        if(it==approaches.end() || camp.distance(chunk.approach)<camp.distance(it->second))
+            approaches[chunk.region]=chunk.approach;
+        for(int k:chunk.plants)
+            if(k!=Reeds && world.harvest[k].units>0) food.push_back(world.productSite(k));
+        for(int k:chunk.animals) animals.push_back(world.beasts[k].pos);
+        for(int k:chunk.veins) if(world.deposits[k].units>0) ore.push_back(world.deposits[k].pos);
+        forage.insert(chunk.forage);
+        wildlife.insert(chunk.wildlife);
+        minerals.insert(chunk.minerals);
+        seenAnimals+=chunk.wildlife;
+        seenOre+=chunk.minerals;
+        seenFood+=chunk.forage;
+        seenBanks+=chunk.riverBanks;
+    }
+    // Straight-line metres from the closest approach to real, stocked sites.
+    std::map<Region,Distances> access;
+    for(auto [region,pos]:approaches){
+        Storm scout=world;
+        scout.people[0].pos=pos;
+        std::string local=std::string("Local terrain: ")+world.landscape(region);
+        assert(scout.viewData(0).find(local)!=std::string::npos);
+        auto nearest=[&](const std::vector<Point>& sites){
+            double distance=2000;
+            for(Point site:sites) if(world.reachable(site)) distance=std::min(distance,pos.distance(site));
+            assert(distance<2000);
+            return int(std::round(distance));
+        };
+        auto& metres=access[region];
+        metres={nearest(food),nearest(animals),nearest(ore)};
+        std::fprintf(stderr,"%s (%.0f,%.0f) metres from camp %.0f, forage %d, wildlife %d, ore %d\n",
+                     world.landscape(region),pos.x,pos.y,camp.distance(pos),metres[0],metres[1],metres[2]);
+    }
+    assert(distinct(access));
+    for(auto& entry:access) entry.second={10,10,10};
+    access[Region::Woodland]={1,2,3};
+    assert(!distinct(access));
+    assert(lowGround(world,approaches.at(Region::Pass)));
+    assert(lowGround(world,approaches.at(Region::Valley)));
+    assert(forage.size()>1 && wildlife.size()>1 && minerals.size()>1);
+    assert(seenAnimals>0 && seenBanks>0);
+    assert(seenOre==world.deposits[0].units+world.deposits[1].units);
+    assert(seenFood==world.harvest[Berries].units+world.harvest[Herbs].units+world.harvest[Fungi].units);
+}
+
+static void checkSeam(const Storm& world){
+    auto visible=world.knownDeposits(0,0,0);
+    assert(visible.size()==1 && visible.front().kind==Inventory::Good::Copper);
+    assert(visible.front().units==0);
+    assert(world.knownDeposits(1,0,0).empty());
+    assert(world.knownDeposits(0,-1,0).empty());
+    assert(world.resourceChunk(0,0).minerals==0);
+    assert(world.resourceChunk(-1,0).minerals==world.deposits[1].units);
+}
+
+static bool offersTin(const Storm& world,int actor){
+    for(auto& choice:world.menu(actor)) if(choice.action=="mine-tin") return true;
+    return false;
+}
+
+static int remoteTin(const Storm& world){
+    auto known=world.knownDeposits(0,-1,0);
+    return known.empty()?-1:known.front().units;
+}
+
+static void checkPrivateMining(){
+    Storm world(97,false,8);
+    world.settle();
+    world.turns=0;
+    Storm loaded;
+    assert(loaded.restore(world.snapshot(38)));
+    assert(loaded.deposits[1].units==world.deposits[1].units);
+    assert(loaded.people[0].seams.none() && loaded.knownDeposits(0,-1,0).empty());
+
+    world.time=2;
+    auto& seam=world.deposits[1];
+    // Account for earlier extraction in other packs. Mine the final unit through the job.
+    for(int i=3;seam.units>1;++i){
+        assert(i<world.size());
+        int count=std::min(3,seam.units-1);
+        world.people[i].receiveStock({seam.kind,count});
+        seam.units-=count;
+    }
+    for(int i:{0,1,2}){
+        auto& p=world.people[i];
+        p.hunger=p.thirst=p.tired=0;
+        p.discover(Pack);
+        p.discover(StoneAxe);
+        p.pos=i==2?Point{-350,-350}:seam.pos;
+        world.observe(p);
+        assert(world.boundary(i) && world.metalWorker(i));
+        assert(p.seams[1]==(i!=2) && offersTin(world,i)==(i!=2));
+    }
+    auto visible=world.knownDeposits(0,-1,0);
+    assert(visible.size()==1 && visible.front().units==1);
+    world.people[0].pos={-350,-350};
+    world.observe(world.people[0]);
+    assert(!world.sees(world.people[0],seam.pos));
+    int remembered=remoteTin(world);
+    assert(world.knownDeposits(0,-1,0).empty());
+    bool offered=offersTin(world,0);
+    assert(world.mineOre(1,1));
+    for(int tick=0;tick<Storm::metalSeconds(Storm::MineTin);++tick)
+        assert(world.advanceMetal(1));
+    assert(world.people[1].job.type<0 && world.people[1].tin==1 && seam.units==0);
+    world.time=90;
+    world.growPlants();
+    assert(world.resourceChunk(-1,0).minerals==0);
+    assert(loaded.restore(world.snapshot()));
+    assert(loaded.snapshot()==world.snapshot());
+    bool privateStock=true;
+    for(Storm* state:{&world,&loaded}){
+        auto& scout=state->people[0];
+        assert(scout.seams[1] && !state->sees(scout,state->deposits[1].pos));
+        assert(state->people[1].tin==1 && state->deposits[1].units==0);
+        auto mined=state->knownDeposits(1,-1,0);
+        assert(mined.size()==1 && mined.front().units==0 && !offersTin(*state,1));
+        assert(!state->people[2].seams[1] && state->knownDeposits(2,-1,0).empty());
+        assert(state->boundary(2) && state->metalWorker(2) && !offersTin(*state,2));
+        int remote=remoteTin(*state);
+        std::fprintf(stderr,"%s distant tin units %d -> %d, mine-tin offered %d -> %d\n",
+                     state==&world?"after mining":"after reload",remembered,remote,offered,offersTin(*state,0));
+        assert(state->knownDeposits(0,-1,0).empty());
+        if(remote!=remembered) privateStock=false;
+        scout.pos=state->deposits[1].pos;
+        state->observe(scout);
+        assert(state->sees(scout,state->deposits[1].pos));
+        auto revisited=state->knownDeposits(0,-1,0);
+        assert(revisited.size()==1 && revisited.front().units==0 && !offersTin(*state,0));
+    }
+    assert(privateStock && "Distant mining changed the discoverer's observed quantity");
+}
+
+static void checkOpeningRegions(unsigned seed){
+    std::fprintf(stderr,"Generation 3 resource survey, seed %u\n",seed);
+    Storm camp(seed,false,8,Forest,false,3);
+    camp.settle();
+    assert(camp.terrainVersion==3);
+    const auto opening=camp.snapshot();
+    survey(camp);
+    assert(camp.snapshot()==opening);
+
+    Storm loaded;
+    assert(loaded.restore(opening));
+    assert(loaded.seed==seed && loaded.terrainVersion==3);
+    survey(loaded);
+    assert(loaded.snapshot()==opening);
+
+    // The full survey must not grant a resident remote access to a seam.
+    auto& scout=loaded.people[0];
+    const auto& tin=loaded.deposits[1];
+    const int x=Storm::resourceCell(tin.pos.x),y=Storm::resourceCell(tin.pos.y);
+    assert(!scout.seams[1] && loaded.knownDeposits(0,x,y).empty());
+    loaded.time=2; // The opening survey records landmarks only.
+    scout.pos=tin.pos;
+    loaded.observe(scout);
+    auto visible=loaded.knownDeposits(0,x,y);
+    assert(visible.size()==1 && visible.front().kind==tin.kind && visible.front().units==tin.units);
+    scout.pos={-350,-350};
+    loaded.observe(scout);
+    assert(scout.seams[1] && !loaded.sees(scout,tin.pos));
+    assert(loaded.knownDeposits(0,x,y).empty());
+}
+
+int main(){
+    Storm world(97,false,2);
+    world.settle();
+    for(int edge:{-9,8}){
+        assert(world.resourceChunk(edge,0)==Storm::ResourceChunk{});
+        assert(world.resourceChunk(0,edge)==Storm::ResourceChunk{});
+    }
+    auto before=world.snapshot();
+    survey(world);
+    assert(world.snapshot()==before);
+
+    // Keep every unit in the ledger. A save with missing copper must fail.
+    world.deposits[0].units=0;
+    world.people[0].seams.reset();
+    world.people[0].seams.set(0);
+    world.people[1].seams.reset();
+    assert(!world.sees(world.people[0],world.deposits[0].pos));
+    assert(world.knownDeposits(0,0,0).empty());
+    world.people[0].pos=world.deposits[0].pos;
+    world.observe(world.people[0]);
+    assert(world.sees(world.people[0],world.deposits[0].pos));
+    checkSeam(world);
+    Storm loaded;
+    assert(!loaded.restore(world.snapshot()));
+
+    Storm camp(97,false,30);
+    camp.settle();
+    camp.time=2;
+    auto& seam=camp.deposits[0];
+    camp.people[0].seams.reset();
+    camp.people[0].tool=true;
+    camp.people[0].pos={-350,-350};
+    camp.observe(camp.people[0]);
+    assert(camp.knownDeposits(0,0,0).empty());
+    assert(!camp.metalInputs(camp.people[0],Storm::MineCopper));
+    camp.people[0].pos=seam.pos;
+    camp.observe(camp.people[0]);
+    assert(camp.people[0].seams[0]);
+    assert(camp.metalInputs(camp.people[0],Storm::MineCopper));
+    auto discovered=camp.knownDeposits(0,0,0);
+    assert(discovered.size()==1 && discovered.front().units==seam.units);
+    for(auto& person:camp.people){
+        int count=std::min(seam.units,4);
+        person.receiveStock({seam.kind,count});
+        seam.units-=count;
+    }
+    camp.people[0].seams.reset(1);
+    camp.people[1].seams.reset();
+    checkSeam(camp);
+    assert(loaded.restore(camp.snapshot()));
+    assert(loaded.deposits[0].units==0 && loaded.people[0].seams[0] && loaded.people[1].seams.none());
+    assert(!loaded.metalInputs(loaded.people[0],Storm::MineCopper));
+    survey(loaded);
+    checkSeam(loaded);
+    assert(loaded.snapshot()==camp.snapshot());
+    checkPrivateMining();
+    for(unsigned seed:{44u,473u,731u}) checkOpeningRegions(seed);
+}

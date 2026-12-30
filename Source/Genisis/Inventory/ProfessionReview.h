@@ -15,7 +15,7 @@ inline Storm professionClearing(int customer=0){
     maker.hunger=.48;
     maker.thirst=maker.tired=.1;
     maker.discover(Rope);
-    maker.discover(Pack);
+    maker.completeTrial(Pack);
     maker.discover(Masonry);
     maker.discover(StoneAxe);
     const auto& axe=recipes[StoneAxe];

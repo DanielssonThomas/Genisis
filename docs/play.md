@@ -1,0 +1,107 @@
+# Play Genisis on Windows
+
+## Watch your first settlement
+
+1. Install **Unreal Engine 5.7** through the Epic Games Launcher. In Visual Studio Installer, choose **Visual Studio 2022** and **Game development with C++**. Include the MSVC v143 x64/x86 tools and a Windows 10 or 11 SDK.
+2. Open PowerShell in the folder containing [Genisis.uproject](../Genisis.uproject). Run the following command. The first build and shader compilation can take several minutes.
+
+   ```powershell
+   .\Play.cmd -FromSource -GameArgs "-OfflineLock"
+   ```
+
+3. In **New clearing**, press **2** for eight settlers. Leave **Offline rules** selected and press **Enter** or click **Start simulation**. **D** starts the separate **Classic demo**.
+4. Watch the settlers discuss jobs around the fire. Click a settler to see their plan. Press **F** to follow them as they head out and open **Pack** to see what they bring back. If the clock stays still during a conversation, watch the dialogue or open **Chronicle** with **K**.
+
+Offline rules work without a model, server, subscription or account quota. The [launcher](../Tools/Play.ps1) still checks Ollama on this PC at `127.0.0.1:11434`. You can ignore “Local Ollama unavailable” here. `-OfflineLock` skips in-game discovery and keeps everyone on rules.
+
+In **New clearing**, press **K** to cycle **Camps** from one (the default) to two or three, up to the number of settlers. The seed divides the roster as evenly as possible. All camps share the 30-person limit.
+
+The camera follows each camp's opening meeting. Groups away from the original fire meet outdoors. Click a settler to see their camp. Each camp chooses its own leader and jobs. Only its members can reserve its stock offers, exchange goods or settle payments there.
+
+## Choose a launch path
+
+Run commands from the repository root. Both Windows launchers use Windows PowerShell.
+
+- **Source.** `.\Play.cmd -FromSource` builds the Win64 Development target `GenisisEditor` and starts Unreal Editor in standalone game mode. Use this after pulling changes. If the launcher cannot find the engine, check the 5.7 installation in the Epic Games Launcher. The script looks for a registered engine or the standard `UE_5.7` folder under Epic Games in Program Files.
+- **Package.** Double-click [Play.cmd](../Play.cmd) or use `.\Play.cmd -GameArgs "-OfflineLock"`. The launcher prefers `Saved/Package/Windows/Genisis.exe` even if it predates the checkout. Keep the whole Windows folder together, including `Genisis/Binaries/Win64/Genisis.exe`. A complete package runs without the editor. If the outer executable is missing, the launcher selects source. A missing inner executable with the outer one present stops launch. Restore the package or use `-FromSource`.
+- **Git Bash on Windows.** Run `./start.sh -FromSource -GameArgs "-OfflineLock"` for source or `./start.sh` for normal selection. [start.sh](../start.sh) calls `powershell.exe` on Windows. It offers no native Linux build.
+- **Check the choice.** Run `.\Play.cmd -CheckOnly` or `.\Play.cmd -CheckOnly -FromSource`. Read the package or engine path. This probes loopback and checks paths without compiling, validating the toolchain or starting the game.
+
+To make a package after a successful editor build, run `.\Tools\Package.ps1` from a clean checkout in PowerShell. Use `-Archive MyBuild` for a new folder under `Saved`. The launcher looks in the default `Package` folder. See the [package procedure](../Evidence/Integration.md#reproduce).
+
+## Observer controls
+
+Close menus with **Esc** before using world shortcuts. During setup **1**, **2** and **3** select 1, 8 and 30 settlers. **B** cycles landscapes. Click the seed, type a number and press **Enter** to finish editing it.
+
+Fresh camps use terrain generation 3. Keep the biome, roster and tree density fixed and change the seed with **Left** or **Right** to compare the shoreline, timber stands and walk to berries. **F7** rebuilds the preview from the roster preset. During play **R** starts a new seed with the current biome and tree density. **F9** and **F10** restore the saved layout.
+
+| Goal | During play |
+| --- | --- |
+| Control time | **Space** pauses or resumes at 1×. While paused, **.** advances one step. **1**, **2**, **3** request 1×, 5× and 25×. Dialogue can slow play to 1×. Hover over the clock to check progress. |
+| Move the camera | Drag with the middle button over the world or use the arrow keys to pan. Roll the wheel to zoom. **Q** and **E** orbit. **Page Up** and **Page Down** tilt. |
+| Inspect | Left-click a settler, animal, resource or structure. **Z** cycles overlapping targets. Click a settler and press **Tab** to cycle inspector pages. **[** and **]** change settlers. |
+| Track movement | **F** toggles follow for the selected settler or animal. Pan to release. **Home** centres once and ends follow. |
+| Read the village record | **F2** toggles the village panel. **K** opens the Chronicle. Switch between **Events**, **Meetings** and **Group chats**. |
+| Edit a settler | Pause play and select a settler. Press **F4** to start editing and **F4** again to finish. |
+| Save and return | **F5** saves the camp manually. **F9** loads a manual save. **F10** loads a daily autosave once one exists. In **Saves**, select the world and checkpoint before loading. Save before **N** opens fresh setup. |
+| Change the view | **F1** shows help. **F8** opens settings. **F3** toggles debug information. **H** hides or restores the interface. **Esc** closes the current view, then opens the pause menu. |
+
+In **Pack**, **Equipped** shows which carrying space the settler uses (pockets, basket or pack). Compare litres used with capacity, carried mass and fatigue. **Overloaded** warns of slower travel and higher injury risk. **Owned gear** counts equipped items and gear the settler has put down. Use **Next** and **Previous** to browse the contents. Settlers who know Rope can spend one fibre and 12 seconds trying to weave a basket. Settlers decide whether to change gear, accept an overload or put goods down. Settlers can retrieve their own goods when they return to the spot.
+
+## Follow a home from stakes to shelter
+
+Click the stakes to see a reserved lot. Watch the builder bring wood to the pile, then compare stored timber with boards already fitted. Inspect the finished building for beds and check the resident’s **Home** page for a sleeping place. After rain, compare **Damp** on the building with damp clothing and warmth on **Body**.
+
+Open **Home** to see who holds the site title and when a proposal expires. The builder starts as the sole holder. **Invite** offers a guest a bed if the shelter is safe and has room. Holders can offer each permission separately using **grant-passage**, **grant-use**, **grant-alteration** and **grant-extraction**. A visitor with use rights can cook at the hearth with their own food and sticks. The rack stays under its custodian’s control.
+
+Nearby settlers using local rules can propose **share-title** to add a holder or **transfer-title** to replace all holders. The number in **share-title-1** identifies the original builder by person number. The first request starts one 20-second window for the recipient to accept and every holder to approve the same change. All parties must still be present in the community and willing when the change takes effect. A refusal clears the proposal. If time runs out, holders can start again.
+
+After a transfer, the original builder needs **grant-alteration** to resume construction or repairs. Interrupted fittings return reserved materials to the builder’s pack. The transfer leaves pack contents and bed assignments intact. See [camp compatibility](saves.md#camp-compatibility) for the local save format.
+
+Use **Bonds** to see who shares supplies, **Inner thought** to read a settler’s decisions and **Tech tree** to see what they know.
+
+Select a settler and open **World → Currency** to see their home camp’s bronze work, completed exchanges and charter. **Ask for a vote** invites willing adults in that camp to vote. **Payments** shows its holders, reserve and receipts.
+
+Open **World status** to compare the village’s goals and age history. Each settler can accept a job, suggest another or refuse. The Chronicle records how the work unfolds.
+
+## Read a settler’s posture
+
+Press **F** to follow a settler and **H** to hide the interface. A tired settler lowers their head and shoulders. A rust-coloured cuff marks a wound. Watch the helper crouch during first aid. A linen wrap appears when the wound is dressed and disappears when it clears. The settler may still limp until the injury heals. When relatives learn of a loss, look for a bowed head and a hand drawn toward the chest.
+
+Ordinary play keeps population growth off. In the [controlled family review](validation.md#family-motion), the tunic changes gradually through pregnancy and eases back during recovery. Moving house or changing caregivers preserves that progress. **Body** shows the stage and due time from the simulation clock.
+
+### Watch the household choose an entrance
+
+Homes from older saves start with an open entrance. Settlers can keep it open for free to save time and supplies. Later, the builder of a finished home can choose one fitting. Click the building and use **Next** if needed to find **flap** or **door** under **Installed**.
+
+| Fitting | What the builder must know | Supplies from the builder’s pack | Fitting time |
+| --- | --- | --- | --- |
+| Woven flap | Cordage | 1 fibre from reeds | 12 seconds |
+| Lashed wooden door on wooden pivots | Cordage and Joinery | 2 sticks and 1 fibre | 20 seconds, or 16 with a bronze axe |
+
+Under **Offline rules**, builders use spare supplies they already carry and put urgent needs first. If they have a clue to a new skill, they save the sticks and fibre needed to try it, even while gathering the rest or waiting to study. The builder needs alteration rights and both adults in a household must agree throughout the work. If permission lapses, either withdraws consent or the site becomes unsafe, the builder gets the reserved materials back.
+
+The fitting stays through repairs. When settlers dismantle the home, they recover a share of the building’s combined materials.
+
+## Scout for ore
+
+In an ecology camp, try seed 97 and follow a settler beyond the opening bank. Compare access to water, plants, animals and rock in mountain passes, valleys, deserts and swamps.
+
+Each settler learns a seam’s location by seeing it and remembers it after walking away. **Pack** shows how much ore remains only while that settler can see the seam. If another miner takes the last unit, the mining option can disappear even while the settler is away. Loading a save preserves who found each seam and how much ore remains.
+
+## Optional models and speech
+
+Launch again without `-OfflineLock` to allow discovery. Setup can try to start Ollama locally. Select **Offline rules** to keep scripted decisions or click **World model** to choose an available provider. Use **Refresh** to scan again.
+
+- **Ollama** needs an installed local model. To start a cloud-disabled server in a separate PowerShell window, use the commands below. **Hermes** uses a local GGUF file, Node.js and llama-server.
+- **ChatGPT via Codex** uses a connected account and plan quota. Selecting it sends character details, observations and conversation context online.
+- **M** toggles spoken dialogue during play. Local speech uses [the optional voice installer](../Tools/InstallVoice.ps1).
+
+```powershell
+$env:OLLAMA_HOST = '127.0.0.1:11434'
+$env:OLLAMA_NO_CLOUD = '1'
+$env:OLLAMA_MAX_LOADED_MODELS = '1'
+ollama serve
+```
+
+For a stalled strict session, open **F8** and choose the offline lock or continuous mode to let rules take over. Check a settler’s **Model** page to see how they made a choice.

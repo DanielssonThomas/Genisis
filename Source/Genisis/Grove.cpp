@@ -29,8 +29,8 @@ AGrove::AGrove(){
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Clearing")));
 }
 
-static double Bank(double x,double y){
-    return Clearing::Watershed::lakeBank({x,y});
+static V WorldPoint(Point p,double height){
+    return {-p.y*100,p.x*100,height};
 }
 
 double AGrove::Height(double x,double y) const {
@@ -49,13 +49,14 @@ double AGrove::Height(double x,double y) const {
         hills-=depth*(1-FMath::SmoothStep(1.7,5.6,river));
     } else if(!Map.ford(x)) hills-=FMath::SmoothStep(0.,3.8,4.-river)*180;
     if(Map.low({x,y})) hills-=32;
-    double shore=Bank(x,y);
+    double shore=Map.lakeBank({x,y});
     return FMath::Lerp(FMath::Clamp(shore*52.,-105.,38.),hills,FMath::SmoothStep(1.,9.,shore));
 }
 
-V AGrove::Ground(Point p) const {return {-p.y*100,p.x*100,Height(p.x,p.y)};}
+V AGrove::Ground(Point p) const {return WorldPoint(p,Height(p.x,p.y));}
 
 #include "Lakeside/Playback.inl"
+#include "Lakeside/Carriers.inl"
 #include "Motion/Quadruped.inl"
 #include "Motion/Wildlife.inl"
 #include "Environment/WildlifeLoad.inl"
@@ -101,11 +102,9 @@ void AGrove::Landscape(const Storm& S){
     };
     addWater(river);
     Shape lake;
-    V center( -400,-2100,1);
+    const V center=WorldPoint(Map.lakeCenter(),1);
     auto edge=[&](int i,double scale){
-        double t=i*PI/48;
-        double r=(4.5+.46*sin(3*t)+.22*cos(7*t))*100*scale;
-        return center+V(-sin(t)*r,cos(t)*r/.82,0);
+        return WorldPoint(Map.lakeEdge(i*PI/48,scale),1);
     };
     for(int i=0;i<96;i++){
         if(Detail>=2){
@@ -264,7 +263,7 @@ void AGrove::Landscape(const Storm& S){
     for(Point centerPoint:std::array<Point,9>{{{-14,-8},{-7.5,-9},{-.5,-8.8},{6.5,-8.8},{14,-7},{-14,10},{-8,12},{2,12},{14,11}}}){
         for(int j=0;j<5;j++){
             Point spot{centerPoint.x+random.FRandRange(-1.6,1.6),centerPoint.y+random.FRandRange(-1.3,1.3)};
-            if(Bank(spot.x,spot.y)<1.5) continue;
+            if(Map.lakeBank(spot)<1.5) continue;
             if(j<2) place(forest[random.RandRange(0,5)],spot,random.FRandRange(.59,1.02));
             else place(bushes,spot,random.FRandRange(.8,1.4));
         }
@@ -325,7 +324,7 @@ void AGrove::Landscape(const Storm& S){
     }
     for(int j=0;j<3100;j++){
         Point a{random.FRandRange(-128,128),random.FRandRange(-128,128)};
-        if(Bank(a.x,a.y)<1.5 || (fabs(a.x)<15 && fabs(a.y)<13)) continue;
+        if(Map.lakeBank(a)<1.5 || (fabs(a.x)<15 && fabs(a.y)<13)) continue;
         if(!S.reachable(a)) continue;
         if(S.region(a)==Ridge) place(rocks,a,random.FRandRange(1,2.7));
         else if(S.region(a)==Marsh && j%2) place(rushes,a,1.2);
@@ -335,7 +334,7 @@ void AGrove::Landscape(const Storm& S){
     for(int j=0;j<5500;j++){
         double r=j<1900?33:124;
         Point a{random.FRandRange(-r,r),random.FRandRange(-r,r)};
-        if(Bank(a.x,a.y)<.45 || (S.fireside && a.distance({})<4)) continue;
+        if(Map.lakeBank(a)<.45 || (S.fireside && a.distance({})<4)) continue;
         bool inside=false;
         for(auto& settler:S.people) if(settler.site.distance(a)<2.4) inside=true;
         if(inside) continue;
@@ -420,7 +419,7 @@ void AGrove::Landscape(const Storm& S){
                     V v=edge(j*2,1.21);
                     patch={v.Y*.01,-v.X*.01};
                 }
-                if(patch.distance({})<3 || Bank(patch.x,patch.y)<.2) continue;
+                if(patch.distance({})<3 || Map.lakeBank(patch)<.2) continue;
                 if(fabs(patch.x)<16 && fabs(patch.y-1.6*sin(.32*patch.x)-.08*patch.x)<1.4) continue;
                 if(std::any_of(S.people.begin(),S.people.end(),[&](const Person& p){return p.site.distance(patch)<2.9;})) continue;
                 if(j%29==0 && patch.distance({})>15) plant(stumps,patch,.7+.21*cos(j));
@@ -506,9 +505,12 @@ void AGrove::Dress(int i,const Person& p){
     using namespace SettlerPalette;
     const int facets=Levels[Detail].Facets;
     const int style=p.style,flesh=skin[style%4],locks=hair[(style*3+style/4)%4];
-    Wardrobe[i]=p.outfit;
+    const auto& appearance=Family[i];
+    const auto outfit=appearance.outfit(p.outfit);
+    Wardrobe[i]=outfit;
     Shape body,arm;
     auto replace=[&](const TCHAR* part,Shape& shape,int count){
+        if(&shape==&body && !Actors[i]) FitBody(shape,appearance.fit,appearance.youth);
         FName key(*FString::Printf(TEXT("%s%d"),part,i));
         if(auto* previous=Batches.FindRef(key)) previous->DestroyComponent();
         auto* mesh=shape.Bake(this,22000,Surface());
@@ -518,7 +520,7 @@ void AGrove::Dress(int i,const Person& p){
         for(int instance=0;instance<count;instance++) mesh->AddInstance(FTransform::Identity);
     };
     if(Detail==3){
-        bool bare=p.outfit==Outfit::Unclothed,winter=p.outfit==Outfit::Winter;
+        bool bare=outfit==Outfit::Unclothed,winter=outfit==Outfit::Winter;
         Shape forearm,thigh,shin,foot;
         Sculpt::Head(body,flesh,locks,style);
         Sculpt::Torso(body,flesh,cloth[style],winter,bare);
@@ -532,7 +534,7 @@ void AGrove::Dress(int i,const Person& p){
         replace(TEXT("Shin"),shin,2);
         return;
     }
-    if(p.outfit==Outfit::Unclothed){
+    if(outfit==Outfit::Unclothed){
         Shape leg;
         BareFigure(body,arm,leg,facets,flesh);
         replace(TEXT("Legs"),leg,2);
@@ -543,8 +545,8 @@ void AGrove::Dress(int i,const Person& p){
             Batches.Remove(key);
         }
     }
-    if(p.outfit==Outfit::Winter) WinterCoat(body,arm,facets,cloth[style]);
-    if(p.outfit==Outfit::Summer){
+    if(outfit==Outfit::Winter) WinterCoat(body,arm,facets,cloth[style]);
+    if(outfit==Outfit::Summer){
         if(Detail>=2) Tunic(body,facets,cloth[style]);
         else {
             // Shared waist rings keep the tunic, leather belt and hem concentric.
@@ -592,6 +594,10 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
     Actors.resize(S.size());
     Cords.resize(S.size());
     WinterMesh.resize(S.size());
+    GrowthMesh.resize(S.size());
+    Family.resize(S.size());
+    const Motion::Visits visits(S);
+    for(int i=0;i<S.size();++i) Family[i]=Motion::appearance(S,i,&visits);
     Alternate.resize(S.size());
     Heading.resize(S.size());
     Stride.resize(S.size());
@@ -679,6 +685,20 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
             Batches.Add(*FString::Printf(TEXT("Paws%d"),kind),limb.Bake(this,0,Surface()));
         }
     }
+    auto addCarrier=[&](FName id,const FString& path){
+        auto* carrier=NewObject<UInstancedStaticMeshComponent>(this);
+        carrier->SetupAttachment(GetRootComponent());
+        carrier->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*path));
+        carrier->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        carrier->RegisterComponent();
+        Batches.Add(id,carrier);
+    };
+    addCarrier(TEXT("Load"),TEXT("/Game/Art/CarryingGear/Load.Load"));
+    for(const auto& fit:CarryingArt::fits){
+        const auto folder=FString::Printf(TEXT("/Game/Art/CarrierShells/%s/"),fit.folder);
+        addCarrier(fit.basket,folder+TEXT("Basket.Basket"));
+        addCarrier(fit.pack,folder+TEXT("Pack.Pack"));
+    }
     if(Natural){
         LakeCast(S);
         PlantBatch(TEXT("HandStone"),TEXT("Scree"));
@@ -739,6 +759,18 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
             leg.Beam({0,0,-60},{15,0,-60},9,0x583922);
         }
         Batches.Add(TEXT("Boots"),leg.Bake(this,22000,Surface()));
+    }
+    {
+        // A torn russet cuff gives way to three overlapping turns of linen.
+        // Both follow the same forearm socket on the cast and generated bodies.
+        Shape mark,wrap;
+        mark.Beam({0,0,-5},{0,0,5},1,0x923b28,12);
+        mark.Beam({0,0,-2},{0,0,2},1.04,0xc66535,12);
+        for(int k=-1;k<=1;++k)
+            wrap.Beam({0,0,k*4.-2.4},{0,0,k*4.+2.4},1.03, k?0xeeddb1:0xfff6df,14,.96);
+        wrap.Oval({0,-1.,0},{.4,.22,2.4},0xf9edce,10);
+        Batches.Add(TEXT("Injury"),mark.Bake(this,0,Surface()));
+        Batches.Add(TEXT("Dressing"),wrap.Bake(this,0,Surface()));
     }
     {
         Shape axe;
@@ -1243,10 +1275,33 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
     };
     const double characters=costs?FPlatformTime::Seconds():0;
     if(costs) costs->Buildings=(characters-buildings)*1000;
+    auto familyPoint=[&](int i){
+        const auto& p=S.people[i];
+        V pos=Ground(p.pos);
+        // Birth and care can share a navigation point. Keep the smaller
+        // silhouette beside its caregiver without changing simulation positions.
+        if(p.carer>0 && !S.adult(i) && S.member(p.carer-1)){
+            V apart=pos-Ground(S.people[p.carer-1].pos);
+            const double gap=apart.Size2D();
+            if(gap<63){
+                pos+=(gap<1?V(0,(i%2?1.:-1.),0):apart.GetSafeNormal2D())*(63-gap);
+                pos.Z=Height(pos.Y*.01,-pos.X*.01);
+            }
+        }
+        return pos;
+    };
+    CarryingArt::Frame carriers;
     Targets.handheld.Reset();
+    const Motion::Visits visits(S);
     for(int i=0;i<S.size();i++){
         auto& p=S.people[i];
-        if(p.outfit!=Wardrobe[i]) Dress(i,p);
+        auto& look=Family[i];
+        // Static generated bodies need a new shell only at visible changes.
+        auto cut=[](double value){return FMath::RoundToInt(32*value);};
+        auto prior=look;
+        look=Motion::appearance(S,i,&visits);
+        if(look.outfit(p.outfit)!=Wardrobe[i] || (!Actors[i] &&
+           (cut(prior.fit)!=cut(look.fit) || cut(prior.youth)!=cut(look.youth)))) Dress(i,p);
         V site=Ground(p.site);
         // An empty lot starts to exist with the first delivery, before work begins.
         int phase=(p.work+29)/30+int(p.furniture.to_ulong())*10;
@@ -1263,11 +1318,13 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         auto* building=Batches.FindRef(*FString::Printf(TEXT("Hut%d"),i));
         if(building) building->SetVisibility(p.work?OpenRoom.Owner!=i:p.wood>0);
         if(p.departed){
+            for(auto* part:{TEXT("Body"),TEXT("Arms"),TEXT("Forearm"),TEXT("Legs"),TEXT("Foot"),TEXT("Shin")})
+                if(auto* batch=Batches.FindRef(*FString::Printf(TEXT("%s%d"),part,i))) batch->SetVisibility(false);
             if(Actors[i]) Actors[i]->SetVisibility(false);
             if(Cords[i]) Cords[i]->SetVisibility(false);
             continue;
         }
-        V pos=Ground(p.pos);
+        V pos=familyPoint(i);
         auto bed=FHomeRoom::sleeping(S,i);
         const bool atHearth=!bed && indoorTalk && S.participant(i);
         double bedYaw=0;
@@ -1309,6 +1366,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             pos.Z=Height(pos.Y*.01,-pos.X*.01);
         }
         if(!S.fireside && p.partner>=0 && p.task==Carry) pos.Y+=p.source<0?55:-55;
+        const bool resumed=Last[i].IsZero() && (p.collapse || look.patient>=0 || look.child || look.mourning);
         double previousYaw=Heading[i];
         if(Last[i].IsZero()) Heading[i]=atan2(p.pos.y,-p.pos.x)*180/PI;
         if(work.active || (!p.project.claimed() && (p.task==Build || p.job.type>=100))) Heading[i]=workYaw;
@@ -1322,7 +1380,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         bool walking=rate && offset.Size2D()>3 && !Last[i].Equals(pos,.01);
         if(!walking && S.fireside && p.task!=Build && p.job.type<100) Heading[i]=90+S.facing[i]*180/PI;
         if(!walking && Actors[i]) {
-            auto task=Motion::work(S,i);
+            auto task=Motion::work(S,i,&look);
             if(task==Motion::Action::Chop || task==Motion::Action::Mine || task==Motion::Action::Lift){
                 const bool stone=p.task==Study && p.trip==2;
                 const V anchor=Ground(stone?S.resources[Storm::StoneNode]:S.trees[p.source].pos);
@@ -1366,22 +1424,29 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         int tone=speaking?S.transcript.back().tone:0;
         if(S.talking()){
             int other=i==S.initiator?S.listener:S.initiator;
-            V look=Ground(other<0?Point{}:S.people[other].pos);
+            V gaze=Ground(other<0?Point{}:S.people[other].pos);
             if(S.hold && !S.transcript.empty()){
                 const auto& line=S.transcript.back();
                 int partner=line.actor==i?line.other:line.actor;
-                if(partner>=0 && partner!=i) look=Last[partner].IsZero()?Ground(S.people[partner].pos):Last[partner];
+                if(partner>=0 && partner!=i) gaze=Last[partner].IsZero()?Ground(S.people[partner].pos):Last[partner];
             }
             const bool heard=!S.hold || speaking || (S.transcript.back().audience.contains(i));
-            const auto action=Motion::work(S,i);
-            if(heard && S.participant(i) && !walking && (look-Last[i]).Size2D()>1 &&
+            const auto action=Motion::work(S,i,&look);
+            if(heard && S.participant(i) && !walking && (gaze-Last[i]).Size2D()>1 &&
                (action==Motion::Action::Idle || action==Motion::Action::Teach ||
                 (action==Motion::Action::Haul && p.task!=Carry))){
-                const double bearing=(look-Last[i]).Rotation().Yaw;
+                const double bearing=(gaze-Last[i]).Rotation().Yaw;
                 // Let the head lead small changes of attention. Feet need not turn for every reply.
                 double angle=FMath::FindDeltaAngleDegrees(previousYaw,bearing);
                 double slack=Actors[i] && !previous.IsZero() && !speaking?14.:0.;
                 Heading[i]=bearing-FMath::Clamp(angle,-slack,slack);
+            }
+        }
+        if(!walking && !bed && !S.talking() && (look.patient>=0 || (look.child && p.carer))){
+            int other=look.patient>=0?look.patient:p.carer-1;
+            if(S.member(other)){
+                V toward=familyPoint(other)-Last[i];
+                if(toward.Size2D()>8 && toward.Size2D()<320) Heading[i]=toward.Rotation().Yaw;
             }
         }
         bool alert=S.tactical() && (S.combatant==i || S.rival==i || S.helper==i);
@@ -1400,9 +1465,10 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             int partner=i==S.initiator?S.listener:S.initiator;
             Heading[i]=(dialogueSpot(partner)-Last[i]).Rotation().Yaw;
         }
-        if(!previous.IsZero()) Heading[i]=previousYaw+ease*FMath::FindDeltaAngleDegrees(previousYaw,Heading[i]);
+        if(resumed) previousYaw=Heading[i];
+        else if(!previous.IsZero()) Heading[i]=previousYaw+look.turnWeight(prior,rate,ease)*FMath::FindDeltaAngleDegrees(previousYaw,Heading[i]);
         bool running=walking && offset.Size2D()>220;
-        double length=Actors[i]?(p.female?96.8:103.5):(running?225.:155.);
+        double length=look.scale*(Actors[i]?(p.female?96.8:103.5):(running?225.:155.));
         Stride[i]+=FVector::Dist2D(previous,Last[i])*2*PI/length;
         auto& motion=Movement[i];
         double speed=offset.Size2D();
@@ -1410,15 +1476,30 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             motion.speed=walking?speed:0;
             if(!walking || rate!=1) motion.stepOver=false;
             motion.turn=FMath::FindDeltaAngleDegrees(previousYaw,Heading[i])/delta;
-            motion.gait.advance(FVector::Dist2D(previous,Last[i]),(speed>142?139.:speed<78?73.:96.)*length*.01,delta,rate);
+            motion.gait.advance(FVector::Dist2D(previous,Last[i]),(look.hurt?84.:speed>142?139.:speed<78?73.:96.)*length*.01,delta,rate);
+        }
+        // A paused clock cannot finish an outgoing transition. Re-sample
+        // the new care state immediately on a stepped simulation second.
+        if(!rate && prior.patient!=look.patient){
+            motion.clip=NAME_None;
+            motion.from.Reset();
+            motion.lastHands.Reset();
         }
         if(bed && !walking && !alert) Heading[i]=bedYaw;
         if(LakePerson(i,S,walking)){
+#if WITH_EDITOR
+            if(IsolatedSubject==i && !ReviewClip.IsNone() && Actors[i]->IsVisible()){
+                LakeArt::Sample(Actors[i],Clips.FindRef(ReviewClip),ReviewPhase,Actors[i]->BoneSpaceTransforms);
+                Actors[i]->RefreshBoneTransforms();
+            }
+#endif
+            carriers.animated(p,Actors[i],Alternate[i]);
             Props(i,p,held,work);
             continue;
         }
         Gait[i]=FMath::Lerp(Gait[i],walking?(running?39.:27.):0.,ease);
         double swing=sin(Stride[i])*Gait[i];
+        if(look.hurt && swing>0) swing*=1-.42*look.hurt;
         bool crouch=Detail==3 && !walking && !rest && p.task==Gather && !p.load && !alert;
         double drop=rest?-46.:3+fabs(swing)*.11;
         if(Detail==3){
@@ -1427,7 +1508,9 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             // Sink the hips as the legs flex so the soles stay close to the ground.
             drop=3-31*Seat[i]-9*Knees[i]-4*FMath::Square(swing/28.);
         }
-        FTransform root=At(Last[i]+V(0,0,drop),Heading[i]);
+        const double push=walking?sin(Stride[i]):.26*sin(Clock*3);
+        if(look.curl) drop=FMath::Lerp(drop,3.,look.curl)-52*(1-cos(.5*PI*look.curl));
+        FTransform root=At(Last[i]+V(0,0,drop*look.scale),Heading[i],look.scale);
         if(running && Detail!=3) root.SetRotation(FRotator(-7,Heading[i],0).Quaternion());
         if(speaking){
             double beat=sin(Clock*(tone<0?12:7));
@@ -1443,9 +1526,18 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             V pivot(0,0,85);
             chest=FTransform(lean,pivot-lean.RotateVector(pivot))*root;
         }
+        const double bow=look.mourning*(15+4*sin(Clock*1.6))+look.fatigue*14+look.hurt*6+
+            (look.patient>=0?25+6*sin(Clock*4):0)-look.fit*9+look.curl*(10-4*push);
+        if(bow){
+            FRotator lean(-bow,0,look.hurt*6);
+            V pivot(0,0,85);
+            chest=FTransform(lean,pivot-lean.RotateVector(pivot))*chest;
+        }
         torso->UpdateInstanceTransform(0,chest,false,true);
+        if(IsolatedSubject<0 || IsolatedSubject==i)
+            carriers.generated(p,chest,Wardrobe[i],Detail);
         auto* legs=Batches.FindRef(*FString::Printf(TEXT("Legs%d"),i));
-        bool winter=p.outfit==Outfit::Winter,bare=p.outfit==Outfit::Unclothed;
+        bool winter=Wardrobe[i]==Outfit::Winter,bare=Wardrobe[i]==Outfit::Unclothed;
         double shoulder=Detail==3?(winter?29.:bare?23.:26.):winter?31.:legs?24.:29.;
         auto* forearms=Detail==3?Batches.FindRef(*FString::Printf(TEXT("Forearm%d"),i)):nullptr;
         auto* shins=Detail==3?Batches.FindRef(*FString::Printf(TEXT("Shin%d"),i)):nullptr;
@@ -1456,7 +1548,10 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             if(!walking && p.task==Gather) reach=51+32*sin(Clock*6+side*.4);
             if(rest) reach=32+3*sin(Clock*2);
             if(speaking) reach=(side>0 || tone!=0)?(tone<0?86:tone>0?56:33)+18*sin(Clock*8+side):0;
+            if(look.patient>=0) reach=40+14*sin(Clock*4+side*.6);
+            else if(!walking && !p.load && look.mourning && side<0) reach+=look.mourning*52;
             if(alert) reach=side>0?82:54;
+            if(look.curl) reach=FMath::Lerp(reach,walking?19*side*push:38+9*side*push,look.curl);
             double& pose=Reach[i][(side+1)/2];
             pose=FMath::Lerp(pose,reach,ease);
             if(Detail==3){
@@ -1465,6 +1560,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 bool wield=(p.tool || p.bronzeAxes) && side>0 && !carrying && (alert || crouch || p.task==Build);
                 double bend=carrying?52:rest?42:wield?45+14*sin(Clock*7):alert?61:
                     speaking?36:running?55:12+fabs(swing)*.45;
+                if(look.curl) bend=FMath::Lerp(bend,walking?16.:56.+10*side*push,look.curl);
                 double& flex=Flex[i][index];
                 flex=FMath::Lerp(flex,bend,ease);
                 double pitch=carrying?37:pose-.46*flex;
@@ -1476,6 +1572,11 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 upper.SetScale3D(V(1+.045*gather,1,1-.065*gather));
                 arms->UpdateInstanceTransform(index,upper*chest,false,index==1);
                 forearms->UpdateInstanceTransform(index,lower*chest,false,index==1);
+                if(side<0 && look.wounded){
+                    auto forearm=lower*chest;
+                    (look.bandaged?held.wraps:held.marks).Add(LakeArt::Forearm(forearm.GetLocation(),
+                        forearm.TransformPosition(V(0,0,-26)),10*look.scale));
+                }
                 V hand=lower.TransformPosition(V(1,0,-27));
                 if(carrying) grip=V(hand.X+1,0,hand.Z+5);
                 if(wield) Targets.tools.Add(i);
@@ -1484,6 +1585,10 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 double knee=FMath::Lerp(5+recovery*(running?1.55:1.05),62.,Knees[i]);
                 knee=FMath::Lerp(knee,86.,Seat[i]);
                 double hip=FMath::Lerp(-side*swing+.53*knee,86.,Seat[i]);
+                if(look.curl){
+                    knee=FMath::Lerp(knee,40+7*side*push,look.curl);
+                    hip=FMath::Lerp(hip,103+5*side*push,look.curl);
+                }
                 FTransform thigh(FRotator(hip,0,0),V(0,side*(bare?10.5:11.7),65));
                 FTransform calf=FTransform(FRotator(-knee,0,0),V(0,0,-30))*thigh;
                 legs->UpdateInstanceTransform(index,thigh*root,false,index==1);
@@ -1495,8 +1600,14 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 continue;
             }
             FTransform sleeve(FRotator(pose,0,0),V(0,side*shoulder,111));
-            arms->UpdateInstanceTransform((side+1)/2,sleeve*root,false,side==1);
-            FTransform step=FTransform(FRotator(rest?85:-side*swing,0,0),V(0,side*(legs?10.5:13.),65))*root;
+            arms->UpdateInstanceTransform((side+1)/2,sleeve*chest,false,side==1);
+            if(side<0 && look.wounded){
+                auto limb=sleeve*chest;
+                (look.bandaged?held.wraps:held.marks).Add(LakeArt::Forearm(limb.TransformPosition(V(0,0,-23)),
+                    limb.TransformPosition(V(0,0,-46)),10*look.scale));
+            }
+            const double kick=FMath::Lerp(rest?85.:-side*swing,78+5*side*push,look.curl);
+            FTransform step=FTransform(FRotator(kick,0,0),V(0,side*(legs?10.5:13.),65))*root;
             if(legs) legs->UpdateInstanceTransform((side+1)/2,step,false,side==1);
             else {boots.Add(step); Targets.boots.Add(i);}
         }
@@ -1533,6 +1644,13 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             batch->AddInstances(transforms,false);
         }
     };
+    for(int fit=0;fit<CarryingArt::fitCount;++fit){
+        update(CarryingArt::fits[fit].basket,carriers.baskets[fit]);
+        update(CarryingArt::fits[fit].pack,carriers.packs[fit]);
+    }
+    update(TEXT("Load"),carriers.bundles);
+    update(TEXT("Dressing"),held.wraps);
+    update(TEXT("Injury"),held.marks);
     update(TEXT("Axe"),axes);
     if(Detail!=3) update(TEXT("Boots"),boots);
     update(TEXT("Pole"),loads);
