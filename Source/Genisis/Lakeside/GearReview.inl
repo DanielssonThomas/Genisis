@@ -13,13 +13,12 @@ if(FParse::Param(args,TEXT("GearReview"))){
         s=Storm(97,false,3);
         VillageFiles::definitions(s);
         s.settle();
-        s.closeChat("gear review");
-        for(auto& resident:s.people) resident.pos={};
+        s.turns=s.hold=0; // Skip the opening meeting so the worker can act.
+        for(int i=0;i<s.size();++i) s.tickStart[i]=s.people[i].pos={-2,2};
         s.people[0].stone=1;
         s.people[1].pack=s.people[1].basket=false;
-        s.people[1].equipment={{Gear::Basket,{}},{Gear::Pack,{}}};
+        s.people[1].equipment={{Gear::Basket,s.people[1].pos},{Gear::Pack,s.people[1].pos}};
         s.facing[1]=0;
-
     }
 
     if(Grove) Grove->Isolate(1);
@@ -42,12 +41,16 @@ if(FParse::Param(args,TEXT("GearReview"))){
         Selected=1;
         Inspect=true;
         Inspected=Subject::Resident;
+        InspectorSlide=BodySlide=1;
         Page=2;
     }
     auto choose=[&](Storm::Choice decision){
         const auto choices=s.menu(1);
-        return std::find(choices.begin(),choices.end(),decision)!=choices.end() &&
-               s.commit(1,decision,s.options(1));
+        if(std::find(choices.begin(),choices.end(),decision)==choices.end()){
+            UE_LOG(LogTemp,Error,TEXT("GearReview missing choice boundary=%d talking=%d count=%d"),s.boundary(1),s.talking(),int(choices.size()));
+            return false;
+        }
+        return s.commit(1,decision,s.options(1));
     };
     bool ok=true;
     if(phase==0){
@@ -60,6 +63,7 @@ if(FParse::Param(args,TEXT("GearReview"))){
                 Storm copy=s;
                 copy.fireside=false;
                 auto& walker=copy.people[1];
+                walker.pos={};
                 walker.stone=10;
                 walker.tired=0;
                 if(walker.gear()!=gear && !copy.equipGear(2,gear)) ok=false;
