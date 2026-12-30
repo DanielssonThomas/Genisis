@@ -103,6 +103,10 @@ class Routing(unittest.TestCase):
         self.assertFalse(self.paths)
 
     def test_matched_requests(self):
+        menus = {(kind, seed): RUN(["Intermediate/Scenario.exe", kind, str(seed)],
+                                   capture_output=True, text=True, encoding="utf8",
+                                   check=True).stdout.splitlines()[1:]
+                 for kind, seed in CASES}
         rows = self.compare("--local", "--hosted-luna")
         self.assertEqual(len(self.paths), 6)
         self.assertFalse(any(path.exists() for path in self.paths))
@@ -115,8 +119,9 @@ class Routing(unittest.TestCase):
             records = [r for r in rows if r["model"] == model]
             self.assertEqual([(r["kind"], r["seed"]) for r in records], CASES)
             for row, body in zip(records, measured):
-                self.assertEqual(len(body["format"]["properties"]["choice"]["enum"]),
-                                 25 if row["kind"] == "routine" else 2)
+                choices = body["format"]["properties"]["choice"]["enum"]
+                self.assertEqual(len(choices), 26 if row["kind"] == "routine" else 2)
+                self.assertEqual(choices, menus[(row["kind"], row["seed"])])
                 self.assertEqual((row["eligible"], row["applied"], row["valid"]), (1, 1, True))
                 self.assertEqual((row["input_tokens"], row["output_tokens"]), (123, 8))
                 self.assertGreaterEqual(row["ms"], 0)
