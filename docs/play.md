@@ -79,7 +79,7 @@ Homes from older saves start with an open entrance. Settlers can keep it open fo
 | Woven flap | Cordage | 1 fibre from reeds | 12 seconds |
 | Lashed wooden door on wooden pivots | Cordage and Joinery | 2 sticks and 1 fibre | 20 seconds, or 16 with a bronze axe |
 
-Under **Offline rules**, builders use spare supplies they already carry and put urgent needs first. If they have a clue to a new skill, they save the sticks and fibre needed to try it, even while gathering the rest or waiting to study. Both adults in a household must agree throughout the work. If either withdraws consent or the site becomes unsafe, the builder gets the reserved materials back.
+Under **Offline rules**, builders use spare supplies they already carry and put urgent needs first. If they have a clue to a new skill, they save the sticks and fibre needed to try it, even while gathering the rest or waiting to study. The builder needs alteration rights and both adults in a household must agree throughout the work. If permission lapses, either withdraws consent or the site becomes unsafe, the builder gets the reserved materials back.
 
 The fitting stays through repairs. When settlers dismantle the home, they recover a share of the building’s combined materials.
 

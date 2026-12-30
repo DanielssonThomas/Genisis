@@ -401,8 +401,8 @@ static void offlinePackTrial(){
 
 static void deferredPackTrial(){
     // A short study cooldown or a need can delay the trial after gathering.
-    enum Delay { Cooldown, Thirst, Hunger };
-    for(auto delay:{Cooldown,Thirst,Hunger}){
+    enum Delay { Cooldown, Thirst, Hunger, Replacement };
+    for(auto delay:{Cooldown,Thirst,Hunger,Replacement}){
         auto camp=openLodge();
         auto& p=camp.people[0];
         p.sticks=0;
@@ -411,6 +411,11 @@ static void deferredPackTrial(){
         p.skills.reset(Meal);
         p.clues.set(Pack);
         p.nextStudy=camp.time;
+        if(delay==Replacement){
+            p.clues.reset(Pack);
+            p.skills.set(Pack);
+            p.nextStudy+=3;
+        }
         if(delay==Cooldown) p.nextStudy+=3;
         if(delay==Thirst) p.thirst=.5;
         if(delay==Hunger) p.hunger=.5;
@@ -446,6 +451,18 @@ static void householdWithdrawal(){
         assert(!delegated.commit(0,{"make-door",PivotDoor},options));
         assert(builder.sticks==2 && builder.fibre==1 && builder.job.type<0);
         assert(delegated.grantSite(0,1,{0},Storm::Alter,delegated.time+20));
+        for(int schema:{46,47,48}){
+            const auto prior=delegated.snapshot(schema);
+            Storm restored;
+            assert(!prior.empty() && restored.restore(prior) && restored.snapshot(schema)==prior);
+            assert(!restored.hasEntrance(restored.people[0]) && restored.people[0].job.type<0);
+            if(schema==48){
+                assert(restored.holdsTitle(0,1) && !restored.holdsTitle(0,0));
+                assert(restored.permits(0,0,Storm::Alter) && !restored.permits(0,0,Storm::Transfer));
+                restored.time+=20;
+                assert(!restored.permits(0,0,Storm::Alter));
+            }
+        }
         assert(delegated.commit(0,{"make-door",PivotDoor},delegated.options(0)));
         for(int tick=0;tick<19;++tick) delegated.advanceJob(0);
         assert(builder.job.remaining==1 && builder.jobWood.count[Willow]==2);
@@ -454,6 +471,7 @@ static void householdWithdrawal(){
         assert(expired.restore(delegated.snapshot()));
         assert(expired.entranceAgreement(0) && !expired.permits(0,0,Storm::Alter));
         expired.advanceJob(0);
+        assert(expired.people[0].job.type<0);
         expired.cancelJob(0);
         auto& refunded=expired.people[0];
         assert(expired.holdsTitle(0,1) && refunded.job.type<0 && !expired.hasEntrance(refunded));
@@ -493,7 +511,7 @@ static void rejectEntranceStates(){
     };
     auto& p=camp.people[0];
     assert(camp.commit(0,{"make-door",PivotDoor},camp.options(0)));
-    assert(camp.snapshot(45).empty());
+    for(int schema:{45,46,47,48}) assert(camp.snapshot(schema).empty());
     assert(target.restore(camp.snapshot()));
     original=target.snapshot();
     p.job.remaining=21;

@@ -1,5 +1,5 @@
 // The site builder spends personal stock. A bed assignment grants no
-// alteration rights. Bind title checks here when #82 supplies them.
+// alteration rights. Check site authority separately from household consent.
 bool replayBeforeEntrances=false;
 static bool entranceItem(int item){
     return item==WovenFlap || item==PivotDoor;
@@ -35,7 +35,7 @@ bool validEntrance(const Person& p) const {
 bool entranceReady(int i,int item) const {
     auto& p=people[i];
     auto& a=p.project;
-    if(replayBeforeEntrances || !entranceAgreement(i) || !canWork(i,Build) || p.collapse ||
+    if(replayBeforeEntrances || !entranceAgreement(i) || !permits(i,i,Alter) || !canWork(i,Build) || p.collapse ||
        !a.claimed() || p.work!=180 || hasEntrance(p) ||
        !knowsEntrance(p,item)) return false;
     Point entry=fittingSite(p);

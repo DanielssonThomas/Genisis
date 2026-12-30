@@ -446,10 +446,13 @@ void startTrial(Person& p,int k){
     p.consume(k);
     p.job={77,-1,k,recipes[k].seconds};
 }
-bool canTry(const Person& p,int k) const {
+bool wantsTrial(const Person& p,int k) const {
     if(k==Pack && !replayBeforeGear)
-        return (p.skills[k] || p.clues[k]) && !p.gearCount(Gear::Pack) && p.ready(k);
-    return !p.skills[k] && p.clues[k] && p.ready(k);
+        return (p.skills[k] || p.clues[k]) && !p.gearCount(Gear::Pack);
+    return !p.skills[k] && p.clues[k];
+}
+bool canTry(const Person& p,int k) const {
+    return wantsTrial(p,k) && p.ready(k);
 }
 static constexpr Item fixtureOrder[]={Screen,Privy,Roll,Hearth,Hut,Cabin,Hanging,Mat,Rack,Post,Pot};
 bool fitSpareEntrance(int i,int item){
@@ -457,7 +460,7 @@ bool fitSpareEntrance(int i,int item){
     const auto& fitting=kit[item];
     // Keep gathered inputs for a known trial, even while another input or study is pending.
     for(int k=Rope;k<Footings;k++){
-        if(!p.clues[k] || (p.skills[k] && (k!=Pack || replayBeforeGear || p.gearCount(Gear::Pack)))) continue;
+        if(!wantsTrial(p,k)) continue;
         const auto& trial=recipes[k];
         if(fitting.fibre && p.fibre<fitting.fibre+trial.fibre) return false;
         if(fitting.wood && p.sticks<fitting.wood+trial.sticks) return false;
