@@ -483,7 +483,7 @@ bool pursue(int i){
         }
     }
     for(int k=Rope;k<Footings;k++){
-        if(!p.skills[k] && canTry(p,k)){
+        if(canTry(p,k)){
             startTrial(p,k);
             p.reason=recipes[k].clue;
             note(i,"trying a technique");
