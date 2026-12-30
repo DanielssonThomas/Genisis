@@ -535,12 +535,9 @@ struct Storm : Watershed, CampCouncil {
         // Only a published continuous wait admits a world tick. Strict waits,
         // committed turns, offline rules and old tapes keep atomic resolution.
         const bool localTurn=tactical();
-        if(localTurn){
-            int actor=turnActor();
-            if(actor<0 || !controlled[actor] || !waiting[actor] || fallback[actor]){
-                tacticalStep();
-                return;
-            }
+        if(localTurn && !continuousTurnWait()){
+            tacticalStep();
+            return;
         }
         DecisionFlags reserved;
         if(localTurn){

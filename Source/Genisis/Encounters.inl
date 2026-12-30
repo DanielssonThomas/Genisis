@@ -1,6 +1,10 @@
 // A provider reservation is transient. A restored turn gets a new identity
 // even when every saved gameplay field is identical to the dispatched prompt.
 unsigned long long encounterGeneration=0;
+bool continuousTurnWait() const {
+    const int actor=turnActor();
+    return actor>=0 && controlled[actor] && waiting[actor] && !fallback[actor];
+}
 bool committedToTurn(int i) const {
     return tactical() && (i==combatant || i==rival || i==helper);
 }
