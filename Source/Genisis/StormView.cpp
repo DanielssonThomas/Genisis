@@ -5,6 +5,7 @@
 #include "AssetCompilingManager.h"
 #include "ShaderCompiler.h"
 #endif
+#include "Misc/App.h"
 #include "Misc/ConfigCacheIni.h"
 #include "VillageFiles.h"
 #include "Camera/CameraActor.h"
@@ -51,6 +52,9 @@ static void AcceptanceReceipt(const FString& name,bool passed){
 #include "Chronicle.inl"
 #include "Route.inl"
 #include "UI/DisplayCheck.inl"
+#include "Release/SoundBudget.inl"
+#include "Release/RendererProbe.inl"
+#include "Release/SoundRoute.inl"
 #include "Selection/Review.inl"
 #include "Selection/OpeningWalk.inl"
 #include "Lakeside/Review.inl"
@@ -154,6 +158,8 @@ void AStormMode::StopSpeech(){
     VoiceJob.Empty();
 }
 bool AStormMode::SpeechBusy(){
+    if(FParse::Param(FCommandLine::Get(),TEXT("SoundBudget"))) return false;
+    if(RendererRequested() || SoundCheck) return false;
     if(Setup || !Sim.hold || !Voices || FParse::Param(FCommandLine::Get(),TEXT("NoSound"))){
         if(Speaker.IsValid()) StopSpeech();
         return false;
@@ -181,6 +187,11 @@ bool AStormMode::SpeechBusy(){
     return false;
 }
 void AStormMode::EndPlay(const EEndPlayReason::Type reason){
+    if(SoundCheck){
+        StopRenderer(*this);
+        Super::EndPlay(reason);
+        return;
+    }
     StopSpeech();
     ShareGpu(false);
     FinishSave();
@@ -240,13 +251,22 @@ void AStormView::ApplyFidelity(bool routeDefaults){
 
 void AStormView::BeginPlay(){
     Super::BeginPlay();
+    if(FParse::Param(FCommandLine::Get(),TEXT("SoundBudget"))) return;
+    const bool diagnostic=SoundRouteRequested();
+    if(diagnostic && !SoundRouteAllowed(GetWorld())) return;
     FParse::Value(FCommandLine::Get(),TEXT("WoodlandDensity="),WoodlandDensity);
     WoodlandDensity=FMath::Clamp(WoodlandDensity,.35,1.65);
-    if(auto* viewport=GetWorld()->GetGameViewport()){
-        auto& closing=viewport->OnWindowCloseRequested();
-        if(!closing.IsBound()) closing.BindWeakLambda(this,[this](){return !Roster.guard();});
+    if(!diagnostic){
+        if(auto* viewport=GetWorld()->GetGameViewport()){
+            auto& closing=viewport->OnWindowCloseRequested();
+            if(!closing.IsBound()) closing.BindWeakLambda(this,[this](){return !Roster.guard();});
+        }
     }
-    ReadDisplay(DisplaySection);
+    if(diagnostic){
+        Fidelity=RenderPreset=1;
+        Graphics.Preset(Fidelity);
+        EnvironmentEffects=Meadow::Effects[Fidelity];
+    } else ReadDisplay(DisplaySection);
     if(FParse::Value(FCommandLine::Get(),TEXT("Fidelity="),Fidelity)){
         Fidelity=FMath::Clamp(Fidelity,0,3);
         Graphics.Preset(Fidelity);
@@ -259,7 +279,7 @@ void AStormView::BeginPlay(){
     }
     Eye=GetWorld()->SpawnActor<ACameraActor>();
     int routeSpeed=0;
-    ApplyFidelity(FParse::Value(FCommandLine::Get(),TEXT("Route="),routeSpeed));
+    ApplyFidelity(diagnostic || FParse::Value(FCommandLine::Get(),TEXT("Route="),routeSpeed));
     auto* lens=Eye->GetCameraComponent();
     lens->SetFieldOfView(32);
     auto& settings=lens->PostProcessSettings;
@@ -275,7 +295,7 @@ void AStormView::BeginPlay(){
     settings.bOverride_VignetteIntensity=true;
     settings.VignetteIntensity=.16f;
     GetOwningPlayerController()->SetViewTarget(Eye);
-    if(!FParse::Param(FCommandLine::Get(),TEXT("OpeningWalk"))) StartRoute();
+    if(!diagnostic && !FParse::Param(FCommandLine::Get(),TEXT("OpeningWalk"))) StartRoute();
 }
 
 void AStormView::EndPlay(const EEndPlayReason::Type reason){
@@ -288,8 +308,35 @@ void AStormView::EndPlay(const EEndPlayReason::Type reason){
     Super::EndPlay(reason);
 }
 
+void AStormView::FollowSubject(double dt){
+    auto& Sim=Camp().Sim;
+    if(Following && (!InConversation || ManualCamera)){
+        Clearing::Point destination=Sim.people[Selected].pos;
+        // Camera follows the interpolated visual. Simulation may already be
+        // a full stride or an entire bound ahead of the displayed pose.
+        if(Grove && Inspect && Grove->Locate(Sim,Current(),destination) &&
+            (Inspected==Subject::Resident || Inspected==Subject::Wildlife)){
+            FVector shown=Inspected==Subject::Resident?Grove->Character(Selected):Grove->Animal(ObjectIndex);
+            destination={shown.Y*.01,-shown.X*.01};
+        }
+        Focus.x=FMath::FInterpTo(Focus.x,destination.x,dt,9.);
+        Focus.y=FMath::FInterpTo(Focus.y,destination.y,dt,9.);
+    }
+}
+
+void AStormView::PlaceEye(double dt,FVector& target,FRotator& view){
+    double distance=60000/Zoom;
+    RoomCamera(Camp().Sim,dt,target,view,distance);
+    Eye->SetActorLocationAndRotation(target-view.Vector()*distance,view);
+}
+
 void AStormView::DrawHUD(){
     auto& owner=Camp();
+    if(FParse::Param(FCommandLine::Get(),TEXT("SoundBudget"))) return;
+    if(SoundRouteRequested()){
+        if(owner.SoundCheck && !owner.Finished) DrawSoundRoute(FPlatformTime::Seconds());
+        return;
+    }
     auto& Sim=owner.Sim;
     auto& Minds=owner.Minds;
     static const bool openingWalk=FParse::Param(FCommandLine::Get(),TEXT("OpeningWalk"));
@@ -720,18 +767,7 @@ void AStormView::DrawHUD(){
         Following=false;
         if(CameraRoom) ChooseRoom({});
     }
-    if(Following && (!InConversation || ManualCamera)){
-        Point destination=Sim.people[Selected].pos;
-        // Camera follows the interpolated visual. Simulation may already be
-        // a full stride or an entire bound ahead of the displayed pose.
-        if(Grove && Inspect && Grove->Locate(Sim,Current(),destination) &&
-            (Inspected==Subject::Resident || Inspected==Subject::Wildlife)){
-            FVector shown=Inspected==Subject::Resident?Grove->Character(Selected):Grove->Animal(ObjectIndex);
-            destination={shown.Y*.01,-shown.X*.01};
-        }
-        Focus.x=FMath::FInterpTo(Focus.x,destination.x,dt,9.);
-        Focus.y=FMath::FInterpTo(Focus.y,destination.y,dt,9.);
-    }
+    FollowSubject(dt);
     Focus.x=FMath::Clamp(Focus.x+move.Y,-480.,480.);
     Focus.y=FMath::Clamp(Focus.y-move.X,-480.,480.);
     if((Check||gate) && LastCapture!=Sim.time){
@@ -946,9 +982,7 @@ void AStormView::DrawHUD(){
     }
     FRotator view(-Tilt,Angle,0);
     target.Z+=review && Zoom==67?0.:140*FMath::SmoothStep(24.,58.,Zoom);
-    double distance=60000/Zoom;
-    RoomCamera(Sim,dt,target,view,distance);
-    Eye->SetActorLocationAndRotation(target-view.Vector()*distance,view);
+    PlaceEye(dt,target,view);
     {
     TRACE_CPUPROFILER_EVENT_SCOPE(CampVisuals);
     Grove->ClearSight(Eye->GetActorLocation(),target,CameraRoom || InConversation || (Following && Inspect));
@@ -1097,6 +1131,22 @@ void AStormView::DrawHUD(){
 
 void AStormMode::BeginPlay(){
     Super::BeginPlay();
+    if(FParse::Param(FCommandLine::Get(),TEXT("SoundBudget"))){
+        Voices=false;
+        Minds.ForcedOffline=true;
+        SetActorTickEnabled(false);
+        RejectSoundBudget(GetWorld());
+        return;
+    }
+    if(SoundRouteRequested()){
+        Voices=false;
+        Minds.ForcedOffline=true;
+        Minds.Locked=true;
+        SoundCheck=true;
+        if(!SoundRouteAllowed(GetWorld())) StopSoundRoute(*this,TEXT("invalid launch"));
+        else if(RendererRequested() && !BeginRenderer(*this)) StopSoundRoute(*this,TEXT("renderer guard"));
+        return;
+    }
     GConfig->GetBool(TEXT("Genisis.Playback"),TEXT("PaceDialogue"),PaceDialogue,GGameUserSettingsIni);
     if(FParse::Param(FCommandLine::Get(),TEXT("FieldTrial"))) PaceDialogue=FParse::Param(FCommandLine::Get(),TEXT("PaceDialogue"));
     Minds.ForcedOffline=FParse::Param(FCommandLine::Get(),TEXT("OfflineLock"));
@@ -1132,8 +1182,9 @@ void AStormMode::Tick(float dt){
             return;
         }
     }
-    PollStorage();
-    bool voicing=SpeechBusy();
+    if(SoundCheck && (Setup || Finished)) return;
+    if(!SoundCheck) PollStorage();
+    bool voicing=!SoundCheck && SpeechBusy();
     bool local=false;
     if(!Minds.Locked && !Minds.ForcedOffline)
         for(int i=0;i<Sim.size() && !local;i++) local=!Minds.effective(i).IsEmpty();
@@ -1236,7 +1287,7 @@ void AStormMode::Tick(float dt){
     const bool observerGate=FParse::Param(args,TEXT("ObserverCheck"));
     const bool localGate=FParse::Param(args,TEXT("LocalCheck")) || FParse::Param(args,TEXT("FiresideCheck"));
 
-    if(FParse::Param(FCommandLine::Get(),TEXT("RecordRun")) && !Minds.Tape.out.is_open() && !Finished){
+    if(!SoundCheck && FParse::Param(FCommandLine::Get(),TEXT("RecordRun")) && !Minds.Tape.out.is_open() && !Finished){
         auto path=FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir()/TEXT("Replays")/(FGuid::NewGuid().ToString()+TEXT(".txt")));
         IFileManager::Get().MakeDirectory(*FPaths::GetPath(path),true);
         Minds.Tape.begin(*path,Sim);
@@ -1280,7 +1331,15 @@ void AStormMode::Tick(float dt){
             // Pause only at checkpoints and terminal observations.
             if(Opening->Pause()) Rate=0;
         }
-        if(!Sim.tactical() && !Sim.talking() && Sim.time>0 && Sim.time%720==0 && !tickGate && !gate && !observerGate && !Check && !localGate &&
+        if(SoundCheck){
+            if(!Clearing::SoundRoute::fullRoster(Sim)){
+                StopSoundRoute(*this,TEXT("invalid roster"));
+                return;
+            }
+            UE_LOG(LogTemp,Display,TEXT("SoundRouteCheck step ns=%lld step=%d before=%d time=%d phase=%d decisions=%d"),
+                int64(FPlatformTime::Seconds()*1.e9),CompletedSteps,before,Sim.time,Sim.phaseIndex,Sim.decisions);
+        }
+        if(!SoundCheck && !Sim.tactical() && !Sim.talking() && Sim.time>0 && Sim.time%720==0 && !tickGate && !gate && !observerGate && !Check && !localGate &&
            !FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))) SaveCamp(true);
         Seconds--;
         if(!PaceDialogue && Sim.talking()) Seconds=FMath::Min(Seconds,.4);

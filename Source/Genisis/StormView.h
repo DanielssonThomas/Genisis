@@ -7,6 +7,7 @@
 #include "UI/RosterState.h"
 #include "Environment/Quality.h"
 #include "Release/FieldTrial.h"
+#include "Release/SoundRoute.h"
 #include "Selection/Target.h"
 #include "Interiors/Room.h"
 #include "Selection/OpeningWalk.h"
@@ -45,6 +46,8 @@ public:
     TOptional<FOpeningWalk> Opening;
     int Rate=1,Restores=0;
     bool Setup=true,Finished=false;
+    bool SoundCheck=false;
+    TSharedPtr<struct FRendererProbe> RendererProbe;
     int LoadRequest=-1,TickFrame=0,StorageFrames=0;
     bool TickPassed=true;
     TOptional<Storm> QueuedSave;
@@ -93,7 +96,16 @@ class AStormView : public AHUD
     FString LakeSamples;
     int RouteRate=0,Resident=0;
     bool Quick=false,StormLeg=false,Finished=false;
+    void PrepareRoute();
     void StartRoute();
+    TOptional<Clearing::SoundRoute> SoundPath;
+    int SoundActor=0;
+    int SoundProjectionTime=-1;
+    bool SoundMoved=false,SoundTown=false;
+    FVector SoundEntry=FVector::ZeroVector;
+    void DrawSoundRoute(double Stamp);
+    void FollowSubject(double Delta);
+    void PlaceEye(double Delta,FVector& Aim,FRotator& View);
     void Route();
     TOptional<FFieldTrial> Trial;
     void StartTrial(const TCHAR* Args);

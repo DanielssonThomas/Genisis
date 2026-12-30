@@ -69,6 +69,10 @@ try {
     if($LASTEXITCODE){throw 'RosterTest compile failed'}
     & ./Intermediate/RosterTest.exe
     if($LASTEXITCODE){throw 'RosterTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/Release/SoundRouteTest.cpp /Fo:Intermediate/SoundRouteTest.obj /Fe:Intermediate/SoundRouteTest.exe
+    if($LASTEXITCODE){throw 'SoundRouteTest compile failed'}
+    & ./Intermediate/SoundRouteTest.exe
+    if($LASTEXITCODE){throw 'SoundRouteTest failed'}
     cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/CampPartitionTest.cpp /Fo:Intermediate/CampPartitionTest.obj /Fe:Intermediate/CampPartitionTest.exe
     if($LASTEXITCODE){throw 'CampPartitionTest compile failed'}
     & ./Intermediate/CampPartitionTest.exe
