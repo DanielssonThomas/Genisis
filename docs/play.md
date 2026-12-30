@@ -46,9 +46,17 @@ Fresh camps use terrain generation 3. Keep the biome, roster and tree density fi
 | Save and return | **F5** saves the camp manually. **F9** loads a manual save. **F10** loads a daily autosave once one exists. In **Saves**, select the world and checkpoint before loading. Save before **N** opens fresh setup. |
 | Change the view | **F1** shows help. **F8** opens settings. **F3** toggles debug information. **H** hides or restores the interface. **Esc** closes the current view, then opens the pause menu. |
 
+In **Pack**, **Equipped** shows which carrying space the settler uses (pockets, basket or pack). Compare litres used with capacity, carried mass and fatigue. **Overloaded** warns of slower travel and higher injury risk. **Owned gear** counts equipped items and gear the settler has put down. Use **Next** and **Previous** to browse the contents. Settlers who know Rope can spend one fibre and 12 seconds trying to weave a basket. Settlers decide whether to change gear, accept an overload or put goods down. Settlers can retrieve their own goods when they return to the spot.
+
 ## Follow a home from stakes to shelter
 
 Click the stakes to see a reserved lot. Watch the builder bring wood to the pile, then compare stored timber with boards already fitted. Inspect the finished building for beds and check the resident’s **Home** page for a sleeping place. After rain, compare **Damp** on the building with damp clothing and warmth on **Body**.
+
+Open **Home** to see who holds the site title and when a proposal expires. The builder starts as the sole holder. **Invite** offers a guest a bed if the shelter is safe and has room. Holders can offer each permission separately using **grant-passage**, **grant-use**, **grant-alteration** and **grant-extraction**. A visitor with use rights can cook at the hearth with their own food and sticks. The rack stays under its custodian’s control.
+
+Nearby settlers using local rules can propose **share-title** to add a holder or **transfer-title** to replace all holders. The number in **share-title-1** identifies the original builder by person number. The first request starts one 20-second window for the recipient to accept and every holder to approve the same change. All parties must still be present in the community and willing when the change takes effect. A refusal clears the proposal. If time runs out, holders can start again.
+
+After a transfer, the original builder needs **grant-alteration** to resume construction or repairs. Interrupted fittings return reserved materials to the builder’s pack. The transfer leaves pack contents and bed assignments intact. See [camp compatibility](saves.md#camp-compatibility) for the local save format.
 
 Use **Bonds** to see who shares supplies, **Inner thought** to read a settler’s decisions and **Tech tree** to see what they know.
 
@@ -69,6 +77,19 @@ A change in range, visibility or readiness can invalidate a reply. Loading a che
 Press **F** to follow a settler and **H** to hide the interface. A tired settler lowers their head and shoulders. A rust-coloured cuff marks a wound. Watch the helper crouch during first aid. A linen wrap appears when the wound is dressed and disappears when it clears. The settler may still limp until the injury heals. When relatives learn of a loss, look for a bowed head and a hand drawn toward the chest.
 
 Ordinary play keeps population growth off. In the [controlled family review](validation.md#family-motion), the tunic changes gradually through pregnancy and eases back during recovery. Moving house or changing caregivers preserves that progress. **Body** shows the stage and due time from the simulation clock.
+
+### Watch the household choose an entrance
+
+Homes from older saves start with an open entrance. Settlers can keep it open for free to save time and supplies. Later, the builder of a finished home can choose one fitting. Click the building and use **Next** if needed to find **flap** or **door** under **Installed**.
+
+| Fitting | What the builder must know | Supplies from the builder’s pack | Fitting time |
+| --- | --- | --- | --- |
+| Woven flap | Cordage | 1 fibre from reeds | 12 seconds |
+| Lashed wooden door on wooden pivots | Cordage and Joinery | 2 sticks and 1 fibre | 20 seconds, or 16 with a bronze axe |
+
+Under **Offline rules**, builders use spare supplies they already carry and put urgent needs first. If they have a clue to a new skill, they save the sticks and fibre needed to try it, even while gathering the rest or waiting to study. The builder needs alteration rights and both adults in a household must agree throughout the work. If permission lapses, either withdraws consent or the site becomes unsafe, the builder gets the reserved materials back.
+
+The fitting stays through repairs. When settlers dismantle the home, they recover a share of the building’s combined materials.
 
 ## Scout for ore
 

@@ -203,6 +203,8 @@ class AStormView : public AHUD
     double RoomProgress=0;
     void ChooseRoom(FHomeRoom Room);
     void RoomCamera(const Storm& World,double Delta,FVector& Aim,FRotator& View,double& Distance);
+    void ShelterTitleCheck();
+    int TitleGrantEnd=0,TitlePanelFrame=0;
     void InteriorCheck();
     TSharedPtr<Storm> InteriorControl;
     FVector PreviousPosition=FVector::ZeroVector;

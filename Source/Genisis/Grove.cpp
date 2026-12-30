@@ -56,6 +56,7 @@ double AGrove::Height(double x,double y) const {
 V AGrove::Ground(Point p) const {return WorldPoint(p,Height(p.x,p.y));}
 
 #include "Lakeside/Playback.inl"
+#include "Lakeside/Carriers.inl"
 #include "Motion/Quadruped.inl"
 #include "Motion/Wildlife.inl"
 #include "Environment/WildlifeLoad.inl"
@@ -684,6 +685,20 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
             Batches.Add(*FString::Printf(TEXT("Paws%d"),kind),limb.Bake(this,0,Surface()));
         }
     }
+    auto addCarrier=[&](FName id,const FString& path){
+        auto* carrier=NewObject<UInstancedStaticMeshComponent>(this);
+        carrier->SetupAttachment(GetRootComponent());
+        carrier->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*path));
+        carrier->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        carrier->RegisterComponent();
+        Batches.Add(id,carrier);
+    };
+    addCarrier(TEXT("Load"),TEXT("/Game/Art/CarryingGear/Load.Load"));
+    for(const auto& fit:CarryingArt::fits){
+        const auto folder=FString::Printf(TEXT("/Game/Art/CarrierShells/%s/"),fit.folder);
+        addCarrier(fit.basket,folder+TEXT("Basket.Basket"));
+        addCarrier(fit.pack,folder+TEXT("Pack.Pack"));
+    }
     if(Natural){
         LakeCast(S);
         PlantBatch(TEXT("HandStone"),TEXT("Scree"));
@@ -1275,6 +1290,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         }
         return pos;
     };
+    CarryingArt::Frame carriers;
     Targets.handheld.Reset();
     const Motion::Visits visits(S);
     for(int i=0;i<S.size();i++){
@@ -1471,6 +1487,13 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         }
         if(bed && !walking && !alert) Heading[i]=bedYaw;
         if(LakePerson(i,S,walking)){
+#if WITH_EDITOR
+            if(IsolatedSubject==i && !ReviewClip.IsNone() && Actors[i]->IsVisible()){
+                LakeArt::Sample(Actors[i],Clips.FindRef(ReviewClip),ReviewPhase,Actors[i]->BoneSpaceTransforms);
+                Actors[i]->RefreshBoneTransforms();
+            }
+#endif
+            carriers.animated(p,Actors[i],Alternate[i]);
             Props(i,p,held,work);
             continue;
         }
@@ -1511,6 +1534,8 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             chest=FTransform(lean,pivot-lean.RotateVector(pivot))*chest;
         }
         torso->UpdateInstanceTransform(0,chest,false,true);
+        if(IsolatedSubject<0 || IsolatedSubject==i)
+            carriers.generated(p,chest,Wardrobe[i],Detail);
         auto* legs=Batches.FindRef(*FString::Printf(TEXT("Legs%d"),i));
         bool winter=Wardrobe[i]==Outfit::Winter,bare=Wardrobe[i]==Outfit::Unclothed;
         double shoulder=Detail==3?(winter?29.:bare?23.:26.):winter?31.:legs?24.:29.;
@@ -1619,6 +1644,11 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             batch->AddInstances(transforms,false);
         }
     };
+    for(int fit=0;fit<CarryingArt::fitCount;++fit){
+        update(CarryingArt::fits[fit].basket,carriers.baskets[fit]);
+        update(CarryingArt::fits[fit].pack,carriers.packs[fit]);
+    }
+    update(TEXT("Load"),carriers.bundles);
     update(TEXT("Dressing"),held.wraps);
     update(TEXT("Injury"),held.marks);
     update(TEXT("Axe"),axes);

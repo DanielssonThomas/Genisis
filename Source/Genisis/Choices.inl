@@ -12,6 +12,7 @@ struct Choice {
     }
     bool operator==(const Choice&) const = default;
 };
+#include "Inventory/GearChoices.inl"
 struct Event {
     int at,actor,other,topic,count;
     Point location;
@@ -20,6 +21,7 @@ struct Event {
 enum Topic { Shelter, Needs, Moves, Cooperation, Refused, Learning, Promises, Strategy };
 std::vector<Event> events;
 #include "Retention.inl"
+static constexpr int offerWindow=20;
 struct Proposal {
     int sender=-1,expires=0;
     Choice choice;
@@ -55,7 +57,17 @@ bool canOffer(int i,int j,const std::string& verb) const {
     }
     if(verb.starts_with("home-")) return homeOffer(i,j,verb)!=nullptr;
     if(verb=="share-home") return willingToShare(i,j) && careTogether(i,j);
-    if(verb=="invite") return spareBed(i) && q.bed<0;
+    if(verb=="invite") return holdsTitle(i,i) && spareBed(i) && q.bed<0;
+    if(verb.starts_with("invite-")){
+        int site=offeredSite(i,verb);
+        return controlled[j] && site!=j && holdsTitle(site,i) && spareBed(site) && q.bed<0 && q.partner<0;
+    }
+    if(titleActionName(verb))
+        return controlled[j] && titleOffer(offeredSite(i,verb),i,j,verb.starts_with("transfer-"));
+    if(int right=grantAction(verb)){
+        int site=offeredSite(i,verb);
+        return controlled[j] && holdsTitle(site,i) && !permits(site,j,right);
+    }
     if(verb=="propose-site") return !q.wood && !q.work && q.proposal<0;
     if(verb!="offer-food" || !sameCamp(i,j) || !q.canStoreFood()) return false;
     if(p.offer.awaitingReply)
@@ -64,6 +76,17 @@ bool canOffer(int i,int j,const std::string& verb) const {
 }
 bool executeOffer(int i,int j,const std::string& verb,bool offerAccepted=false){
     if(!canOffer(i,j,verb)) return false;
+    if(titleActionName(verb))
+        return approveTitle(offeredSite(i,verb),i,j,verb.starts_with("transfer-"),offerAccepted);
+    if(int right=grantAction(verb)) return offerAccepted && grantSite(offeredSite(i,verb),i,{j},right);
+    if(verb.starts_with("invite-")){
+        if(!offerAccepted) return false;
+        int site=offeredSite(i,verb);
+        people[j].proposal=site;
+        welcomeGuest(site,j);
+        logEvent(i,Cooperation,"welcomed guest to site #"+std::to_string(site+1),j);
+        return true;
+    }
     if(priced(verb)) return trade(i,j,verb);
     if(auto* item=homeOffer(i,j,verb))
         return (!controlled[j] || offerAccepted) && handOver(*fact(household(i)->id),i,j,item->kind,item->description);
@@ -135,7 +158,7 @@ bool visibleStock(const Person& p,int k) const {
         reachable(stand.pos) && !flooded(stand.pos);
 }
 bool reserveDelivery(int i,int k){
-    return canWork(i,Gather) && k>=0 && chooseSite(i) && reserveWood(i,k);
+    return canWork(i,Gather) && k>=0 && canAlterProject(i) && chooseSite(i) && reserveWood(i,k);
 }
 bool reserveWood(int i,int k){
     auto& p=people[i];
@@ -254,16 +277,18 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     if((!fireside || p.hunger>=.2) && (p.provisions || (p.known[1] && clearPath(resources[1])))) add("eat",1);
     if(int home=place(i);home>=0 && clearPath(people[home].sleepSite(i))) add("sleep",home+1);
     if(canWork(i,Build) && extensionSide(i)) add("extend");
-    if(canWork(i,Build) && ready(p) && clearPath(p.workSite())) add("build");
+    if(canWork(i,Build) && canAlterProject(i) && ready(p) && clearPath(p.workSite())) add("build");
     int id=nearestWood(i);
     if(id>=0 && clearPath(trees[id].pos)){
-        if(canWork(i,Gather) && needsDelivery(p) && clearPath(p.site)) add("gather",id);
+        if(canWork(i,Gather) && canAlterProject(i) && needsDelivery(p) && clearPath(p.site)) add("gather",id);
         if(mayStudy(p,4)) add("sticks",id);
     }
     for(int k=2;k<4;k++) if(mayStudy(p,k))
         add(k==2?"stone":"reeds",k);
-    for(int k=Rope;k<Footings;k++) if(canWork(i,Study) && canTry(p,k))
-        add(std::string("try-")+recipes[k].name,k);
+    for(int k=Rope;k<Footings;k++){
+        bool readyToTry=k==Pack && gearMenuActive() ? canTryGear(p,Gear::Pack) : canWork(i,Study) && canTry(p,k);
+        if(readyToTry) add(std::string("try-")+recipes[k].name,k);
+    }
     if(p.work==180 && clearPath(p.site))
         for(int k=Hut;k<ItemCount;k++) if(canUpgrade(i,k)) add("make-"+kit[k].id,k);
     if(p.bed>=0 && p.pos.distance(people[p.bed].pos)<=(fireside?3:12) && p.bed!=i && hosts(p.bed,i)) add("leave",p.bed+1);
@@ -280,6 +305,10 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     }
     if(!p.consent) return result;
     int offerLimit=fireside?int(result.size())+12:26;
+    // Reserve room for site agreements even when ordinary supplies filled the menu.
+    bool siteBusiness=controlled[i] && ((p.work==180 && holdsTitle(i,i)) ||
+        std::any_of(titles.begin(),titles.end(),[&](auto& entry){return entry.second.holds(i);}));
+    if(siteBusiness) offerLimit=std::max(offerLimit,int(result.size())+12);
     for(int j=0;j<size() && int(result.size())<offerLimit;j++){
         auto& q=people[j];
         if(!nearby(i,j) || awaitingAnswer(j) || (inbox[j].sender>=0 && inbox[j].expires>=time)) continue;
@@ -298,8 +327,18 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         offer("design");
         offer("propose-site");
         offer("invite");
+        if(siteBusiness && controlled[j]){
+            auto offerSite=[&](int site){
+                if(site!=i) offer(siteAction(site,i,"invite"));
+                for(auto action:{"share-title","transfer-title","grant-passage","grant-use","grant-alteration","grant-extraction"})
+                    offer(siteAction(site,i,action));
+            };
+            if(p.work==180 && holdsTitle(i,i)) offerSite(i);
+            for(auto& [site,title]:titles) if(site!=i && title.holds(i)) offerSite(site);
+        }
         for(int k=Branches;k<Footings && int(result.size())<offerLimit;k++) if(p.skills[k]) offer(std::string("teach-")+recipes[k].name);
     }
+    appendGearChoices(p,result);
     return result;
 }
 std::string options(int i,bool preview=false) const {
@@ -435,6 +474,8 @@ std::string options(int i,bool preview=false) const {
         s<<" Rack units by target 2 stone "<<p.rack.stone<<", 3 fibre "<<p.rack.fibre<<", 4 sticks "<<p.rack.sticks
          <<". Store or withdraw one unit.";
     if(fireside) s<<" Available choices:";
+    if(gearMenuActive()) s<<" | Load "<<p.volume()<<"/"<<p.capacityLitres()
+        <<" L. Overload slows travel and increases injury risk. Drop or pick up one unit by goods ID.";
     if(!replayBeforeMasonry && p.skills[Masonry] && p.work==180)
         s<<" | Dressed block "<<p.dressedStone<<", fitted masonry "<<p.project.masonry
          <<". Dress 2 stone with an axe, then fit 1 block and 1 stick to slow wear.";
@@ -461,7 +502,7 @@ std::string options(int i,bool preview=false) const {
     for(auto& c:feasible) s<<((talking() && listener<0)?" / ":" ")<<c.token();
     for(auto& c:feasible){
         if(!purpose(c.action) && c.action!="ask-group" && c.action!="ask" && c.action!="forgive" && c.action!="haul" && c.action!="share-home" && !c.action.starts_with("home-") && !priced(c.action) && c.action!="offer-food" && c.action!="propose-site" && c.action!="invite" &&
-           c.action!="design" && !c.action.starts_with("teach-")) continue;
+           c.action!="design" && !titleActionName(c.action) && !grantAction(c.action) && !c.action.starts_with("invite-") && !c.action.starts_with("teach-")) continue;
         int j=c.target-1;
         if(included[j]) continue;
         included[j]=true;
@@ -531,6 +572,21 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         note(i,verb+" / low reserves");
         return true;
     }
+    // These are immediate custody changes. A timed idle job would block
+    // the carrier from correcting a newly accepted overload at this boundary.
+    if(gearMenuActive()){
+        if(verb=="weave-basket") return startGearTrial(p,Gear::Basket);
+        if(verb=="equip-basket") return equipGear(p.id,Gear::Basket);
+        if(verb=="equip-pack") return equipGear(p.id,Gear::Pack);
+        if(verb=="unequip") return equipGear(p.id,Gear::Pockets);
+        if(verb=="drop") return dropStock(p.id,Good(k),1);
+        if(verb=="pickup" || verb=="pickup-overload") return pickUpStock(p.id,Good(k),1,verb=="pickup-overload");
+        if(verb=="accept-stock" || verb=="accept-overload") return collectStock(p.id,k,verb=="accept-overload");
+        if(verb=="refuse-stock"){
+            people[workerIndex(k)].offer.claimant=0;
+            return true;
+        }
+    }
     if(verb=="first-aid"){
         if(mayOfferCare(i,k-1)) startCare(i,k-1);
         else giveAid(i,k-1);
@@ -571,6 +627,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     } else if(verb=="sticks" || verb=="stone" || verb=="reeds"){
         if(!study(i,verb=="sticks"?4:k,k)) return false;
     } else if(verb.starts_with("try-")){
+        if(k==Pack && gearMenuActive()) return startGearTrial(p,Gear::Pack);
         startTrial(p,k);
     } else if(verb.starts_with("make-")){
         if(!upgrade(i,k)) return false;
@@ -580,6 +637,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         if(verb=="decline"){
             if(people[k-1].offer.awaitingReply && people[k-1].offer.claimant==p.id)
                 revokeStock(people[k-1].id);
+            if(titleActionName(offer.choice.action)) declineTitle(k-1,i,offer.choice.action);
             logEvent(i,Refused,"declined "+offer.choice.action,k-1);
         }
         recipients[offer.sender].remove(i);
@@ -596,7 +654,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
             if(verb=="offer-food" && !replayBeforeStock && !holdGift(p,people[k-1],time+20)) return false;
             if(inbox[k-1].sender>=0) recipients[inbox[k-1].sender].remove(k-1);
             recipients[i].add(k-1);
-            inbox[k-1]={i,time+20,c};
+            inbox[k-1]={i,time+offerWindow,c};
             logEvent(i,Cooperation,"offered "+verb,k-1);
         } else if(!executeOffer(i,k-1,verb)) return false;
     }

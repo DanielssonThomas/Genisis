@@ -27,8 +27,8 @@ void exposureStep(int i){
     auto e=exposureAt(i);
     p.wet=unit(p.wet+e.soaking-e.drying);
     p.cold=unit(p.cold+e.chill);
-    p.tired=unit(p.tired+e.fatigue+p.mass()*.000065);
-    p.thirst+=p.mass()*.00008;
+    p.tired=unit(p.tired+e.fatigue+p.mass(replayBeforeGear)*.000065);
+    p.thirst+=p.mass(replayBeforeGear)*.00008;
 }
 bool warming(const Person& p) const {
     return ecology() && fireside && p.cold>.38 && p.thirst<.73 && p.hunger<.73;

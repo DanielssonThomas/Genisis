@@ -21,7 +21,7 @@ Task survivalTrip(const Person& p) const {
         }
         return distance*(1+mud+p.cold*.4)/.8;
     };
-    double waterTime=(1.18-p.thirst)/(.004+p.mass()*.00008);
+    double waterTime=(1.18-p.thirst)/(.004+p.mass(replayBeforeGear)*.00008);
     double foodTime=(1.18-p.hunger)/(.003*p.familyDemand);
     double water=p.water?0:travel(p.pos,resources[0]);
     double food=p.provisions?0:travel(p.pos,resources[1]);

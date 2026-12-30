@@ -28,6 +28,14 @@ struct Person : Life {
     int mourns=0,learnedAt=-1;
     bool pauseDue=false;
     Point pos,site;
+    struct PlacedGear { Gear item; Point pos; };
+    struct PlacedGoods { Inventory::Batch goods; Point pos; };
+    std::vector<PlacedGear> equipment;
+    std::vector<PlacedGoods> deposits;
+    int gearCount(Gear item) const {
+        return int(gear()==item)+int(std::count_if(equipment.begin(),equipment.end(),
+            [item](const PlacedGear& placed){return placed.item==item;}));
+    }
     Inventory::Stock rack;
     Construction::Project project;
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
@@ -276,6 +284,8 @@ struct Storm : Watershed, CampCouncil {
     #include "Households/Membership.inl"
     #include "Households/Names.inl"
     #include "Inventory/Operations.inl"
+    #include "Inventory/Carrying.inl"
+    #include "Inventory/GearRecord.inl"
     #include "Inventory/Disputes.inl"
     #include "Civilization/Currency.inl"
     #include "Civilization/Payments.inl"
@@ -284,6 +294,9 @@ struct Storm : Watershed, CampCouncil {
     #include "Civilization/Bronze.inl"
     #include "Households/Duties.inl"
     #include "Furnishings/Services.inl"
+    #include "Furnishings/Entrances.inl"
+    #include "Construction/Title.inl"
+    #include "Construction/TitleRecord.inl"
     #include "Community.inl"
     #include "Choices.inl"
     #include "Exchange.inl"
@@ -438,7 +451,7 @@ struct Storm : Watershed, CampCouncil {
         if(tryOfflineRepayment(i) || tryUnitTrade(i) || tryAxeOrder(i) || tryOfflineTrade(i)) return;
         if(seekCover(i)) return;
         if(canWork(i,Build) && fireside && p.work<180 && place(i)<0 && !urgent(p)) chooseSite(i);
-        if(canWork(i,Build) && p.patching() && !urgent(p)){
+        if(canWork(i,Build) && canAlterProject(i) && p.patching() && !urgent(p)){
             if(ready(p)){p.task=Build;return;}
             if(study(i,4,nearestWood(i))) return;
         }
@@ -460,7 +473,7 @@ struct Storm : Watershed, CampCouncil {
             if(best<0) p.task=Rest;
             return;
         }
-        if(!p.extending() && housed) return;
+        if((!p.extending() && housed) || !canAlterProject(i)) return;
         if(p.progress()==180 || bayPaused(p)) score(Rest,.4);
         else if(ready(p)) score(Build,1.4);
         else {
@@ -566,6 +579,7 @@ struct Storm : Watershed, CampCouncil {
         }
         reviewFamilies();
         if(controlledBirths) deliverDue();
+        stockExposure.assign(size(),0.);
         if(trackSupplies() && time%720==0) closeSupplyDay();
         // Thirty residents can each need one drink per ~90 seconds.
         // Leave headroom for carrying, irrigation and temporary demand spikes.
@@ -615,7 +629,10 @@ struct Storm : Watershed, CampCouncil {
         }
         if(fireside && !discussion){
             wildlifeStep();
-            if(!localTurn && tactical()) return;
+            if(!localTurn && tactical()){
+                resolveStockStrain();
+                return;
+            }
         }
         if(localTurn){
             if(!encounterIntact()) interruptEncounter();
@@ -751,6 +768,7 @@ struct Storm : Watershed, CampCouncil {
             case Gather:
             case Lift:{
                 auto& tree=trees[p.source];
+                if(!canAlterProject(i)){release(i);break;}
                 bool ready=arrive(tree.pos);
                 if(p.partner>=0){
                     auto& q=people[p.partner];
@@ -773,6 +791,7 @@ struct Storm : Watershed, CampCouncil {
             }
             case Deliver:
             case Carry:{
+                if(!canAlterProject(i)){release(i);break;}
                 Point pile=p.project.claimed()?p.project.pile(p.site):p.site;
                 bool done=navigate(p,pile,speed*(p.partner>=0?.9:.65));
                 if(p.partner>=0){
@@ -813,12 +832,13 @@ struct Storm : Watershed, CampCouncil {
                 break;
             }
             case Build:
-                if(!ready(p)){p.task=Think;break;}
+                if(!canAlterProject(i) || !ready(p)){p.task=Think;break;}
                 if(arrive(p.project.claimed()?p.project.entry(p.workSite()):p.site)) advanceBuild(i);
                 break;
             default: break;
             }
         }
+        resolveStockStrain();
         finishPlan();
         if(history.bronzeAt>=0) reviewAge();
     }

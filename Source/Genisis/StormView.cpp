@@ -42,6 +42,7 @@ static void AcceptanceReceipt(const FString& name,bool passed){
 #include "UI/ModelPicker.inl"
 #include "UI/Roster.inl"
 #include "UI/DesktopCheck.inl"
+#include "UI/ShelterTitleCheck.inl"
 #include "UI/CampPartitionCheck.inl"
 #include "UI/InteriorCheck.inl"
 #include "CampPanel.inl"
@@ -309,6 +310,7 @@ void AStormView::DrawHUD(){
     if(FParse::Param(FCommandLine::Get(),TEXT("DesktopCheck"))) DesktopCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("DisplayCheck"))) DisplayCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))) InspectionCheck();
+    if(FParse::Param(FCommandLine::Get(),TEXT("ShelterTitleCheck"))) ShelterTitleCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("ResourceCheck"))) ResourceCheck();
     const bool interiorGate=FParse::Param(FCommandLine::Get(),TEXT("InteriorCheck"));
     if(interiorGate) InteriorCheck();
