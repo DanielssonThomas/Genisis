@@ -66,3 +66,23 @@ files and mismatched prerequisite hashes without changing tracked packages.
 The commandlet checks imported source paths, normals settings, vertex colour,
 UVs, geometry, collision and the Paint binding. Lit fit, gameplay and save reload
 need separate review.
+
+## Fitted shells
+
+[BuildShells.py](BuildShells.py) and [Fit.py](Fit.py) produce the [runtime variants](../../Art/CarryingGear/README.md#fitted-runtime-shells) in a private trial. Keep the approved pilots, their imports and their hashes unchanged. These variants have their own destination in Content/Art/CarrierShells. Only run creation in a disposable checkout where that destination does not yet exist. Use the same clean, pinned commandlet setup and Content inventory as above. For the fitted trial Fit01, run each mode in a fresh process.
+
+```powershell
+foreach ($mode in 'CreateShells','ReopenShells') {
+    $log = Join-Path $run "$mode.log"
+    if (Test-Path -LiteralPath $log) { throw 'Existing log' }
+    & $editor "$PWD/Genisis.uproject" -run=pythonscript "-script=$PWD/Tools/CarryingGear/ImportShells.py" `
+        '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False' `
+        -unattended -NoSound -NoSplash -NoLiveCoding -NullRHI -NoP4 -OfflineLock -NoAnalytics -RenderOffscreen `
+        "-UserDir=$run/$mode" "-abslog=$log" "-$mode" "-FittedTrial=Fit01"
+    if ($LASTEXITCODE -or !(Select-String -LiteralPath $log -SimpleMatch 'CarrierShells complete' -Quiet)) {
+        throw "$mode failed"
+    }
+}
+```
+
+Check for ten new packages only. Compare the logged SHA-256 values across processes. Reopen requires the exact original FBX paths and matching trial export hashes.

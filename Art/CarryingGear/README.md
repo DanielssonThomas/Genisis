@@ -6,9 +6,25 @@ At village distance, look for a short flared straw basket or a taller blue pack.
 
 [basket.py](basket.py) owns the flared straw shell and the shared gathered Load. [pack.py](pack.py) builds a 34 cm deep bag from mouth to heel, with rounded corners, a folded leather flap and two dark ties. Both reuse the [Lakeside mesh helpers](../Lakeside/forms.py) and their single Paint slot. There are no external textures, random seeds, downloaded models, skeletons or clips in the props. The accepted [cast](../Lakeside/README.md) supplies read-only fit references.
 
-All static objects use centimetres, +X forward, +Z up and a common mouth anchor as origin. In the rest pose place either shell at the Chest head plus (-30 − d, 0, 24) cm in body axes. The fit table in [Pilot.py](../../Tools/CarryingGear/Pilot.py) gives the garment depth adjustment d. Apply Chest motion relative to rest, then the character world transform once. Bindings intentionally enter the garment. Keep the rigid wall and bundle clear of the body.
+All static objects use centimetres, +X forward, +Z up and a common mouth anchor as origin. In the rest pose place either shell at the Chest head plus (-30 − d, 0, 24) cm in body axes. The fit table in [Pilot.py](../../Tools/CarryingGear/Pilot.py) gives the garment depth adjustment d. Apply Chest motion relative to rest, then the character world transform once. The original pilot bindings intentionally enter the garment. They are excluded from the runtime variants. Keep the rigid wall and bundle clear of the body.
 
 [Preview.py](../../Tools/CarryingGear/Preview.py) owns the four illustrative states. Hide Load when empty. Translate it along the shell’s local Z by −7 cm for occupied, −3 cm for full or +1 cm for any excess. Even extreme excess exposes only 11 cm above the rim. Use the existing occupied-volume and overload rules for future runtime selection. Never pass item identity, custody, mass or individual batches to these meshes.
+
+## Fitted runtime shells
+
+The [strap generator](straps.py) replaces the two short bindings on copies of the pilot shells. It lofts leather from the upper rim over the shoulders, around each armhole and back to the lower shell. Each profile is one static mesh per carrier with the original Paint slot. Grove attaches the mesh and the original Load to the same chest transform. Mara, MaraWinter, Finn and FinnWinter have separate fits. Linn and Birch share Medium, with a 2 cm depth adjustment. The Classic and unclothed procedural figures use scaled assemblies because their chest sections differ. Neither the simulation nor saves store a fit.
+
+Use a clean checkout, the same private Blender setup below and a fresh trial directory directly under Saved/CarryingGear. The first step saves editable scenes, exports FBX, reimports and checks topology, paint, normals, UVs and measurements. The second requires both seams, verifies shoulder, front and underarm routing, checks proximity on the shoulder and breast, and rejects intersections with the six posed bodies at every integral frame of Walk and Reach. It does not evaluate every animation blend, necklace, growth morph or generated body.
+
+```powershell
+$trial = (New-Item -ItemType Directory -Path 'Saved/CarryingGear/Fit01').FullName
+foreach ($stage in 'BuildShells','Fit') {
+    & $blender -b --factory-startup --disable-autoexec -noaudio --python-exit-code 1 --python "$PWD/Tools/CarryingGear/$stage.py" -- $trial
+    if ($LASTEXITCODE) { throw "$stage failed" }
+}
+```
+
+For a negative control, pass an original Basket.blend pilot file to Fit.py instead of a trial directory. Expect missing shoulder and underarm geometry and intersections. Follow the [fitted import guide](../../Tools/CarryingGear/README.md#fitted-shells) and inspect [in-game views](../../docs/validation.md#carrying-gear-in-the-editor) before accepting changes.
 
 ## Reproduce in Blender 5.3.1
 

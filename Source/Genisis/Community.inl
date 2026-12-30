@@ -235,7 +235,13 @@ bool navigate(Person& p,Point goal,double speed){
         }
         Point next=p.pos;
         next.walk(goal,speed);
-        if(flooded(next) || (p.divert && rain())){
+        // Take the ford before spending the survival reserve reaching the blocked bank.
+        bool blockedCrossing=false;
+        if(!replayBeforeGear && (p.task==Drink || p.task==Eat) && p.pos.x*goal.x<0 && p.pos.y<7 && rain()){
+            double fraction=p.pos.x/(p.pos.x-goal.x);
+            blockedCrossing=flooded({0,p.pos.y+fraction*(goal.y-p.pos.y)});
+        }
+        if(flooded(next) || (p.divert && rain()) || blockedCrossing){
             if(flooded(goal)) return false;
             if(!p.divert){
                 p.detours++;
@@ -482,7 +488,7 @@ bool pursue(int i){
         }
     }
     for(int k=Rope;k<Footings;k++){
-        if(!p.skills[k] && canTry(p,k)){
+        if(canTry(p,k)){
             startTrial(p,k);
             p.reason=recipes[k].clue;
             note(i,"trying a technique");
