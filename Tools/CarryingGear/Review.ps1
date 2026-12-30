@@ -1,6 +1,6 @@
 param(
     [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine',
-    [switch]$FitViews,[switch]$Woman,
+    [switch]$FitViews,[switch]$Woman,[switch]$Generated,
     [ValidateRange(0,3)][int[]]$Tier=0..3,
     [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label
 )
@@ -16,6 +16,7 @@ foreach($level in $Tier){
         '-Lakeside','-GearReview',"-Fidelity=$level","-LakeOutput=`"$out`"","-abslog=`"$out/run.log`"",
         "-UserDir=`"$out/User`"")
     if($FitViews){$argsList+='-StrapViews'}
+    if($Generated){$argsList+='-GeneratedGear'}
     if($Woman){$argsList+='-StrapWoman'}
     $process=Start-Process "$Engine/Binaries/Win64/UnrealEditor.exe" -ArgumentList $argsList -WindowStyle Hidden -PassThru
     if(!$process.WaitForExit(360000)){
