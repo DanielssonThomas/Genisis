@@ -47,10 +47,13 @@ struct Frame {
         const bool bare=outfit==Outfit::Unclothed;
         const bool winter=outfit==Outfit::Winter;
         const bool sculpt=detail==3;
-        const double x=bare?1.15:winter?(sculpt?1.31:1.42):sculpt?1.12:1.2;
-        const double y=bare?1.02:winter?(sculpt?1.06:1.22):sculpt?1.01:1.13;
-        const double dz=bare?-2.:winter?(sculpt?1.:5.):-1.;
-        wear(p,FTransform(FQuat::Identity,FVector(0,0,dz),FVector(x,y,1))*torso,fallback(outfit));
+        const FVector scale=bare?FVector(1.15,1.04,1):
+            winter?(sculpt?FVector(1.31,1.06,1):FVector(1.42,1.22,1)):
+            sculpt?FVector(1.12,1.01,1):FVector(1.2,1.13,1);
+        const FVector offset=bare?FVector(0,0,-4):
+            winter?(sculpt?FVector(-4.8,0,-1.8):FVector(-4.3,0,3.8)):
+            sculpt?FVector(-1,0,-4):FVector(-1.6,0,-3);
+        wear(p,FTransform(FQuat::Identity,offset,scale)*torso,fallback(outfit));
     }
 
     void animated(const Person& p,UPoseableMeshComponent* actor,bool alternate){

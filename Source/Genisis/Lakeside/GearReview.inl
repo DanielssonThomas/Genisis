@@ -47,6 +47,8 @@ if(FParse::Param(args,TEXT("GearReview"))){
                     FParse::Param(args,TEXT("GeneratedGear")) && sample==3?Outfit::Unclothed:Outfit::Summer;
                 p.stone=10;
                 if(view==0 && FParse::Param(args,TEXT("GeneratedGear"))){
+                    // Generated bodies do not share the skeletal isolation path.
+                    for(int other:{0,2}) s.tickStart[other]=s.people[other].pos={10.,12.};
                     s.fireside=false;
                     Recreate();
                     return;
