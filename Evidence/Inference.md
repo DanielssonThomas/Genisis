@@ -100,3 +100,69 @@ Keep the existing providers, strict waits and 30-adult gate. Only disposable mod
        --log-timestamps --verbosity 4
 
 5. Inspect `/api/ps`, `/props` and `/slots`. Count launch-to-release intervals on distinct slots that overlap within each batch. Compare cached counts in logs with direct response timings. Re-score responses in saved trial order against the entire plan and inspect each omission. Keep raw samples private.
+
+## Strict local handoffs · #211
+
+**Keep strict waits and the 30-adult cap.** In both [strict recordings](Population.md#local-waits-at-30-adults--200), gaps between replies and the next dispatch with work still queued exceeded the entire time budget for lost progress. Outstanding requests occupied over 162 seconds in each sample. These recordings cannot predict the benefit or safety of removing a delay.
+
+### Clock and workload
+
+Use the private 1× strict routes after 60 s warm-up, 30 adults, `qwen3-vl:4b-instruct`, same manifest as #204. For each adjacent pair of CSV draws, assign elapsed seconds to the **left** draw. Count pending when calls exceed completions, otherwise count a handoff if the queue is positive, otherwise free. Include active work in queue depth. Each column below describes one recording.
+
+| Draw measurements | Waits200 · `353b3a6` | Window206A · `b424370` |
+| --- | ---: | ---: |
+| Draws / wall s | 21,542 / 180.000056 | 21,230 / 179.998381 |
+| World time / steps | 169 → 182 / 13 | 166 → 180 / 14 |
+| Calls / completions, entry → exit | 14 / 13 → 54 / 53 | 10 / 9 → 40 / 39 |
+| Queue at entry + arrivals − removals = exit | 6 + 37 − 40 = 3 | 1 + 30 − 30 = 1 |
+| Validated decisions / tokens in sample | 40 / 15,164 | 30 / 11,373 |
+| Pending s (frame bounds) | 162.882497 (162.5399–163.2243) | 163.473416 (163.2127–163.7334) |
+| Same-second gaps / total s (frame bounds) | 27 / 4.213152 (3.9870–4.4415) | 17 / 2.631829 (2.4876–2.7792) |
+| Gap min / mean / max ms | 149.855 / 156.043 / 158.848 | 149.765 / 154.813 / 158.884 |
+| Free s | 12.904407 | 13.893136 |
+| Budget for loss / observed net loss s | 2.000056 / 167.000056 | 1.998381 / 165.998381 |
+
+[StormView](../Source/Genisis/StormView.cpp) holds the accumulator at one second when [Council](../Source/Genisis/Council.cpp) blocks and subtracts one per successful step. Both edges showed one second banked. At 99% of 180 s the minimum is 179 steps. Even spending the entire entry credit leaves only wall + 1 − 179 seconds to lose. Actual net loss is wall + entry credit − exit credit − steps. Pending plus queued time was 167.095649 / 166.105245 s. The remaining free time fell short of the step counts by 0.095593 / 0.106864 s because the left draw still counts the release interval as held. Frame attribution precludes an exact split.
+
+Each trace had 13 final replies that cleared the queue and advanced the world immediately. Window206A also advanced freely from 167 to 168. The next scan admitted new work at the world time reached on release in 25 of 26 cases. Count these intervals separately from handoffs. Window206A completions 15 and 24 each admitted an offer response while removing a waiter, leaving depth at two. Counts alone cannot identify the next actor.
+
+| Pending work | Waits200 | Window206A |
+| --- | ---: | ---: |
+| Already open at entry, ordinal / visible s | 14 / 3.598950 | 10 / 0.893365 |
+| Complete dispatch-to-consumption ordinals / total s | 15–53 / 157.691263 | 11–39 / 159.813112 |
+| Complete min / mean / max s | 3.800088 / 4.043366 / 4.542636 | 5.009521 / 5.510797 / 6.079034 |
+| Still open at exit, ordinal / visible s | 54 / 1.592284 | 40 / 2.766939 |
+
+Include both clipped edges in occupancy and exclude them from service means. Dispatch through consumption includes worker scheduling, transport and polling. Waits200's 39 complete calls averaged 4.024 s HTTP, with 2.323 s startup, 0.141 s prompt, 0.954 s generation and 0.607 s residual (rounded separately). Its 40 completions used 13,049 prompt and 2,115 output tokens. Window206A lacks that split.
+
+### Reconstructing the intervals
+
+1. Match each strict CSV to its metadata, validation log and replay. Join by completion order including warm-up, checking serials from 2, actor, action, target, token event and world step order. Both tapes replayed exactly at 470 / 456 decisions including warm-up. Every sampled completion added one validation and decision, with zero failures. Check arrivals minus completions against queue depth on every row.
+2. From each completion with waiters, find the next call increment. Require unchanged world second, depth and arrivals, an idle slot through the preceding draw and no intervening replay step. For a release, instead match all intervening steps to tape and require an empty queue until fresh admission. Earlier checks failed by assuming constant world time across release, equating draw spacing with scheduler spacing and requiring a further step after release. The revised audit accepted 6 transition, 1 simultaneous arrival, 3 cadence and 2 release controls and rejected 22, 4, 14 and 12 respectively.
+3. Bound each transition between the preceding and reporting draws. For a measured interval subtract the ending frame for its lower bound and add the starting frame for its upper bound, clipping at sample edges. For scheduler spacing allow another 1.05 µs per interval for rounding. The local success gate sets the next eligible update 150 ms after consumption. Waits200 sampled oldest queue age at update, so intersect with the unchanged queue's age difference ±1 µs. All 27 cleared the gate (4.215780–4.215834 s combined), including three draws just under 150 ms. Window206A sampled age at draw. Its combined bounds were 2.487626–2.779179 s, with 16 of 17 individually unresolved including both short draws. Neither recording gives exact worker or runner endpoints.
+
+### Matched local calls with unload after every reply
+
+**Keep the current policy.** The process records show 12 distinct task runners per arm. Both actor-isolation verdicts remain **blocked**. Zero added sleep still left at least 6.56 ms between receiving a reply and starting the next HTTP call. In 10 of 11 immediate handoffs, the next POST began before the previous runner exited. Each subsequent task runner started after its predecessor exited. Neither arm established reliable handling of missing information.
+
+Two earlier starts failed. At `ab7a1c1` the paced preflight measured 5,387 MiB free against a requirement of **more than 7,000 MiB**. Scratch disappeared on inspection but there was no clean-release receipt. A later paced launch passed headroom and stopped at tag validation before generation. The failed tag response was not retained, so the precise failing field is unknown. The original check expected the nested manifest (`ee4b975b…`). The independent #30 tag response and both successful arms identify the outer manifest (`3c9f4512…`) with no remote fields. Verify both hashes, matching config and all non-manifest descriptors, and the #204 weights (`16b83be6…`). Both failed comparisons produced zero generations and skipped the immediate arm.
+
+Under exclusive reservation, verify the original plan before copying and before each arm (SHA-256 `5dd3b8ce2859c53692d3486137da59d7f29ce3fe20589114db27fbd6e8db079b`). Use fresh scratch and a single cloud-disabled Ollama 0.40.5 listener, checking loopback ownership, status and tag before every generation. Send the same 12 serial #32 synthetic singletons per arm with [local unload](../Source/Genisis/Local.cpp) (`keep_alive=0`), Qwen3-VL 4B Instruct Q4_K_M, context 8192, prediction limit 320, temperature 0.72, top-k 20 and top-p 0.95. Run the paced arm first, then start a separate service after release. Measure monotonic client intervals, including ownership and preflight checks in spacing. Add the sleep after validation and scoring, before preflight.
+
+| Per 12 requests | 150 ms added | No added sleep |
+| --- | ---: | ---: |
+| First begin to last end, s | 73.678 | 70.909 |
+| Reply to next POST, min / median / max ms | 157.36 / 158.19 / 181.22 | 6.56 / 17.66 / 49.72 |
+| HTTP total / load within it, s | 71.849 / 52.703 | 70.670 / 51.896 |
+| First HTTP / load, s | 36.388 / 21.469 | 36.119 / 21.477 |
+| Calls 2–12 HTTP range, s | 2.953–3.596 | 2.938–3.286 |
+| Calls 2–12 load range, s | 2.546–3.234 | 2.582–2.908 |
+| Prompt / generation totals, s | 13.744 / 5.289 | 13.646 / 5.035 |
+| GPU used before / sampled peak MiB | 3,897 / 9,386 | 3,839 / 9,417 |
+| Sampled peak physical RAM used MiB | 23,312 | 23,260 |
+
+Memory covers the whole machine. Sampling gaps reached 456 / 447 ms and could hide peaks. First calls dominate both totals. Only 1.655 s of the 2.768 s elapsed difference was measured between client end and next begin in the paced arm (0.00057 s immediate). Fixed order, separate startups and variable reloads prevent attributing the difference to pacing alone.
+
+Each arm returned 12 HTTP 200 completions with matching actor, serial and choice, zero generation failures, 1,099 prompt and 465 output tokens. Actors followed 1212, 2121, 1212 with two presentations then two omissions per quartet. In each arm each actor copied 3/3 shown codes and gave UNKNOWN on 0/3 omissions. In each arm, omissions at decisions 3, 4, 7, 8, 11 and 12 all said “private code”. Independent reading found zero full foreign or stale codes. Both subset verdicts are **blocked**. Generic replies leave isolation inconclusive.
+
+Independent review matched the 12 task runner PIDs per arm from unload events to Windows creation and exit times and the client UTC request brackets. Each distinct runner started during its corresponding call, handled one task with zero cached tokens and exited 37.58–62.22 ms after receipt, before the next model runner started. Unload notifications could lag the next launch. Per arm the observer recorded 60 llama-server processes including those 12, 24 Ollama children and one console host. GPU discovery also launched subprocesses. The other 48 llama-server processes lack individual task attribution. Counting every executable launch as a generation would overcount. No sampled handle was missed, though polling could miss short processes. Only the console host remained pending at teardown. Both final model lists emptied, jobs emptied and scratch directories disappeared. These observations cannot establish complete cache erasure or justify changing gameplay pacing, resident policy or benchmark conclusions.

@@ -140,7 +140,17 @@ void AStormView::Details(float w,float h){
         field(TEXT("Detours"),number(p.detours));
         note(str(p.status),Mint);
     } else if(Page==2){
-        field(p.pack?TEXT("Pack"):TEXT("Pockets"),FString::Printf(TEXT("%.1f / %d L"),p.volume(),p.pack?15:4));
+        using Gear=Life::Gear;
+        const auto equipped=p.gear();
+        const bool excess=p.overloaded();
+        field(TEXT("Equipped"),equipped==Gear::Pack?TEXT("Pack"):equipped==Gear::Basket?TEXT("Basket"):TEXT("Pockets"),Mint);
+        field(excess?TEXT("Overloaded"):TEXT("Space used"),
+              FString::Printf(TEXT("%.2f / %.0f L"),p.volume(),p.capacityLitres()),excess?Gold:Paper);
+        if(excess && !s.replayBeforeGear) note(TEXT("Slower travel and higher injury risk"),Gold);
+        field(TEXT("Carried mass"),decimal(p.mass(s.replayBeforeGear))+TEXT(" kg"));
+        gauge(TEXT("Fatigue"),p.tired);
+        const int baskets=p.gearCount(Gear::Basket),packs=p.gearCount(Gear::Pack);
+        if(baskets || packs) field(TEXT("Owned gear"),FString::Printf(TEXT("Baskets %d / Packs %d"),baskets,packs));
         if(p.metalworking || p.metalTrials || p.carriedStock(Inventory::Good::BronzeAxe)){
             field(TEXT("Bronzeworking"),p.metalworking?TEXT("Discovered"):p.metalTrials?TEXT("Trial failed"):TEXT("Untrained"),Gold);
             field(TEXT("Fresh smelts"),number(p.smelts));
@@ -151,7 +161,6 @@ void AStormView::Details(float w,float h){
             if(debt.from==Selected) field(TEXT("Owe 1 stick"),str(s.people[debt.to].name),Gold);
             if(debt.to==Selected) field(TEXT("Trade on hold"),str(s.people[debt.from].name),Gold);
         }
-        field(TEXT("Weight"),FString::Printf(TEXT("%.1f kg"),p.mass()));
         field(TEXT("Hands used"),number(p.hands())+TEXT(" / 2"));
         using Inventory::Good;
         const auto& held=p.offer.goods;
@@ -212,7 +221,7 @@ void AStormView::Details(float w,float h){
         field(TEXT("At building site"),number(s.materials(Selected).loose)+TEXT(" timber"));
         if(p.partner>=0) field(TEXT("Haul partner"),resident(p.partner));
         if(p.provisions && p.foodExpiry) field(p.stale(s.time)?TEXT("Stale / spoils in"):TEXT("Spoils in"),number(p.foodExpiry-s.time)+TEXT(" s"));
-        gauge(TEXT("Solo pole risk"),p.risk(3,0,false));
+        gauge(TEXT("Solo pole risk"),p.risk(3,0,false,s.replayBeforeGear));
         if((CheckFrame==103 || CheckFrame==105 || CheckFrame==109 || CheckFrame==113) &&
            FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))){
             auto shown=[&](const TCHAR* label,const TCHAR* value){
@@ -326,6 +335,41 @@ void AStormView::Details(float w,float h){
         }
         auto room=s.dwellingOccupancy(Selected);
         field(TEXT("Bed with"),resident(home));
+        if(s.builtSite(Selected)){
+            auto titleParty=[&](int actor,const FString& terms){
+                const auto& person=s.people[actor];
+                FString value=resident(actor)+terms;
+                const auto face=ui.font(Body,true);
+                if(ui.measure(FStringView(value),face)<=170) return value;
+                const FString suffix=residentSuffix(person)+terms;
+                FString nickname=str(person.name);
+                value=nickname+TEXT("...")+suffix;
+                while(!nickname.IsEmpty() && ui.measure(FStringView(value),face)>170){
+                    nickname.LeftChopInline(1);
+                    value=nickname+TEXT("...")+suffix;
+                }
+                return value;
+            };
+            for(int actor=0;actor<s.size();++actor) if(s.holdsTitle(Selected,actor))
+                field(TEXT("Site title"),titleParty(actor,{}));
+            auto agreement=s.titles.find(Selected);
+            if(agreement!=s.titles.end()){
+                auto& title=agreement->second;
+                if(s.pendingTitle(title))
+                    field(title.replace?TEXT("Transfer to"):TEXT("Share with"),
+                        titleParty(title.candidate,FString(TEXT(" until "))+stamp(title.expires)));
+                for(auto& grant:title.grants){
+                    if(grant.until && grant.until<=s.time) continue;
+                    FString terms;
+                    if(grant.rights&Clearing::Storm::Pass) terms+=TEXT("Pass ");
+                    if(grant.rights&Clearing::Storm::UseSite) terms+=TEXT("Use ");
+                    if(grant.rights&Clearing::Storm::Alter) terms+=TEXT("Alter ");
+                    if(grant.rights&Clearing::Storm::Extract) terms+=TEXT("Extract ");
+                    if(grant.until) terms+=stamp(grant.until);
+                    field(resident(grant.recipient),terms);
+                }
+            }
+        }
         if(p.bed>=0 && home!=p.bed) field(TEXT("Promise from"),resident(p.bed));
         field(TEXT("Guest"),resident(room.guest));
         if(room.extra>=0) field(TEXT("Bay guest"),resident(room.extra));
@@ -359,6 +403,7 @@ void AStormView::Details(float w,float h){
     int detailPages=FMath::Max(1,FMath::DivideAndRoundUp(rows.Num(),perPage));
     DetailOffset=FMath::Clamp(DetailOffset,0,detailPages-1);
     int start=DetailOffset*perPage,count=FMath::Min(perPage,rows.Num()-start);
+    #include "ShelterTitlePanel.inl"
     if(CheckFrame>0 && Page==2 && FParse::Param(FCommandLine::Get(),TEXT("ResourceCheck")) &&
         ResourceReview::pack(s,CheckFrame,Selected,rows,start,count)) ResourcePackFrame=CheckFrame;
     if(CheckFrame==237 && FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))){
