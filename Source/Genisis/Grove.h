@@ -151,6 +151,9 @@ public:
     void WildlifeStudy(FName action,double phase,double yaw=90){StudyAction=action;StudyPhase=phase;StudyYaw=yaw;}
     void JumpStudy(double phase){JumpPhase=phase;}
 #if WITH_EDITOR
+    FName ReviewClip;
+    double ReviewPhase=0;
+    void CarrierClip(FName clip,double phase){ReviewClip=clip;ReviewPhase=phase;}
     bool ReviewCarrier(const Clearing::Person& Who) const;
     double ReviewHeading(int i) const {return Heading[i];}
     FVector ReviewHand(int i,bool right) const;

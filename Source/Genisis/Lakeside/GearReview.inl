@@ -19,6 +19,7 @@ if(FParse::Param(args,TEXT("GearReview"))){
         s.people[1].pack=s.people[1].basket=false;
         s.people[1].equipment={{Gear::Basket,s.people[1].pos},{Gear::Pack,s.people[1].pos}};
         s.facing[1]=0;
+        if(FParse::Param(args,TEXT("StrapWoman"))) s.people[1].female=true;
     }
 
     if(Grove) Grove->Isolate(1);
@@ -31,6 +32,41 @@ if(FParse::Param(args,TEXT("GearReview"))){
         TEXT("Excess"),TEXT("Reload"),TEXT("Unequipped"),TEXT("SetDown"),TEXT("Inspector")};
     const int stage=(f-120)/14;
     const int phase=(f-120)%14;
+    if(FParse::Param(args,TEXT("StrapViews")) && stage>=int(UE_ARRAY_COUNT(labels))){
+        const int view=stage-int(UE_ARRAY_COUNT(labels));
+        if(view<12){
+            static const TCHAR* views[]={TEXT("Front"),TEXT("Side"),TEXT("Back"),TEXT("Stride"),
+                                        TEXT("WinterFront"),TEXT("WinterReach")};
+            auto& p=s.people[1];
+            const bool pack=view>=6;
+            const int sample=view%6;
+            if(phase==0){
+                p.basket=!pack;
+                p.pack=pack;
+                p.outfit=sample>=4?Outfit::Winter:Outfit::Summer;
+                p.stone=10;
+            }
+            HiddenUI=true;
+            Inspect=false;
+            Selected=-1;
+            Angle=Grove->ReviewHeading(1)+(sample==1?90.:sample==2?0.:sample==3?138.:sample==5?64.:180.);
+            Tilt=sample==2?21:8;
+            Zoom=135;
+            if(sample==3 || sample==5)
+                Grove->CarrierClip(sample==3?TEXT("Walk"):TEXT("Reach"),phase/13.);
+            else Grove->CarrierClip(NAME_None,0.);
+            if(phase==11 || ((sample==3 || sample==5) && (phase==4 || phase==7))){
+                const auto label=FString::Printf(TEXT("%s%s%02d"),pack?TEXT("Pack"):TEXT("Basket"),views[sample],phase);
+                if(!Grove->ReviewCarrier(p)){
+                    UE_LOG(LogTemp,Error,TEXT("GearReview FAIL fit %s"),*label);
+                    quit();
+                    return;
+                }
+                shot(label);
+            }
+            return;
+        }
+    }
     if(stage>=int(UE_ARRAY_COUNT(labels))){
         UE_LOG(LogTemp,Display,TEXT("GearReview PASS tier=%d calls=%d"),Fidelity,owner.Minds.Calls);
         quit();
