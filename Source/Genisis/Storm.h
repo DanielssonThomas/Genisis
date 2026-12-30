@@ -303,6 +303,7 @@ struct Storm : Watershed, CampCouncil {
     #include "Construction/Title.inl"
     #include "Construction/TitleRecord.inl"
     #include "Civilization/Charter.inl"
+    #include "Civilization/Survey.inl"
     #include "Community.inl"
     #include "Construction/Hauling.inl"
     #include "Choices.inl"
@@ -583,6 +584,7 @@ struct Storm : Watershed, CampCouncil {
         phaseIndex=0;
         for(int k=0;k<size();k++) tickStart[k]=people[k].pos;
         advanceWeather();
+        for(int c=0;c<campCount();++c) expireGrants(c);
         if(!replayBeforeMortality){
             for(int i=0;i<size();++i) if(member(i) && naturalDeath(i)) die(i,Person::OldAge);
             for(int i=0;i<size();++i) if(people[i].deathCause && time%5==0) shareLosses(i);

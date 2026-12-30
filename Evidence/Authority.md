@@ -33,6 +33,12 @@ A member can challenge the wood release alone. If four of six enrolled adults re
 
 Have each charter specify how its council makes routine decisions. Recheck the grant and available pool before spending. The selected charter controls all pending challenges in its camp.
 
+## Survey allocation
+
+One [survey request](../Source/Genisis/Civilization/Survey.inl) puts a volunteer limit and one optional route marker before the authorized decision makers. Each has a separate tally. The same [group plan](../Source/Genisis/Plans/Assignments.inl) handles invitations and refusals. The planner and surviving signers must still carry the motion when work starts. A vacancy cannot lower the original threshold.
+
+A [pledge](../Source/Genisis/Inventory/Operations.inl) reserves one named contributor's stick. The planner must meet that contributor while a volunteer is on the survey. A paused stock challenge lets surveying continue. A successful revocation or lapse returns the pending marker. Installed timber stays in the camp's cumulative survey account, including species, across subsequent motions.
+
 ## Current camp rules
 
 The [opening meeting](../Source/Genisis/Delegation.inl) records each settler's own job. A unique top endorsement count wins. A tie leaves the camp without a leader. Crown endorsements need a majority among the winner's supporters. For example, two crown votes and four abstentions can produce a monarch today. Those votes alone grant no civic power under this decision.

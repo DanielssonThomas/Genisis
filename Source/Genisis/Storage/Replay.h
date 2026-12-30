@@ -165,6 +165,7 @@ struct Replay {
             } else if(kind=='G'){
                 int actor,motion,rules,officer;
                 if(schema<Storm::CharterSchema || !(in>>actor>>motion>>rules>>officer) ||
+                   (schema<Storm::SurveySchema && motion>Charter::Resolve) ||
                    !s.convene(actor,motion,rules,officer)) return false;
             } else if(kind=='P'){
                 int camp=0;

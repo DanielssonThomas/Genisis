@@ -79,9 +79,25 @@ void AStormView::Details(float w,float h){
             if(law.question) field(str(Charter::label(law.question)),number(law.yes)+TEXT(" yes of ")+number(law.enrolled));
             if(CivicMotion==Charter::Recall) field(TEXT("J  /  recall"),resident(law.recallCandidate(RecallIndex)));
             if(law.target>=0) field(TEXT("Under review"),resident(law.target));
+            if(CivicMotion==Charter::Pledge) field(TEXT("J  /  planner"),resident(s.markerPlanner(Selected,RecallIndex)));
+            if(CivicMotion==Charter::SurveyVote) field(TEXT("J  /  crew cap"),number(SurveyLimit));
+            if(p.offer.marker) note(p.offer.claimant?TEXT("Marker held"):TEXT("Marker offered"),Gold);
+            auto& book=board.trailSurvey;
+            if(book.voters){
+                field(TEXT("Survey support"),number(book.yes)+TEXT(" of ")+number(book.voters));
+                field(TEXT("Stock support"),number(book.stockYes)+TEXT(" of ")+number(book.voters));
+                field(TEXT("Markers used"),number(book.used)+TEXT(" / ")+number(book.allowance));
+                field(TEXT("All markers"),number(book.installed));
+                if(board.groupPlan.civic){
+                    field(TEXT("Survey leader"),resident(board.groupPlan.planner-1));
+                    if(book.reserved) field(TEXT("Pledged by"),resident(book.reserved-1));
+                    field(TEXT("Volunteers"),number(int(board.groupPlan.members.size()))+TEXT(" / ")+number(book.limit));
+                    field(TEXT("Authority left"),number(book.until-s.time)+TEXT(" s"));
+                }
+            }
             if(law.seated(Selected)) note(TEXT("Confirmed officer"),Mint);
-            if(law.work) note(TEXT("Work grant"),Mint);
-            if(law.stock) note(TEXT("Stock grant"),Mint);
+            if(law.work) field(TEXT("Work grant"),number(law.workUntil-s.time)+TEXT(" s"),Mint);
+            if(law.stock) field(TEXT("Stock grant"),number(law.stockUntil-s.time)+TEXT(" s"),Mint);
             if(law.dispute) field(TEXT("Challenged"),str(Charter::label(law.dispute)),Gold);
         }
         if(!p.goal.empty()) field(TEXT("Goal"),str(p.goal),Mint);

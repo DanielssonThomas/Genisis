@@ -43,6 +43,15 @@ Use **G** to cycle questions, **J** to choose council majority or unanimity and 
 
 An assembly votes directly. For other forms, select each candidate with **[** or **]** and request **Confirm office**. A council has up to three seats. A leader or crown needs a new majority for every replacement. Request **Grant work** and **Grant stock** separately. Any member can challenge a grant or request recall. Select the challenger and press **J** on **Recall officer** to choose the officer. Use **Resolve challenge** to ask the adult majority to revoke it. **K** shows the result.
 
+## Trail surveys
+
+The work and stock grants last one camp day (720 simulation seconds). The Plan page shows how long each has left. The assembly can authorize an adult planner directly. For a council, nominated leader or crown, confirm the planner in office first.
+
+1. For a marked survey, choose a consenting neighbour with at least two sticks and a willingness to share. Select **Pledge marker** with **G**, select the authorized planner with **J**, then press **V**. The donor sets aside one stick for 60 seconds. Asking again withdraws it before installation. Other gifts, barter and private packs stay outside the allocation.
+2. Select the planner near other idle adults. Ask **Survey trails** with **V** after choosing a cap of two to five people with **J**. Wait until conversation, urgent needs and the previous party have cleared. Nearby workers choose to accept, delay or refuse. One group plan schedules the volunteers for separate scouting routes.
+3. Check both tallies on **Plan**. Work and markers need separate support. An elected council uses the routine threshold in its charter. The assembly uses an adult majority. A single confirmed officer can decide within the grants. Routine approval keeps its original denominator if an officer departs. A new officer cannot stand in for a missing yes vote. Stock approval covers at most one marker. The crew can leave without it.
+4. Work starts after five seconds. Keep the donor close to the planner for handover. During the 30-second approval window, a paused challenge to stock can hold the marker while the crew walks. A paused work challenge stops scouting. Request **Resolve challenge** to settle it. Check the volunteer count, remaining seconds and **Markers used** before and after **F5** and **F9**. The owner recovers any unspent reservation when the plan ends. A contributor outside the crew may leave for other work before handover. **All markers** includes earlier surveys, even after a recall or a failed vote.
+
 ## Observer controls
 
 Close menus with **Esc** before using world shortcuts. During setup **1**, **2** and **3** select 1, 8 and 30 settlers. **B** cycles landscapes. Click the seed, type a number and press **Enter** to finish editing it.

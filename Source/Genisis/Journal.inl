@@ -1,7 +1,8 @@
 static constexpr int EntranceSchema=49;
 static constexpr int JourneySchema=50;
 static constexpr int CharterSchema=51;
-static constexpr int CurrentSchema=CharterSchema;
+static constexpr int SurveySchema=52;
+static constexpr int CurrentSchema=SurveySchema;
 static constexpr int fixtureCount(int schema){
     return schema<40?Privy:schema<EntranceSchema?WovenFlap:ItemCount;
 }
@@ -199,6 +200,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         if(batch.units){
             if(schema>=30) r(batch.food.count,batch.drinks.count);
             r(batch.kind,batch.expiry,batch.species.count,a.claimant,a.deadline,a.awaitingReply);
+            if(schema>=SurveySchema) r(a.marker);
             r.list(a.permitted,[&](int& actor){r(actor);},r.reading?unsigned(r.actorSlots):RosterReadLimit);
         }
     }
@@ -259,7 +261,7 @@ void archiveCamps(Record& r,int schema){
 bool validCouncils() const {
     for(int c=0;c<campCount();++c){
         auto& board=council(c);
-        if(!validCharter(c)) return false;
+        if(!validCharter(c) || !validSurvey(c)) return false;
         if(board.leader< -1 || (board.leader>=0 && (!adult(board.leader) || campOf(board.leader)!=c)) ||
            board.nextParty<0 || (board.nextParty>time && board.nextParty-time>60) ||
            !validPlan(board.groupPlan,c)) return false;
@@ -404,10 +406,25 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         r(law.duties,law.firstDuty,law.form,law.yes,law.enrolled,law.question,law.unanimous,law.pause,law.work,law.stock);
         r.list(law.officers,[&](int& slot){r(slot);},3);
         r(law.dispute,law.target);
+        if(schema>=SurveySchema){
+            r(law.workUntil,law.stockUntil);
+            auto& board=council(c);
+            auto& book=board.trailSurvey;
+            r(board.groupPlan.civic,book.yes,book.voters,book.limit,book.until,book.stockYes,book.allowance,
+              book.reserved,book.used,book.markers.count,book.installed,book.workVotes,book.stockVotes);
+        }else if(r.reading && (law.work || law.stock)){
+            if(time>std::numeric_limits<int>::max()-Charter::term){r.data.setstate(std::ios::failbit);return;}
+            if(law.work) law.workUntil=time+Charter::term;
+            if(law.stock) law.stockUntil=time+Charter::term;
+        }
     }
 }
 std::string snapshot(int schema=CurrentSchema){
     if(schema<46 && campCount()>1) return {};
+    if(schema<SurveySchema){
+        for(int c=0;c<campCount();++c) if(council(c).groupPlan.civic) return {};
+        for(auto& actor:people) if(actor.offer.marker) return {};
+    }
     Record out;
     out.data<<"Genisis 2 "<<schema<<" 0 0 ";
     archive(out,schema,Layout18::Ecology,RosterReadLimit);

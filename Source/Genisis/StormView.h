@@ -229,6 +229,7 @@ class AStormView : public AHUD
     Clearing::Point Focus;
     int CivicMotion=1,CivicRules=0;
     unsigned RecallIndex=0;
+    int SurveyLimit=4;
     int Selected=0;
     int CheckFrame=0,Helper=-1,RateStart=0;
     virtual void DrawHUD() override;

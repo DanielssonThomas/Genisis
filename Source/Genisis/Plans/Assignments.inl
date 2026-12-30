@@ -5,9 +5,9 @@ bool authorizedPlanner(int i) const {
     return fireside && adult(i) && i==councilFor(i).leader && !talking() && !tactical();
 }
 bool validPlan(const GroupPlan& proposal,int camp=0) const {
-    int chair=council(camp).leader;
-    if(proposal.members.empty()) return !proposal.planner && !proposal.goal;
-    if(!adult(chair) || people[chair].id!=proposal.planner ||
+    int chair=proposal.civic?workerIndex(proposal.planner):council(camp).leader;
+    if(proposal.members.empty()) return !proposal.civic && !proposal.planner && !proposal.goal;
+    if(!adult(chair) || campOf(chair)!=camp || people[chair].id!=proposal.planner ||
        proposal.goal<1 || proposal.goal>4 || proposal.members.size()>people.size()) return false;
     std::set<int> actors;
     for(auto& a:proposal.members){
@@ -47,9 +47,8 @@ bool continuing(int i,const Assignment& a) const {
 }
 enum class Response { Refuse, Accept, Counter };
 // Evaluate with the worker's own knowledge. No member state enters the planner prompt.
-Response respondToPlan(int i,Assignment& a) const {
+Response respondToPlan(int i,Assignment& a,int chair) const {
     auto& p=people[i];
-    const int chair=councilFor(i).leader;
     if((a.kind==2 && p.water) || (a.kind==3 && p.provisions)) return Response::Refuse;
     if(!p.consent || (i!=chair && waiting[i]) || !maySwitch(i) || p.source>=0 || p.obligation || awaitingAnswer(i) ||
        (inbox[i].sender>=0 && inbox[i].expires>=time)) return Response::Refuse;
@@ -75,8 +74,12 @@ bool planCovered(int camp=0) const {
     });
 }
 bool proposePlan(int i,GroupPlan proposal){
-    if(!authorizedPlanner(i) || planCovered(campOf(i)) || proposal.members.empty() ||
+    if(proposal.civic || !authorizedPlanner(i) || councilFor(i).groupPlan.civic || planCovered(campOf(i)) || proposal.members.empty() ||
        proposal.planner!=people[i].id) return false;
+    return reviewParty(i,std::move(proposal));
+}
+private:
+bool reviewParty(int i,GroupPlan proposal){
     if(!validPlan(proposal,campOf(i))){
         for(auto& a:proposal.members) if(a.actor>0 && a.actor<=size() && a.kind>=1 && a.kind<=4 && !adult(a.actor-1)){
             challengeChildWork(a.actor-1);
@@ -96,7 +99,7 @@ bool proposePlan(int i,GroupPlan proposal){
     }
     std::erase_if(proposal.members,[&](Assignment& a){
         int j=workerIndex(a.actor);
-        auto answer=respondToPlan(j,a);
+        auto answer=respondToPlan(j,a,i);
         reportResponse(j,i,duty(a.kind),answer==Response::Refuse?"refuse":answer==Response::Counter?
             "counter accepted at "+std::to_string(a.start):"accepted");
         return answer==Response::Refuse;
@@ -108,6 +111,7 @@ bool proposePlan(int i,GroupPlan proposal){
     councilFor(i).groupPlan=std::move(proposal);
     return true;
 }
+public:
 bool dispatchAssignment(int i,Assignment& a){
     auto& p=people[i];
     if(!maySwitch(i) || !validTarget(i,a) || p.source>=0 || p.obligation ||
@@ -125,7 +129,7 @@ bool dispatchAssignment(int i,Assignment& a){
     p.divert=false;
     a.running=true;
     a.paused=false;
-    logEvent(i,Cooperation,p.reason,councilFor(i).leader);
+    logEvent(i,Cooperation,p.reason,councilFor(i).groupPlan.planner-1);
     return true;
 }
 // Hold accepted work through emergencies. Reacquire only the original target.
@@ -143,11 +147,11 @@ bool advanceAssignment(int i,Assignment& a){
                   (p.task==Eat && a.kind==3)) release(i);
         a.running=false;
         a.paused=true;
-        logEvent(i,Needs,"Interrupted / "+std::string(duty(a.kind)),councilFor(i).leader);
+        logEvent(i,Needs,"Interrupted / "+std::string(duty(a.kind)),councilFor(i).groupPlan.planner-1);
     }
     if(time<a.start || p.collapse || urgent(p)) return false;
     if(!p.consent){
-        reportResponse(i,councilFor(i).leader,duty(a.kind),"refuse");
+        reportResponse(i,councilFor(i).groupPlan.planner-1,duty(a.kind),"refuse");
         return true;
     }
     if(a.paused && (p.task==Drink || p.task==Eat || (p.task==Rest && p.tired>=.16))) return false;
@@ -167,11 +171,13 @@ void finishCampPlan(int c){
             a.running=false;
             a.finished=true;
             if(plan.members.size()>1) civicDuty(c);
-            logEvent(i,Cooperation,"Finished / "+std::string(duty(a.kind)),councilFor(i).leader);
+            logEvent(i,Cooperation,"Finished / "+std::string(duty(a.kind)),councilFor(i).groupPlan.planner-1);
         }
     }
-    if(std::all_of(plan.members.begin(),plan.members.end(),[](auto& a){return a.finished;}))
-        plan={};
+    if(std::all_of(plan.members.begin(),plan.members.end(),[](auto& a){return a.finished;})){
+        if(plan.civic) closeSurvey(c);
+        else plan={};
+    }
 }
 void dispatchPlan(){
     if(talking() || tactical()) return;
@@ -179,12 +185,16 @@ void dispatchPlan(){
 }
 void dispatchCampPlan(int c){
     auto& plan=council(c).groupPlan;
-    int chair=council(c).leader;
     if(plan.members.empty()) return;
+    refreshSurvey(c);
+    if(plan.members.empty()) return;
+    int chair=plan.civic?workerIndex(plan.planner):council(c).leader;
+    if(plan.civic && (!civicPower(chair,Charter::Work) || !surveyMandate(c,Charter::Work))) return;
     std::erase_if(plan.members,[&](Assignment& a){
         int i=workerIndex(a.actor);
-        if(i<0 || !authorizedPlanner(chair) || people[chair].id!=plan.planner) return true;
+        if(i<0 || (!plan.civic && (!authorizedPlanner(chair) || people[chair].id!=plan.planner))) return true;
         return advanceAssignment(i,a);
     });
+    if(plan.civic) useMarker(chair);
     finishCampPlan(c);
 }

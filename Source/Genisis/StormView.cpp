@@ -422,7 +422,7 @@ void AStormView::DrawHUD(){
             bool passed=VillageFiles::libraryCheck();
             if(FParse::Param(FCommandLine::Get(),TEXT("CharterCheck"))){
                 passed=passed && VillageFiles::charterCheckpoint();
-                UE_LOG(LogTemp,Display,TEXT("Charter checkpoint: %s provider calls=%d"),passed?TEXT("PASS"):TEXT("FAIL"),Minds.Calls);
+                UE_LOG(LogTemp,Display,TEXT("Charter and survey checkpoint: %s provider calls=%d"),passed?TEXT("PASS"):TEXT("FAIL"),Minds.Calls);
             }
             AcceptanceReceipt(TEXT("WorldLibrary"),passed && !Minds.Calls);
             UE_LOG(LogTemp,Display,TEXT("Library gate: %s"),passed?TEXT("PASS"):TEXT("FAIL"));
@@ -692,15 +692,18 @@ void AStormView::DrawHUD(){
     if(!Panel && key(EKeys::LeftBracket)) Selected=CampUI::cycleResident(Sim,Selected,-1);
     if(!Panel && key(EKeys::RightBracket)) Selected=CampUI::cycleResident(Sim,Selected,1);
     if(!Panel && !SettingsPage && Inspect && Inspected==Subject::Resident && Page==0 && Selected>=0 && Selected<Sim.size()){
-        if(key(EKeys::G)) CivicMotion=CivicMotion%Clearing::Charter::Resolve+1;
+        if(key(EKeys::G)) CivicMotion=CivicMotion%Clearing::Charter::SurveyVote+1;
         auto& law=Sim.councilFor(Selected).charter;
         if(key(EKeys::J)){
-            if(CivicMotion==Charter::Recall) ++RecallIndex;
+            if(CivicMotion==Charter::Recall || CivicMotion==Charter::Pledge) ++RecallIndex;
+            else if(CivicMotion==Charter::SurveyVote) SurveyLimit=SurveyLimit==Survey::crewLimit?2:SurveyLimit+1;
             else CivicRules=(CivicRules+1)%4;
         }
         if(key(EKeys::V)){
             int rules=CivicMotion<=Clearing::Charter::Crown?CivicRules:0;
+            if(CivicMotion==Charter::SurveyVote) rules=SurveyLimit;
             int officer=CivicMotion==Charter::Recall?law.recallCandidate(RecallIndex):-1;
+            if(CivicMotion==Charter::Pledge) officer=Sim.markerPlanner(Selected,RecallIndex);
             if(Sim.convene(Selected,CivicMotion,rules,officer)) Minds.Tape.civic(Sim,Selected,CivicMotion,rules,officer);
             else Message=TEXT("Check duties, meeting, office and grants");
         }

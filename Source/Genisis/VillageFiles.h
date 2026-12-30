@@ -247,7 +247,37 @@ public:
         bool ok=load(*resumed,false,key)==TEXT("Camp restored") && resumed->snapshot()==probe->snapshot() &&
             resumed->charter.unanimous && resumed->charter.pause &&
             !resumed->civicPower(0,Charter::Work) && resumed->civicPower(0,Charter::Stock);
-        return eraseWorld(key) && ok;
+        if(!eraseWorld(key) || !ok) return false;
+        if(!resumed->convene(1,Charter::Resolve)) return false;
+        resumed->profileId.clear();
+        for(int i=0;i<resumed->size();++i){
+            resumed->release(i);
+            resumed->workPlan[i]=0;
+            auto& actor=resumed->people[i];
+            actor.task=Think;
+            actor.social=actor.giving=actor.trust=1;
+            actor.consent=true;
+            actor.pos={};
+            actor.hunger=actor.thirst=actor.tired=0;
+        }
+        resumed->nextParty=resumed->time;
+        resumed->groupPlan={};
+        auto& donor=resumed->people[3];
+        donor.sticks=2;
+        donor.packWood={};
+        donor.packWood.add(Oak,2);
+        if(!resumed->pledgeMarker(3,0) || !resumed->approveSurvey(0,4) ||
+           !resumed->trailSurvey.reserved || save(*resumed)!=TEXT("Camp saved")) return false;
+        FString surveyKey=UTF8_TO_TCHAR(resumed->profileId.c_str());
+        ok=load(*probe,false,surveyKey)==TEXT("Camp restored") && probe->snapshot()==resumed->snapshot();
+        if(ok){
+            for(int step=0;step<40 && !probe->trailSurvey.used;++step){
+                resumed->step();
+                probe->step();
+            }
+            ok=probe->trailSurvey.used==1 && resumed->snapshot()==probe->snapshot() && !probe->modelDecisions;
+        }
+        return eraseWorld(surveyKey) && ok;
     }
     static bool personalNameCheckpoint(){
         Storm rules;

@@ -14,6 +14,7 @@ bool civicPower(int i,int power) const {
     if(!adult(i)) return false;
     auto& law=councilFor(i).charter;
     if(!law.form || law.suspended(power)) return false;
+    if((power==Charter::Work && time>=law.workUntil) || (power==Charter::Stock && time>=law.stockUntil)) return false;
     if(power!=Charter::Work && power!=Charter::Stock) return false;
     if((power==Charter::Work && !law.work) || (power==Charter::Stock && !law.stock)) return false;
     return law.form==Charter::Assembly || (law.seated(i) &&
@@ -47,6 +48,8 @@ bool civicSupport(int i,int actor,int motion,int rules) const {
 // The observer requests a question, never a result. Only binding decisions
 // use this ballot. A single resident can put an existing grant under review.
 bool convene(int actor,int motion,int rules=0,int officer=-1){
+    if(motion==Charter::Pledge && !rules) return pledgeMarker(actor,officer);
+    if(motion==Charter::SurveyVote && officer==-1) return approveSurvey(actor,rules);
     if(!member(actor) || !fireside || talking() || tactical() || motion<Charter::Assembly || motion>Charter::Resolve ||
        rules<0 || rules>3 || (motion>Charter::Crown && rules)) return false;
     int camp=campOf(actor);
@@ -58,11 +61,13 @@ bool convene(int actor,int motion,int rules=0,int officer=-1){
            (motion==Charter::Recall && !law.seated(officer))) return false;
         law.dispute=motion==Charter::Recall?Charter::Appoint:motion==Charter::ContestWork?Charter::Work:Charter::Stock;
         if(motion==Charter::Recall) law.target=officer;
+        refreshSurvey(camp);
         std::string action=Charter::label(motion);
         if(officer>=0) action+=" / "+people[officer].name;
         logEvent(actor,Strategy,action+(law.pause?" / suspended":" / continues"),officer);
         return true;
     }
+    if((motion==Charter::Work || motion==Charter::Stock) && time>std::numeric_limits<int>::max()-Charter::term) return false;
     if(!adult(actor) || (motion<=Charter::Crown)==bool(law.form) ||
        (motion==Charter::Resolve && !law.dispute) ||
        (motion==Charter::Work && law.work) || (motion==Charter::Stock && law.stock)) return false;
@@ -79,8 +84,8 @@ bool convene(int actor,int motion,int rules=0,int officer=-1){
     int target=law.target;
     if(motion==Charter::Resolve){
         if(passed){
-            if(law.dispute==Charter::Work) law.work=false;
-            if(law.dispute==Charter::Stock) law.stock=false;
+            if(law.dispute==Charter::Work){law.work=false;law.workUntil=0;}
+            if(law.dispute==Charter::Stock){law.stock=false;law.stockUntil=0;}
             if(law.dispute==Charter::Appoint) std::erase(law.officers,law.target);
         }
         law.dispute=0;
@@ -91,9 +96,10 @@ bool convene(int actor,int motion,int rules=0,int officer=-1){
             law.unanimous=bool(rules&1);
             law.pause=bool(rules&2);
         }else if(motion==Charter::Appoint) law.officers.push_back(actor);
-        else if(motion==Charter::Work) law.work=true;
-        else if(motion==Charter::Stock) law.stock=true;
+        else if(motion==Charter::Work){law.work=true;law.workUntil=time+Charter::term;}
+        else if(motion==Charter::Stock){law.stock=true;law.stockUntil=time+Charter::term;}
     }
+    refreshSurvey(camp);
     std::string result=Charter::label(motion);
     if(reviewedGrant) result+=" / "+std::string(Charter::label(reviewedGrant));
     if(target>=0) result+=" / "+people[target].name;
@@ -111,6 +117,10 @@ void leaveOffice(int i){
 }
 bool validCharter(int camp) const {
     auto& law=council(camp).charter;
+    auto validTerm=[&](bool active,int endTime){
+        return active?endTime>time && endTime-time<=Charter::term:endTime==0;
+    };
+    if(!validTerm(law.work,law.workUntil) || !validTerm(law.stock,law.stockUntil)) return false;
     if(law.duties<0 || law.duties>2 || (law.duties?law.firstDuty<0:law.firstDuty!=-1) ||
        law.firstDuty>time || (law.duties==2 && time-law.firstDuty<60) ||
        law.form<0 || law.form>Charter::Crown ||
