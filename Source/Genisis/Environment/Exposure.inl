@@ -42,6 +42,13 @@ bool seekCover(int i){
     // The calling decision records the reason once in the Chronicle.
     return true;
 }
+struct RestNeeds {
+    bool tired,warming,hungry,thirsty;
+    bool finished() const {return (!tired && !warming) || hungry || thirsty;}
+};
+RestNeeds restNeeds(const Person& p) const {
+    return {p.tired>0,warming(p),ecology() && p.hunger>.75,ecology() && p.thirst>.75};
+}
 void recover(int i,double speed){
     auto& p=people[i];
     if(warming(p) && p.pos.distance({})>2.65){
@@ -50,5 +57,5 @@ void recover(int i,double speed){
         return;
     }
     p.tired=std::max(0.,p.tired-.011*(ecology()?exposureAt(i).recovery:1.));
-    if((!p.tired && !warming(p)) || (ecology() && (p.hunger>.75 || p.thirst>.75))) p.task=Think;
+    if(restNeeds(p).finished()) p.task=Think;
 }

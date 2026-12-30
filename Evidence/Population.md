@@ -147,6 +147,22 @@ Both had empty water packs and no household partner. The spring held 36 units at
 
 The unchanged `./Tools/Release/Population.ps1 -Calls 86400` verified 54 windows per combination, including forward replay and save reload. All four passed. The worst window p95 and longest single step were 141.8 / 1,381.5 µs and 148.7 / 1,573.4 µs for eight adults on seeds 44 and 473 respectively. At 30 adults the figures were 594.6 / 11,021.5 µs and 615.2 / 6,592.9 µs. The cap remains 30. The rendered offline, continuous and strict gates below still apply.
 
+## Local recovery information • #202
+
+The strict run failed the speed gate. In the first [#202 comparison](https://github.com/DanielssonThomas/Genisis/issues/202#issuecomment-8188072068) at `e7db9ea`, the prompt still said “Rest now:” among the choices. The subsequent revision places “Rest conditions:” beside the actor’s needs, before the choices. These measurements cover the earlier wording only.
+
+`Recovery202` used 30 adults at 1× with one 180 s wall sample per policy. Both local runs used `qwen3-vl:4b-instruct` Q4_K_M. Each of the six recordings replayed exactly. The last columns give the final world second including warmup.
+
+| Policy | World seconds advanced | Speed | Applied / decoded | Distinct actors with applied replies | Oldest sampled wait (s) | Waits200 replay | Recovery202 replay |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Offline | 180 | 1.000× | 0 / 0 | — | 0 | 402 | 402 |
+| Continuous | 180 | 1.000× | 10 / 22 | 10 | 15.00 | 402 | 402 |
+| Strict | 13 | 0.072× | 31 / 31 | 10 | 22.87 | 182 | 179 |
+
+Continuous recorded 130 scheduling or validation failures. Ten different actors each chose rest once with fatigue remaining. Strict dispatched 30 requests and completed one more that was already in flight at entry. Of 28 rests, 11 began without fatigue or a need for warmth, 12 met an immediate interruption and five had fatigue remaining. In 21 cases the same actor’s previous accepted choice in the sample was also rest. The 27 rest requests fully inside the sample occupied 148.28 wall seconds. Neither policy applied a decline.
+
+Both sampled waits exceeded eight seconds. The pre-[#206](https://github.com/DanielssonThomas/Genisis/issues/206) capture reused the age from the last running update and omitted the eligible population. The true peak between updates and the share of eligible actors who participated remain unknown. One trial per policy cannot establish an effect on behavior or support population growth.
+
 ## Opening construction surveys • #160
 
 The first settlement plans concentrate many [lot surveys](../Source/Genisis/Construction/Sites.inl) into one step. At 30 adults on `2fca5ce`, all four isolated short runs missed once on seed 44 (18.63–21.01 ms maxima). On `5fc5d62` the same workload missed once in twelve runs. Each survey was testing the observer's view of the same neighbouring sites again for every candidate. The revised survey gathers visible neighbours once in roster order. Each new survey checks again, so later builders see earlier claims.
