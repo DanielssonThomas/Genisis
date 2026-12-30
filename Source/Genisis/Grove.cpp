@@ -1535,7 +1535,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         }
         torso->UpdateInstanceTransform(0,chest,false,true);
         if(IsolatedSubject<0 || IsolatedSubject==i)
-            carriers.wear(p,chest,CarryingArt::fallback(Wardrobe[i]));
+            carriers.generated(p,chest,Wardrobe[i],Detail);
         auto* legs=Batches.FindRef(*FString::Printf(TEXT("Legs%d"),i));
         bool winter=Wardrobe[i]==Outfit::Winter,bare=Wardrobe[i]==Outfit::Unclothed;
         double shoulder=Detail==3?(winter?29.:bare?23.:26.):winter?31.:legs?24.:29.;

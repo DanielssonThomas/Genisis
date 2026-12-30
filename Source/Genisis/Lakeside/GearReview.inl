@@ -34,10 +34,6 @@ if(FParse::Param(args,TEXT("GearReview"))){
     const int phase=(f-120)%14;
     if(FParse::Param(args,TEXT("StrapViews")) && stage>=int(UE_ARRAY_COUNT(labels))){
         const int view=stage-int(UE_ARRAY_COUNT(labels));
-        if(view==0 && phase==0 && FParse::Param(args,TEXT("GeneratedGear"))){
-            s.fireside=false;
-            Recreate();
-        }
         if(view<12){
             static const TCHAR* views[]={TEXT("Front"),TEXT("Side"),TEXT("Back"),TEXT("Stride"),
                                         TEXT("WinterFront"),TEXT("WinterReach")};
@@ -50,6 +46,11 @@ if(FParse::Param(args,TEXT("GearReview"))){
                 p.outfit=sample>=4?Outfit::Winter:
                     FParse::Param(args,TEXT("GeneratedGear")) && sample==3?Outfit::Unclothed:Outfit::Summer;
                 p.stone=10;
+                if(view==0 && FParse::Param(args,TEXT("GeneratedGear"))){
+                    s.fireside=false;
+                    Recreate();
+                    return;
+                }
             }
             HiddenUI=true;
             Inspect=false;

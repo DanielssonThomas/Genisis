@@ -41,6 +41,18 @@ struct Frame {
         }
     }
 
+    // Classic figures have circular chest sections and a padded winter hood.
+    // Fit the assembly together so the insert remains centred inside the rim.
+    void generated(const Person& p,const FTransform& torso,Outfit outfit,int detail){
+        const bool bare=outfit==Outfit::Unclothed;
+        const bool winter=outfit==Outfit::Winter;
+        const bool sculpt=detail==3;
+        const double x=bare?1.15:winter?(sculpt?1.31:1.42):sculpt?1.12:1.2;
+        const double y=bare?1.02:winter?(sculpt?1.06:1.22):sculpt?1.01:1.13;
+        const double dz=bare?-2.:winter?(sculpt?1.:5.):-1.;
+        wear(p,FTransform(FQuat::Identity,FVector(0,0,dz),FVector(x,y,1))*torso,fallback(outfit));
+    }
+
     void animated(const Person& p,UPoseableMeshComponent* actor,bool alternate){
         if(p.gear()==Gear::Pockets || !actor->IsVisible()) return;
         const auto& skeleton=actor->GetSkinnedAsset()->GetRefSkeleton();
