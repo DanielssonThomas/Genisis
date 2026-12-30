@@ -354,10 +354,13 @@ static void knownPackTrial(){
     auto& maker=world.people[0];
     maker.skills.set(Rope);
     maker.discover(Pack,1);
-    maker.clues.set(Pack);
+    maker.work=180;
+    maker.nextTalk=world.time+40;
+    maker.hunger=maker.thirst=0;
     maker.fibre=2;
     assert(!maker.pack && maker.ready(Pack));
     assert(world.canTry(maker,Pack) && "Knowing Pack must allow crafting a missing pack");
+    assert(world.pursue(0) && maker.job.skill==Pack && maker.fibre==0);
 }
 
 // Basket knowledge is independent of historical technique indices.
