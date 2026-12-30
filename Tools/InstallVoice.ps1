@@ -1,5 +1,5 @@
 # Recreate the optional offline voice runtime in a source checkout.
-param([string]$Python = "$env:ProgramFiles/Epic Games/UE_5.7/Engine/Binaries/ThirdParty/Python3/Win64/python.exe")
+param([string]$Python = ((& "$PSScriptRoot/Engine.ps1") + '/Binaries/ThirdParty/Python3/3.13/Win64/python.exe'))
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $runtime=Join-Path $root 'Saved/VoiceRuntime'
@@ -17,7 +17,7 @@ Get-VoiceAsset "$base/voices-v1.0.bin" 'voices-v1.0.bin' 'BCA610B8308E8D99F32E6F
 Get-VoiceAsset 'https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip' 'python.zip' '009D6BF7E3B2DDCA3D784FA09F90FE54336D5B60F0E0F305C37F400BF83CFD3B'
 Expand-Archive "$runtime/python.zip" "$runtime/Python" -Force
 Add-Content "$runtime/Python/python311._pth" '../Lib' -Encoding ascii
-& $Python -m pip install --target "$runtime/Lib" --no-compile 'kokoro-onnx==0.4.9' 'numpy==2.3.5' 'onnxruntime==1.32.0'
+& $Python -m pip install --target "$runtime/Lib" --no-compile --python-version 3.11 --only-binary=:all: 'kokoro-onnx==0.4.9' 'numpy==2.3.5' 'onnxruntime==1.32.0'
 if($LASTEXITCODE){throw 'Voice dependencies failed'}
 $package=Join-Path $root 'Saved/Package/Windows/Genisis'
 if(Test-Path -LiteralPath $package){

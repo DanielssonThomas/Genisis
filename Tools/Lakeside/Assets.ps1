@@ -2,7 +2,7 @@
 param(
     [ValidateSet('pilot','people','hare','woodland','all')][string]$Family='all',
     [string]$Blender="$env:LOCALAPPDATA/Programs/Blender Foundation/blender-5.3.1-windows-x64/blender.exe",
-    [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine'
+    [string]$Engine=(& "$PSScriptRoot/../Engine.ps1")
 )
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
@@ -31,7 +31,7 @@ foreach($kind in 'cast','woodland'){
     $log="$trial/$kind.log"
     $options=@("`"$trial/Genisis.uproject`"",'-run=pythonscript',"-script=`"$PSScriptRoot/$script`"",
         '-ini:Engine:[ConsoleVariables]:Interchange.FeatureFlags.Import.FBX=False','-unattended',
-        '-NoSound','-NoSplash','-NoLiveCoding','-NullRHI',"-abslog=`"$log`"")
+        '-NoSound','-NoSplash','-NoLiveCoding','-AllowCommandletRendering','-RenderOffscreen',"-abslog=`"$log`"")
     if($kind -eq 'cast'){foreach($p in $parts){if($p -ne 'woodland'){$options+="-Lake$p"}}}
     $proc=Start-Process "$Engine/Binaries/Win64/UnrealEditor-Cmd.exe" -ArgumentList $options -WindowStyle Hidden -PassThru -Wait
     if($proc.ExitCode -or !(Select-String -Quiet 'LAKE import complete' $log)){throw "Import failed in $log"}

@@ -1,4 +1,4 @@
-"""UE 5.7 commandlet. Verify separate static geometry against the approved originals."""
+"""UE 5.9.0 commandlet. Verify separate static geometry against the approved originals."""
 from pathlib import Path
 import unreal as u
 

@@ -25,7 +25,7 @@ All three models and actions were authored locally for this milestone. They use 
 Keep a Git checkpoint before an edit. Manual changes belong in the species scene. Save actions with fake users, preserve names and key frames 1 through N+1 for N intervals. The timeline opens on Idle. For export from the saved scene run this from the checkout root with the editor closed.
 
 ```powershell
-$engine='C:/Program Files/Epic Games/UE_5.7/Engine'
+$engine=(& ./Tools/Engine.ps1)
 $blender="$env:LOCALAPPDATA/Programs/Blender Foundation/blender-5.3.1-windows-x64/blender.exe"
 $species='Deer'
 & $blender -b --factory-startup --python-exit-code 1 --python Tools/Wildlife/Bake.py -- $species edit
@@ -57,7 +57,7 @@ Root is fixed. Spine translates. Chest and Pelvis carry the fore and hind chains
 
 There is no wildlife health, injury animation state or death timer in the simulation. Away animals are hidden. Commands, feeding outcomes, yields and threat outcomes remain simulation decisions. The new species is appended as ID 3 and uses existing serialized Beast fields. Older worlds retain their recorded rosters. A pre-3.2 engine cannot load a roster containing ID 3.
 
-[Bake](../../Tools/Wildlife/Bake.py) reopens the scene, exports one bind FBX and one FBX per take with no leaf bones, NLA or simplification. [Import](../../Tools/Wildlife/Import.py) uses the legacy UE 5.7 importer with one process-scoped override. It saves the mesh and skeleton explicitly. Repeat in ReadBack mode to check package, slot, skeleton and duration after process shutdown. Review bind warnings and the actual rendered poses. The audit reports stretch on edges over 0.5 cm, face rigidity, minimum height and planted horizontal and vertical ankle residuals. The optional orbit uses the first Idle frame.
+[Bake](../../Tools/Wildlife/Bake.py) reopens the scene, exports one bind FBX and one FBX per take with no leaf bones, NLA or simplification. [Import](../../Tools/Wildlife/Import.py) uses the legacy UE 5.9.0 importer with one process-scoped override. It saves the mesh and skeleton explicitly. Repeat in ReadBack mode to check package, slot, skeleton and duration after process shutdown. Review bind warnings and the actual rendered poses. The audit reports stretch on edges over 0.5 cm, face rigidity, minimum height and planted horizontal and vertical ankle residuals. The optional orbit uses the first Idle frame.
 
 [Playback](../../Source/Genisis/Motion/Wildlife.inl) loads /Game/Art/Wildlife/Species/Species and SpeciesAction paths on first use, then shares clips across instances. Keep walk / fast distances consistent with the gait bake when changing proportions. Current distances in cm are bear 90 / 162, boar 54 / 126 and deer 88 / 186. [Queries](../../Source/Genisis/Selection/Query.cpp) use animated joints, including the lowered head. The existing hover and selection pass marks the whole poseable mesh. No physics asset is needed by these query-only actors.
 

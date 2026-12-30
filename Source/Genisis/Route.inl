@@ -76,6 +76,15 @@ void AStormView::Route(){
     double now=FPlatformTime::Seconds();
     if(!RouteStart) RouteStart=now;
     double elapsed=now-RouteStart-(Quick?5:60);
+    // Keep the full warm-up. Align offline comparisons halfway between simulation
+    // ticks so frame jitter cannot move a leg transition across a step boundary.
+    if(!LastFrame && elapsed>=0 && FParse::Param(FCommandLine::Get(),TEXT("MatchRouteWindow"))){
+        if(Sim.time+Seconds<226.5) elapsed=-1;
+        else {
+            RouteStart=now-60;
+            elapsed=0;
+        }
+    }
     double duration=Quick?20:180;
     double leg=FMath::Clamp(5*elapsed/duration,0.,4.999);
     if(elapsed>=0 && !LastFrame){

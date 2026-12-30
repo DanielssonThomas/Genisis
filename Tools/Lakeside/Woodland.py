@@ -1,4 +1,4 @@
-"""UE 5.7 Editor only. Reimport to the same paths, preserving shared skeletons."""
+"""UE 5.9.0 Editor only. Reimport to the same paths, preserving shared skeletons."""
 import unreal as u
 from pathlib import Path
 

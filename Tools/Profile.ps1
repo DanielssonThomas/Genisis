@@ -1,4 +1,4 @@
-param([ValidateSet("before","after")][string]$Name="after", [string]$Engine="C:/Program Files/Epic Games/UE_5.7/Engine")
+param([ValidateSet("before","after")][string]$Name="after", [string]$Engine=(& "$PSScriptRoot/Engine.ps1"))
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $dir="$root/Saved/Routes"

@@ -5,10 +5,15 @@ param(
     [ValidateSet('offline','continuous','strict')][string[]]$Policy=@('offline','continuous','strict'),
     [ValidateSet(1,5,25)][int]$Speed=1,
     [ValidateSet(1,2)][int]$Camps,
-    [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine'
+    [switch]$MatchWindow,
+    [string]$Engine=(& "$PSScriptRoot/Engine.ps1")
 )
 $ErrorActionPreference="Stop"
+if($MatchWindow -and ($Mode -ne 'population' -or $Speed -ne 1 -or $Policy.Count -ne 1 -or $Policy[0] -ne 'offline')){
+    throw 'Matched windows require population -Policy offline -Speed 1'
+}
 if($Camps -and ($Mode -ne 'population' -or $Speed -ne 1)){throw 'Paired camps require population at 1x'}
+. "$PSScriptRoot/Integration/UnrealLog.ps1"
 $root=Split-Path $PSScriptRoot
 $exe="$root/Saved/Package/Windows/Genisis/Binaries/Win64/Genisis.exe"
 $dir="$root/Saved/Routes"
@@ -41,7 +46,7 @@ function Measure-Clearing([string]$name,[int]$rate,[string]$flags) {
             throw "Check $out.log"
         }
     }
-    $python="$Engine/Binaries/ThirdParty/Python3/Win64/python.exe"
+    $python="$Engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe"
     if($Mode -eq 'population'){
         & $python -B "$PSScriptRoot/Report.py" --check-population "$out.log" $rate
     } else {
@@ -66,6 +71,7 @@ switch ($Mode) {
             $quant='NA'
             $digest='NA'
             $flags='-OfflineLock'
+            if($MatchWindow){$flags+=' -MatchRouteWindow'}
             if($type -ne 'offline'){
                 $server='http://127.0.0.1:11434'
                 if((Invoke-RestMethod "$server/api/status" -NoProxy).cloud.disabled -ne $true){throw 'Disable cloud first'}
@@ -87,10 +93,19 @@ switch ($Mode) {
                 $meta.camps=$Camps
             }
             Measure-Clearing $type $Speed $flags
+            if($MatchWindow){
+                $rows=Import-Csv -LiteralPath "$dir/$type.csv"
+                $starts=@($rows | Group-Object leg | Sort-Object Name | ForEach-Object {$_.Group[0].time})
+                if(($starts -join ',') -ne '226,262,298,334,370' -or $rows[-1].time -ne '406'){
+                    throw "Mismatched simulation window: $starts to $($rows[-1].time)"
+                }
+                $meta.matchedWindow=$true
+            }
             $out="$dir/$type"
             $log=Get-Content "$out.log" -Raw
             if($model -ne 'NA' -and $log -notmatch "shadows=3 rate=$Speed $([regex]::Escape($model)) "){throw "Model mismatch in $out.log"}
-            if($log -match 'Replay write failed|Fatal error|Ensure condition failed|LogTemp: Error'){throw "Check $out.log"}
+            $failure=Find-UnrealLogError $log
+            if($failure){throw "Route error in $out.log -- $failure"}
             if($log -match 'LogTemp: Display: Replay (.+\.txt)'){
                 Copy-Item -LiteralPath $Matches[1] -Destination "$out.replay"
             }

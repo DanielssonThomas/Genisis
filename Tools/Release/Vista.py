@@ -1,4 +1,4 @@
-"""UE 5.7 commandlet. Create or update only the distant terrain pass."""
+"""UE 5.9.0 commandlet. Create or update only the distant terrain pass."""
 from pathlib import Path
 import unreal as u
 

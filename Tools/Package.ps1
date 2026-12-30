@@ -1,7 +1,7 @@
 # Make a traceable Windows archive. Run after building the Editor for this tree.
 param([ValidateSet('Development','Shipping')][string]$Configuration='Development',
     [string]$Archive='',[switch]$CheckOnly,
-    [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine')
+    [string]$Engine='')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/..").Path
 function Test-ProjectConfig {
@@ -16,6 +16,7 @@ function Test-ProjectConfig {
 }
 Test-ProjectConfig
 if($CheckOnly){'PASS Windows project config, Android file server inactive with no generated token';return}
+if(!$Engine){$Engine=(& "$PSScriptRoot/Engine.ps1")}
 if(!$Archive){$Archive=if($Configuration -eq 'Shipping'){'Shipping'}else{'Package'}}
 if(!(Test-Path -LiteralPath "$root/Genisis.uproject") -or $Archive -notmatch '^[A-Za-z0-9_-]+$'){throw 'Check project and archive name'}
 $free=[math]::Round((Get-Item $root).PSDrive.Free/1GB,2)

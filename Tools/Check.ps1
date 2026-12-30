@@ -1,6 +1,6 @@
-param([string]$Replay,[string]$Python="C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/ThirdParty/Python3/Win64/python.exe",
+param([string]$Replay,[string]$Python=((& "$PSScriptRoot/Engine.ps1") + '/Binaries/ThirdParty/Python3/3.13/Win64/python.exe'),
       [string]$ReleaseFrames,[string[]]$Overview,[switch]$DistanceMeshes,[string]$ReceiptGame,
-      [string]$Editor='C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor-Cmd.exe')
+      [string]$Editor=((& "$PSScriptRoot/Engine.ps1") + '/Binaries/Win64/UnrealEditor-Cmd.exe'))
 $ErrorActionPreference='Stop'
 $root=Split-Path $PSScriptRoot
 $vswhere="${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
@@ -165,6 +165,8 @@ try {
         & $blender -b --factory-startup --python-exit-code 1 --python "$PSScriptRoot/Lakeside/Stages/VerifyGrowth.py"
         if($LASTEXITCODE){throw "Family variant integrity failed"}
     } else {Write-Warning 'Blender unavailable. Run Tools/Lakeside/Stages/VerifyGrowth.py before visual sign-off.'}
+    & "$PSScriptRoot/Release/RouteLogTest.ps1" -Engine (Split-Path (Split-Path (Split-Path $Editor)))
+    & "$PSScriptRoot/Lakeside/ImportTest.ps1"
 } finally {
     Pop-Location
 }

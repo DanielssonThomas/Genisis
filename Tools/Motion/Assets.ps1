@@ -1,5 +1,5 @@
 param([string]$Blender="$env:LOCALAPPDATA/Programs/Blender Foundation/blender-5.3.1-windows-x64/blender.exe",
-      [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine',
+      [string]$Engine=(& "$PSScriptRoot/../Engine.ps1"),
       [ValidateSet('Generated','Dialogue','Handling')][string]$Batch='Generated')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path

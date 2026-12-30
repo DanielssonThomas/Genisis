@@ -4,4 +4,4 @@ Open the seven approved cast scenes in Blender 5.3.1. Mara, Finn, Linn, Birch an
 
 From the project root run `.\Tools\Lakeside\Baseline.ps1` to check the pinned files. See the [recovery handover](../../Evidence/M1-Recovery.md) for per-family restores, trial exports and known defects.
 
-The original generators remain intact for provenance. Running `export.py` in this directory can overwrite the approved sources. Use `Tools/Lakeside/Assets.ps1` for an isolated export and import with Blender 5.3.1 and UE 5.7. The woodland generator uses `woodland_forms.py` in its temporary project and its own material. The later character experiments in `identity.py`, `portrait.py`, `tailor.py` and `bind.py` are inactive.
+The original generators remain intact for provenance. Running `export.py` in this directory can overwrite the approved sources. Use `Tools/Lakeside/Assets.ps1` for an isolated export and import with Blender 5.3.1 and UE 5.9.0. The woodland generator uses `woodland_forms.py` in its temporary project and its own material. The later character experiments in `identity.py`, `portrait.py`, `tailor.py` and `bind.py` are inactive.

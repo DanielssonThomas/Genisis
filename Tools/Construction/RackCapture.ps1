@@ -1,5 +1,6 @@
 # Luna runs this inside the machine lock with a fresh Development editor.
-param([ValidateRange(1,3600)][int]$TimeoutSeconds=600,[string]$Editor='C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe')
+param([ValidateRange(1,3600)][int]$TimeoutSeconds=600,[string]$Editor=((& "$PSScriptRoot/../Engine.ps1") + '/Binaries/Win64/UnrealEditor.exe'))
+. "$PSScriptRoot/../Integration/UnrealLog.ps1"
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $project=(Get-Item "$root/Genisis.uproject").FullName
@@ -31,7 +32,7 @@ if(!$proc.WaitForExit($TimeoutSeconds*1000)){
     throw "Rack capture exceeded $TimeoutSeconds seconds. See $log"
 }
 if($proc.ExitCode -or !(Test-Path -LiteralPath $log) -or
-   (Select-String -LiteralPath $log -Pattern 'Fatal error|LogTemp: Error' -Quiet)){
+   (Find-UnrealLogError (Get-Content -Raw -LiteralPath $log))){
     throw "Rack capture failed. See $log"
 }
 & $proof -Folder $folder

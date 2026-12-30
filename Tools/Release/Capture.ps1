@@ -6,12 +6,14 @@ param(
     [ValidateSet(1,5,25)][int]$Rate=1, [ValidateRange(0,3)][int]$Tier=2,
     [ValidateRange(2,7200)][int]$Seconds=30, [ValidateRange(1,120)][int]$Warmup=6,
     [string]$Game='', [switch]$Board, [switch]$Local, [switch]$PaceDialogue, [switch]$Album,
-    [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine'
+    [string]$Engine=''
 )
+. "$PSScriptRoot/../Integration/UnrealLog.ps1"
 $ErrorActionPreference='Stop'
 $root=(Get-Location).Path
 if(!(Test-Path -LiteralPath "$root/Genisis.uproject")){throw 'Launch from the project root'}
 $source=!$Game
+if($source -and !$Engine){$Engine=(& "$PSScriptRoot/../Engine.ps1")}
 if($source){$Game="$Engine/Binaries/Win64/UnrealEditor.exe"}
 $Game=(Resolve-Path -LiteralPath $Game).Path
 $folder="$root/Saved/Release/$Label"
@@ -60,7 +62,7 @@ try{
 }finally{
     if($watch -and !$watch.HasExited){$watch.Kill();$watch.WaitForExit()}
 }
-if((Test-Path -LiteralPath $log) -and (Select-String -Path $log -Quiet -Pattern 'Fatal error|LogTemp: Error|Ensure condition failed|Failed to compile Material|Failed to find object .*/Game/')){
+if((Test-Path -LiteralPath $log) -and (Find-UnrealLogError (Get-Content -Raw -LiteralPath $log) -AdditionalPattern 'Failed to compile Material|Failed to find object .*/Game/')){
     throw "Runtime failure in $log"
 }
 if($Album){

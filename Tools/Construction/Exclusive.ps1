@@ -3,7 +3,7 @@ $ErrorActionPreference="Stop"
 if(!(Test-Path -LiteralPath 'Genisis.uproject')){throw 'Run from the worktree root'}
 New-Item -ItemType Directory -Force "$pwd/../Genisis-Coordination",Saved/M4 | Out-Null
 $lock="$pwd/../Genisis-Coordination/HeavyWork.lock"
-$engine='C:/Program Files/Epic Games/UE_5.7/Engine'
+$engine=(& "$PSScriptRoot/../Engine.ps1")
 $project="$pwd/Genisis.uproject"
 $editor="$engine/Binaries/Win64/UnrealEditor-Cmd.exe"
 $blender="$env:LOCALAPPDATA/Programs/Blender Foundation/blender-5.3.1-windows-x64/blender.exe"

@@ -2,7 +2,7 @@ param([switch]$Edit,[switch]$ReadBack,[switch]$ImportOnly,[switch]$BakeOnly,
       [ValidateSet('animal','plants','all')]$Family='all')
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
-$engine='C:/Program Files/Epic Games/UE_5.7/Engine'
+$engine=(& "$PSScriptRoot/../Engine.ps1")
 if(!$ReadBack -and !$ImportOnly){
     $blender="$env:LOCALAPPDATA/Programs/Blender Foundation/blender-5.3.1-windows-x64/blender.exe"
     $options=@('-b','--factory-startup','--python-exit-code','1','--python',"$PSScriptRoot/Bake.py",'--',$Family)

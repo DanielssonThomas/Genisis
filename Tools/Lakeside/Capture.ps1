@@ -1,7 +1,7 @@
 param(
     [ValidateSet('Stills','Bench','Study','Pilot','Fit','Winter','Swap','Film','Hare','Zoom','Click','Live','Quarry','Relief','Uniform','Sampling','Angles','Garden','Field','Turn','Orbit','FieldRun','FieldBench','Proof','Atlas','Targets','Track','All')]
     [string]$Mode='Stills',
-    [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine',
+    [string]$Engine='',
     [string]$Game='',
     [ValidateRange(0,3)][int]$Tier=3,
     [string]$Project='',
@@ -22,16 +22,20 @@ param(
     [switch]$Layers,
     [string]$Label='Review'
 )
+. "$PSScriptRoot/../Integration/UnrealLog.ps1"
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $base=@('-windowed','-ForceRes','-NoLiveCoding','-NoSound','-NoSplash','-unattended',
     '-OfflineLock','-Lakeside',"-Fidelity=$Tier","-LakeRange=$Range","-LakePopulation=$Population")
+if(!$Engine -and (!$Game -or $Mode -in 'Bench','FieldBench','Zoom','All')){
+    $Engine=(& "$PSScriptRoot/../Engine.ps1")
+}
 if(!$Game){
     $Game="$Engine/Binaries/Win64/UnrealEditor.exe"
     if(!$Project){$Project="$root/Genisis.uproject"}
     $base=@("`"$Project`"",'-game')+$base
 }
-$python="$Engine/Binaries/ThirdParty/Python3/Win64/python.exe"
+$python="$Engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe"
 $cases=if($Mode -eq 'All'){'Stills','Study','Bench','Pilot','Fit','Winter','Swap','Film','Hare','Zoom','Click','Live','Quarry','Relief','Uniform','Sampling','Angles','Garden','Field','Turn','Orbit','FieldRun'}else{$Mode}
 foreach($case in $cases){
     $out="$root/Saved/Lake/$Label$case"
@@ -78,7 +82,7 @@ foreach($case in $cases){
     $proc.WaitForExit()
 
     if($proc.ExitCode -or !(Test-Path $log) -or
-       (Select-String -Quiet 'Fatal error|LogTemp: Error|Lake (selection|disk reload) FAIL|Failed to compile Material|missing bUsedWithMorphTargets' $log)){
+       (Find-UnrealLogError (Get-Content -Raw -LiteralPath $log) -AdditionalPattern 'Lake (selection|disk reload) FAIL|Failed to compile Material|missing bUsedWithMorphTargets')){
         throw "$case failed. See $log"
     }
     if($benchmark){

@@ -37,7 +37,7 @@ From the repository root in PowerShell 7, use fresh [capture](../../Tools/Releas
 ./Tools/Release/Capture.ps1 -Label Gallery198Repeat -Scene Day -Camera Village -Rate 1 -Tier 2 -Album
 ./Tools/Release/Capture.ps1 -Label Gallery198Early -Scene Early -Camera Village -Rate 1 -Tier 2 -Album
 
-$editor = 'C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe'
+$editor = (Join-Path (& ./Tools/Engine.ps1) 'Binaries/Win64/UnrealEditor.exe')
 $out = New-Item -ItemType Directory -Path "./Saved/Validation/ObserverCheck"
 & $editor "$PWD/Genisis.uproject" -game -NoLiveCoding -OfflineLock -NoVSync -NoSound -NoSplash -NoAnalytics `
     -unattended -windowed -RenderOffscreen -ForceRes -ResX=1920 -ResY=1080 -ObserverCheck -RateCheck `

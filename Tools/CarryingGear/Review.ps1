@@ -1,5 +1,5 @@
 param(
-    [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine',
+    [string]$Engine=(& "$PSScriptRoot/../Engine.ps1"),
     [switch]$FitViews,[switch]$Woman,[switch]$Generated,
     [ValidateRange(0,3)][int[]]$Tier=0..3,
     [Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label

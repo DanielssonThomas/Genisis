@@ -1,4 +1,5 @@
 param([ValidateSet('Views','Detail','Replay','Fox','Tour')]$Mode='Detail',[int]$Tier=2,[string]$Game='',[string]$Label='Final')
+. "$PSScriptRoot/../Integration/UnrealLog.ps1"
 $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $out="$root/Saved/Ecology/$Label$Tier$Mode"
@@ -8,7 +9,7 @@ $options=@('-windowed','-ForceRes','-NoLiveCoding','-NoSound','-NoSplash','-unat
     '-OfflineLock','-Lakeside',"-Fidelity=$Tier",'-LakeRange=3','-LakePopulation=8','-LakeField',"-Eco$Mode",
     "-LakeOutput=$out","-abslog=$log")
 if(!$Game){
-    $Game='C:/Program Files/Epic Games/UE_5.7/Engine/Binaries/Win64/UnrealEditor.exe'
+    $Game=((& "$PSScriptRoot/../Engine.ps1") + '/Binaries/Win64/UnrealEditor.exe')
     $options=@("$root/Genisis.uproject",'-game')+$options
 }
 $film=$Mode -in 'Fox','Tour'
@@ -20,7 +21,7 @@ $started=Get-Date
 "Running $out at $started"
 $proc=Start-Process $Game -ArgumentList $options -WindowStyle Hidden -PassThru -Wait
 if($proc.ExitCode -or !(Test-Path $log) -or
-   (Select-String -Quiet 'Fatal error|LogTemp: Error|Failed to compile Material|Ensure condition failed|Failed to find object' $log)){
+   (Find-UnrealLogError (Get-Content -Raw -LiteralPath $log) -AdditionalPattern 'Failed to compile Material|Failed to find object')){
     throw "Inspect $log"
 }
 if($film){

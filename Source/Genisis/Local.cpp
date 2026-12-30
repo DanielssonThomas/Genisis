@@ -353,7 +353,7 @@ Reply Council::decode(Reply result,const FString& value,int actor,int serial,con
         !answer->TryGetNumberField(TEXT("target"),target) || target<0 || target>200000 || target!=floor(target) ||
         !answer->TryGetStringField(TEXT("action"),action) || !PublicText(action,64) ||
         !answer->TryGetStringField(TEXT("reason"),result.Reason) || !PublicText(result.Reason,(action==TEXT("delegate") || action.StartsWith(TEXT("propose-")))?180:90)) return result;
-    for(auto& field:answer->Values) if(!allowed.Contains(field.Key)) return result;
+    for(auto& field:answer->Values) if(!allowed.Contains(FString(field.Key.ToView()))) return result;
     if(answer->HasField(TEXT("offer")) && (!answer->TryGetStringField(TEXT("offer"),offer) || offer!=TEXT("food") || action!=TEXT("offer-food"))) return result;
     if(action!=TEXT("listen") && answer->HasField(TEXT("utterance"))){
         if(!answer->TryGetStringField(TEXT("utterance"),result.Speech)) return result;

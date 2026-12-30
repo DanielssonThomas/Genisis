@@ -8,7 +8,7 @@ Use one machine lock. When already in a lock job with `$engine` and `$project`
 in scope, run only the indented body. The survey inherits both paths.
 
     ./Tools/Construction/Exclusive.ps1 House217 {
-        & "$engine/Binaries/ThirdParty/Python3/Win64/python.exe" -B Tools/Construction/DwellingTest.py
+        & "$engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe" -B Tools/Construction/DwellingTest.py
         if($LASTEXITCODE){throw 'Survey calibration failed'}
         Build-Editor
         ./Tools/Construction/Dwelling.ps1 -Label House217A
@@ -19,7 +19,7 @@ Tools/Integration/Gates.ps1 -Checks Interior separately under the integration
 owner's machine lock. Keep the interior replay and gate result with the study.
 To regenerate just the report, use the same engine path and the retained directory.
 
-    & "$engine/Binaries/ThirdParty/Python3/Win64/python.exe" -B Tools/Construction/Dwelling.py Saved/Validation/House217A
+    & "$engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe" -B Tools/Construction/Dwelling.py Saved/Validation/House217A
 
 The editor command is available in WITH_EDITOR builds. It requires an offline
 editor game, the two survey arguments and an unused output directory. It changes

@@ -34,12 +34,12 @@ static const TCHAR* SoundMixerGuard(UWorld* World,FAudioDeviceHandle& Bound){
     if(Devices.Num()!=1 || Devices[0]!=Main.GetAudioDevice())
         return TEXT("additional or untracked audio device");
 
-    // Stock UE 5.7.4 AudioDeviceManager.cpp: CreateMainAudioDevice requests
+    // Stock UE 5.9.0 AudioDeviceManager.cpp: CreateMainAudioDevice requests
     // the default module without an override. IDs start at 1. Reject a later
     // main device. AudioMixerNonRealtime.cpp constructs FMixerDevice directly.
     const auto& Version=FEngineVersion::Current();
-    if(Version.GetMajor()!=5 || Version.GetMinor()!=7 || Version.GetPatch()!=4 ||
-       Version.GetChangelist()!=51494982)
+    if(Version.GetMajor()!=5 || Version.GetMinor()!=9 || Version.GetPatch()!=0 ||
+       Version.GetChangelist()!=61469031)
         return TEXT("unaudited engine audio factory");
     if(Main.GetAudioDevice()!=GEngine->GetMainAudioDeviceRaw() ||
        Main.GetDeviceID()!=GEngine->GetMainAudioDeviceID())
@@ -71,7 +71,7 @@ static const TCHAR* SoundBudgetBlocker(UWorld* World){
     FAudioDeviceHandle Bound;
     const TCHAR* Reason=SoundMixerGuard(World,Bound);
     if(*Reason) return Reason;
-    // UE 5.7 does not expose the private writer state or submitted frame
+    // UE 5.9.0 does not expose the private writer state or submitted frame
     // count here. Loaded modules and mix requests cannot prove isolation.
     return TEXT("startup isolation, physical streams, writer state, mixed blocks and submitted frames unverified");
 }
