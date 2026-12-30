@@ -437,6 +437,30 @@ static void householdWithdrawal(){
     assert(camp.household(0) && camp.household(0)==camp.household(1));
     assert(offered(camp,"make-door"));
     auto options=camp.options(0);
+    {
+        auto delegated=camp;
+        delegated.titles[0].holders={1};
+        auto& builder=delegated.people[0];
+        assert(delegated.entranceAgreement(0) && !delegated.permits(0,0,Storm::Alter));
+        assert(!offered(delegated,"make-door") && !offered(delegated,"make-flap"));
+        assert(!delegated.commit(0,{"make-door",PivotDoor},options));
+        assert(builder.sticks==2 && builder.fibre==1 && builder.job.type<0);
+        assert(delegated.grantSite(0,1,{0},Storm::Alter,delegated.time+20));
+        assert(delegated.commit(0,{"make-door",PivotDoor},delegated.options(0)));
+        for(int tick=0;tick<19;++tick) delegated.advanceJob(0);
+        assert(builder.job.remaining==1 && builder.jobWood.count[Willow]==2);
+        delegated.time+=20;
+        Storm expired;
+        assert(expired.restore(delegated.snapshot()));
+        assert(expired.entranceAgreement(0) && !expired.permits(0,0,Storm::Alter));
+        expired.advanceJob(0);
+        expired.cancelJob(0);
+        auto& refunded=expired.people[0];
+        assert(expired.holdsTitle(0,1) && refunded.job.type<0 && !expired.hasEntrance(refunded));
+        assert(refunded.sticks==2 && refunded.fibre==1 && refunded.packWood.count[Willow]==2);
+        assert(!refunded.jobWood.count[Willow] && refunded.project.cord==2 && refunded.project.fitted==3);
+        assert(!delegated.entranceReady(0,PivotDoor) && !delegated.entranceReady(0,WovenFlap));
+    }
     peer.consent=false;
     assert(!camp.commit(0,{"make-door",PivotDoor},options));
     assert(!offered(camp,"make-flap") && !offered(camp,"make-door"));

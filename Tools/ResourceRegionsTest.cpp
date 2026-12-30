@@ -173,6 +173,37 @@ static void checkPrivateMining(){
     assert(privateStock && "Distant mining changed the discoverer's observed quantity");
 }
 
+static void checkOpeningRegions(unsigned seed){
+    std::fprintf(stderr,"Generation 3 resource survey, seed %u\n",seed);
+    Storm camp(seed,false,8,Forest,false,3);
+    camp.settle();
+    assert(camp.terrainVersion==3);
+    const auto opening=camp.snapshot();
+    survey(camp);
+    assert(camp.snapshot()==opening);
+
+    Storm loaded;
+    assert(loaded.restore(opening));
+    assert(loaded.seed==seed && loaded.terrainVersion==3);
+    survey(loaded);
+    assert(loaded.snapshot()==opening);
+
+    // The full survey must not grant a resident remote access to a seam.
+    auto& scout=loaded.people[0];
+    const auto& tin=loaded.deposits[1];
+    const int x=Storm::resourceCell(tin.pos.x),y=Storm::resourceCell(tin.pos.y);
+    assert(!scout.seams[1] && loaded.knownDeposits(0,x,y).empty());
+    loaded.time=2; // The opening survey records landmarks only.
+    scout.pos=tin.pos;
+    loaded.observe(scout);
+    auto visible=loaded.knownDeposits(0,x,y);
+    assert(visible.size()==1 && visible.front().kind==tin.kind && visible.front().units==tin.units);
+    scout.pos={-350,-350};
+    loaded.observe(scout);
+    assert(scout.seams[1] && !loaded.sees(scout,tin.pos));
+    assert(loaded.knownDeposits(0,x,y).empty());
+}
+
 int main(){
     Storm world(97,false,2);
     world.settle();
@@ -229,4 +260,5 @@ int main(){
     checkSeam(loaded);
     assert(loaded.snapshot()==camp.snapshot());
     checkPrivateMining();
+    for(unsigned seed:{44u,473u,731u}) checkOpeningRegions(seed);
 }

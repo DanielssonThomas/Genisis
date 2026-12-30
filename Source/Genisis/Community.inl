@@ -25,6 +25,7 @@ bool interact(int i,int j,int kind){
     int previousTrust=trustPoints(link.trust);
     if(kind==Sorry && (!link.breach||link.breach==link.apology)) return false;
     if(kind==Gift && !giveFood(q,p)) return false;
+    if(kind==Invite && !holdsTitle(j,j)) return false;
     if(kind==Chat){
         if(q.known[0] && !p.known[0]){
             p.known.set(0);
@@ -63,10 +64,7 @@ bool interact(int i,int j,int kind){
                 }
             }
             if(accepts && kind==Invite){
-                p.bed=j;
-                if(q.guest<0 && assignedBeds(j).mainBeds>=2) q.guest=i;
-                else q.project.extension.guest=i;
-                note(i,"moves in by invitation");
+                welcomeGuest(j,i);
             } else note(i,accepts?"endorses camp":"declines camp");
             break;
         }
@@ -192,6 +190,7 @@ double successChance(int i) const {
         auto& learner=teacher?q:p;
         return learner.trials[job.skill]==1?teachingOdds(teacher?p:q,learner)/1000.:1.;
     }
+    if(job.type==WeaveBasket) return p.basketTrials==1?trialOdds(p)/100.:1.;
     if(job.type==77) return p.trials[job.skill]==1?trialOdds(p)/100.:1.;
     if(job.type==ExperimentBronze) return p.metalTrials?1.:trialOdds(p)/100.;
     if(masonryJob(job.type) || metalJob(job.type) || job.type==MakeAxe || job.type==79 || (p.task==Think && job.type<0)) return -1;
@@ -199,14 +198,14 @@ double successChance(int i) const {
         if(p.source<0 && p.partner<0) return -1;
         auto& carrier=p.source>=0?p:people[p.partner];
         if(carrier.source<0) return -1;
-        double risk=carrier.risk(p.task==Lift?3:1,sin(trees[carrier.source].pos.x*.14)*.16,p.task==Lift);
+        double risk=carrier.risk(p.task==Lift?3:1,sin(trees[carrier.source].pos.x*.14)*.16,p.task==Lift,replayBeforeGear);
         return 1-std::ceil(risk*.42*10000)/10000;
     }
     return 1.;
 }
 bool haulFailed(int i){
     auto& p=people[i];
-    double risk=p.risk(p.load,sin(p.pos.x*.14)*.16,p.partner>=0);
+    double risk=p.risk(p.load,sin(p.pos.x*.14)*.16,p.partner>=0,replayBeforeGear);
     double rollValue=trialsRng()%10000/10000.;
     if(rollValue>risk) return false;
     if(rollValue<risk*.42){
@@ -236,7 +235,13 @@ bool navigate(Person& p,Point goal,double speed){
         }
         Point next=p.pos;
         next.walk(goal,speed);
-        if(flooded(next) || (p.divert && rain())){
+        // Take the ford before spending the survival reserve reaching the blocked bank.
+        bool blockedCrossing=false;
+        if(!replayBeforeGear && (p.task==Drink || p.task==Eat) && p.pos.x*goal.x<0 && p.pos.y<7 && rain()){
+            double fraction=p.pos.x/(p.pos.x-goal.x);
+            blockedCrossing=flooded({0,p.pos.y+fraction*(goal.y-p.pos.y)});
+        }
+        if(flooded(next) || (p.divert && rain()) || blockedCrossing){
             if(flooded(goal)) return false;
             if(!p.divert){
                 p.detours++;
@@ -258,7 +263,7 @@ bool navigate(Person& p,Point goal,double speed){
 }
 bool canUpgrade(int i,int item) const {
     auto& p=people[i];
-    if(!canWork(i,Build)||!available(i)||!p.project.safe()||!shelter(i).capacity||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
+    if(!permits(i,i,Alter)||!canWork(i,Build)||!available(i)||!p.project.safe()||!shelter(i).capacity||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
     if(item<=Cabin && p.extending()) return false;
     if(item<=Cabin && item<=p.house) return false;
     if(item==Cabin && !p.skills[Footings]) return false;
@@ -319,11 +324,12 @@ bool advanceJob(int i){
         cancelJob(i);
         return true;
     }
-    if(job.type>=100 && !p.project.safe()){cancelJob(i);return true;}
+    if(job.type>=100 && (!permits(i,i,Alter) || !p.project.safe())){cancelJob(i);return true;}
     if(job.type==80){
-        if(!workAtHearth(i)) return true;
-        if(job.remaining==9) igniteRack(i,Blaze::Cooking);
-        if(p.project.fire.active()){cancelJob(i);return true;}
+        int site;
+        if(!workAtHearth(i,site)) return true;
+        if(job.remaining==9) igniteRack(site,Blaze::Cooking,i);
+        if(people[site].project.fire.active()){cancelJob(i);return true;}
     }
     if(job.type>=100 && !navigate(p,fittingSite(p),1.1)) return true;
     // The fitting still needs twelve seconds of assembly. A bronze blade
@@ -361,7 +367,8 @@ bool advanceJob(int i){
                 note(job.other,"supervised trial failed / retained clue");
                 return true;
             }
-            q.discover(k,i);
+            if(k==Pack && !replayBeforeGear) q.discover(k,i);
+            else q.completeTrial(k,i);
             rememberFinding(job.other,k);
             note(job.other,"supervised success");
         }
@@ -385,6 +392,14 @@ bool advanceJob(int i){
             }
         }
         note(i,"finished "+kit[item].id);
+    } else if(job.type==WeaveBasket){
+        if(p.basketTrials==1 && int(trialsRng()%100)>=trialOdds(p)){
+            note(i,"basket trial failed / try again");
+        }else{
+            p.basketLearned=true;
+            p.equipment.push_back({Gear::Basket,p.pos});
+            note(i,"wove a basket");
+        }
     } else if(job.type==79){
         return true;
     } else if(job.type==80){
@@ -398,7 +413,11 @@ bool advanceJob(int i){
         if(p.trials[k]==1 && int(trialsRng()%100)>=trialOdds(p)){
             ++p.failures[k];note(i,"trial failed / try again");
         } else {
-            p.discover(k);
+            if(k==Pack && !replayBeforeGear){
+                if(!p.skills[k]) p.discover(k);
+                if(p.gear()==Gear::Pockets) p.pack=true;
+                else p.equipment.push_back({Gear::Pack,p.pos});
+            }else p.completeTrial(k);
             rememberFinding(i,k);
             note(i,std::string("discovered ")+recipes[k].name);
         }
@@ -428,6 +447,8 @@ void startTrial(Person& p,int k){
     p.job={77,-1,k,recipes[k].seconds};
 }
 bool canTry(const Person& p,int k) const {
+    if(k==Pack && !replayBeforeGear)
+        return (p.skills[k] || p.clues[k]) && !p.gearCount(Gear::Pack) && p.ready(k);
     return !p.skills[k] && p.clues[k] && p.ready(k);
 }
 static constexpr Item fixtureOrder[]={Screen,Privy,Roll,Hearth,Hut,Cabin,Hanging,Mat,Rack,Post,Pot};
@@ -436,7 +457,7 @@ bool fitSpareEntrance(int i,int item){
     const auto& fitting=kit[item];
     // Keep gathered inputs for a known trial, even while another input or study is pending.
     for(int k=Rope;k<Footings;k++){
-        if(p.skills[k] || !p.clues[k]) continue;
+        if(!p.clues[k] || (p.skills[k] && (k!=Pack || replayBeforeGear || p.gearCount(Gear::Pack)))) continue;
         const auto& trial=recipes[k];
         if(fitting.fibre && p.fibre<fitting.fibre+trial.fibre) return false;
         if(fitting.wood && p.sticks<fitting.wood+trial.sticks) return false;
@@ -577,8 +598,8 @@ void legacyExposure(Person& p,bool dry){
     p.cold=std::clamp(p.cold+(dry?-.012:p.wet*.008-.002),0.,1.);
     p.tired=std::clamp(p.tired+.0016+p.wet*.002,0.,1.);
     if(!legacy){
-        p.tired=std::min(1.,p.tired+p.mass()*.000065+(windy()?.001:0));
-        p.thirst+=p.mass()*.00008;
+        p.tired=std::min(1.,p.tired+p.mass(replayBeforeGear)*.000065+(windy()?.001:0));
+        p.thirst+=p.mass(replayBeforeGear)*.00008;
         p.cold=std::clamp(p.cold+(freeze()?.009:windy()?.004:0)*intensity*(1-p.protection),0.,1.);
     }
     if(fireside){

@@ -14,7 +14,7 @@ void AGrove::SurfaceMesh(const Storm& S,Point focus){
     auto next=[this](int v){return v>=-3600 && v<3600?v+(Natural && v>=-2550 && v<1350?30:75):FMath::Min(v+400,v<0?-3600:50000);};
     auto pigment=[&](V point){
         double east=point.Y*.01,south=-point.X*.01;
-        double shore=Bank(east,south);
+        double shore=Map.lakeBank({east,south});
         if(Natural){
             if(uniform) return 0x647937;
             if(coarse){

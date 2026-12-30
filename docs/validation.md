@@ -102,6 +102,18 @@ Keep the Windows tree intact. The wrapper drives `RunUAT.bat BuildCookRun` for C
 
 Use a fresh disposable checkout per series. [Integration gates](../Tools/Integration/Gates.ps1) request a hidden window with rendering. They omit `-RenderOffscreen` and require a graphical session. For an offscreen route, storage or library check use [the offline helper](#offline-route-and-replay). Run `./Tools/Integration/Gates.ps1 -Checks Decision,Tick,Observer,Village,Inspection,Interior,Desktop -Label Source1` with the rebuilt editor. Supply `-Game $game` for the packaged target. Inspect each log under `Saved/Validation/Source1` for its gate marker, failed assertions, missing content and provider counts. Repeated labels can replace prior logs.
 
+To check camp setup in a disposable checkout, run the rebuilt editor offscreen.
+
+```powershell
+& $editor $project -game -NoLiveCoding -RenderOffscreen -NoSound -NoSplash -unattended -OfflineLock -CampPartitionCheck -NoAnalytics -ResX=1920 -ResY=1080 -ForceRes
+```
+
+The check uses the roster and **K** controls to start one, two and three camps at both 8 and 30 settlers. It reloads a separate disk checkpoint during each opening meeting. Look for twelve `disk=PASS` entries and `CampPartition gate: PASS` in the log. Each run uses a fresh directory under `Saved/Validation/CampPartition`.
+
+For the focused 30-settler, three-camp case, append `-CampCouncilCheck` to the command above. This selects only the final setup. Require two `CampCouncil camp=` lines with distinct leaders and goals, the foreign assignment, offer and claim denials, `localCollection=PASS disk=PASS` and `CampPartition gate: PASS`. Review the two leader PNGs against the logged IDs, camp labels, election results and work goals. Check the second camera shows the off-origin circle and the same leader’s Pack shows one reserved stone. The inspector opens directly. The log checks simulation state and capture completion. Review the rendered text and framing in the images.
+
+For an independent currency check, append `-CampMarketCheck` to the base `-CampPartitionCheck` command alone. The paused eight-person fixture stages smiths and local barter, selects residents directly and drives the World sheet with in-process keyboard events. Require `CampMarket` with `reserve=1 balance=1 originReserve=0 disk=PASS` and `CampPartition gate: PASS`. Inspect the five `Roster8-Camps2-*.png` captures in the new run directory. Check **Camp 1** shows a declined proposal in `Camp1Declined` and `Camp1Reload`. Check **Camp 2** shows adopted terms in `Camp2Adopted` and the logged issuer holding one unit backed by one bronze in `Camp2Payments` and `Camp2Reload`. Compare the deposit receipt and camp label before and after reload. The seller may reset to a different local resident. The gate checks file creation and simulation state. Review the rendered labels and values in the images.
+
 For interactive review add one switch below to `& $editor $project -game -NoLiveCoding -windowed -ResX=1920 -ResY=1080 -ForceRes -OfflineLock -NoSound`. Keep a focused window for pointer and keyboard checks. Record manual input and visual inspection separately from automated gate results. Look in `Saved/Logs/Genisis.log` and `Saved/Screenshots/WindowsEditor`.
 
 | Switch | Observable outcome |
@@ -112,6 +124,7 @@ For interactive review add one switch below to `& $editor $project -game -NoLive
 | `-RosterCheck` and separately `-VillageCheck` | Capture setup, then exercise the Regression slot. The latter changes and repairs a test SOUL and starts a seed 731 wetland trial in heavy rain. Inspect Village gate and totals for 30 people at 1,200 seconds and VillageCheck.png. |
 | `-StormCheck` and separately `-ObserverCheck` | Run eight residents to 720 seconds. Check scripted pause, step, follow and previous-day inspection in Observer gate and Chronicle.png. For a manual classic run launch at 1280×720 and press D. |
 | `-DecisionCheck` | Require `Decision fixtures: PASS`, Decisions.png and no transport. Fixtures exercise invalid, stale, wrong-actor and disconnected responses. |
+| `-ShelterTitleCheck -OfflineLock -UseFixedTimeStep -fps=30` | Require `Shelter title gate: PASS provider calls=0`. Review Home in ShelterTitle20/40/60/80/100.png for the guest, restored joint title and proposed transfer, expired proposal, restored sole holder and ended extraction terms. Compare the logged row widths and full names with the 170-unit value column. Long entries use a hover readout. Two manual checkpoints live under `Saved/Validation/ShelterTitle`. |
 | `-InteriorCheck -UseFixedTimeStep -fps=30` | Require `Interior gate: PASS`, a room reload, roof, mesh, light and tick counts, the Interior screenshots and validation of `Saved/Validation/InteriorReplay.txt`. |
 
 For a single portable case use the VS 2022 x64 developer prompt after building. Run these commands separately with each name substituted for VillageTest as needed. Keep assertions enabled.
@@ -126,6 +139,8 @@ StormTest covers First Storm. CampTrial compares one, eight and thirty people wi
 For entrances, substitute [FurnishingTest](../Tools/FurnishingTest.cpp) for VillageTest above. Expect `Furnishing checks passed`. The fixture loads a simulated older home with an open entrance, checks refusal and withdrawal of consent, and compares offline flap installation across reload and replay. It checks fitting times of 12 seconds for a flap and 20 seconds for a door (16 with a bronze axe), single refunds on cancellation and pooled salvage after repair.
 
 ## Measuring a settlement
+
+Route benchmarks and reference trials still use generation 2.
 
 Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Optional models and speech](play.md#optional-models-and-speech). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
 
@@ -202,6 +217,18 @@ Use a focused desktop and fresh captures. The [authoring guides](architecture.md
 - **Costume and motion.** Run `./Tools/Lakeside/Stages/Trial.ps1` for paired summer and winter Views. Follow a worker and inspect ordinary meetings. Use [motion procedures](../Evidence/Motion-3.md) and [expression checks](../Evidence/Expression-3.1.md) to assemble the local players. In Expression.html use Space to play and arrows to step at 30 fps.
 - **Weather and scale.** Run `./Tools/Captures.ps1 -Environment` and `./Tools/Captures.ps1 -CompareGraphics` separately. Use `-GroveReview` on the standalone game to capture sun and rain at three distances, HUD and debug. Add `-CharacterGallery -Fidelity=3 -windowed -ForceRes -ResX=1200 -ResY=1440` for six angles per design. `-StormCheck` runs the moving review. See the [original conditions](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#recreate-the-visual-review) and [release handover](../Evidence/Craft/Release.md).
 
+### Family motion
+
+Use a fresh editor build and the [shared machine lock](../Evidence/Ecology.md#reproduction) for each [offline study](../Evidence/Craft/Stages.md#family-motion). Run each command separately. Choose a fresh label when repeating a study.
+
+```powershell
+./Tools/Lakeside/Stages/Compare.ps1 -Study Cohort -Label Family1
+./Tools/Lakeside/Stages/Compare.ps1 -Study Cohort -Generated -Label Family1
+./Tools/Lakeside/Stages/Compare.ps1 -Study Boundaries -Label Family1
+```
+
+In `Saved/Lake`, compare the same child at birth and ages 6, 13 and 18 on the cast and procedural figures. **Boundaries** uses the cast only. Check both three-day stage changes, birth and recovery completion before and after pause and disk reload. A change of shelter or caregiver must preserve the fit. Compare the [HUD-free recordings](../Evidence/Craft/Stages.md#source-review-at-23977bc) and [graphics tiers](../Evidence/Craft/Stages.md#comparing-graphics-costs). These controlled scenes leave population growth disabled in ordinary play.
+
 ## Optional local checks
 
 Run `-LocalCheck` in a separate process with the offline lock removed only for this check. With a verified, cloud-disabled local model expect three validated actions and zero failures in strict mode. With the server stopped check disconnected discovery and zero generation calls. Record each condition separately. See [inference evidence](../Evidence/Inference.md) for what the historical probe covered.
@@ -216,3 +243,11 @@ Mark each check **passed** with fresh evidence, **failed** for a reproduced mism
 ## Historical reference
 
 Use the [setup record](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#setup-record), [observer baseline](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#observer-regression-and-demo-results) and [original review](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#review-notes) for the recorded toolchain, earlier controls and retired visual criteria. Compare the [release measurements](../Evidence/Release.md) and [storage measurements](../Evidence/Results.md) within each report's revision and workload.
+
+## Carrying gear in the editor
+
+After the editor build, run `./Tools/CarryingGear/Review.ps1 -Label Trip01` in PowerShell 7 from the project root. Use a fresh label per run. Each tier starts an isolated hidden offline game and writes nine stills and a log under `Saved/CarryingGear/Trip01-<tier>`. The editor-only scene pauses three settlers, seeds one pair of owned carriers and fills the basket with fifteen stones. It compares trips in copies, checks the normal choice menu, tests refusal and acceptance, reloads through the camp files, and checks mesh identity, nonblocking collision, counts and insert height. The last image opens the real Pack page.
+
+Review the rear silhouette, empty mouth, load height, body clearance and inspector in the images. Full and excess should differ by four centimetres. Compare Excess and Reload for the same gear and cargo. This paused scene does not measure continuous motion, frame costs, injury frequency or packaged performance.
+
+For fitted straps, add `-FitViews` and use a fresh label. Repeat with `-Woman` to see the necklace and narrower tunic. After the ordinary gameplay and save checks, the editor poses each carrier for front, side, rear, three Walk samples, winter front and three Reach samples. Inspect continuous leather over both shoulders, around each armhole and down to the lower shell. Check both seam heights, neck clearance, sleeves and belt. The optional `-Generated` switch with `-FitViews` replaces this second scene with the Classic procedural bodies. Its stride and reach slots are stationary unclothed and padded coat comparisons. The [Blender fit test](../Art/CarryingGear/README.md#fitted-runtime-shells) checks every Walk and Reach frame on the six approved bodies.
