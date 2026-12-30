@@ -2,11 +2,12 @@
 from pathlib import Path
 import sys
 import bpy
-from mathutils import Matrix, Vector
+from mathutils import Matrix
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).absolute().parent))
-from Pilot import CAST, FITS
+CAST = Path(__file__).absolute().parents[2] / 'Art/Lakeside'
+FITS = {'Mara': 0, 'MaraWinter': 1, 'Medium': 2, 'Finn': 4, 'FinnWinter': 5}
 from Preview import POSES, surface
 
 
@@ -58,6 +59,8 @@ if __name__ == '__main__':
     if source.is_file():
         assert check(source, 'Finn', FITS['Finn']), 'Invalid pilot strap'
     else:
-        results = [check(source / name / (gear + '.blend'), name, depth)
-                   for name, depth in FITS.items() for gear in ('Basket', 'Pack')]
+        results = [check(source / profile / (gear + '.blend'), name, depth)
+                   for profile, depth in FITS.items()
+                   for name in (('Linn', 'Birch') if profile == 'Medium' else (profile,))
+                   for gear in ('Basket', 'Pack')]
         assert all(results), 'Invalid fitted straps'
