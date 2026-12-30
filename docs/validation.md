@@ -240,3 +240,9 @@ Mark each check **passed** with fresh evidence, **failed** for a reproduced mism
 ## Historical reference
 
 Use the [setup record](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#setup-record), [observer baseline](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#observer-regression-and-demo-results) and [original review](https://github.com/DanielssonThomas/Genisis/blob/6fe00ee527f9003c154ae16fd8d57493cb7751cb/README.md#review-notes) for the recorded toolchain, earlier controls and retired visual criteria. Compare the [release measurements](../Evidence/Release.md) and [storage measurements](../Evidence/Results.md) within each report's revision and workload.
+
+## Carrying gear in the editor
+
+After the editor build, run `./Tools/CarryingGear/Review.ps1 -Label Trip01` in PowerShell 7 from the project root. Use a fresh label per run. Each tier starts an isolated hidden offline game and writes nine stills and a log under `Saved/CarryingGear/Trip01-<tier>`. The editor-only scene pauses three settlers, seeds one pair of owned carriers and fills the basket with fifteen stones. It compares trips in copies, checks the normal choice menu, tests refusal and acceptance, reloads through the camp files, and checks mesh identity, nonblocking collision, counts and insert height. The last image opens the real Pack page.
+
+Review the rear silhouette, empty mouth, load height, body clearance and inspector in the images. Full and excess should differ by four centimetres. Compare Excess and Reload for the same gear and cargo. This paused scene does not measure continuous motion, frame costs, injury frequency or packaged performance.

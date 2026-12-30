@@ -151,6 +151,7 @@ public:
     void WildlifeStudy(FName action,double phase,double yaw=90){StudyAction=action;StudyPhase=phase;StudyYaw=yaw;}
     void JumpStudy(double phase){JumpPhase=phase;}
 #if WITH_EDITOR
+    bool ReviewCarrier(const Clearing::Person& Who) const;
     double ReviewHeading(int i) const {return Heading[i];}
     FVector ReviewHand(int i,bool right) const;
     bool ReviewHandBlend(int i) const {return !Movement[i].lastHands.IsEmpty() && Clock-Movement[i].handChange<.16;}
