@@ -469,7 +469,8 @@ static void craftedGear(World world){
         restored.recordGear(reader);
         assert(reader.data && restored.placedStock(2,Good::Stone)==1);
         const auto checkpoint=world.snapshot();
-        assert(checkpoint.starts_with("Genisis 2 47 0 0 "));
+        assert(world.snapshot(47).starts_with("Genisis 2 47 0 0 "));
+        assert(checkpoint.starts_with("Genisis 2 48 0 0 "));
         World loaded;
         assert(loaded.restore(checkpoint) && loaded.snapshot()==checkpoint);
         assert(loaded.placedStock(2,Good::Stone)==1 && loaded.people[0].equipment.size()==2);

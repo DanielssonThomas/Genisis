@@ -335,6 +335,41 @@ void AStormView::Details(float w,float h){
         }
         auto room=s.dwellingOccupancy(Selected);
         field(TEXT("Bed with"),resident(home));
+        if(s.builtSite(Selected)){
+            auto titleParty=[&](int actor,const FString& terms){
+                const auto& person=s.people[actor];
+                FString value=resident(actor)+terms;
+                const auto face=ui.font(Body,true);
+                if(ui.measure(FStringView(value),face)<=170) return value;
+                const FString suffix=residentSuffix(person)+terms;
+                FString nickname=str(person.name);
+                value=nickname+TEXT("...")+suffix;
+                while(!nickname.IsEmpty() && ui.measure(FStringView(value),face)>170){
+                    nickname.LeftChopInline(1);
+                    value=nickname+TEXT("...")+suffix;
+                }
+                return value;
+            };
+            for(int actor=0;actor<s.size();++actor) if(s.holdsTitle(Selected,actor))
+                field(TEXT("Site title"),titleParty(actor,{}));
+            auto agreement=s.titles.find(Selected);
+            if(agreement!=s.titles.end()){
+                auto& title=agreement->second;
+                if(s.pendingTitle(title))
+                    field(title.replace?TEXT("Transfer to"):TEXT("Share with"),
+                        titleParty(title.candidate,FString(TEXT(" until "))+stamp(title.expires)));
+                for(auto& grant:title.grants){
+                    if(grant.until && grant.until<=s.time) continue;
+                    FString terms;
+                    if(grant.rights&Clearing::Storm::Pass) terms+=TEXT("Pass ");
+                    if(grant.rights&Clearing::Storm::UseSite) terms+=TEXT("Use ");
+                    if(grant.rights&Clearing::Storm::Alter) terms+=TEXT("Alter ");
+                    if(grant.rights&Clearing::Storm::Extract) terms+=TEXT("Extract ");
+                    if(grant.until) terms+=stamp(grant.until);
+                    field(resident(grant.recipient),terms);
+                }
+            }
+        }
         if(p.bed>=0 && home!=p.bed) field(TEXT("Promise from"),resident(p.bed));
         field(TEXT("Guest"),resident(room.guest));
         if(room.extra>=0) field(TEXT("Bay guest"),resident(room.extra));
@@ -368,6 +403,7 @@ void AStormView::Details(float w,float h){
     int detailPages=FMath::Max(1,FMath::DivideAndRoundUp(rows.Num(),perPage));
     DetailOffset=FMath::Clamp(DetailOffset,0,detailPages-1);
     int start=DetailOffset*perPage,count=FMath::Min(perPage,rows.Num()-start);
+    #include "ShelterTitlePanel.inl"
     if(CheckFrame>0 && Page==2 && FParse::Param(FCommandLine::Get(),TEXT("ResourceCheck")) &&
         ResourceReview::pack(s,CheckFrame,Selected,rows,start,count)) ResourcePackFrame=CheckFrame;
     if(CheckFrame==237 && FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))){

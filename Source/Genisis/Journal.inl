@@ -1,4 +1,4 @@
-static constexpr int CurrentSchema=47;
+static constexpr int CurrentSchema=48;
 bool validJob(const History::Work& w,bool metal) const {
     if(w.at==-1) return w.worker==-1 && !w.job && !w.result;
     if(w.at<0 || w.at>time || w.worker<0 || w.worker>=size() || w.result<1) return false;
@@ -374,6 +374,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=39) r(deposits[0].units,deposits[1].units,freshBatches);
     if(schema>=20) archiveParty(r,*this);
     if(schema>=47) recordGear(r);
+    if(schema>=48) archiveTitles(r);
 }
 std::string snapshot(int schema=CurrentSchema){
     if(schema<46 && campCount()>1) return {};
