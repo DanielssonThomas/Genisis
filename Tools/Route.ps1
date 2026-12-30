@@ -5,9 +5,13 @@ param(
     [ValidateSet('offline','continuous','strict')][string[]]$Policy=@('offline','continuous','strict'),
     [ValidateSet(1,5,25)][int]$Speed=1,
     [ValidateSet(1,2)][int]$Camps,
+    [switch]$MatchWindow,
     [string]$Engine='D:/Epic Games/UE_5.9/Engine'
 )
 $ErrorActionPreference="Stop"
+if($MatchWindow -and ($Mode -ne 'population' -or $Speed -ne 1 -or $Policy.Count -ne 1 -or $Policy[0] -ne 'offline')){
+    throw 'Matched windows require population -Policy offline -Speed 1'
+}
 if($Camps -and ($Mode -ne 'population' -or $Speed -ne 1)){throw 'Paired camps require population at 1x'}
 $root=Split-Path $PSScriptRoot
 $exe="$root/Saved/Package/Windows/Genisis/Binaries/Win64/Genisis.exe"
@@ -66,6 +70,7 @@ switch ($Mode) {
             $quant='NA'
             $digest='NA'
             $flags='-OfflineLock'
+            if($MatchWindow){$flags+=' -MatchRouteWindow'}
             if($type -ne 'offline'){
                 $server='http://127.0.0.1:11434'
                 if((Invoke-RestMethod "$server/api/status" -NoProxy).cloud.disabled -ne $true){throw 'Disable cloud first'}
@@ -87,10 +92,26 @@ switch ($Mode) {
                 $meta.camps=$Camps
             }
             Measure-Clearing $type $Speed $flags
+            if($MatchWindow){
+                $rows=Import-Csv -LiteralPath "$dir/$type.csv"
+                $starts=@($rows | Group-Object leg | Sort-Object Name | ForEach-Object {$_.Group[0].time})
+                if(($starts -join ',') -ne '226,262,298,334,370' -or $rows[-1].time -ne '406'){
+                    throw "Mismatched simulation window: $starts to $($rows[-1].time)"
+                }
+                $meta.matchedWindow=$true
+            }
             $out="$dir/$type"
             $log=Get-Content "$out.log" -Raw
             if($model -ne 'NA' -and $log -notmatch "shadows=3 rate=$Speed $([regex]::Escape($model)) "){throw "Model mismatch in $out.log"}
-            if($log -match 'Replay write failed|Fatal error|Ensure condition failed|LogTemp: Error'){throw "Check $out.log"}
+            # UE 5.9 prints these literal examples at frame zero without Error severity.
+            # Exclude only the complete records. Never skip other lines in the same log.
+            $example='^\[\d{4}\.\d\d\.\d\d-\d\d\.\d\d\.\d\d:\d{3}\]\[  0\]LogTemp: Error (?:(?:test|with context): UE::UnifiedErrorTest::Empty: \[Empty error\]|with param: UE::UnifiedErrorTest::WithInt: \[Error with int -7\])$'
+            foreach($line in $log -split '\r?\n'){
+                if($line -cmatch $example){continue}
+                if($line -match 'Replay write failed|Fatal error|Ensure condition failed|LogTemp: Error|\b\w+:\s*(Error|Fatal):'){
+                    throw "Route error in $out.log -- $line"
+                }
+            }
             if($log -match 'LogTemp: Display: Replay (.+\.txt)'){
                 Copy-Item -LiteralPath $Matches[1] -Destination "$out.replay"
             }
