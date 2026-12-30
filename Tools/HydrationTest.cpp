@@ -7,12 +7,14 @@ using namespace Clearing;
 // Save during the approach so the traveller's route must survive a reload.
 static bool reachesWater(int seed,int resident,Task approach,int checkpoint,int deadline){
     Storm camp(seed,false,30);
+    camp.replayBeforeEntrances=true;
     camp.settle();
     // Reproduce the blocked approach from the version 7 policy, then resume
     // normal play from its checkpoint. Earlier unrelated detours shift the clock.
     camp.replayBeforeSupplyDetours=true;
     for(int call=1;call<=checkpoint;++call) camp.step();
     camp.replayBeforeSupplyDetours=false;
+    camp.replayBeforeEntrances=false;
     assert(camp.member(resident-1) && !camp.people[resident-1].collapse);
     Storm replay;
     auto saved=camp.snapshot();
@@ -39,7 +41,15 @@ static bool reachesWater(int seed,int resident,Task approach,int checkpoint,int 
     // The full unmodified opening can take a different path after the first detour.
     Storm fresh(seed,false,30);
     fresh.settle();
-    for(int call=1;call<=deadline;++call) fresh.step();
+    for(int call=1;call<=checkpoint;++call) fresh.step();
+    auto current=fresh.snapshot();
+    Storm resumed;
+    assert(resumed.restore(current) && resumed.snapshot()==current);
+    for(int call=checkpoint+1;call<=deadline;++call){
+        fresh.step();
+        resumed.step();
+    }
+    assert(resumed.snapshot()==fresh.snapshot());
     return camp.member(resident-1) && traveller.riverTrips>drinks &&
         fresh.population()==30 && fresh.people[resident-1].riverTrips>0;
 }

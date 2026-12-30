@@ -10,6 +10,7 @@ int localStand(int j) const {
     return -1;
 }
 bool canTrade(int i,int j,const std::string& action) const {
+    if(!sameCamp(i,j)) return false;
     auto& buyer=people[i];
     auto& worker=people[j];
     auto& a=buyer.offer;
@@ -28,6 +29,7 @@ bool replayBeforeProfessions=false;
 static constexpr int MakeAxe=81;
 
 bool axePartners(int i,int j) const {
+    if(!sameCamp(i,j)) return false;
     auto& buyer=people[i];
     auto& maker=people[j];
     return adult(i) && adult(j) && !controlled[i] && !controlled[j] &&
@@ -82,7 +84,7 @@ bool advanceAxe(int j){
     maker.spendMaterials(bill.sticks,bill.stone,bill.fibre);
     buyer.tool=true;
     maker.receiveStock(buyer.offer.goods);
-    currency.settled();
+    councilFor(i).currency.settled();
     buyer.offer={};
     maker.payer=0;
     maker.job={};
@@ -123,7 +125,7 @@ bool trade(int i,int j,const std::string& action){
     }else{
         buyer.receiveStock(worker.takeStock(Good::Stick,1));
         worker.receiveStock(a.goods);
-        currency.settled();
+        councilFor(i).currency.settled();
         a={};
         logEvent(j,Cooperation,"traded one stick for food",i);
     }
@@ -161,7 +163,7 @@ void finishCut(Person& worker,Tree& tree){
     stick.species.add(tree.species,1);
     buyer.receiveStock(stick);
     worker.receiveStock(buyer.offer.goods);
-    currency.settled();
+    councilFor(i).currency.settled();
     buyer.offer={};
     worker.payer=0;
     logEvent(worker.id-1,Cooperation,"delivered one stick for food",i);

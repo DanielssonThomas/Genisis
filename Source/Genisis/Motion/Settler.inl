@@ -25,9 +25,10 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     auto* actor=Actors[i];
     if(!actor) return false;
     const auto& p=s.people[i];
-    const bool swapped=WinterMesh[i]!=(p.outfit==Outfit::Winter);
+    const auto& look=Family[i];
+    const bool swapped=WinterMesh[i]!=(p.outfit==Outfit::Winter) || GrowthMesh[i]!=look.variant();
     LakeOutfit(i,p);
-    const bool use=p.outfit!=Outfit::Unclothed;
+    const bool use=Wardrobe[i]!=Outfit::Unclothed;
     const bool visible=use && (IsolatedSubject<0 || IsolatedSubject==i);
     actor->SetVisibility(visible);
     const double range=(PreviousEye-Last[i]).Size();
@@ -38,14 +39,14 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
 
     auto& m=Movement[i];
     m.observe(p,Clock,PlaybackRate);
-    auto action=Motion::work(s,i);
+    auto action=Motion::work(s,i,&look);
     bool conversation=s.hold && s.participant(i) && !s.transcript.empty() &&
         (s.transcript.back().actor==i || (s.transcript.back().audience.contains(i))) &&
         action!=Action::Guard && action!=Action::Sleep;
     bool speaker=conversation && s.transcript.back().actor==i;
     bool opening=Shoreline && s.talking() && s.session==1;
     double yaw=opening?(i?136:224):Heading[i];
-    const double scale=p.female?.968:1.035;
+    const double scale=(p.female?.968:1.035)*look.scale;
     bool moving=walking || (!PlaybackRate && m.speed>0);
     if(moving && action!=Action::Haul && action!=Action::Guard) action=Action::Idle;
     // At delivery the simulation is already at the pile while the visible
@@ -70,22 +71,25 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     }
     if(changed || action!=Action::Lift) m.gripped=action==Action::Haul;
     auto transform=At(Last[i],yaw,scale);
+    if(m.sampled<0 && p.collapse) m.recline=1;
     m.recline=FMath::FInterpConstantTo(m.recline,sleeping?1.:0.,MotionDelta,1.35);
     if(m.recline>0){
         double w=FMath::SmoothStep(0.,1.,m.recline);
         transform.SetRotation(FRotator(86*w,yaw,0).Quaternion());
         transform.AddToTranslation(FRotator(0,yaw,0).RotateVector(V(81,0,24)*(scale*w)));
     }
+    if(look.curl && !sleeping)
+        transform.AddToTranslation(V(0,0,-52*(1-cos(.5*PI*look.curl))*scale));
     actor->SetWorldTransform(transform);
     if(!swapped && !PlaybackRate && !MotionDelta && !m.clip.IsNone() && m.sampled==Clock && !m.stepOver) return true;
     const double sinceSample=FMath::Max(0.,Clock-m.sampled);
-    if(!Evaluate(m,Last[i],{Picking::Subject::Resident,i},changed || speaker ||
+    if(!Evaluate(m,Last[i],{Picking::Subject::Resident,i},swapped || changed || speaker ||
         (conversation && range<2600) || (!sleeping && action!=Action::Idle && range<5000))) return true;
     if(changed && FParse::Param(FCommandLine::Get(),TEXT("MotionAudit")))
         UE_LOG(LogTemp,Display,TEXT("Resident %d task=%d action=%d load=%d time=%d"),i,int(p.task),int(action),p.load,s.time);
 
     const auto* args=FCommandLine::Get();
-    const double time=Clock*(.95+.016*(p.id%7))+p.id*1.713;
+    const double time=Clock*(.95+.016*(p.id%7))*(1+.21*look.youth)+p.id*1.713;
     double phase=fmod(time/3.,1.);
     FName base=TEXT("Idle");
     const bool detailed=range<2600 || Priority==Picking::Target{Picking::Subject::Resident,i};
@@ -101,7 +105,7 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
         if(action!=Action::Haul){accent.shake*=.35;accent.nod*=.4;accent.tilt*=.4;}
     }
     if(moving){
-        base=m.speed>142?TEXT("Dash"):m.speed<78?TEXT("Creep"):TEXT("Pace");
+        base=look.hurt?TEXT("Limp"):m.speed>142?TEXT("Dash"):m.speed<78?TEXT("Creep"):TEXT("Pace");
         phase=fmod(m.gait.cycles,1.);
     }else if(!conversation && action==Action::Idle && range<2600){
         double moment=fmod(time,17.);
@@ -130,19 +134,30 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
             const double rest=.09*(p.id%4)+.24*p.tired;
             beat=FMath::Min(1.,fmod(elapsed,cycle+rest)/cycle);
         }
+        // Stay lowered through care instead of returning to standing between
+        // every two motions. Transition owns entering and leaving the crouch.
+        if(action==Action::Tend && look.patient>=0) beat=.5+.09*sin(elapsed*4);
         if(action==Action::Guard) beat=.48+.04*sin(time*3);
         m.phase=beat;
         if(moving || action==Action::Haul){
             accent.hands=hand;accent.weight=1;accent.phase=beat;
         }else {base=hand;phase=beat;}
     }
+    if(look.mourning && !moving && !conversation && (action==Action::Rest || action==Action::Idle)){
+        base=TEXT("Mourn");phase=fmod(time/4.,1.);accent={};
+    }
+    if((base==TEXT("Limp") || base==TEXT("Mourn")) && !Clips.Contains(base))
+        Clips.Add(base,StageAsset<UAnimSequence>(base.ToString()));
     if(FParse::Param(args,TEXT("LakePilot"))){base=TEXT("Pace");phase=fmod(Clock,1.);accent={};}
     if(FParse::Param(args,TEXT("LakeFit"))){base=TEXT("Stretch");phase=fmod(Clock/4.,1.);accent={};}
     if(JumpPhase>=0 || (m.stepOver && action==Action::Idle)){base=TEXT("Vault");phase=JumpPhase>=0?JumpPhase:Blend;accent={};}
     PoseBuffer pose;
     Sample(actor,Clips.FindRef(base),phase,pose);
     if(m.hands!=accent.hands){
-        m.lastHands=actor->BoneSpaceTransforms;
+        // A paused rebuild (or a stepped visit reset) has no outgoing
+        // pose to fade from. Capturing it would freeze the old reach.
+        if(!PlaybackRate && m.clip.IsNone()) m.lastHands.Reset();
+        else m.lastHands=actor->BoneSpaceTransforms;
         m.hands=accent.hands;
         m.handChange=Clock;
     }
@@ -173,13 +188,44 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
         follow(m.lean,accent.lean);
         double head=FMath::Clamp(turn+m.shake+alert*glance*17,-39.,39.);
         double lean=m.lean+6*p.tired+4*(p.injury>0)-2*p.social;
-        Rotate(actor,pose,actor->GetBoneIndex(TEXT("Head")),FRotator(-m.nod-9*p.tired-5*alert*glance,head,m.tilt).Quaternion());
+        if(action==Action::Idle || action==Action::Rest || action==Action::Haul){
+            lean+=9*look.fatigue-10*look.fit+3*look.youth;
+            if(look.recovering) lean+=8*look.fit*(1-look.fit);
+            if(moving) lean+=4*look.mourning;
+        }
+        Rotate(actor,pose,actor->GetBoneIndex(TEXT("Head")),FRotator(-m.nod-9*p.tired-5*alert*glance-10*look.fatigue-5*look.fit,head,m.tilt).Quaternion());
         Rotate(actor,pose,actor->GetBoneIndex(TEXT("Chest")),FRotator(-lean,m.shake*.22+turn*.35,alert*sin(time*1.15)*1.6).Quaternion());
         if(!moving && !conversation && action==Action::Idle) pose[actor->GetBoneIndex(TEXT("Hips"))].AddToTranslation(V(0,1.22*sin(time*1.21),0));
         if((moving || action==Action::Idle) && (range<2000 || Priority==Picking::Target{Picking::Subject::Resident,i})){
             Plant(*this,actor,pose,actor->GetBoneIndex(TEXT("BootR")));
             Plant(*this,actor,pose,actor->GetBoneIndex(TEXT("BootL")));
         }
+    }
+    if(action==Action::Tend && look.patient>=0){
+        const double reach=sin((Clock-m.began)*4);
+        Rotate(actor,pose,actor->GetBoneIndex(TEXT("ArmR")),FRotator(26+6*reach,0,0).Quaternion());
+        Rotate(actor,pose,actor->GetBoneIndex(TEXT("ArmL")),FRotator(26-6*reach,0,0).Quaternion());
+    }
+    // Ease from a seated scoot into the ordinary stride. Keep the same
+    // armature and clothing. The push follows distance, even at fast rates.
+    if(look.curl && !sleeping){
+        const double w=look.curl;
+        const double push=moving?sin(m.gait.cycles*2*PI):.26*sin(time*3);
+        const auto& rest=actor->GetSkinnedAsset()->GetRefSkeleton().GetRefBonePose();
+        auto bend=[&](FName joint,double pitch,double roll=0.){
+            int index=actor->GetBoneIndex(joint);
+            pose[index].BlendWith(rest[index],w);
+            Rotate(actor,pose,index,FRotator(w*pitch,0,w*roll).Quaternion());
+        };
+        for(int side:{-1,1}){
+            const double rock=side*push;
+            bend(side<0?TEXT("ThighR"):TEXT("ThighL"),103+5*rock,side*10.);
+            bend(side<0?TEXT("ShinR"):TEXT("ShinL"),-40-7*rock);
+            bend(side<0?TEXT("BootR"):TEXT("BootL"),-18);
+            bend(side<0?TEXT("ArmR"):TEXT("ArmL"),moving?-8+19*rock:14+8*rock,side*11.);
+            bend(side<0?TEXT("ElbowR"):TEXT("ElbowL"),moving?16:56+10*rock);
+        }
+        Rotate(actor,pose,actor->GetBoneIndex(TEXT("Chest")),FRotator((-10+4*push)*w,0,5*w*push).Quaternion());
     }
     Transition(actor,m,pose,base,Clock,PlaybackRate>1?.09:.21);
     actor->RefreshBoneTransforms();
@@ -192,12 +238,23 @@ V Palm(UPoseableMeshComponent* actor,const TCHAR* hand,const TCHAR* elbow){
     return wrist+(wrist-actor->GetSocketLocation(elbow)).GetSafeNormal()*7;
 }
 }
+#if WITH_EDITOR
+FVector AGrove::ReviewHand(int i,bool right) const {
+    return Actors[i]->GetSocketTransform(right?TEXT("HandR"):TEXT("HandL"),RTS_Component).GetLocation();
+}
+#endif
 void AGrove::Props(int i,const Person& p,HandProps& held,const Construction::Anchor& work){
     auto* actor=Actors[i];
     if(!actor->IsVisible()) return;
     auto palm=[&](const TCHAR* hand,const TCHAR* elbow){
         return LakeArt::Palm(actor,hand,elbow);
     };
+    const auto& look=Family[i];
+    if(look.wounded){
+        auto& wraps=look.bandaged?held.wraps:held.marks;
+        const double radius=(Wardrobe[i]==Outfit::Winter?10.6:p.female?7.4:9.)*actor->GetComponentScale().Z;
+        wraps.Add(LakeArt::Forearm(actor->GetSocketLocation(TEXT("ElbowR")),actor->GetSocketLocation(TEXT("HandR")),radius));
+    }
     V right=palm(TEXT("HandR"),TEXT("ElbowR"));
     auto& m=Movement[i];
     auto attach=[&](FName batch,TArray<FTransform>& slots,V at,double size){

@@ -93,7 +93,9 @@ void AStormView::WorldSetup(FKey& command){
     }
     row+=step;
     ui.box(x,row,right-x,1,Rule);
-    ui.text(x,row+23,right-x,TEXT("World model"),Paper,Section,true);
+    ui.text(x,row+23,right-x-92,TEXT("World model"),Paper,Section,true);
+    if(ui.button(right-90,row+7,90,26,TEXT("Camps  ")+number(FMath::Min(OpeningCamps,Count)),false,
+        TEXT("Cycle camps   /   K   /   Even split of the starting roster"))) command=EKeys::K;
     if(!minds.ForcedOffline && ui.button(right-78,row+39,78,26,TEXT("Refresh"),false,TEXT("Refresh models"))){
         if(minds.Locked) Camp().Message=TEXT("Unlock model discovery in Settings first.");
         else minds.scan(true,true);

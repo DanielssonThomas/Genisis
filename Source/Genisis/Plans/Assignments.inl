@@ -1,28 +1,17 @@
-// Person::id identifies the worker. Never trust a provider's index or role.
-struct Assignment {
-    int actor=0,kind=0,node=-1,start=0,priority=0;
-    Point target{};
-    bool running=false,paused=false,finished=false;
-};
-struct GroupPlan {
-    int planner=0,goal=0;
-    std::vector<Assignment> members;
-};
-GroupPlan groupPlan;
-
 int workerIndex(int actor) const {
     return actor>0 && adult(actor-1) && people[actor-1].id==actor?actor-1:-1;
 }
 bool authorizedPlanner(int i) const {
-    return fireside && adult(i) && i==leader && !talking() && !tactical();
+    return fireside && adult(i) && i==councilFor(i).leader && !talking() && !tactical();
 }
-bool validPlan(const GroupPlan& proposal) const {
+bool validPlan(const GroupPlan& proposal,int camp=0) const {
+    int chair=council(camp).leader;
     if(proposal.members.empty()) return !proposal.planner && !proposal.goal;
-    if(!adult(leader) || people[leader].id!=proposal.planner ||
+    if(!adult(chair) || people[chair].id!=proposal.planner ||
        proposal.goal<1 || proposal.goal>4 || proposal.members.size()>people.size()) return false;
     std::set<int> actors;
     for(auto& a:proposal.members){
-        if(workerIndex(a.actor)<0 || !actors.insert(a.actor).second || a.kind<1 || a.kind>4 ||
+        if(workerIndex(a.actor)<0 || campOf(a.actor-1)!=camp || !actors.insert(a.actor).second || a.kind<1 || a.kind>4 ||
            a.priority<1 || a.priority>3 || a.start<0 || (a.start>time && a.start-time>600) ||
            !std::isfinite(a.target.x) || !std::isfinite(a.target.y) ||
            std::abs(a.target.x)>500 || std::abs(a.target.y)>500) return false;
@@ -44,7 +33,7 @@ bool validTarget(int i,const Assignment& a) const {
 }
 const Assignment* assignmentFor(int i) const {
     if(!replayBeforeCare && people[i].collapse) return nullptr;
-    for(auto& a:groupPlan.members) if(a.actor==people[i].id) return &a;
+    for(auto& a:councilFor(i).groupPlan.members) if(a.actor==people[i].id) return &a;
     return nullptr;
 }
 bool scheduled(int i) const {return assignmentFor(i)!=nullptr;}
@@ -60,14 +49,15 @@ enum class Response { Refuse, Accept, Counter };
 // Evaluate with the worker's own knowledge. No member state enters the planner prompt.
 Response respondToPlan(int i,Assignment& a) const {
     auto& p=people[i];
+    const int chair=councilFor(i).leader;
     if((a.kind==2 && p.water) || (a.kind==3 && p.provisions)) return Response::Refuse;
-    if(!p.consent || (i!=leader && waiting[i]) || !maySwitch(i) || p.source>=0 || p.obligation || awaitingAnswer(i) ||
+    if(!p.consent || (i!=chair && waiting[i]) || !maySwitch(i) || p.source>=0 || p.obligation || awaitingAnswer(i) ||
        (inbox[i].sender>=0 && inbox[i].expires>=time)) return Response::Refuse;
     bool skilled=a.kind==1?p.skills[StoneAxe]:a.kind==2?p.skills[Bucket]:
         a.kind==3?p.skills[Barrel]:p.skills[Defence];
     bool committed=workPlan[i] && workPlan[i]!=a.kind && p.task!=Think;
-    double support=p.assist(leader)+(skilled?.2:0)+.1*a.priority;
-    if(i!=leader && (support<.1 || (committed && support<.8))) return Response::Refuse;
+    double support=p.assist(chair)+(skilled?.2:0)+.1*a.priority;
+    if(i!=chair && (support<.1 || (committed && support<.8))) return Response::Refuse;
     double demand=std::max({p.thirst,p.hunger,p.tired});
     if(demand>=.73 || (committed && a.priority<3)){
         // Leader permits up to ten seconds of preparation for routine jobs.
@@ -77,16 +67,17 @@ Response respondToPlan(int i,Assignment& a) const {
     }
     return Response::Accept;
 }
-bool planCovered() const {
-    return std::any_of(groupPlan.members.begin(),groupPlan.members.end(),[&](const Assignment& a){
+bool planCovered(int camp=0) const {
+    auto& plan=council(camp).groupPlan;
+    return std::any_of(plan.members.begin(),plan.members.end(),[&](const Assignment& a){
         int j=workerIndex(a.actor);
         return replayBeforeCare || j<0 || (!a.finished && !people[j].collapse);
     });
 }
 bool proposePlan(int i,GroupPlan proposal){
-    if(!authorizedPlanner(i) || planCovered() || proposal.members.empty() ||
+    if(!authorizedPlanner(i) || planCovered(campOf(i)) || proposal.members.empty() ||
        proposal.planner!=people[i].id) return false;
-    if(!validPlan(proposal)){
+    if(!validPlan(proposal,campOf(i))){
         for(auto& a:proposal.members) if(a.actor>0 && a.actor<=size() && a.kind>=1 && a.kind<=4 && !adult(a.actor-1)){
             challengeChildWork(a.actor-1);
             break;
@@ -114,7 +105,7 @@ bool proposePlan(int i,GroupPlan proposal){
     std::stable_sort(proposal.members.begin(),proposal.members.end(),[](auto& a,auto& b){
         return a.priority>b.priority;
     });
-    groupPlan=std::move(proposal);
+    councilFor(i).groupPlan=std::move(proposal);
     return true;
 }
 bool dispatchAssignment(int i,Assignment& a){
@@ -130,11 +121,11 @@ bool dispatchAssignment(int i,Assignment& a){
     constexpr Task tasks[]={Think,Gather,Drink,Eat,Walk};
     p.task=tasks[a.kind];
     p.reason="Group plan / "+std::string(duty(a.kind));
-    p.goal=duty(groupPlan.goal);
+    p.goal=duty(councilFor(i).groupPlan.goal);
     p.divert=false;
     a.running=true;
     a.paused=false;
-    logEvent(i,Cooperation,p.reason,leader);
+    logEvent(i,Cooperation,p.reason,councilFor(i).leader);
     return true;
 }
 // Hold accepted work through emergencies. Reacquire only the original target.
@@ -152,37 +143,47 @@ bool advanceAssignment(int i,Assignment& a){
                   (p.task==Eat && a.kind==3)) release(i);
         a.running=false;
         a.paused=true;
-        logEvent(i,Needs,"Interrupted / "+std::string(duty(a.kind)),leader);
+        logEvent(i,Needs,"Interrupted / "+std::string(duty(a.kind)),councilFor(i).leader);
     }
     if(time<a.start || p.collapse || urgent(p)) return false;
     if(!p.consent){
-        reportResponse(i,leader,duty(a.kind),"refuse");
+        reportResponse(i,councilFor(i).leader,duty(a.kind),"refuse");
         return true;
     }
     if(a.paused && (p.task==Drink || p.task==Eat || (p.task==Rest && p.tired>=.16))) return false;
     if(dispatchAssignment(i,a)) return false;
-    logEvent(i,Refused,"Group plan / unavailable or lost target",leader);
+    logEvent(i,Refused,"Group plan / unavailable or lost target",councilFor(i).leader);
     return true;
 }
 void finishPlan(){
+    for(int c=0;c<campCount();++c) finishCampPlan(c);
+}
+void finishCampPlan(int c){
+    auto& plan=council(c).groupPlan;
     // The last assignment may have been cancelled before this completion pass.
-    for(auto& a:groupPlan.members){
+    for(auto& a:plan.members){
         int i=workerIndex(a.actor);
         if(a.running && i>=0 && people[i].task==Think && !people[i].collapse){
             a.running=false;
             a.finished=true;
-            logEvent(i,Cooperation,"Finished / "+std::string(duty(a.kind)),leader);
+            logEvent(i,Cooperation,"Finished / "+std::string(duty(a.kind)),councilFor(i).leader);
         }
     }
-    if(std::all_of(groupPlan.members.begin(),groupPlan.members.end(),[](auto& a){return a.finished;}))
-        groupPlan={};
+    if(std::all_of(plan.members.begin(),plan.members.end(),[](auto& a){return a.finished;}))
+        plan={};
 }
 void dispatchPlan(){
-    if(groupPlan.members.empty() || talking() || tactical()) return;
-    std::erase_if(groupPlan.members,[&](Assignment& a){
+    if(talking() || tactical()) return;
+    for(int c=0;c<campCount();++c) dispatchCampPlan(c);
+}
+void dispatchCampPlan(int c){
+    auto& plan=council(c).groupPlan;
+    int chair=council(c).leader;
+    if(plan.members.empty()) return;
+    std::erase_if(plan.members,[&](Assignment& a){
         int i=workerIndex(a.actor);
-        if(i<0 || !authorizedPlanner(leader) || people[leader].id!=groupPlan.planner) return true;
+        if(i<0 || !authorizedPlanner(chair) || people[chair].id!=plan.planner) return true;
         return advanceAssignment(i,a);
     });
-    finishPlan();
+    finishCampPlan(c);
 }

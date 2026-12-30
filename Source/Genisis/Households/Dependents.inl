@@ -36,6 +36,7 @@ private:
 int appendDependent(int a,int b){
     int i=appendResident(false);
     if(i<0) return -1;
+    if(!homeCamp.empty()) homeCamp[i]=campOf(a);
     auto& p=people[i];
     p.parents={people[a].id,people[b].id};
     p.generation=1+std::max(people[a].generation,people[b].generation);

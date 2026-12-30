@@ -16,6 +16,12 @@
 namespace Clearing {
 class VillageFiles {
     static FString root(){
+        if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))){
+            // A fresh namespace even on an accidental launch without the required flags.
+            static const FString isolated=FPaths::ProjectSavedDir()/TEXT("Validation/CampPartition")/
+                FGuid::NewGuid().ToString(EGuidFormats::Digits)/TEXT("Camp");
+            return isolated;
+        }
         if(FParse::Param(FCommandLine::Get(),TEXT("Lakeside")))
             return FPaths::ProjectSavedDir()/TEXT("Worlds/Lakeside/Camp");
         if(FParse::Param(FCommandLine::Get(),TEXT("UIReview")) || FParse::Param(FCommandLine::Get(),TEXT("DesktopCheck")))
@@ -289,24 +295,40 @@ public:
         rules.settle();
         for(int tick=0;tick<2700 && rules.time<1221;tick++) rules.step();
         auto* home=rules.household(1);
-        if(rules.time!=1221 || !home || home!=rules.household(2)) return false;
+        auto failed=[](const TCHAR* check,int time){
+            UE_LOG(LogTemp,Error,TEXT("Household gate: FAIL offline seed 4 time %d / %s"),time,check);
+            return false;
+        };
+        if(rules.time!=1221) return failed(TEXT("formation time"),rules.time);
+        if(!home) return failed(TEXT("formation missing"),rules.time);
+        if(home!=rules.household(2)) return failed(TEXT("formation partner"),rules.time);
         for(int tick=0;tick<300 && rules.time<1245;tick++) rules.step();
         home=rules.household(1);
-        if(!home || home->deliveriesMade!=1) return false;
+        if(!home) return failed(TEXT("delivery household missing"),rules.time);
+        if(home->deliveriesMade!=1) return failed(TEXT("delivery count"),rules.time);
         auto* gift=rules.fact(home->care);
-        if(!gift || !Storm::sharedCare(*gift,1,2) || save(rules)!=TEXT("Camp saved")) return false;
+        if(!gift) return failed(TEXT("care fact missing"),rules.time);
+        if(!Storm::sharedCare(*gift,1,2)) return failed(TEXT("shared care"),rules.time);
+        if(save(rules)!=TEXT("Camp saved")) return failed(TEXT("disk save"),rules.time);
         Storm copy;
-        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=rules.snapshot()) return false;
+        if(load(copy)!=TEXT("Camp restored")) return failed(TEXT("disk restore"),copy.time);
+        if(copy.snapshot()!=rules.snapshot()) return failed(TEXT("restore snapshot"),copy.time);
         auto* restored=copy.household(1);
-        if(!restored || restored!=copy.household(2) || restored->id!=home->id || restored->care!=gift->id) return false;
+        if(!restored) return failed(TEXT("restored household missing"),copy.time);
+        if(restored!=copy.household(2)) return failed(TEXT("restored partner"),copy.time);
+        if(restored->id!=home->id) return failed(TEXT("restored household id"),copy.time);
+        if(restored->care!=gift->id) return failed(TEXT("restored care id"),copy.time);
         int giftId=gift->id;
         for(int tick=0;tick<1200 && copy.time<1568;tick++){
             copy.step();
             rules.step();
         }
         restored=copy.household(1);
-        if(!restored || restored->deliveriesMade!=1 || copy.snapshot()!=rules.snapshot() ||
-           copy.place(1)!=2 || copy.place(2)!=2) return false;
+        if(!restored) return failed(TEXT("continued household missing"),copy.time);
+        if(restored->deliveriesMade!=1) return failed(TEXT("continued delivery count"),copy.time);
+        if(copy.snapshot()!=rules.snapshot()) return failed(TEXT("continued snapshot"),copy.time);
+        if(copy.place(1)!=2) return failed(TEXT("first residence"),copy.time);
+        if(copy.place(2)!=2) return failed(TEXT("second residence"),copy.time);
         UE_LOG(LogTemp,Display,TEXT("Household gate: PASS offline seed 4 time %d / %s and %s / household #%d / gift #%d / disk reload / one delivery / shared roof"),
                copy.time,UTF8_TO_TCHAR(copy.people[1].name.c_str()),UTF8_TO_TCHAR(copy.people[2].name.c_str()),
                restored->id,giftId);
@@ -536,6 +558,80 @@ public:
         UE_LOG(LogTemp,Display,TEXT("Fire gate: PASS seed 166 / paid meal / active disk reload / escape / sleeping bay damaged"));
         return true;
     }
+    static bool entranceCheckpoint(){
+        Storm world(97,false,2);
+        world.settle();
+        world.turns=0;
+        world.beasts.clear();
+        auto& p=world.people[0];
+        p.task=Think;
+        p.thirst=p.hunger=p.wet=p.tired=p.cold=0;
+        p.skills.set(Branches);
+        p.skills.set(Rope);
+        p.skills.set(Timber);
+        p.site={8,8};
+        p.project.design=Construction::Lodge;
+        p.pos=p.project.entry(p.site);
+        p.sticks=world.kit[Hut].wood;
+        p.packWood.add(Oak,p.sticks);
+        p.fibre=world.kit[Hut].fibre;
+        if(!world.stageKit(p)) return false;
+        p.work=180;p.wood=6;p.house=Hut;
+        p.sticks=2;
+        p.packWood.add(Willow,2);
+        p.fibre=1;
+        world.rebuild();
+        auto& peer=world.people[1];
+        p.consent=peer.consent=true;
+        world.promise(0,1,Gift);
+        world.agreements.back().outcome=1;
+        world.agreements.back().finished=world.time;
+        world.controlled.fill(true);
+        if(!world.formHousehold(0,1)) return false;
+        world.controlled.fill(false);
+        auto open=[](const Person& builder){
+            return !builder.furniture[PivotDoor] && !builder.furniture[WovenFlap] &&
+                builder.job.type<0 && builder.sticks==2 && builder.packWood.count[Willow]==2 &&
+                builder.fibre==1 && builder.jobWood.valid(0) && builder.project.fitted==3 &&
+                builder.project.cord==2 && !builder.project.fittings.count[Willow];
+        };
+        auto proposal=world.options(0);
+        peer.consent=false;
+        if(world.commit(0,{"make-door",PivotDoor},proposal) || !open(p)) return false;
+        peer.consent=true;
+        if(!world.commit(0,{"make-door",PivotDoor},world.options(0))) return false;
+        for(int tick=0;tick<19;++tick) world.advanceJob(0);
+        if(p.job.type!=100+PivotDoor || p.job.remaining!=1 || p.jobWood.count[Willow]!=2 ||
+           p.sticks || p.fibre || p.packWood.count[Willow] || p.project.fitted!=3 ||
+           p.project.cord!=2 || save(world)!=TEXT("Camp saved")) return false;
+
+        // A co-resident may revoke consent on disk after the last checkpoint.
+        Storm restored;
+        auto file=folder(world,peer)/TEXT("SOUL.md");
+        auto original=read(file);
+        auto declined=peer;
+        declined.consent=false;
+        if(original!=soul(peer) || !write(file,soul(declined))) return false;
+        auto result=load(restored);
+        if(!write(file,original) || result!=TEXT("Camp restored") || !restored.household(0) ||
+           restored.people[1].consent || restored.people[0].job.remaining!=1) return false;
+        restored.advanceJob(0);
+        if(!open(restored.people[0])) return false;
+        restored.cancelJob(0);
+        if(!open(restored.people[0])) return false;
+
+        if(load(restored)!=TEXT("Camp restored") || restored.snapshot()!=world.snapshot()) return false;
+        world.advanceJob(0);
+        restored.advanceJob(0);
+        auto& owner=restored.people[0];
+        if(restored.snapshot()!=world.snapshot() || !owner.furniture[PivotDoor] || owner.furniture[WovenFlap] ||
+           owner.job.type>=0 || owner.sticks || owner.fibre || !owner.jobWood.valid(0) ||
+           owner.project.fitted!=5 || owner.project.fittings.count[Willow]!=2 || owner.project.cord!=3 ||
+           save(restored)!=TEXT("Camp saved") || load(restored)!=TEXT("Camp restored") ||
+           restored.snapshot()!=world.snapshot()) return false;
+        UE_LOG(LogTemp,Display,TEXT("Entrance gate: PASS seed 97 / 19 of 20 seconds on disk / withdrawal refunded 2 willow and 1 fibre / 1 door reloaded with 5 boards and 3 ties"));
+        return true;
+    }
     static bool sanitationCheckpoint(){
         Storm world(731,false,1);
         auto& p=world.people[0];
@@ -735,9 +831,37 @@ public:
         bool repaired=write(file,before);
         if(!repaired || !error.Contains(TEXT("social"))) return false;
         for(int t=0;t<40;t++) restored.step();
-        return masonryCheckpoint() && bronzeCheckpoint() && historyCheckpoint() && currencyCheckpoint() && restored.people[0].skills[Footings] && restored.people[1].skills[Footings] &&
-             !restored.people[0].skills[Masonry] && !restored.people[1].skills[Timber] &&
-             !restored.people[2].skills[Footings] && householdCheckpoint() && namesCheckpoint() && personalNameCheckpoint() && careCheckpoint() && supplyCheckpoint() && packCheckpoint() && barterCheckpoint() && professionCheckpoint() && disputeCheckpoint() && furnishingCheckpoint() && sanitationCheckpoint() && restorationCheckpoint() && fireCheckpoint() && cohortCheckpoint() && gestationCheckpoint() && birthCheckpoint() && mortalityCheckpoint();
+        auto checked=[](bool passed,const TCHAR* stage){
+            if(!passed) UE_LOG(LogTemp,Error,TEXT("Village gate: FAIL at %s"),stage);
+            return passed;
+        };
+        return checked(masonryCheckpoint(),TEXT("masonryCheckpoint")) &&
+               checked(bronzeCheckpoint(),TEXT("bronzeCheckpoint")) &&
+               checked(historyCheckpoint(),TEXT("historyCheckpoint")) &&
+               checked(currencyCheckpoint(),TEXT("currencyCheckpoint")) &&
+               checked(restored.people[0].skills[Footings],TEXT("restored.people[0].skills[Footings]")) &&
+               checked(restored.people[1].skills[Footings],TEXT("restored.people[1].skills[Footings]")) &&
+               checked(!restored.people[0].skills[Masonry],TEXT("!restored.people[0].skills[Masonry]")) &&
+               checked(!restored.people[1].skills[Timber],TEXT("!restored.people[1].skills[Timber]")) &&
+               checked(!restored.people[2].skills[Footings],TEXT("!restored.people[2].skills[Footings]")) &&
+               checked(householdCheckpoint(),TEXT("householdCheckpoint")) &&
+               checked(namesCheckpoint(),TEXT("namesCheckpoint")) &&
+               checked(personalNameCheckpoint(),TEXT("personalNameCheckpoint")) &&
+               checked(careCheckpoint(),TEXT("careCheckpoint")) &&
+               checked(supplyCheckpoint(),TEXT("supplyCheckpoint")) &&
+               checked(packCheckpoint(),TEXT("packCheckpoint")) &&
+               checked(barterCheckpoint(),TEXT("barterCheckpoint")) &&
+               checked(professionCheckpoint(),TEXT("professionCheckpoint")) &&
+               checked(disputeCheckpoint(),TEXT("disputeCheckpoint")) &&
+               checked(furnishingCheckpoint(),TEXT("furnishingCheckpoint")) &&
+               checked(entranceCheckpoint(),TEXT("entranceCheckpoint")) &&
+               checked(sanitationCheckpoint(),TEXT("sanitationCheckpoint")) &&
+               checked(restorationCheckpoint(),TEXT("restorationCheckpoint")) &&
+               checked(fireCheckpoint(),TEXT("fireCheckpoint")) &&
+               checked(cohortCheckpoint(),TEXT("cohortCheckpoint")) &&
+               checked(gestationCheckpoint(),TEXT("gestationCheckpoint")) &&
+               checked(birthCheckpoint(),TEXT("birthCheckpoint")) &&
+               checked(mortalityCheckpoint(),TEXT("mortalityCheckpoint"));
     }
     static FString save(Storm& s,bool automatic=false){
         identify(s);
@@ -975,7 +1099,7 @@ public:
             double power=1;
             in(title,schema,compact,graph,seed,region,same,count,power);
             if(!in.data||title!="Roster"||(schema<1||schema>2)||compact||graph||count<1||count>Clearing::PublicPopulation||region<Forest||region>Marsh||power<0||power>1||!std::isfinite(power)) return false;
-            Storm draft(seed,false,count,region,same);
+            Storm draft(seed,false,count,region,same,Storm::CampTerrain);
             draft.intensity=power;
             if(schema>=2){
                 in(draft.weather,draft.start,draft.end);
@@ -1046,10 +1170,12 @@ public:
         auto config=FPaths::ProjectConfigDir()/TEXT("Shelters.txt");
         std::istringstream input(read(config));
         auto updated=s.kit;
-        for(auto& d:updated){
+        // Entrance recipes are fixed. The editable catalogue ends at the privy.
+        for(int item=Lean;item<=Privy;++item){
+            auto& d=updated[item];
             // A complete pre-40 kit ends at the screen. Partial new rows
             // still go through the ordinary definition validation below.
-            if(&d==&updated[Privy]){
+            if(item==Privy){
                 input>>std::ws;
                 if(input.eof()){
                     d=defaults()[Privy];
