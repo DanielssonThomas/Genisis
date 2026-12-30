@@ -537,9 +537,14 @@ static void carrierCheckpoint(Storm& trial){
     assert(loaded.people[0].job.remaining==11 && loaded.people[1].offer.claimant==3);
     assert(loaded.people[1].basket && loaded.placedStock(2,Good::Stone)==1);
     auto malformed=saved;
-    const auto suffix=trial.snapshot(46);
-    const auto offset=suffix.rfind(" EndOfCamp");
-    assert(offset!=std::string::npos && malformed.substr(offset).starts_with("3 1 0 0 1 "));
+    // Earlier schemas can also change the width of fields before gear.
+    Storm copy=trial;
+    Record writer;
+    copy.recordGear(writer);
+    const auto gear=writer.data.str();
+    assert(writer.data && gear.starts_with("3 1 0 0 1 "));
+    const auto offset=saved.find(gear);
+    assert(offset!=std::string::npos && saved.find(gear,offset+1)==std::string::npos);
     malformed[offset+2]='2';
     assert(!loaded.restore(malformed) && loaded.snapshot()==saved);
     for(int damage=0;damage<3;++damage){
