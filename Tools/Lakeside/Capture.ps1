@@ -1,7 +1,7 @@
 param(
     [ValidateSet('Stills','Bench','Study','Pilot','Fit','Winter','Swap','Film','Hare','Zoom','Click','Live','Quarry','Relief','Uniform','Sampling','Angles','Garden','Field','Turn','Orbit','FieldRun','FieldBench','Proof','Atlas','Targets','Track','All')]
     [string]$Mode='Stills',
-    [string]$Engine=(& "$PSScriptRoot/../Engine.ps1"),
+    [string]$Engine='',
     [string]$Game='',
     [ValidateRange(0,3)][int]$Tier=3,
     [string]$Project='',
@@ -27,6 +27,9 @@ $ErrorActionPreference='Stop'
 $root=(Resolve-Path "$PSScriptRoot/../..").Path
 $base=@('-windowed','-ForceRes','-NoLiveCoding','-NoSound','-NoSplash','-unattended',
     '-OfflineLock','-Lakeside',"-Fidelity=$Tier","-LakeRange=$Range","-LakePopulation=$Population")
+if(!$Engine -and (!$Game -or $Mode -in 'Bench','FieldBench','Zoom','All')){
+    $Engine=(& "$PSScriptRoot/../Engine.ps1")
+}
 if(!$Game){
     $Game="$Engine/Binaries/Win64/UnrealEditor.exe"
     if(!$Project){$Project="$root/Genisis.uproject"}
