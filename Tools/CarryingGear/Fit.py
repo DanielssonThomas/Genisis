@@ -37,7 +37,7 @@ def check(path, name, depth):
         heights = [mesh.vertices[i].co.z for face in seams for i in face]
         if not heights or min(heights) > -15 or max(heights) < -5:
             failures.append(('missing upper or lower seam', sign))
-        for action, frame in POSES:
+        for action, frame in POSES + [('Walk', k) for k in (4, 7, 9, 12, 19, 22, 23, 24, 27)]:
             clip = bpy.data.actions[action]
             rig.animation_data.action = clip
             rig.animation_data.action_slot = clip.slots[0]
