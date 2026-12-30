@@ -14,6 +14,7 @@ static void limitedSupplies(){
     p.pos=world.resources[1];
     p.task=Eat;
     p.skills.set(Barrel);
+    p.barrel=true;
     world.harvest[Berries]={3,0};
     world.step();
     assert(!world.harvest[Berries].units && p.provisions==2);
@@ -261,6 +262,7 @@ static void offlineSurplus(){
     worker.house=Hut;
     worker.skills.set(Bucket);
     worker.skills.set(Barrel);
+    worker.barrel=true;
     worker.known.set();
     gathered.turns=0;
     Storm farmed=gathered;

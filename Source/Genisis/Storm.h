@@ -38,6 +38,7 @@ struct Person : Life {
     std::vector<PlacedGear> equipment;
     std::vector<PlacedGoods> deposits;
     int nextDepositExpiry=0;
+    int mealAgreement=0;
     void scheduleExpiry(int expiry){
         if(expiry && (!nextDepositExpiry || expiry<nextDepositExpiry)) nextDepositExpiry=expiry;
     }
@@ -612,6 +613,12 @@ struct Storm : Watershed, CampCouncil {
             if(!member(i)) continue;
             tendOffer(people[i]);
             people[i].expireDeposits(time);
+            auto& foodStore=people[i].rack;
+            if(int spoiled=foodStore.spoiledUnits(time)){
+                foodStore.takeStock(Good::Food,spoiled);
+                if(!foodStore.provisions) foodStore.foodExpiry=0;
+                people[i].remember("Discarded spoiled rack food");
+            }
             bool home=shelter(i).capacity && people[i].pos.distance(people[i].site)<3;
             if(!adult(i)) people[i].tendStores(time,false);
             else if(trackSupplies()) supplyHome(i,home);

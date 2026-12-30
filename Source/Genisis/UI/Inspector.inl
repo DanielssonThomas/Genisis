@@ -203,6 +203,8 @@ void AStormView::Details(float w,float h){
         auto foodRows=[&](const TCHAR* custody,const Inventory::Lots& lots){
             for(auto& lot:lots){
                 FString batchCondition=lot.expiry?number(lot.expiry-s.time)+TEXT(" s"):TEXT("Unknown age");
+                if(lot.expiry && lot.expiry-s.time<=120)
+                    batchCondition=lot.expiry<=s.time?TEXT("Spoiled"):TEXT("Stale / ")+batchCondition;
                 if(lot.harvested>=0) batchCondition+=TEXT(" / age ")+number(s.time-lot.harvested)+TEXT(" s");
                 field(custody,number(lot.units)+TEXT(" x ")+str(lot.name())+TEXT(" / ")+batchCondition);
             }
@@ -240,7 +242,19 @@ void AStormView::Details(float w,float h){
         if(p.tool) field(TEXT("Stone axe"),p.skills[StoneAxe]?TEXT("Can make and use"):TEXT("Can use"),Mint);
         field(TEXT("Defence"),(p.skills[StoneAxe] || p.tool)?TEXT("Stone axe"):p.stone?TEXT("Loose stone"):TEXT("Fists"));
         if(p.skills[Bucket] || p.carriedStock(Good::Water)) supply(TEXT("Bucket / drinks"),Good::Water,TEXT(" / 2"));
-        if(p.skills[Barrel]) field(TEXT("Barrel / servings"),number(FMath::Min(p.carriedStock(Good::Food),5))+TEXT(" / 5"));
+        if(p.basket) field(TEXT("Basket free"),decimal(p.spaceLeft())+TEXT(" L"));
+        if(p.hasBarrel()) field(TEXT("Barrel free"),number(p.barrelRoom())+TEXT(" / 5"));
+        else if(p.skills[Barrel]) field(TEXT("Barrel"),TEXT("Recipe known"));
+        auto rackRows=[&](int site){
+            if(!s.mealAccess(Selected,site)) return;
+            auto& owner=s.people[site];
+            field(owner.mealAgreement?TEXT("Shared rack free"):TEXT("Private rack free"),
+                  number(s.rackCapacity-s.rackLoad(owner.rack))+TEXT(" / ")+number(s.rackCapacity));
+            foodRows(TEXT("Stored"),owner.rack.lots);
+        };
+        rackRows(Selected);
+        int pantryPeer=s.mealPeer(Selected);
+        if(pantryPeer>=0) rackRows(pantryPeer);
         field(TEXT("At building site"),number(s.materials(Selected).loose)+TEXT(" timber"));
         if(p.partner>=0) field(TEXT("Haul partner"),resident(p.partner));
         if(p.provisions && p.foodExpiry) field(p.stale(s.time)?TEXT("Stale / spoils in"):TEXT("Spoils in"),number(p.foodExpiry-s.time)+TEXT(" s"));

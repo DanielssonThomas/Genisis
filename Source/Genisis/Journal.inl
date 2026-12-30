@@ -2,7 +2,8 @@ static constexpr int EntranceSchema=49;
 static constexpr int JourneySchema=50;
 static constexpr int PlantSchema=51;
 static constexpr int LotSchema=52;
-static constexpr int CurrentSchema=LotSchema;
+static constexpr int StoreSchema=53;
+static constexpr int CurrentSchema=StoreSchema;
 static constexpr int fixtureCount(int schema){
     return schema<40?Privy:schema<EntranceSchema?WovenFlap:ItemCount;
 }
@@ -441,6 +442,17 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         r(j.source,j.started,j.finished,j.seconds,j.units,j.delivered,j.metres,j.outbound,j.inbound);
     }
     for(auto& actor:people){
+        if(!r.data) return;
+        if(schema>=StoreSchema){
+            auto& rack=actor.rack;
+            r(actor.barrel,actor.mealAgreement,rack.provisions,rack.foodExpiry,rack.food.count);
+            if(!r.data || (actor.barrel && !actor.skills[Barrel]) || actor.mealAgreement<0 ||
+               rack.provisions<0 || rack.provisions>rackCapacity || (!rack.provisions && rack.foodExpiry)){
+                r.data.setstate(std::ios::failbit);
+                return;
+            }
+            if(rack.provisions) archiveLots(r,rack.lots,rack.provisions,rack.foodExpiry,rack.food,schema);
+        }else if(r.reading) actor.barrel=actor.skills[Barrel];
         archiveLots(r,actor.lots,actor.provisions,actor.foodExpiry,actor.food,schema);
         auto recordBatch=[&](Inventory::Batch& b){
             if(b.kind==Good::Food) archiveLots(r,b.lots,b.units,b.expiry,b.food,schema);
@@ -780,6 +792,12 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     if(next.tactical() && (!next.adult(next.combatant) || (next.helper>=0 && !next.adult(next.helper)) ||
        (next.rival>=0 && !next.adult(next.rival)))) return false;
     if(!next.validFamilies() || !next.validOffers()) return false;
+    for(int i=0;i<next.size();++i){
+        auto& owner=next.people[i];
+        if(!owner.mealAgreement) continue;
+        auto* home=next.fact(owner.mealAgreement);
+        if(!home || home->kind!=SharedHome || (home->from!=i && home->to!=i)) return false;
+    }
     for(int i=0;i<next.size();i++) if(!next.validWork(i,schema) || !validRack(next.people[i])) return false;
     return true;
 }

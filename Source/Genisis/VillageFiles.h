@@ -343,6 +343,7 @@ public:
         farmer.house=Hut;
         farmer.skills.set(Bucket);
         farmer.skills.set(Barrel);
+        farmer.barrel=true;
         farmer.skills.set(Farming);
         farmer.known.set();
         rules.turns=0;

@@ -342,6 +342,17 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         }
         for(int k=Branches;k<Footings && int(result.size())<offerLimit;k++) if(p.skills[k]) offer(std::string("teach-")+recipes[k].name);
     }
+    if(!p.historicalStores && !restrictedWork(i) && !p.collapse){
+        int peer=mealPeer(i);
+        if(peer>=0){
+            if(p.mealAgreement) add("close-meals",peer+1);
+            else if(mealAccess(i,i) && people[peer].consent) add("share-meals",peer+1);
+            if(canMoveMeal(i,peer,true)) add("store-meal",peer+1);
+            if(canMoveMeal(i,peer,false)) add("take-meal",peer+1);
+        }
+        if(canMoveMeal(i,i,true)) add("store",int(Good::Food));
+        if(canMoveMeal(i,i,false)) add("withdraw",int(Good::Food));
+    }
     appendGearChoices(p,result);
     return result;
 }
@@ -476,7 +487,22 @@ std::string options(int i,bool preview=false) const {
     }
     if(!replayBeforeFurnishings && p.furniture[Rack] && atFitting(p))
         s<<" Rack units by target 2 stone "<<p.rack.stone<<", 3 fibre "<<p.rack.fibre<<", 4 sticks "<<p.rack.sticks
-         <<". Store or withdraw one unit.";
+         <<(p.historicalStores?". Store or withdraw one unit.":", 0 food. Store or withdraw one unit.");
+    if(!p.historicalStores){
+        if(p.hasBarrel()) s<<" Barrel space "<<p.barrelRoom()<<"/5 free.";
+        auto describeRack=[&](int site){
+            if(!mealAccess(i,site)) return;
+            auto& owner=people[site];
+            s<<" Rack #"<<site+1<<" free "<<rackCapacity-rackLoad(owner.rack)<<"/"<<rackCapacity
+             <<(owner.mealAgreement?" shared":" private")<<".";
+            for(auto& lot:owner.rack.lots) s<<" "<<lot.units<<" "<<lot.name()<<" expires "<<lot.expiry<<".";
+        };
+        describeRack(i);
+        int peer=mealPeer(i);
+        if(peer>=0) describeRack(peer);
+        if(lists("share-meals")) s<<" share-meals permits household use with site grants. close-meals revokes it.";
+        if(lists("store-meal") || lists("take-meal")) s<<" Move one serving to or from the named household rack.";
+    }
     if(fireside) s<<" Available choices:";
     if(gearMenuActive()) s<<" | Load "<<p.volume()<<"/"<<p.capacityLitres()
         <<" L. Overload slows travel and increases injury risk. Drop or pick up one unit by goods ID.";
@@ -579,6 +605,8 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     // These are immediate custody changes. A timed idle job would block
     // the carrier from correcting a newly accepted overload at this boundary.
     if(gearMenuActive()){
+        if(verb=="share-meals" || verb=="close-meals") return shareMeals(i,k-1,verb=="share-meals");
+        if(verb=="store-meal" || verb=="take-meal") return moveMeal(i,k-1,verb=="store-meal");
         if(verb=="weave-basket") return startGearTrial(p,Gear::Basket);
         if(verb=="equip-basket") return equipGear(p.id,Gear::Basket);
         if(verb=="equip-pack") return equipGear(p.id,Gear::Pack);

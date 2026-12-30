@@ -76,6 +76,8 @@ void retireSite(int i,bool failed){
     p.fibre+=p.rack.fibre;
     int returned=p.rack.sticks;
     TimberBatch salvaged=p.rack.packWood;
+    if(p.rack.provisions) p.receiveStock(p.rack.takeStock(Good::Food,p.rack.provisions));
+    p.mealAgreement=0;
     p.rack={};
     auto recover=[&](int work,int wood,auto& boards){
         int installed=Construction::used(work);

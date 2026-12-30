@@ -115,10 +115,13 @@ void drinkAtSource(int i){
 void pickBerries(Person& p,Growth& crop){
     using Inventory::FoodGroup;
     p.consumeFood(FoodGroup::Fruit);
-    int room=p.skills[Barrel]?5-p.carriedStock(Good::Food):!p.carriedStock(Good::Food) && p.canStoreFood();
+    int room=p.harvestRoom();
     int stored=std::min({room,crop.units,productSpec(Berries).yield-1});
     if(stored>0){
+        auto fruit=Inventory::serving(FoodGroup::Fruit,time+(p.hasBarrel()?1800:600),stored,productSpecies(Berries),time);
+        if(p.hasBarrel()){
+            if(!p.fillBarrel(fruit)) return;
+        }else p.receiveStock(fruit);
         crop.take(time,productSpec(Berries).interval,stored);
-        p.receiveStock(Inventory::serving(FoodGroup::Fruit,time+(p.skills[Barrel]?1800:600),stored,productSpecies(Berries),time));
     }
 }

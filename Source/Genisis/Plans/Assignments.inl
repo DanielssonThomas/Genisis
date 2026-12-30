@@ -54,7 +54,7 @@ Response respondToPlan(int i,Assignment& a) const {
     if(!p.consent || (i!=chair && waiting[i]) || !maySwitch(i) || p.source>=0 || p.obligation || awaitingAnswer(i) ||
        (inbox[i].sender>=0 && inbox[i].expires>=time)) return Response::Refuse;
     bool skilled=a.kind==1?p.skills[StoneAxe]:a.kind==2?p.skills[Bucket]:
-        a.kind==3?p.skills[Barrel]:p.skills[Defence];
+        a.kind==3?p.hasBarrel():p.skills[Defence];
     bool committed=workPlan[i] && workPlan[i]!=a.kind && p.task!=Think;
     double support=p.assist(chair)+(skilled?.2:0)+.1*a.priority;
     if(i!=chair && (support<.1 || (committed && support<.8))) return Response::Refuse;

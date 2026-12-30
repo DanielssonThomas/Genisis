@@ -452,6 +452,7 @@ void startTrial(Person& p,int k){
     p.job={77,-1,k,recipes[k].seconds};
 }
 bool wantsTrial(const Person& p,int k) const {
+    if(k==Barrel && !p.historicalStores && p.skills[k]) return !p.barrel;
     if(k==Pack && !replayBeforeGear)
         return (p.skills[k] || p.clues[k]) && !p.gearCount(Gear::Pack);
     return !p.skills[k] && p.clues[k];

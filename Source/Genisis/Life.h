@@ -197,11 +197,27 @@ struct Life : Identity, Inventory::Stock {
         ++supplies.drunk;
         thirst=0;
     }
+    bool barrel=false;
+    // Older tapes used the skill bit for both knowledge and possession.
+    bool historicalStores=false;
+    bool hasBarrel() const {return historicalStores?skills[Barrel]:barrel;}
+    int barrelRoom() const {return hasBarrel()?std::max(0,5-carriedStock(Good::Food)):0;}
+    bool canFillBarrel(int units) const {return units>0 && units<=barrelRoom();}
+    bool fillBarrel(Inventory::Batch& cargo){
+        if(cargo.kind!=Good::Food || !canFillBarrel(cargo.units) || !validBatch(cargo)) return false;
+        receiveStock(cargo);
+        cargo={};
+        return true;
+    }
+    int harvestRoom() const {
+        if(hasBarrel()) return barrelRoom();
+        return !carriedStock(Good::Food) && canStoreFood();
+    }
     void gatherFood(int now,PlantSpecies plant=PlantSpecies::Unknown){
         if(!historicalFood){
-            if(canStoreFood() && (skills[Barrel] || !carriedStock(Good::Food)))
+            if(harvestRoom())
                 receiveStock(Inventory::serving(plant==PlantSpecies::Unknown?Inventory::FoodGroup::Unknown:
-                    Inventory::FoodGroup::Fruit,now+(skills[Barrel]?1800:600),1,plant,now));
+                    Inventory::FoodGroup::Fruit,now+(hasBarrel()?1800:600),1,plant,plant==PlantSpecies::Unknown?-1:now));
             return;
         }
         if(skills[Barrel]){
@@ -227,7 +243,7 @@ struct Life : Identity, Inventory::Stock {
         if(kind==Good::Water) return skills[Bucket] && units<=2-carriedStock(kind);
         if(kind<Good::Food || kind>Good::BronzeAxe ||
            units>std::numeric_limits<int>::max()-carriedStock(kind)) return false;
-        return acceptExcess || occupiedSpace(skills[Barrel],kind,units)<=capacityLitres()+1e-9;
+        return acceptExcess || occupiedSpace(hasBarrel(),kind,units)<=capacityLitres()+1e-9;
     }
     bool canStoreFood() const {return canCarry(Good::Food,1);}
     bool stale(int now) const {return foodExpiry>0 && foodExpiry-now<=120;}
@@ -246,20 +262,20 @@ struct Life : Identity, Inventory::Stock {
                 if(!canStoreFood() || drinks.first()==Inventory::WaterSource::Contaminated) return;
                 // The existing garden yields up to five servings. Harvest
                 // pulses alongside roots and rotate single unbarrelled crops.
-                int yield=skills[Barrel]?5-carriedStock(Good::Food):1;
+                int yield=hasBarrel()?barrelRoom():1;
                 if(yield<1) return;
                 takeStock(Good::Water,1);
                 int pulses=yield>1?yield/2:(harvestAt/600)%2;
-                int expiry=now+(skills[Barrel]?1800:600);
+                int expiry=now+(hasBarrel()?1800:600);
                 if(pulses) receiveStock(Inventory::serving(Inventory::FoodGroup::Pulses,expiry,pulses,PlantSpecies::Unknown,now));
                 if(yield>pulses) receiveStock(Inventory::serving(Inventory::FoodGroup::Roots,expiry,yield-pulses,PlantSpecies::Unknown,now));
                 supplies.grown+=yield;
                 ++supplies.work;
             }else{
                 takeStock(Good::Water,1);
-                if(historicalFood || !skills[Barrel]) gatherFood(now);
+                if(historicalFood || !hasBarrel()) gatherFood(now);
                 else {
-                    int units=5-carriedStock(Good::Food);
+                    int units=barrelRoom();
                     if(units>0) receiveStock(Inventory::serving(Inventory::FoodGroup::Roots,now+1800,units,PlantSpecies::Unknown,now));
                 }
             }
@@ -297,10 +313,10 @@ struct Life : Identity, Inventory::Stock {
         return 6.*load+pack*1.2+(historical?0.:basket*.6)+tool*1.4+carriedStock(Good::Stone)*1.5+(historical?0.:dressedStone*3.)+
                .2*(carriedStock(Good::Copper)+carriedStock(Good::Tin)+carriedStock(Good::Bronze))+1.55*carriedStock(Good::BronzeAxe)+
                carriedStock(Good::Fibre)*.15+carriedStock(Good::Stick)*.55+
-               .25*carriedStock(Good::Food)+.5*carriedStock(Good::Water)+.4*skills[Bucket]+.8*skills[Barrel];
+               .25*carriedStock(Good::Food)+.5*carriedStock(Good::Water)+.4*skills[Bucket]+.8*hasBarrel();
     }
     double volume() const {
-        return occupiedSpace(skills[Barrel]);
+        return occupiedSpace(hasBarrel());
     }
     double risk(int units,double slope,bool shared,bool historical=false) const {
         double demand=(mass(historical)-6*load+units*6)*(shared?.55:1.)+std::max(0.,slope)*5;
@@ -334,6 +350,7 @@ struct Life : Identity, Inventory::Stock {
     void completeTrial(int k,int mentor=-1){
         discover(k,mentor);
         if(k==Pack) pack=true;
+        if(k==Barrel) barrel=true;
     }
 };
 }
