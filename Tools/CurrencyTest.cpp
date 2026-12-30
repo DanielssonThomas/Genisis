@@ -44,8 +44,9 @@ static void issuerDissent(){
     assert(!resumed.restore(world.snapshot()));
 }
 
-static void ballot(Storm& world,bool beforeEntrances){
-    assert(beforeBronze(world,beforeEntrances));
+static void ballot(){
+    Storm world;
+    assert(beforeBronze(world));
     int maker=afterBronze(world);
     assert(maker>=0 && world.history.bronze.at>=0);
     assert(!world.currencyReady() && !world.proposeCurrency());
@@ -64,9 +65,7 @@ static void ballot(Storm& world,bool beforeEntrances){
         p.ties[maker].trust=1;
     }
     int outsider=(maker+1)%world.size();
-    // The historical market needs a dissenting voter for the payment checks.
-    if(beforeEntrances) world.people[outsider].trust=0;
-    else world.people[outsider].consent=false;
+    world.people[outsider].consent=false;
     auto opening=world.snapshot();
     Replay tape;
     const wchar_t* path=L"Intermediate/CurrencyReplay.txt";
@@ -353,10 +352,10 @@ static void payments(Storm& world){
 
 int main(){
     earlyCamp();
-    Storm camp;
-    ballot(camp,false);
-    ballot(camp,true);
-    historicalPayments(camp);
+    ballot();
+    Storm historical;
+    assert(currencyRefusal(historical,true) && currencyAgreement(historical));
+    historicalPayments(historical);
     issuerDissent();
     Storm review;
     assert(currencyRefusal(review));
