@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 import bpy
-from mathutils import Matrix
+from mathutils import Matrix, Vector
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).absolute().parent))
@@ -29,7 +29,7 @@ def check(path, name, depth):
         ids = {i for i in band if sign * mesh.vertices[i].co.y > 0}
         faces = [p.vertices[:] for p in mesh.polygons if p.vertices[0] in ids]
         strap = surface(mesh, mount, faces)
-        points = [mount @ mesh.vertices[i].co for i in ids]
+        points = [mount @ mesh.vertices[i].co for i in sorted(ids)]
         if not (max(p.z for p in points) > 125 and max(p.x for p in points) > 12+depth
                 and any(abs(p.x) < 3 and abs(p.y) > 17+depth and p.z < 101 for p in points)):
             failures.append(('missing shoulder, front or underarm', sign))
@@ -45,6 +45,14 @@ def check(path, name, depth):
             model = body.evaluated_get(bpy.context.evaluated_depsgraph_get())
             pose = rig.matrix_world @ chest.matrix @ chest.bone.matrix_local.inverted()
             cast = surface(model.data, pose.inverted() @ model.matrix_world)
+            if frame == 8 and path.stem == 'Basket' and sign == 1 and len(points) % 12 == 0:
+                for j in range(0, len(points), 12):
+                    row = points[j:j+12]
+                    center = sum(row, Vector()) / 12
+                    def distance(v):
+                        near, n, _, dist = cast.find_nearest(v)
+                        return dist if (v-near).dot(n) > 0 else -dist
+                    print('row', name, j//12, *(round(c, 2) for c in center), round(min(map(distance, row)), 2), round(distance(center), 2))
             hits = strap.overlap(cast)
             if hits:
                 sample = [mount @ mesh.vertices[faces[i][0]].co for i, _ in hits]
