@@ -136,8 +136,12 @@ bool validBronze(int schema) const {
     int copperLeft=deposits[0].units,tinLeft=deposits[1].units;
     if(copperLeft<0 || copperLeft>9*oreLots || tinLeft<0 || tinLeft>oreLots ||
        freshBatches<0 || freshBatches>oreLots) return false;
-    if(currency.reserve<0 || currency.reserve>oreLots*10) return false;
-    int made=0,alloy=currency.reserve,axes=0,cast=0;
+    int made=0,alloy=0,axes=0,cast=0;
+    for(int camp=0;camp<campCount();++camp){
+        int reserve=council(camp).currency.reserve;
+        if(reserve<0 || reserve>oreLots*10-alloy) return false;
+        alloy+=reserve;
+    }
     for(auto& p:people){
         if(p.metalTrials<0 || p.metalTrials>2 || (p.metalTrials==2 && !p.metalworking) ||
            p.smelts<0 || p.smelts>oreLots || p.axesMade<0 || p.axesMade>oreLots*2 ||

@@ -21,6 +21,7 @@ void AStormView::LakeReview(){
     HiddenUI=true;
     if(!Following || !FParse::Param(args,TEXT("LakeTrack"))) Focus=Clearing::Lakeside::Meeting;
     Zoom=69; Tilt=26; Angle=0;
+#include "GearReview.inl"
     auto wide=[&](){Zoom=14; Tilt=47; Angle=-28; Focus={-12,2.7};};
     auto valley=[&](){Zoom=.16; Tilt=81; Angle=0; Focus={};};
     if(f==1){
@@ -30,6 +31,7 @@ void AStormView::LakeReview(){
 #include "EcologyBench.inl"
 #include "EcologyReview.inl"
 #if WITH_EDITOR
+#include "Stages.inl"
     if(FParse::Param(args,TEXT("LakeStages"))){
         owner.Rate=0;
         if(f<120 || !Grove) return;

@@ -13,6 +13,7 @@ bool publicRoster() const {
 }
 void resizeRoster(int count){
     people.resize(count);
+    if(!homeCamp.empty()) homeCamp.resize(count);
     for(auto& p:people) p.ties.resize(count);
     inbox.resize(count);
     recipients.resize(count);
@@ -104,13 +105,14 @@ void retireResident(int i){
     for(auto& b:beasts) if(b.keeper==i) b.keeper=-1;
     herd[i]=0;
     for(int& vote:ballots) if(vote && (vote-1)%size()==i) vote=0;
-    if(leader==i){
-        leader=-1;
-        government.clear();
-        groupPlan={};
+    auto& board=councilFor(i);
+    if(board.leader==i){
+        board.leader=-1;
+        board.government.clear();
+        board.groupPlan={};
     } else {
-        std::erase_if(groupPlan.members,[&](auto& a){return a.actor==p.id;});
-        if(groupPlan.members.empty()) groupPlan={};
+        std::erase_if(board.groupPlan.members,[&](auto& a){return a.actor==p.id;});
+        if(board.groupPlan.members.empty()) board.groupPlan={};
     }
     controlled[i]=waiting[i]=fallback[i]=false;
     visitors.remove(i);

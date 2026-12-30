@@ -20,7 +20,7 @@ Construction::Anchor constructionAnchor(int i) const {
     using namespace Construction;
     auto& p=people[i];
     auto& a=p.project;
-    if(!a.claimed() || p.collapse || tactical() || talking() ||
+    if(!a.claimed() || !canAlterProject(i) || p.collapse || tactical() || talking() ||
        p.load || p.partner>=0 || p.pos.distance(a.entry(p.workSite()))>.38) return {};
     const bool upgrade=p.job.type>=100 && p.job.type<100+ItemCount;
     if(upgrade){
@@ -36,7 +36,7 @@ Construction::Anchor constructionAnchor(int i) const {
     Point joint=a.local(p.workSite(),bough?1.09:1.07,bough?1.26:.54);
     if(upgrade){
         const auto& item=kit[p.job.type-100];
-        double effort=12+item.wood*4;
+        double effort=item.fittingSeconds();
         auto implement=p.bronzeAxes && item.wood && p.job.remaining>12?Tool::Axe:Tool::Hands;
         return {true,joint,a.out(),1.05,unit(1-p.job.remaining/effort),effort,k,item.id.c_str(),implement};
     }
@@ -56,7 +56,7 @@ void advanceBuild(int i){
     using namespace Construction;
     auto& p=people[i];
     auto& a=p.project;
-    if(!canWork(i,Build)){p.task=Think;return;}
+    if(!canWork(i,Build) || !canAlterProject(i)){p.task=Think;return;}
     if(!a.claimed()){
         p.work=std::min(180,p.work+1+int(!legacy && p.skill>60 && time%4==0));
     }else{

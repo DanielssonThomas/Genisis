@@ -24,8 +24,9 @@ void AStormView::Timeline(float w,float h){
     if(!ChatTab) header(440);
     auto meetingStatus=[&](){
         if(ChatTab!=1) return;
-        FString status=s.leader>=0?str(s.government)+TEXT(" / ")+str(s.people[s.leader].name):TEXT("No leader");
-        if(s.turns && s.listener<0) status=TEXT("Delegate work ")+number(s.turn-s.extraReplies)+TEXT("/")+number(s.size());
+        auto& board=s.council(s.meetingCamp);
+        FString status=board.leader>=0?str(board.government)+TEXT(" / ")+str(s.people[board.leader].name):TEXT("No leader");
+        if(s.turns && s.listener<0) status=TEXT("Delegate work ")+number(s.turn-s.extraReplies)+TEXT("/")+number(s.campSize(s.meetingCamp));
         ui.text(x+116,y+17,154,status,Mint,Secondary,true,2);
     };
     if(ChatTab){

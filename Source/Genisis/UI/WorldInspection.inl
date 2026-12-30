@@ -277,7 +277,7 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
     }
     case Subject::Fire:
         title=TEXT("Campfire");
-        field(TEXT("Meeting"),s.talking()?TEXT("In progress"):TEXT("Idle"));
+        field(TEXT("Meeting"),s.talking() && s.meetingAtFire()?TEXT("In progress"):TEXT("Idle"));
         break;
     case Subject::Woodland:
         title=s.ecology()?str(timber(s.speciesAt(ObjectSpot)).name):FString(TEXT("Forest tree"));

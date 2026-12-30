@@ -27,8 +27,8 @@ inline bool currencyMarket(Storm& world){
            world.currencyReady() && !world.currency.adopted();
 }
 
-inline bool currencyRefusal(Storm& world){
-    if(!beforeBronze(world) || afterBronze(world)<0 || !currencyMarket(world)) return false;
+inline bool currencyRefusal(Storm& world,bool beforeEntrances=false){
+    if(!beforeBronze(world,beforeEntrances) || afterBronze(world)<0 || !currencyMarket(world)) return false;
     for(auto& p:world.people){
         p.trust=0;
         for(auto& relation:p.ties) relation.trust=relation.thanks=relation.anger=0;
