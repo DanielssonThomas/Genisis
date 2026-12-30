@@ -52,7 +52,9 @@ void AStormView::Details(float w,float h){
         field(TEXT("Endurance"),number(p.stamina));
         field(TEXT("Skill"),number(p.skill));
         field(TEXT("Decision source"),s.sourceLabel[Selected].empty()?FString(TEXT("No decision yet")):str(s.sourceLabel[Selected]));
-        if(Selected==s.leader) note(str(s.government),Gold);
+        auto& board=s.councilFor(Selected);
+        if(s.campCount()>1) note(TEXT("Camp ")+FString::FromInt(s.campOf(Selected)+1),Gold);
+        if(Selected==board.leader) note(str(board.government),Gold);
         if(!p.goal.empty()) field(TEXT("Goal"),str(p.goal),Mint);
         if(p.task==Clearing::Walk){
             auto point=s.destination[Selected];

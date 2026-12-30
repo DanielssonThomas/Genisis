@@ -3,6 +3,7 @@
 #include "Environment/Climate.h"
 #include "Roster.h"
 #include "Record.h"
+#include "Plans/Camps.h"
 #include "Households/Names.h"
 #include "Construction/Blueprints.h"
 #include <array>
@@ -63,7 +64,8 @@ struct Tree {
     double maturity() const {return unit(double(stock)/timber(species).yield);}
     double scale() const {return .53+.44*maturity();}
 };
-struct Storm : Watershed {
+struct Storm : Watershed, CampCouncil {
+    #include "Plans/Camps.inl"
     Kit kit=defaults();
     bool equal=false,legacy=false;
     // External profile namespace. Excluded from deterministic gameplay and replay.
@@ -473,7 +475,7 @@ struct Storm : Watershed {
                     auto target=waypoint(i,(time/8+i+n)%8);
                     if(!reachable(target) || flooded(target)) continue;
                     p.task=Think;
-                    if(i==leader && !controlled[i] && !replayBeforePlans && workParty(i).size()>=2){
+                    if(i==councilFor(i).leader && !controlled[i] && !replayBeforePlans && workParty(i).size()>=2){
                         auto shared=planChoices(i);
                         if(!shared.empty() && commitPlan(i,shared.front()) && scheduled(i)) return;
                     }
@@ -523,9 +525,17 @@ struct Storm : Watershed {
             // During a model wait only the participants yield their movement.
             bool pending=false;
             for(int i=0;i<size();++i) pending|=waiting[i] && boundary(i);
-            if(listener<0 || !pending){conversationStep();return;}
-        } else if(chanceEncounter()) return;
-        if(!time && fireside && leader>=0) organizeSearch();
+            if(listener<0 || !pending){
+                conversationStep();
+                advanceMeeting();
+                return;
+            }
+        } else {
+            // A silent final commitment can close the floor between steps.
+            if(advanceMeeting() || chanceEncounter()) return;
+        }
+        if(!time && fireside) for(int c=0;c<campCount();++c)
+            if(council(c).leader>=0) organizeSearch(c);
         auto engaged=[&](int i){return discussion && (participant(i) || waiting[i] || (approaching.contains(i)));};
         while(phaseIndex<5) sense();
         phaseIndex=0;

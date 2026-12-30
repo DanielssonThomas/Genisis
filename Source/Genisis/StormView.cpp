@@ -42,6 +42,7 @@ static void AcceptanceReceipt(const FString& name,bool passed){
 #include "UI/ModelPicker.inl"
 #include "UI/Roster.inl"
 #include "UI/DesktopCheck.inl"
+#include "UI/CampPartitionCheck.inl"
 #include "UI/InteriorCheck.inl"
 #include "CampPanel.inl"
 #include "UI/Rendering.inl"
@@ -300,6 +301,10 @@ void AStormView::DrawHUD(){
     double stamp=FPlatformTime::Seconds();
     UIDelta=FMath::Clamp(float(stamp-UIStamp),0.f,.066f);
     UIStamp=stamp;
+    if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))){
+        CampPartitionCheck();
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("UIReview"))) InterfaceCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("DesktopCheck"))) DesktopCheck();
     if(FParse::Param(FCommandLine::Get(),TEXT("DisplayCheck"))) DisplayCheck();
@@ -680,7 +685,7 @@ void AStormView::DrawHUD(){
     // Indoor dialogue uses the room blend over the unchanged exterior pose.
     // Avoid the ordinary dialogue recentre and its one-frame jump on return.
     if(InConversation && !ManualCamera && !FHomeRoom::dialogue(Sim) && !CameraRoom){
-        Point center;
+        Point center=Sim.meetingCenter(Sim.meetingCamp);
         if(Sim.listener>=0){
             auto a=Sim.people[Sim.initiator].pos,b=Sim.people[Sim.listener].pos;
             center={(a.x+b.x)*.5,(a.y+b.y)*.5};
@@ -1100,6 +1105,12 @@ void AStormMode::BeginPlay(){
         if(!Opening->Configure()) Opening->Finish(*this,TEXT("invalid flags or non-isolated output"));
         return;
     }
+    if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))){
+        Minds.ForcedOffline=true;
+        Voices=false;
+        Rate=0;
+        return;
+    }
     if(FParse::Param(FCommandLine::Get(),TEXT("StormTrace"))){
         Setup=false;
         Rate=16;
@@ -1108,6 +1119,7 @@ void AStormMode::BeginPlay(){
 
 void AStormMode::Tick(float dt){
     Super::Tick(dt);
+    if(FParse::Param(FCommandLine::Get(),TEXT("CampPartitionCheck"))) return;
     if(Opening){
         if(Finished) return;
         // Start simulation sets 1x. Hold the opening frame until the same

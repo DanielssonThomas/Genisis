@@ -9,7 +9,7 @@ bool FOpeningWalk::Configure(){
         TEXT("NullRHI"),TEXT("ObserverCheck"),TEXT("StormCheck"),TEXT("VillageCheck"),TEXT("DesktopCheck"),
         TEXT("LocalCheck"),TEXT("FiresideCheck"),TEXT("UIReview"),TEXT("DisplayCheck"),TEXT("InspectionCheck"),
         TEXT("InteriorCheck"),TEXT("WorldLibraryCheck"),TEXT("StorageCheck"),TEXT("GroveReview"),
-        TEXT("ActivityCheck"),TEXT("DecisionCheck"),TEXT("RosterCheck"),TEXT("RateCheck")})
+        TEXT("ActivityCheck"),TEXT("DecisionCheck"),TEXT("RosterCheck"),TEXT("RateCheck"),TEXT("CampPartitionCheck")})
         if(FParse::Param(args,incompatible)) return false;
     int route=0;
     if(FParse::Value(args,TEXT("Route="),route)) return false;

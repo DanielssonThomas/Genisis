@@ -227,6 +227,8 @@ void AStormView::Observer(float width,float height,bool gate){
         if(key(EKeys::Three)) Count=Clearing::PublicPopulation;
         if(key(EKeys::Add)||key(EKeys::Equals)) Count=FMath::Min(Clearing::PublicPopulation,Count+1);
         if(key(EKeys::Subtract)||key(EKeys::Hyphen)) Count=FMath::Max(1,Count-1);
+        OpeningCamps=FMath::Min(OpeningCamps,Count);
+        if(key(EKeys::K)) OpeningCamps=OpeningCamps%FMath::Min(3,Count)+1;
         if(key(EKeys::B)) Region=(Region+1)%4;
         if(key(EKeys::E)) EqualRoster=!EqualRoster;
         if(key(EKeys::R)) WorldSeed=FMath::Rand();
@@ -268,7 +270,9 @@ void AStormView::Observer(float width,float height,bool gate){
         if(key(EKeys::F7)){
             if(!VillageFiles::preset(Sim,false)){Message=TEXT("Preset missing or incompatible");return;}
             Previewing=false;
-            Count=Sim.size();Region=PreviousRegion=Sim.biome;WorldSeed=Sim.seed;EqualRoster=Sim.equal;
+            Count=Sim.size();
+            OpeningCamps=FMath::Min(OpeningCamps,Count);
+            Region=PreviousRegion=Sim.biome;WorldSeed=Sim.seed;EqualRoster=Sim.equal;
             Message=VillageFiles::definitions(Sim);
         }
         if(key(EKeys::F9)||key(EKeys::F10)){
@@ -294,7 +298,8 @@ void AStormView::Observer(float width,float height,bool gate){
                 actorNew.limitStartingStats();
                 actorNew.assignVoice(FGuid::NewGuid().A);
             }
-            if(!Sim.legacy) Sim.settle();
+            if(!Sim.legacy) Sim.settle(OpeningCamps);
+            OpeningCamps=1;
             Setup=false;Panel=false;Recreate();Rate=1;return;
         }
         if(VillageTab!=1 && !key(EKeys::LeftBracket) && !key(EKeys::RightBracket) &&

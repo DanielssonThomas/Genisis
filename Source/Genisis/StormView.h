@@ -141,6 +141,7 @@ class AStormView : public AHUD
     int ModelMenu=0,ModelOffset=0,ModelCursor=-1;
     void PickModel(float X,float Y);
     int WorldIndex=0;
+    int OpeningCamps=1;
     int Count=8,Region=0,PreviousRegion=-1;
     unsigned WorldSeed=731;
     void Recreate();
@@ -190,6 +191,7 @@ class AStormView : public AHUD
     void SettlementMark(CampUI::Sheet& UI);
     void InterfaceCheck();
     void DesktopCheck();
+    void CampPartitionCheck();
     void DisplayCheck();
     std::string DisplayOriginal;
     FString DisplayLog;

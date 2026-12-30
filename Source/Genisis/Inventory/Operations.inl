@@ -18,7 +18,7 @@ bool offerStock(int owner,std::vector<int> permitted,Good kind,int units){
     std::sort(permitted.begin(),permitted.end());
     int previous=0;
     for(int actor:permitted){
-        if(actor==owner || actor==previous || workerIndex(actor)<0) return false;
+        if(actor==owner || actor==previous || workerIndex(actor)<0 || !sameCamp(i,actor-1)) return false;
         previous=actor;
     }
     p.offer={p.takeStock(kind,units),std::move(permitted),0,time+offerLifetime};
@@ -34,7 +34,7 @@ bool matchesGiftPrompt(const Person& owner) const {
 }
 bool canClaimStock(int actor,int owner) const {
     int i=workerIndex(owner),j=workerIndex(actor);
-    if(i<0 || j<0 || i==j) return false;
+    if(i<0 || j<0 || i==j || !sameCamp(i,j)) return false;
     auto& p=people[i];
     auto& a=p.offer;
     return !a.priced && p.consent && people[j].consent && a.permits(actor) && a.fresh(time) &&
@@ -103,6 +103,7 @@ bool holdGift(Person& donor,Person& recipient,int expires){
     return true;
 }
 bool giveFood(Person& donor,Person& recipient){
+    if(!sameCamp(donor.id-1,recipient.id-1)) return false;
     if(donor.offer.awaitingReply && donor.offer.claimant==recipient.id)
         return collectStock(recipient.id,donor.id);
     if(!donor.consent || !recipient.consent || !donor.provisions || !recipient.canStoreFood()) return false;
@@ -145,19 +146,20 @@ void tendOffer(Person& p){
 bool validOffers() const {
     for(auto& p:people){
         auto& a=p.offer;
-        if(p.payer && (workerIndex(p.payer)<0 || !contracted(people[p.payer-1],p))) return false;
+        if(p.payer && (workerIndex(p.payer)<0 || !sameCamp(p.id-1,p.payer-1) ||
+           !contracted(people[p.payer-1],p))) return false;
         if(!a.goods.units){
             if(a.priced) return false;
             continue;
         }
         if(a.priced && (a.claimant==p.id || a.goods.kind!=Good::Food || a.goods.units!=1 || a.permitted.size()!=1 ||
            workerIndex(a.claimant)<0 || (!a.awaitingReply && !contracted(p,people[a.claimant-1])))) return false;
-        if(workerIndex(p.id)<0 || !p.validBatch(a.goods) || !a.fresh(time) ||
+        if(workerIndex(p.id)<0 || !p.consent || !p.validBatch(a.goods) || !a.fresh(time) ||
            a.deadline-time>offerLifetime || a.permitted.empty() ||
-           (a.claimant && !a.permits(a.claimant))) return false;
+           (a.claimant && (workerIndex(a.claimant)<0 || !people[a.claimant-1].consent || !a.permits(a.claimant)))) return false;
         int previous=0;
         for(int actor:a.permitted){
-            if(actor==p.id || actor<=previous || workerIndex(actor)<0) return false;
+            if(actor==p.id || actor<=previous || workerIndex(actor)<0 || !sameCamp(p.id-1,actor-1)) return false;
             previous=actor;
         }
         if(a.awaitingReply && (a.goods.kind!=Good::Food || a.goods.units!=1 ||
