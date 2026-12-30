@@ -212,6 +212,7 @@ bool haulFailed(int i){
         if(p.partner>=0) release(i);
         else {
             drop(p);
+            cancelJourney(p);
             p.task=Think;
         }
         if(rollValue<risk*.16) p.injury=14;
@@ -227,7 +228,11 @@ bool navigate(Person& p,Point goal,double speed){
     ++pathRequests;
     if(p.slowUntil>time) speed*=.48;
     if(!legacy){
-        speed/=1+std::max(0.,relief(goal.x,goal.y)-relief(p.pos.x,p.pos.y))*.0005;
+        if(routeTimber() && (p.task==Gather || p.task==Deliver || p.task==Lift || p.task==Carry)){
+            Point stepTo=p.pos;
+            stepTo.walk(goal,speed);
+            speed/=gradeCost(p.pos,stepTo);
+        }else speed/=1+std::max(0.,relief(goal.x,goal.y)-relief(p.pos.x,p.pos.y))*.0005;
         if(flooded(p.pos)){
             p.detours++;
             travel(p,{p.pos.x>=0?3.5:-3.5,p.pos.y},speed);

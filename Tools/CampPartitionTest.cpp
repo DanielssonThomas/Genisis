@@ -1,5 +1,6 @@
 #include "../Source/Genisis/Civilization/CurrencyReview.h"
 #include "../Source/Genisis/Storage/Replay.h"
+#include "../Source/Genisis/UI/JourneyReview.h"
 #include <cassert>
 #include <cstdio>
 using namespace Clearing;
@@ -13,19 +14,22 @@ static std::vector<int> openingGroup(const Storm& world){
 }
 
 // Exercise the transport at a decision boundary and through offline transitions.
-static void replayOpening(Storm world,int schema){
+static void replayOffline(Storm world,int schema,int carrier=-1){
     std::stringstream tape;
     tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(world.snapshot(schema))<<'\n';
     auto frame=[&](char action){
         tape<<action<<' '<<world.time<<' '<<world.start<<' '<<world.end<<' '<<int(world.weather)<<' '
             <<world.intensity<<' '<<world.phaseIndex<<' '<<Replay::mask(world.controlled)<<' ';
     };
-    for(int tick=0;tick<200 && (world.talking() || world.time<2);++tick){
+    const int limit=carrier>=0?300:200;
+    for(int tick=0;tick<limit;++tick){
+        if(carrier>=0 ? world.people[carrier].journey.finished>=0 : !world.talking() && world.time>=2) break;
         frame('S');
         tape<<Replay::mask(world.waiting)<<' '<<Replay::mask(world.fallback)<<" 0\n";
         world.step();
     }
-    assert(world.time>=2);
+    if(carrier>=0) assert(world.people[carrier].journey.delivered>0);
+    else assert(world.time>=2);
     frame('E');
     tape<<std::quoted(world.snapshot(schema))<<'\n';
     Storm played;
@@ -362,6 +366,45 @@ static void independentCharter(){
     assert(!loaded.restore(world.snapshot()) && loaded.snapshot()==saved);
 }
 
+static void independentJourneys(){
+    Storm world(CampUI::JourneyReview::seed,false,8,Forest,false,Storm::CampTerrain);
+    world.settle(2);
+    CampUI::JourneyReview review;
+    assert(review.observe(world) && !world.modelDecisions);
+    const int traveller=review.traveller,local=review.local;
+    const auto& carrier=world.people[traveller];
+    const int actor=carrier.id,units=carrier.load,started=carrier.journey.started;
+    assert(!world.sameCamp(traveller,local) && !carrier.reason.empty());
+    assert(carrier.journey.units>=units && carrier.journey.seconds>0 && units>0);
+    const auto saved=world.snapshot();
+    int selected=traveller;
+    auto follow=[&](const Storm& sim,int target,int direction){
+        for(int i=0;i<sim.size() && selected!=target;++i)
+            selected=CampUI::cycleResident(sim,selected,direction);
+        assert(selected==target && sim.people[selected].id==world.people[target].id);
+    };
+    follow(world,local,1);
+    follow(world,traveller,-1);
+    assert(saved==world.snapshot());
+    Storm resumed;
+    assert(resumed.restore(saved) && resumed.snapshot()==saved);
+    follow(resumed,local,-1);
+    follow(resumed,traveller,1);
+    replayOffline(resumed,Storm::CurrentSchema,selected);
+    for(int tick=0;tick<300 && world.people[selected].journey.finished<0;++tick){
+        world.step();
+        resumed.step();
+        for(int i=0;i<world.size();++i)
+            if(world.sameCamp(i,local)) assert(!CampUI::distantTimber(world,world.people[i]));
+    }
+    const auto& receipt=resumed.people[selected].journey;
+    assert(receipt.started==started && receipt.finished>started && receipt.delivered==units);
+    assert(resumed.people[selected].id==actor && resumed.snapshot()==world.snapshot());
+    std::fprintf(stderr,"Journey seed=%d actor=%d camp=%d local=%d camp=%d start=%d return=%d delivered=%d replay=PASS\n",
+        CampUI::JourneyReview::seed,actor,world.campOf(selected)+1,world.people[local].id,world.campOf(local)+1,
+        started,receipt.finished,receipt.delivered);
+}
+
 int main(){
     silentCouncilHandoff();
     privateMarket();
@@ -385,7 +428,7 @@ int main(){
     Storm explicitOne(731,false,8);
     explicitOne.settle(1);
     assert(explicitOne.snapshot(45)==original.snapshot(45));
-    replayOpening(original,45);
+    replayOffline(original,45);
     assert(!legacy.restore(original.snapshot(Storm::CurrentSchema+1)));
 
     for(int count:{2,3}){
@@ -396,7 +439,7 @@ int main(){
         assert(world.homeCamp==repeat.homeCamp && world.campCount()==count);
         for(int c=0;c<count;++c)
             assert(world.campSize(c)>=8/count && world.campSize(c)<=(8+count-1)/count);
-        replayOpening(world,46);
+        replayOffline(world,46);
         independentPlans(world);
         assert(world.size()==8);
         const auto group=openingGroup(world);
@@ -430,4 +473,5 @@ int main(){
         }
     }
     independentCharter();
+    independentJourneys();
 }

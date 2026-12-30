@@ -21,8 +21,20 @@ void AStormView::PrepareRoute(){
     set(TEXT("r.VSync"),0);
     set(TEXT("t.MaxFPS"),0);
     Setup=false;
-    Sim=Storm(731,false,Clearing::RouteMeasurement::RouteSeats);
+    int32 camps=0;
+    const bool paired=FParse::Value(FCommandLine::Get(),TEXT("RouteCamps="),camps);
+    Sim=Storm(731,false,Clearing::RouteMeasurement::RouteSeats,Clearing::Forest,false,paired?Storm::CampTerrain:-1);
     Message=Clearing::VillageFiles::definitions(Sim);
+    if(paired){
+        for(int i=0;i<Sim.size() && Message.IsEmpty();++i)
+            Message=Clearing::VillageFiles::setupSoul(Sim,i,false);
+        if(!Message.IsEmpty() || (camps!=1 && camps!=2)){
+            UE_LOG(LogTemp,Error,TEXT("Invalid paired route setup %s"),*Message);
+            return;
+        }
+        for(auto& actor:Sim.people) actor.limitStartingStats();
+        Sim.settle(camps);
+    }
     while(Sim.time<165){
         Sim.step();
         if(owner.SoundCheck && !Clearing::SoundRoute::fullRoster(Sim)){
@@ -78,6 +90,11 @@ void AStormView::Route(){
             Canvas->SizeX,Canvas->SizeY,get(TEXT("r.ScreenPercentage")),get(TEXT("r.VSync")),get(TEXT("r.ShadowQuality")),
             RouteRate,*identity,*Minds.Global,*Message);
         UE_LOG(LogTemp,Display,TEXT("Route adults=%d"),Sim.size());
+        int32 requestedCamps=0;
+        if(FParse::Value(FCommandLine::Get(),TEXT("RouteCamps="),requestedCamps)){
+            const TCHAR* policy=(Minds.ForcedOffline || Minds.Locked)?TEXT("offline"):(Minds.Strict?TEXT("strict"):TEXT("continuous"));
+            UE_LOG(LogTemp,Display,TEXT("Route camps=%d seed=%u policy=%s"),Sim.campCount(),Sim.seed,policy);
+        }
     }
     if(elapsed>=0){
         if(now>NextMemory){

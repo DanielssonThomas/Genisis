@@ -204,7 +204,103 @@ static void checkOpeningRegions(unsigned seed){
     assert(loaded.knownDeposits(0,x,y).empty());
 }
 
+static void checkHaulChoice(){
+    Storm world(731,false,8,Forest,false,3);
+    world.settle(2);
+    auto& p=world.people[0];
+    p.pos=p.site={-14,-12};
+    world.facing[0]=3.14159265359;
+    p.discovered.clear();
+    p.discoveredMask.assign(world.trees.size(),false);
+    for(int k:{0,1}){
+        world.trees[k].pos={-24.-2*k,-12.+2*k};
+        world.trees[k].stock=k+1;
+    }
+    assert(world.nearestWood(0)==-1);
+    p.discovered={0,1};
+    p.discoveredMask[0]=p.discoveredMask[1]=true;
+    p.skills.reset(StoneAxe);
+    assert(world.nearestWood(0)==0);
+    p.discover(StoneAxe);
+    assert(world.haulUnits(p,world.trees[1])==2);
+    assert(world.nearestWood(0)==1 && "Two logs in one round trip beat two shorter walks");
+    p.wood=5;
+    assert(world.nearestWood(0)==0);
+    world.facing[0]=0;
+    int remembered=world.knownNode(0,1);
+    assert(remembered==0 && !world.visibleStock(p,0));
+    world.trees[0].stock=0;
+    assert(world.knownNode(0,1)==remembered);
+}
+
+static int tripsForTwoLogs(bool axe){
+    Storm world(1,false,1,Forest,false,3);
+    world.settle();
+    world.turns=0;
+    world.beasts.clear();
+    auto& p=world.people[0];
+    p.thirst=p.hunger=p.tired=0;
+    if(axe) p.discover(StoneAxe);
+    else p.skills.reset(StoneAxe);
+    auto& stand=world.trees[0];
+    for(auto& tree:world.trees) tree.pos={36,40};
+    world.woodland.clear();
+    stand={{10,0},2,-1,Oak,0};
+    p.pos={1,1};
+    world.facing[0]=0;
+    p.discovered={0};
+    p.discoveredMask[0]=true;
+    world.observe(p);
+    while(p.wood<2){
+        world.facing[0]=atan2(stand.pos.y-p.pos.y,stand.pos.x-p.pos.x);
+        assert(world.reserveDelivery(0,0));
+        p.task=Gather;
+        int started=world.time;
+        while(p.journey.finished<0 && world.time-started<150) world.step();
+        assert(p.journey.delivered==(axe?2:1));
+    }
+    assert(!stand.stock);
+    return p.project.trips;
+}
+
+static void checkValleyWalk(){
+    Storm world(731,false,8,Forest,false,3);
+    world.settle(2);
+    auto& p=world.people[0];
+    Point origin{-112,177},goal{5,185},valley{-53.5,166};
+    world.resources[0]=valley;
+    p.known.reset();
+    p.pos=origin;
+    auto climb=world.timberLeg(p,origin,goal,1.);
+    assert(climb.via==-1 && climb.seconds<200);
+    assert(world.resourceRegion(valley)==Region::Valley);
+    p.pos=valley;
+    world.observe(p);
+    p.pos=origin;
+    auto descent=world.timberLeg(p,origin,goal,1.);
+    assert(descent.via==0 && descent.metres>climb.metres && descent.seconds<climb.seconds);
+    world.people[1].known.reset();
+    assert(world.timberLeg(world.people[1],origin,goal,1.).via==-1);
+    auto elapsed=[&](Storm::TimberLeg route){
+        p.pos=origin;
+        p.task=Gather;
+        world.crowds[0]={};
+        for(int tick=1;tick<=300;++tick){
+            world.time=tick;
+            world.tickStart[0]=p.pos;
+            if(world.walkHaul(p,goal,world.walkingSpeed(p,p.pos),route.via)) return tick;
+        }
+        return -1;
+    };
+    int uphill=elapsed(climb),throughValley=elapsed(descent);
+    std::fprintf(stderr,"Timber climb %.1fm %ds, valley %.1fm %ds\n",climb.metres,uphill,descent.metres,throughValley);
+    assert(throughValley>0 && throughValley<uphill);
+}
 int main(){
+    checkHaulChoice();
+    assert(tripsForTwoLogs(false)==2);
+    assert(tripsForTwoLogs(true)==1);
+    checkValleyWalk();
     Storm world(97,false,2);
     world.settle();
     for(int edge:{-9,8}){

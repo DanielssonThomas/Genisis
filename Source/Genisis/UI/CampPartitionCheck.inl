@@ -1,5 +1,6 @@
 #include "CampCouncilCheck.inl"
 #include "CampMarketCheck.inl"
+#include "JourneyReview.h"
 
 // Opt-in offscreen check. Drive the same setup controls as DesktopCheck using
 // in-process key events only. Stop the realtime clock while cycling disk saves.
@@ -23,8 +24,9 @@ void AStormView::CampPartitionCheck(){
     const bool councils=FParse::Param(args,TEXT("CampCouncilCheck"));
     const bool markets=FParse::Param(args,TEXT("CampMarketCheck"));
     if(markets && councils){finish(false,TEXT("choose one focused check"));return;}
-    const int run=markets?1:(councils?5:CheckFrame/20);
-    const int frame=(markets || councils)?CheckFrame:CheckFrame%20;
+    const bool journeys=FParse::Param(args,TEXT("JourneyCheck"));
+    const int run=(markets || journeys)?1:(councils?5:CheckFrame/20);
+    const int frame=(markets || councils || journeys)?CheckFrame:CheckFrame%20;
     const int camps=1+run%3,roster=run<3?8:30;
     ++CheckFrame;
     const FString folder=FPaths::ConvertRelativePathToFull(FPaths::GetPath(VillageFiles::worldPath(TEXT("capture"))));
@@ -71,6 +73,10 @@ void AStormView::CampPartitionCheck(){
         controller->InputKey(FInputKeyEventArgs(viewport,FInputDeviceId::CreateFromInternalId(0),
             key,down?IE_Pressed:IE_Released,down?1.f:0.f,false,FPlatformTime::Cycles64()));
     };
+    if(journeys){
+        #include "JourneyCheck.inl"
+        return;
+    }
     if(markets){
         if(frame==0){
             auto opening=MakeUnique<Storm>(731,false,8);

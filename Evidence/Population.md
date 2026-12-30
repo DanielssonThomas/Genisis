@@ -8,6 +8,24 @@ Build the source revision under review. Use one fresh editor game process per po
 
 The [route](../Source/Genisis/Route.inl) starts seed 731 in woodland, takes rules to world second 165 and warms up at 1× for 60 wall seconds. Sample for 180 wall seconds over five equal camera legs including rain and the decision inspector. Use offscreen 1920 × 1080 Medium at 100%, VSync off. Repeat three times per policy at 1× for promotion. Record 5× and 25× separately for advertised faster speeds. Preserve the CSV, log, metadata, board samples and replay under the same name.
 
+### One versus two camps at 30 adults • #76
+
+Build the editor and portable replay from the same source. Keep a single checkout, renderer, driver and local model for the pair. Follow the capture contract above. Run these commands separately in PowerShell 7 from the repository root with fresh labels.
+
+```powershell
+./Tools/Route.ps1 population -Label JourneyOne -Camps 1
+./Tools/Route.ps1 population -Label JourneyTwo -Camps 2
+python -B Tools/Release/Journey.py JourneyOne JourneyTwo
+```
+
+For an offline comparison specify `-Policy offline` on both launches and `-p offline` on the report. Keep separate labels for retries. Each label contains policy names under `Saved/Routes`. Keep the CSV, log, metadata, board samples and replay together. Log the source revision and working tree changes alongside the results.
+
+Both controls use seed 731, the current woodland generator, stock definitions and profiles, ordinary settlement and the opening meeting. Camp membership uses the game's seeded partition of the same 30 seats. The existing pre-roll, camera, weather, warmup and 1× sample follow. No route specifies a destination or chooses an actor's work. Omit `-Camps` to repeat the historical generator and start conditions.
+
+The [paired report](../Tools/Release/Journey.py) verifies the engine's roster, camp count, seed and policy against the requested pair. It uses [Report.py](../Tools/Report.py) for per-capture metrics. Frame p50, p95, p99, maximum, GPU p95 and simulation p95 use milliseconds. RSS and board reserve use MiB. Queue age uses the oldest interval peak in wall seconds. Calls per settlement day equal sampled dispatches × 720 divided by advancing world seconds, with `NA` at zero progress. The two camps share one day and one provider. Check each tape against its own final snapshot with `Intermediate/Replay.exe`. Report divergent tapes individually. Independent settlements can finish with different world times and decisions.
+
+Review the listed misses against the [growth gates](#growth-gates). An invalid profile or replay failure also sets a nonzero report exit code. Missing board readings, host headroom, interaction timing, full usage, pending-work continuity and repetitions require separate evidence. A single pair cannot establish roster support.
+
 ### Reading the report
 
 - Each cumulative count is the last sample minus the first. Rates divide by the exact sampled wall interval in seconds. Speed divides advancing world seconds by that same interval. A dialogue or a strict wait can hold time. Count decisions even if the clock stalls. Exclude the zero first frame. Frame, game-thread simulation and GPU timings are milliseconds with nearest-rank tails. Hitches exceed 100 ms. Simulation and GPU measurements can overlap.

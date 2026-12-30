@@ -20,6 +20,11 @@
 namespace Clearing {
 enum Task { Think, Drink, Eat, Rest, Gather, Deliver, Lift, Carry, Build, Sleep, Study, Walk };
 struct Person : Life {
+    struct TimberJourney {
+        int source=-1,started=-1,finished=-1,seconds=0,units=0,delivered=0;
+        double metres=0;
+        int outbound=-1,inbound=-1;
+    } journey;
     bool departed=false;
     enum Cause { Alive, Starvation, Dehydration, Trauma, OldAge };
     int deathCause=Alive,diedAt=-1,rescue=0;
@@ -298,6 +303,7 @@ struct Storm : Watershed, CampCouncil {
     #include "Construction/Title.inl"
     #include "Construction/TitleRecord.inl"
     #include "Community.inl"
+    #include "Construction/Hauling.inl"
     #include "Choices.inl"
     #include "Exchange.inl"
     #include "SpeechFacts.inl"
@@ -345,6 +351,7 @@ struct Storm : Watershed, CampCouncil {
     }
     void release(int i){
         auto& p=people[i];
+        cancelJourney(p);
         if(p.payer) revokeStock(p.payer);
         if(p.source>=0){
             auto& tree=trees[p.source];
@@ -422,6 +429,7 @@ struct Storm : Watershed, CampCouncil {
     }
     void startHaul(int i,int j,bool firstUse){
         auto& p=people[i];
+        if(routeTimber()) p.journey=estimateHaul(p,p.source,3);
         auto& q=people[j];
         p.firstUse=firstUse;
         p.obligation=promise(i,j,Ask);
@@ -481,6 +489,10 @@ struct Storm : Watershed, CampCouncil {
             if(id>=0 && (!fireside || p.project.claimed() || p.wood || p.work)){
                 auto& t=trees[id];
                 double cost=p.pos.distance(t.pos)*(1+.4*p.localRain+p.wet*.2)+t.pos.distance(p.site)*(1+mud);
+                if(routeTimber()){
+                    auto haul=estimateHaul(p,id,haulUnits(p,t));
+                    cost=double(haul.seconds)/haul.units;
+                }
                 score(Gather,1.14+p.cold+.2*p.social-cost*.007+.12*(p.guest>=0)+.1*p.localRain);
             }
             if(fireside && (id<0 || (!p.project.claimed() && !p.wood && !p.work)) && best<.55){
@@ -678,7 +690,7 @@ struct Storm : Watershed, CampCouncil {
                 decision(i,fallback[i]?"Fallback":controlled[i]?"Emergency":"Rules",p.reason);
                 if(p.job.type>=0) continue;
             }
-            double speed=1.3*(legacy?1.:.77+p.stamina*.004-p.tired*.15)/(1+mud*(p.pos.y>0?.7:.15)+p.cold*.4);
+            double speed=walkingSpeed(p,p.pos);
             auto arrive=[&](Point goal){return navigate(p,goal,speed);};
             switch(p.task){
             case Walk:
@@ -766,7 +778,7 @@ struct Storm : Watershed, CampCouncil {
             case Lift:{
                 auto& tree=trees[p.source];
                 if(!canAlterProject(i)){release(i);break;}
-                bool ready=arrive(tree.pos);
+                bool ready=walkHaul(p,tree.pos,speed,p.journey.outbound);
                 if(p.partner>=0){
                     auto& q=people[p.partner];
                     if(!navigate(q,tree.pos,speed)||!ready) break;
@@ -790,7 +802,7 @@ struct Storm : Watershed, CampCouncil {
             case Carry:{
                 if(!canAlterProject(i)){release(i);break;}
                 Point pile=p.project.claimed()?p.project.pile(p.site):p.site;
-                bool done=navigate(p,pile,speed*(p.partner>=0?.9:.65));
+                bool done=walkHaul(p,pile,speed*returnPace(p.partner>=0),p.journey.inbound);
                 if(p.partner>=0){
                     auto& q=people[p.partner];
                     if(fireside){
@@ -811,6 +823,11 @@ struct Storm : Watershed, CampCouncil {
                     pairs++;
                 }
                 if(done){
+                    if(p.journey.started>=0 && p.journey.finished<0){
+                        p.journey.finished=time;
+                        p.journey.units=p.load;
+                        p.journey.delivered=p.load;
+                    }
                     for(int n=0;n<p.load;++n) p.boards()[p.stock()+n]=p.cargo;
                     if(p.extending()) p.project.extension.wood+=p.load;
                     else p.wood+=p.load;

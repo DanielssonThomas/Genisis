@@ -151,25 +151,29 @@ bool boundary(int i) const {
     return !awaitingAnswer(i) && p.task==Think && available(i) && !p.load && p.retry!=time+1 &&
         !urgent(p);
 }
-bool visibleStock(const Person& p,int k) const {
-    auto& stand=trees[k];
-    // Do the range test initiator. Remembered terrain is static, inventory and leases are not.
-    return sees(p,stand.pos) && stand.owner<0 && stand.stock>0 &&
+bool availableTimber(const Tree& stand) const {
+
+    return stand.owner<0 && stand.stock>0 &&
         reachable(stand.pos) && !flooded(stand.pos);
 }
-bool reserveDelivery(int i,int k){
-    return canWork(i,Gather) && k>=0 && canAlterProject(i) && chooseSite(i) && reserveWood(i,k);
+bool visibleStock(const Person& p,int k) const {
+    return sees(p,trees[k].pos) && availableTimber(trees[k]);
 }
-bool reserveWood(int i,int k){
+bool reserveDelivery(int i,int k){
+    return canWork(i,Gather) && k>=0 && canAlterProject(i) && chooseSite(i) && reserveWood(i,k,true);
+}
+bool reserveWood(int i,int k,bool delivery=false){
     auto& p=people[i];
     if(!canWork(i,Gather) || k<0 || k>=int(trees.size()) || p.source>=0 || k>=int(p.discoveredMask.size()) ||
        !p.discoveredMask[k] || !visibleStock(p,k)) return false;
+    if(delivery && !beginJourney(i,k)) return false;
     p.source=k;
     trees[k].owner=i;
     return true;
 }
 int nearestWood(int i) const {
     auto& p=people[i];
+    if(routeTimber()) return preferredStand(p,false);
     double cost=1e6;
     int id=-1;
     for(int k:p.discovered){
@@ -454,7 +458,7 @@ std::string options(int i,bool preview=false) const {
             }
         }
         } else if(reconsider(i)) s<<(stimulusUntil[i]>time?" New observation. Continue ":" Low reserves. Continue ")<<p.reason<<" or stop?";
-        else s<<" Wood "<<p.wood<<", supplies "<<p.provisions<<". Walk or look in 45 degree steps: 0 east, 2 south, 4 west, 6 north. Visit 0 water, 1 berries, 2 stone, 3 reeds. Visit-wood walks to the closest known available wood. Meet targets a visible person by number. Query asks a person for a location or guide. Together invites them to follow you to a known place. Together-group invites a second nearby person. Order asks them to change their task. Choose the subject and person number only for a specific need. They can refuse.";
+        else s<<" Wood "<<p.wood<<", supplies "<<p.provisions<<". Walk or look in 45 degree steps: 0 east, 2 south, 4 west, 6 north. Visit 0 water, 1 berries, 2 stone, 3 reeds. Visit-wood walks to "<<(routeTimber()?"a known stand ranked by expected delivery time per log. Check stock on arrival.":"the closest known available wood.")<<" Meet targets a visible person by number. Query asks a person for a location or guide. Together invites them to follow you to a known place. Together-group invites a second nearby person. Order asks them to change their task. Choose the subject and person number only for a specific need. They can refuse.";
         if(!talking()) for(int j=0;j<size();j++) if(canAid(i,j))
             s<<" Nearby #"<<j+1<<" needs first-aid for "<<(wound[j]?wounds[wound[j]]:"collapse")<<".";
         s<<" Cold "<<int(p.cold*10)<<" wet clothes "<<int(p.wet*10);

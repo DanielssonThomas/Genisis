@@ -18,6 +18,12 @@ In **New clearing**, press **K** to cycle **Camps** from one (the default) to tw
 
 The camera follows each camp's opening meeting. Groups away from the original fire meet outdoors. Click a settler to see their camp. Each camp chooses its own leader and jobs. Only its members can reserve its stock offers, exchange goods or settle payments there.
 
+### Watch a timber journey
+
+Select a wood gatherer and open **Plan**. Press **F** to follow, then **[** or **]** to check on another settler. The camp number identifies whose trip you are watching. A nearby tree can lose out to a more productive stand if the settler knows a faster way there or can bring more wood home in one load. Camps can keep working locally.
+
+Compare the round-trip estimate with **Time away**. The first number under **Carrying** is the actual load. The second is what the settler planned to bring back. After the trip, check **Trip duration** and **Delivered**. A trip can end early if conditions change.
+
 ## Choose a launch path
 
 Run commands from the repository root. Both Windows launchers use Windows PowerShell.

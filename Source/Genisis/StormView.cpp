@@ -31,6 +31,7 @@ static void AcceptanceReceipt(const FString& name,bool passed){
 }
 
 #include "UI/Sheet.h"
+#include "UI/Journey.h"
 #include "UI/Icons.h"
 #include "UI/Portrait.h"
 #include "UI/Navigation.inl"
@@ -684,8 +685,8 @@ void AStormView::DrawHUD(){
     if(key(EKeys::Home) && !Panel){Focus=Inspected==Subject::Resident?Sim.people[Selected].pos:ObjectSpot;Following=false;}
     if(key(EKeys::K) && !Panel){Chronicle=!Chronicle;Offset=0;}
     if(key(EKeys::Tab) && !Panel){Page=Inspect?(Page+1)%9:0;Inspect=true;InspectorMore=false;}
-    if(!Panel && key(EKeys::LeftBracket)) Selected=(Selected+Sim.size()-1)%Sim.size();
-    if(!Panel && key(EKeys::RightBracket)) Selected=(Selected+1)%Sim.size();
+    if(!Panel && key(EKeys::LeftBracket)) Selected=CampUI::cycleResident(Sim,Selected,-1);
+    if(!Panel && key(EKeys::RightBracket)) Selected=CampUI::cycleResident(Sim,Selected,1);
     if(key(EKeys::Period) && !Panel && !Rate){Seconds=1;Minds.StepRequested=true;}
     if(!SettingsPage) for(auto button:{EKeys::T,EKeys::C,EKeys::I}) if(key(button)) WeatherInput(button);
     if(!SettingsPage && key(EKeys::F5)){SaveCamp(false);Panel=true;}
