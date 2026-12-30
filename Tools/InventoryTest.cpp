@@ -623,7 +623,20 @@ static void gearChoices(World world){
     }
 }
 
+static void floodedSupplyTrip(){
+    Storm world(731,false,30,Marsh);
+    world.time=world.start;
+    world.legacy=false;
+    auto& p=world.people[0];
+    p.pos={-14,3};
+    p.task=Eat;
+    Point goal{8,-10};
+    assert(world.flooded({0,-5.27}));
+    assert(!world.navigate(p,goal,1.) && p.divert && p.pos.y>3);
+}
+
 int main(){
+    floodedSupplyTrip();
     pendingGift();
     voluntaryGift();
     sharedPack();
