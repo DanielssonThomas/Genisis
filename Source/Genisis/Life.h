@@ -203,10 +203,10 @@ struct Life : Identity, Inventory::Stock {
     bool hasBarrel() const {return historicalStores?skills[Barrel]:barrel;}
     int barrelRoom() const {return hasBarrel()?std::max(0,5-carriedStock(Good::Food)):0;}
     bool canFillBarrel(int units) const {return units>0 && units<=barrelRoom();}
-    bool fillBarrel(Inventory::Batch& cargo){
-        if(cargo.kind!=Good::Food || !canFillBarrel(cargo.units) || !validBatch(cargo)) return false;
-        receiveStock(cargo);
-        cargo={};
+    bool fillBarrel(Inventory::Batch& servings){
+        if(servings.kind!=Good::Food || !canFillBarrel(servings.units) || !validBatch(servings)) return false;
+        receiveStock(servings);
+        servings={};
         return true;
     }
     int harvestRoom() const {

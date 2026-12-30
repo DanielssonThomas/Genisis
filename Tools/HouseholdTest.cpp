@@ -8,21 +8,15 @@ using namespace Clearing;
 // reciprocal invitations resolve three seconds later on the same route.
 static void offlineHousing(bool historical){
     const int schema=historical?51:Storm::CurrentSchema;
-    auto applyRules=[&](Storm& world){
-        for(auto& actor:world.people){
-            actor.historicalFood=actor.historicalStores=historical;
-            if(historical) actor.lots.clear();
-        }
-    };
     Storm offline(4,false,8,Forest,false,2);
     offline.settle();
-    applyRules(offline);
+    offline.replayInventory(schema);
     for(int tick=0;tick<3400 && offline.time<1245;++tick) offline.step();
     assert(offline.household(1) && offline.household(1)==offline.household(2));
     assert(offline.household(1)->deliveriesMade==1);
     Storm resumed;
     assert(resumed.restore(offline.snapshot(schema)));
-    applyRules(resumed);
+    resumed.replayInventory(schema);
     for(int tick=0;tick<1200 && offline.time<1568;++tick){
         offline.step();
         resumed.step();

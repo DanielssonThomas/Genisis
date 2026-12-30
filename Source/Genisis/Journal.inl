@@ -4,6 +4,16 @@ static constexpr int PlantSchema=51;
 static constexpr int LotSchema=52;
 static constexpr int StoreSchema=53;
 static constexpr int CurrentSchema=StoreSchema;
+// Replay uses the inventory rules of the recorded schema.
+void replayInventory(int schema){
+    for(auto& p:people){
+        if(p.historicalStores && schema>=StoreSchema) p.barrel=p.skills[Barrel];
+        p.historicalStores=schema<StoreSchema;
+        p.historicalFood=schema<LotSchema;
+        if(p.historicalFood) p.lots.clear();
+        else if(p.provisions) p.ensureLots();
+    }
+}
 static constexpr int fixtureCount(int schema){
     return schema<40?Privy:schema<EntranceSchema?WovenFlap:ItemCount;
 }
@@ -277,9 +287,9 @@ void archiveLots(Record& r,Inventory::Lots& lots,int units,int expiry,
         if(r.reading && groups.valid(units)) lots=legacyLots(units,expiry,groups);
         return;
     }
-    Lots fallback;
-    if(!r.reading && lots.empty()) fallback=legacyLots(units,expiry,groups);
-    auto& records=fallback.empty()?lots:fallback;
+    Lots convertedLots;
+    if(!r.reading && lots.empty()) convertedLots=legacyLots(units,expiry,groups);
+    auto& records=convertedLots.empty()?lots:convertedLots;
     Portions<FoodGroup> observed;
     const FoodLot* previous=nullptr;
     r.list(records,[&](FoodLot& lot){
