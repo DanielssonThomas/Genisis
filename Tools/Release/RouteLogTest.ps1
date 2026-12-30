@@ -9,6 +9,8 @@ $startup=@(
     "${prefix}Error with context: UE::UnifiedErrorTest::Empty: [Empty error]"
 ) -join "`n"
 
+& "$PSScriptRoot/../Integration/GateLogTest.ps1" -Startup $startup
+
 function Start-Process {
     param($FilePath,$ArgumentList,$WindowStyle,[switch]$PassThru)
     if($ArgumentList -notmatch '-abslog="([^"]+)"'){throw 'Missing log argument'}

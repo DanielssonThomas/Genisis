@@ -13,6 +13,7 @@ if($MatchWindow -and ($Mode -ne 'population' -or $Speed -ne 1 -or $Policy.Count 
     throw 'Matched windows require population -Policy offline -Speed 1'
 }
 if($Camps -and ($Mode -ne 'population' -or $Speed -ne 1)){throw 'Paired camps require population at 1x'}
+. "$PSScriptRoot/Integration/UnrealLog.ps1"
 $root=Split-Path $PSScriptRoot
 $exe="$root/Saved/Package/Windows/Genisis/Binaries/Win64/Genisis.exe"
 $dir="$root/Saved/Routes"
@@ -103,15 +104,8 @@ switch ($Mode) {
             $out="$dir/$type"
             $log=Get-Content "$out.log" -Raw
             if($model -ne 'NA' -and $log -notmatch "shadows=3 rate=$Speed $([regex]::Escape($model)) "){throw "Model mismatch in $out.log"}
-            # UE 5.9 prints these literal examples at frame zero without Error severity.
-            # Exclude only the complete records. Never skip other lines in the same log.
-            $example='^\[\d{4}\.\d\d\.\d\d-\d\d\.\d\d\.\d\d:\d{3}\]\[  0\]LogTemp: Error (?:(?:test|with context): UE::UnifiedErrorTest::Empty: \[Empty error\]|with param: UE::UnifiedErrorTest::WithInt: \[Error with int -7\])$'
-            foreach($line in $log -split '\r?\n'){
-                if($line -cmatch $example){continue}
-                if($line -match 'Replay write failed|Fatal error|Ensure condition failed|LogTemp: Error|\b\w+:\s*(Error|Fatal):'){
-                    throw "Route error in $out.log -- $line"
-                }
-            }
+            $failure=Find-UnrealLogError $log
+            if($failure){throw "Route error in $out.log -- $failure"}
             if($log -match 'LogTemp: Display: Replay (.+\.txt)'){
                 Copy-Item -LiteralPath $Matches[1] -Destination "$out.replay"
             }

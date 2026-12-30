@@ -2,6 +2,7 @@
 param([string]$Game='', [string]$Label='Combined', [string[]]$Checks=@('Storage','WorldLibrary','Decision','Tick','Inspection','Interior','Observer','Desktop','Village'),
     [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine')
 $ErrorActionPreference='Stop'
+. "$PSScriptRoot/UnrealLog.ps1"
 $root=(Get-Location).Path
 if(!(Test-Path -LiteralPath "$root/Genisis.uproject")){throw 'Launch from the project root'}
 $source=!$Game
@@ -35,8 +36,10 @@ foreach($mode in $Checks){
     }
     $ok=$p.ExitCode -eq 0 -and (Test-Path -LiteralPath $log) -and (Get-Item -LiteralPath $log).LastWriteTime -ge $start
     if($ok){
-        Select-String -Path $log -Pattern 'gate: |Decision fixtures: |LogTemp: Error|Failed to find object|Fatal error' | Select-Object -Last 5 -ExpandProperty Line
-        $ok=(Select-String -Path $log -Quiet -Pattern $pattern) -and !(Select-String -Path $log -Quiet -Pattern 'Fatal error|LogTemp: Error|gate: FAIL|Ensure condition failed|Failed to compile Material|Failed to find object .*/Game/')
+        $failure=Find-UnrealLogError (Get-Content -LiteralPath $log -Raw)
+        if($failure){Write-Output $failure}
+        Select-String -Path $log -Pattern 'gate: |Decision fixtures: |Failed to find object' | Select-Object -Last 5 -ExpandProperty Line
+        $ok= !$failure -and (Select-String -Path $log -Quiet -Pattern $pattern) -and !(Select-String -Path $log -Quiet -Pattern 'gate: FAIL|Failed to compile Material|Failed to find object .*/Game/')
     }
     if($ok -and $mode -eq 'Storage'){
         $ok=@(Select-String 'Migration PASS m.*\.txt ' $log).Count -eq 18
