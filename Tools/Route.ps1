@@ -4,9 +4,11 @@ param(
     [ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label='M6',
     [ValidateSet('offline','continuous','strict')][string[]]$Policy=@('offline','continuous','strict'),
     [ValidateSet(1,5,25)][int]$Speed=1,
+    [ValidateSet(1,2)][int]$Camps,
     [string]$Engine='C:/Program Files/Epic Games/UE_5.7/Engine'
 )
 $ErrorActionPreference="Stop"
+if($Camps -and ($Mode -ne 'population' -or $Speed -ne 1)){throw 'Paired camps require population at 1x'}
 $root=Split-Path $PSScriptRoot
 $exe="$root/Saved/Package/Windows/Genisis/Binaries/Win64/Genisis.exe"
 $dir="$root/Saved/Routes"
@@ -80,6 +82,10 @@ switch ($Mode) {
             $meta=@{mode=$type;rate=$Speed;adults=30;cpu=$cpu;gpu=$gpu;model=$model;utc=[DateTime]::UtcNow.ToString('o')
                 quant=$quant;digest=$digest;ram_mib=[math]::Floor($system.TotalVisibleMemorySize/1024)
                 os=$system.Version;revision=(git -C $root rev-parse HEAD)}
+            if($Camps){
+                $flags+=" -RouteCamps=$Camps"
+                $meta.camps=$Camps
+            }
             Measure-Clearing $type $Speed $flags
             $out="$dir/$type"
             $log=Get-Content "$out.log" -Raw

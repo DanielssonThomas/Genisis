@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 
 class ReportTest(unittest.TestCase):
@@ -41,6 +42,53 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(row['tokens'], 'NA')
         self.assertEqual(row['participants'], 'NA')
         self.assertEqual(row['latency95_s'], 'NA')
+
+    def test_journey_pair(self):
+        self.record_window([1, 3, 7, 7, 15])
+        self.run_report('continuous')
+        metadata = json.loads(self.path.with_suffix('.json').read_text())
+        metadata.update(camps=2, revision='sample', digest='same', gpu='Board, driver, 8192')
+        evidence = self.path.with_suffix('.log')
+        evidence.write_text(evidence.read_text() + 'Route adults=30\nRoute camps=2 seed=731 policy=continuous\n')
+        script = self.report.parent / 'Release' / 'Journey.py'
+        self.path.with_suffix('.json').write_text(json.dumps(metadata))
+        for extension in ('.log', '.json', '.csv', '.vram'):
+            copyfile(self.path.with_suffix(extension), self.path.with_name('continuous' + extension))
+        pair = subprocess.run([sys.executable, '-B', script, self.path.parent.name, self.path.parent.name,
+                               '-p', 'continuous'], text=True, capture_output=True)
+        self.assertNotEqual(pair.returncode, 0)
+        self.assertIn('Expected one camp', pair.stderr)
+        sys.path.insert(0, str(script.parent))
+        self.addCleanup(sys.path.pop, 0)
+        from Journey import compare, profile
+        row = profile(self.path.relative_to(self.folder), 2, 'continuous')
+        self.assertEqual(row['calls_per_day'], 48)
+        self.assertEqual(row['queue_age_s'], 8.125)
+        self.assertEqual(row['p95'], 12)
+        self.assertEqual(set(row['misses']), {'fps', 'queue_age_s', 'participation_pct'})
+        with self.assertRaisesRegex(ValueError, 'Expected one camp'):
+            profile(self.path.relative_to(self.folder), 1, 'continuous')
+        other = self.path.parent / 'control'
+        other.mkdir()
+        for extension in ('.csv', '.json', '.log', '.vram'):
+            copyfile(self.path.with_suffix(extension), other / ('continuous' + extension))
+        (other / 'continuous.json').write_text(json.dumps(dict(metadata, camps=1)))
+        (other / 'continuous.log').write_text(evidence.read_text().replace('camps=2', 'camps=1'))
+        with patch('Journey.subprocess.run') as replay, patch('builtins.print'):
+            replay.side_effect = [subprocess.CompletedProcess([], code, text) for code, text in
+                                  [(0, 'MATCH t=180'), (1, 'DIVERGED t=26')]]
+            self.assertTrue(compare(other.relative_to(self.folder), self.path.parent.relative_to(self.folder),
+                                    'continuous'))
+            self.assertEqual(replay.call_count, 2)
+        capture = self.path.with_suffix('.csv')
+        rows = list(csv.reader(capture.read_text().splitlines()))
+        for sample in rows[1:]:
+            sample[5] = '165'
+        with capture.open('w', newline='') as stream:
+            csv.writer(stream).writerows(rows)
+        stalled = profile(self.path.relative_to(self.folder), 2, 'continuous')
+        self.assertEqual(stalled['calls_per_day'], 'NA')
+        self.assertIn('speed', stalled['misses'])
 
     def test_sampled_peak_queue_age(self):
         capture = self.path.with_suffix('.csv')

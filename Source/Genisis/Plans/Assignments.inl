@@ -115,7 +115,7 @@ bool dispatchAssignment(int i,Assignment& a){
     if(a.kind==1){
         if(!chooseSite(i)) return false;
         learnNode(i,a.kind,a.node);
-        if(!reserveWood(i,a.node)) return false;
+        if(!reserveWood(i,a.node,true)) return false;
     } else if(a.kind==4) destination[i]=a.target;
     else learnNode(i,a.kind,a.node);
     constexpr Task tasks[]={Think,Gather,Drink,Eat,Walk};
@@ -138,7 +138,7 @@ bool advanceAssignment(int i,Assignment& a){
         if(!p.collapse && (!urgent(p) || p.task==Drink || p.task==Eat) && continuing(i,a)) return false;
         if(p.task==Gather && p.source==a.node){
             if(trees[a.node].owner==i) release(i);
-            else {p.source=-1;p.task=Think;}
+            else {cancelJourney(p);p.source=-1;p.task=Think;}
         } else if(p.task==Walk || p.task==Deliver || (p.task==Drink && a.kind==2) ||
                   (p.task==Eat && a.kind==3)) release(i);
         a.running=false;

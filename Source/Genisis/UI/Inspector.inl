@@ -43,6 +43,19 @@ void AStormView::Details(float w,float h){
     int techniqueRow[TechniqueCount]{};
     if(Page==0){
         field(TEXT("Current task"),task(p),Mint);
+        const auto& trip=p.journey;
+        if(trip.started>=0){
+            const bool done=trip.finished>=0;
+            const FString route=distantTimber(s,p)?TEXT("Distant timber"):TEXT("Local timber");
+            field(TEXT("Camp ")+FString::FromInt(s.campOf(Selected)+1),route,Gold);
+            field(done?TEXT("Last trip"):TEXT("Journey"),
+                done?(trip.delivered?TEXT("Delivered"):TEXT("Interrupted")):(p.load?TEXT("Returning"):TEXT("Outbound")),Gold);
+            if(!done) note(str(p.reason));
+            const int elapsed=(done?trip.finished:s.time)-trip.started;
+            field(TEXT("Round trip"),FString::Printf(TEXT("%.0f m  /  est. %d s"),trip.metres,trip.seconds));
+            field(done?TEXT("Trip duration"):TEXT("Time away"),number(elapsed)+TEXT(" s"));
+            field(done?TEXT("Delivered"):TEXT("Carrying"),FString::Printf(TEXT("%d / %d wood"),done?trip.delivered:p.load,trip.units),Mint);
+        }
         gauge(TEXT("Wood"),p.wood/6.,false);
         rows.Last().value=number(p.wood)+TEXT(" / 6");
         gauge(TEXT("Shelter"),p.work/180.,false);
@@ -53,7 +66,7 @@ void AStormView::Details(float w,float h){
         field(TEXT("Skill"),number(p.skill));
         field(TEXT("Decision source"),s.sourceLabel[Selected].empty()?FString(TEXT("No decision yet")):str(s.sourceLabel[Selected]));
         auto& board=s.councilFor(Selected);
-        if(s.campCount()>1) note(TEXT("Camp ")+FString::FromInt(s.campOf(Selected)+1),Gold);
+        if(s.campCount()>1 && trip.started<0) note(TEXT("Camp ")+FString::FromInt(s.campOf(Selected)+1),Gold);
         if(Selected==board.leader) note(str(board.government),Gold);
         if(!p.goal.empty()) field(TEXT("Goal"),str(p.goal),Mint);
         if(p.task==Clearing::Walk){
@@ -61,7 +74,7 @@ void AStormView::Details(float w,float h){
             field(TEXT("Destination"),FString::Printf(TEXT("%.1f, %.1f"),point.x,point.y));
             field(TEXT("Distance left"),decimal(p.pos.distance(point)));
         }
-        note(str(p.reason));
+        if(trip.started<0 || trip.finished>=0) note(str(p.reason));
         note(str(p.symptom),Gold);
         if(p.job.type>=0) field(TEXT("Time left"),number(p.job.remaining)+TEXT(" s"));
         if(p.obligation) field(TEXT("Agreement"),TEXT("#")+number(p.obligation));
@@ -404,6 +417,17 @@ void AStormView::Details(float w,float h){
     DetailOffset=FMath::Clamp(DetailOffset,0,detailPages-1);
     int start=DetailOffset*perPage,count=FMath::Min(perPage,rows.Num()-start);
     #include "ShelterTitlePanel.inl"
+    if(CheckFrame>0 && Page==0 && FParse::Param(FCommandLine::Get(),TEXT("JourneyCheck"))){
+        auto visible=[&](const TCHAR* label){
+            for(int i=start;i<start+count;++i)
+                if(rows[i].name==label && !rows[i].value.IsEmpty()) return true;
+            return false;
+        };
+        if(visible(TEXT("Round trip")) && (p.journey.finished>=0?
+            visible(TEXT("Trip duration")) && visible(TEXT("Delivered")):
+            visible(TEXT("Time away")) && visible(TEXT("Carrying")) && visible(TEXT(""))))
+            JourneyPanelFrame=CheckFrame;
+    }
     if(CheckFrame>0 && Page==2 && FParse::Param(FCommandLine::Get(),TEXT("ResourceCheck")) &&
         ResourceReview::pack(s,CheckFrame,Selected,rows,start,count)) ResourcePackFrame=CheckFrame;
     if(CheckFrame==237 && FParse::Param(FCommandLine::Get(),TEXT("InspectionCheck"))){
@@ -479,7 +503,7 @@ void AStormView::Details(float w,float h){
     ui.text(x+65,y+32,133,action,Muted,Secondary);
     if(Page==0) rows[0].value=action;
     if(ui.over(x+11,y+7,34,34)) ui.hint=chance<0?FString(TEXT("No success roll for this activity")):percent(chance)+TEXT(" chance of success if uninterrupted. Travel and emergencies can interrupt a task.");
-    if(ui.button(x+201,y+9,70,Control,Following?TEXT("Following"):TEXT("Follow"),Following,TEXT("Follow settler   ·   F"))){Following=!Following;if(Following) ManualCamera=true;}
+    if(ui.button(x+201,y+9,70,Control,Following?TEXT("Detach"):TEXT("Follow"),Following,TEXT("Toggle follow   ·   F"))){Following=!Following;if(Following) ManualCamera=true;}
     if(ui.close(x+274,y+7)) Inspect=Following=false;
     ui.box(x+7,y+71,294,1,Rule);
     for(int j=0;j<4;j++){
@@ -514,7 +538,7 @@ void AStormView::Details(float w,float h){
     for(int i=0;i<count;i++){
         auto& row=rows[start+i];
         float cy=listTop+11+i*rowHeight+4*(1-ease(BodySlide));
-        if(Page==0 && (start+i==3 || start+i==6 || start+i==10))
+        if(Page==0 && (row.name==TEXT("Thirst") || row.name==TEXT("Strength") || row.name==TEXT("Decision source")))
             ui.box(x+10,cy-11,288,1,Rule);
         if(Page==5 && start+i>0){
             int node=0;
@@ -559,8 +583,8 @@ void AStormView::Details(float w,float h){
         }
     }
     ui.box(x+10,footer-5,288,1,Rule);
-    if(ui.button(x+10,footer+3,30,Control,TEXT("<"),false,TEXT("Previous settler   ["))) Selected=(Selected+s.size()-1)%s.size();
-    if(ui.button(x+44,footer+3,30,Control,TEXT(">"),false,TEXT("Next settler   ]"))) Selected=(Selected+1)%s.size();
+    if(ui.button(x+10,footer+3,30,Control,TEXT("<"),false,TEXT("Previous settler   ["))) Selected=cycleResident(s,Selected,-1);
+    if(ui.button(x+44,footer+3,30,Control,TEXT(">"),false,TEXT("Next settler   ]"))) Selected=cycleResident(s,Selected,1);
     if(detailPages>1){
         ui.text(x+80,footer+16,60,number(DetailOffset+1)+TEXT(" / ")+number(detailPages),Muted,Body,false,1);
         if(ui.button(x+146,footer+3,74,Control,TEXT("Previous"))) DetailOffset=FMath::Max(0,DetailOffset-1);

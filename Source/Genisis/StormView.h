@@ -204,6 +204,8 @@ class AStormView : public AHUD
     void InterfaceCheck();
     void DesktopCheck();
     void CampPartitionCheck();
+    int JourneyActor=-1,JourneyLocal=-1,JourneyPanelFrame=0;
+    TSharedPtr<Storm> JourneyControl;
     void DisplayCheck();
     std::string DisplayOriginal;
     FString DisplayLog;

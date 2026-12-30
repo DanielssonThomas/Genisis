@@ -19,6 +19,7 @@ static int purpose(const std::string& verb){
 int knownNode(int i,int kind) const {
     auto& p=people[i];
     if(kind==1){
+        if(routeTimber()) return preferredStand(p,true);
         int best=-1;
         double distance=1.e9;
         for(int k:p.discovered){
@@ -57,6 +58,7 @@ bool maySwitch(int i) const {
 }
 void switchTask(int i,Task task,const std::string& reason){
     auto& p=people[i];
+    cancelJourney(p);
     if(p.source>=0){trees[p.source].owner=-1;p.source=-1;}
     p.task=task;p.reason=reason;p.goal=reason;p.divert=false;
 }

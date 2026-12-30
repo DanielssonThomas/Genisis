@@ -14,7 +14,7 @@ Install Unreal Engine 5.7 and Visual Studio 2022 with **Game development with C+
 
 In **New clearing**, press **2** for eight settlers. Keep **Offline rules** selected and press **Enter**. Press **D** instead for the Classic demo.
 
-Click a settler and press **F** to follow. **Space** pauses or resumes play. Press **.** while paused to advance one step. **K** opens the Chronicle. **F5** saves your camp and **F9** restores a manual checkpoint. Open the Pack page for a selected settler to compare the visible basket or pack with its contents, capacity and fatigue. See the [observer controls](docs/play.md#observer-controls).
+In **New clearing**, press **K** to choose two camps. Click a settler and press **F** to follow. Open **Plan** to compare estimated and actual trip times and see how much wood arrived. **Space** pauses or resumes play. Press **.** while paused to advance one step. **K** opens the Chronicle. **F5** saves your camp and **F9** restores a manual checkpoint. Open the Pack page for a selected settler to compare the visible basket or pack with its contents, capacity and fatigue. See the [observer controls](docs/play.md#observer-controls).
 
 ## Gameplay gallery
 

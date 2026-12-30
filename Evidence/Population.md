@@ -8,6 +8,43 @@ Build the source revision under review. Use one fresh editor game process per po
 
 The [route](../Source/Genisis/Route.inl) starts seed 731 in woodland, takes rules to world second 165 and warms up at 1× for 60 wall seconds. Sample for 180 wall seconds over five equal camera legs including rain and the decision inspector. Use offscreen 1920 × 1080 Medium at 100%, VSync off. Repeat three times per policy at 1× for promotion. Record 5× and 25× separately for advertised faster speeds. Preserve the CSV, log, metadata, board samples and replay under the same name.
 
+### One versus two camps at 30 adults • #76
+
+Build the editor and portable replay from the same source. Keep a single checkout, renderer, driver and local model for the pair. Follow the capture contract above. Run these commands separately in PowerShell 7 from the repository root with fresh labels.
+
+```powershell
+./Tools/Route.ps1 population -Label JourneyOne -Camps 1
+./Tools/Route.ps1 population -Label JourneyTwo -Camps 2
+python -B Tools/Release/Journey.py JourneyOne JourneyTwo
+```
+
+For an offline comparison specify `-Policy offline` on both launches and `-p offline` on the report. Keep separate labels for retries. Each label contains policy names under `Saved/Routes`. Keep the CSV, log, metadata, board samples and replay together. Log the source revision and working tree changes alongside the results.
+
+Both controls use seed 731, the current woodland generator, stock definitions and profiles, ordinary settlement and the opening meeting. Camp membership uses the game's seeded partition of the same 30 seats. The existing pre-roll, camera, weather, warmup and 1× sample follow. No route specifies a destination or chooses an actor's work. Omit `-Camps` to repeat the historical generator and start conditions.
+
+The [paired report](../Tools/Release/Journey.py) verifies the engine's roster, camp count, seed and policy against the requested pair. It uses [Report.py](../Tools/Report.py) for per-capture metrics. Frame p50, p95, p99, maximum, GPU p95 and simulation p95 use milliseconds. RSS and board reserve use MiB. Queue age uses the oldest interval peak in wall seconds. Calls per settlement day equal sampled dispatches × 720 divided by advancing world seconds, with `NA` at zero progress. The two camps share one day and one provider. Check each tape against its own final snapshot with `Intermediate/Replay.exe`. Report divergent tapes individually. Independent settlements can finish with different world times and decisions.
+
+Review the listed misses against the [growth gates](#growth-gates). An invalid profile or replay failure also sets a nonzero report exit code. Missing board readings, host headroom, interaction timing, full usage, pending-work continuity and repetitions require separate evidence. A single pair cannot establish roster support.
+
+#### Results on 30 December 2026
+
+[Source e30ec4e](https://github.com/DanielssonThomas/Genisis/commit/e30ec4ec582c471fa971f93e85a3e7ec1b8e3468), UE 5.7 Development editor, labels `JourneyOne` and `JourneyTwo` above. Only the decision log had uncommitted edits. Each row covers one 180-second sample at 1×. The host used an i7-14700K, 32,451 MiB RAM and an RTX 4070 SUPER with 12,282 MiB on driver 610.88. Both local modes used cloud-disabled loopback `qwen3-vl:4b-instruct` Q4_K_M, digest `ee4b975b58c17ce268cd19d40db35d5edc64603035d2ffc1fee1968eb0947f7b`.
+
+| Policy | Camps | World s | FPS | Frame p95 / p99 ms | Sim p95 ms | Oldest wait s | Calls / applied | Calls per world day | Participation | Reply p95 s | Replay final second |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Offline | 1 | 157 | 202.48 | 6.66 / 7.18 | 0.0031 | 0 | 0 / 0 | 0 | NA | NA | 379 |
+| Offline | 2 | 161 | 202.92 | 6.48 / 6.98 | 0.0030 | 0 | 0 / 0 | 0 | NA | NA | 383 |
+| Continuous | 1 | 173 | 117.09 | 10.42 / 11.95 | 0.0135 | 102.00 | 32 / 32 | 133.18 | 86.21% | 5.86 | 395 |
+| Continuous | 2 | 169 | 115.27 | 11.52 / 13.38 | 0.0166 | 82.00 | 29 / 27 | 123.55 | 82.76% | 5.85 | 391 |
+| Strict | 1 | 16 | 116.50 | 10.67 / 12.91 | 0.0312 | 46.93 | 33 / 32 | 1,485 | 81.25% | 5.02 | 182 |
+| Strict | 2 | 9 | 113.86 | 11.86 / 14.68 | 0.0301 | 45.62 | 31 / 30 | 2,480 | 92.86% | 6.03 | 179 |
+
+All six portable replays matched their own recorded outcomes. The two-camp strict run advanced only nine seconds, so its daily rate extrapolates 31 requests over a very short interval. No frame exceeded 100 ms. Peak process RSS reached 3,082 MiB, minimum board reserve was 2,530 MiB and recording sizes ranged from 337,646 to 365,427 bytes.
+
+**Keep the cap at 30.** All six runs missed 99% speed. All four local runs exceeded eight seconds of pending time. Both continuous runs and one-camp strict missed 90% participation. No population increase was tested. System RAM headroom, input latency, complete token accounting, repeatability and the cause of the speed misses remain unverified.
+
+The separate [offline observer check](../docs/validation.md) followed actor 6 in Camp 2 on seed 3 from second 300 to 356. The 54 m route estimate was 52 s. After switching to actor 3 in Camp 1 and restoring the loaded traveller from disk, the same three logs arrived in 56 s. Camp 1 stayed local. The [walking fixture](../Tools/ResourceRegionsTest.cpp) measured 134 s via the known valley (121 m) against 154 s on the direct climb (117.3 m). Two logs required two trips by hand or one with an axe.
+
 ### Reading the report
 
 - Each cumulative count is the last sample minus the first. Rates divide by the exact sampled wall interval in seconds. Speed divides advancing world seconds by that same interval. A dialogue or a strict wait can hold time. Count decisions even if the clock stalls. Exclude the zero first frame. Frame, game-thread simulation and GPU timings are milliseconds with nearest-rank tails. Hitches exceed 100 ms. Simulation and GPU measurements can overlap.

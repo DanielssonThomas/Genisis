@@ -1,5 +1,6 @@
 static constexpr int EntranceSchema=49;
-static constexpr int CurrentSchema=EntranceSchema;
+static constexpr int JourneySchema=50;
+static constexpr int CurrentSchema=JourneySchema;
 static constexpr int fixtureCount(int schema){
     return schema<40?Privy:schema<EntranceSchema?WovenFlap:ItemCount;
 }
@@ -392,6 +393,10 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=20) archiveParty(r,*this);
     if(schema>=47) recordGear(r);
     if(schema>=48) archiveTitles(r);
+    if(schema>=JourneySchema) for(auto& actor:people){
+        auto& j=actor.journey;
+        r(j.source,j.started,j.finished,j.seconds,j.units,j.delivered,j.metres,j.outbound,j.inbound);
+    }
 }
 std::string snapshot(int schema=CurrentSchema){
     if(schema<46 && campCount()>1) return {};
@@ -629,6 +634,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     if(schema>=32 && !next.validNames()) return false;
     for(int i=0;i<next.size();i++){
         auto& p=next.people[i];
+        if(!next.validJourney(p)) return false;
         auto& a=p.project;
         auto& bay=a.extension;
         if(!valid(bay.guest) || bay.side< -1 || bay.side>1 || bay.work<0 || bay.work>180 ||
