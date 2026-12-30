@@ -3,8 +3,9 @@
 
 namespace Clearing {
 // Start an ordinary offline camp. Stop in a live smelt for the disk checkpoint.
-inline bool beforeBronze(Storm& world){
+inline bool beforeBronze(Storm& world,bool beforeEntrances=false){
     world=Storm(97,false,8);
+    world.replayBeforeEntrances=beforeEntrances;
     world.settle();
     for(int tick=0;tick<6000;++tick){
         world.step();

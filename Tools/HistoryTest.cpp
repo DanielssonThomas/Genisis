@@ -45,8 +45,11 @@ static void offline(){
     depleted.reviewAge();
     assert(!depleted.history.suspended(Storm::History::Smelting));
 
+    // Schema 41 cannot represent installed entrances or work in progress.
+    Storm legacy;
+    assert(beforeBronze(legacy,true) && afterBronze(legacy)>=0 && legacy.freshBatches>=2);
     Storm imported;
-    assert(imported.restore(world.snapshot(41)) && imported.history.batches.empty());
+    assert(imported.restore(legacy.snapshot(41)) && imported.history.batches.empty());
     for(int i=0;i<4;++i) supplyReview(imported);
     assert(imported.history.bronzeAt==-1);
     const auto first=world.history.discoveries.front();

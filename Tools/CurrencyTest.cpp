@@ -44,9 +44,8 @@ static void issuerDissent(){
     assert(!resumed.restore(world.snapshot()));
 }
 
-static void ballot(){
-    Storm world;
-    assert(beforeBronze(world));
+static void ballot(Storm& world,bool beforeEntrances){
+    assert(beforeBronze(world,beforeEntrances));
     int maker=afterBronze(world);
     assert(maker>=0 && world.history.bronze.at>=0);
     assert(!world.currencyReady() && !world.proposeCurrency());
@@ -83,8 +82,6 @@ static void ballot(){
     assert(terms.accepts(terms.issuer) && !terms.accepts(world.people[outsider].id));
     assert(!world.proposeCurrency() && !world.modelDecisions);
     assert(terms.bronzePerUnit==1);
-    Storm prior;
-    assert(prior.restore(world.snapshot(43)) && !prior.currency.adopted() && !prior.currency.exchanges);
     Storm copy;
     assert(copy.restore(world.snapshot()) && copy.snapshot()==world.snapshot());
     assert(copy.currency.name==terms.name && copy.currency.issuer==terms.issuer);
@@ -93,8 +90,7 @@ static void ballot(){
     assert(!copy.restore(malformed.snapshot()) && copy.snapshot()==world.snapshot());
 }
 
-static void neighbourExchange(const Storm& world,int issuer,int seller){
-    Storm automatic=world;
+static void prepareExchange(Storm& automatic,int issuer,int seller){
     automatic.controlled.fill(false);
     auto& smithPack=automatic.people[issuer];
     if(smithPack.sticks) smithPack.takeStock(Inventory::Good::Stick,smithPack.sticks);
@@ -105,8 +101,19 @@ static void neighbourExchange(const Storm& world,int issuer,int seller){
         extra.species.add(Oak,1);
         sellerPack.receiveStock(extra);
     }
+}
+
+static void historicalPayments(Storm& historical){
+    Storm prior;
+    assert(prior.restore(historical.snapshot(43)) && !prior.currency.adopted() && !prior.currency.exchanges);
+    assert(paymentMarket(historical));
+    Storm legacy;
+    auto checkpoint=historical.snapshot(44);
+    assert(legacy.restore(checkpoint) && legacy.currency.adopted() && !legacy.currency.issued &&
+           !legacy.currency.reserve && legacy.receipts.empty() && legacy.snapshot(44)==checkpoint);
+    int issuer=historical.currency.issuer-1;
+    prepareExchange(historical,issuer,issuer==0?1:0);
     // A version-8 tape from schema 44 predates autonomous payments.
-    auto historical=automatic;
     std::stringstream priorTape;
     priorTape<<"ClearingReplay 8 "<<std::quoted(historical.snapshot(44))<<'\n';
     Replay old;
@@ -121,7 +128,13 @@ static void neighbourExchange(const Storm& world,int issuer,int seller){
     priorTape<<legacyFile.rdbuf();
     Storm oldCamp;
     assert(Replay::play(priorTape,oldCamp) && !oldCamp.replayBeforePayments && !oldCamp.currency.sales);
+}
 
+static void neighbourExchange(const Storm& world,int issuer,int seller){
+    Storm automatic=world;
+    prepareExchange(automatic,issuer,seller);
+    auto& smithPack=automatic.people[issuer];
+    auto& sellerPack=automatic.people[seller];
     automatic.plan(issuer);
     assert(automatic.currency.sales==1 && automatic.currency.reserve==1 && smithPack.sticks==1);
     assert(!automatic.modelDecisions && automatic.balance(seller)==1);
@@ -226,10 +239,6 @@ static void payments(Storm& world){
     preCharter.currency={};
     assert(!preCharter.settleUnit(preCharter.unitRequest(Storm::DepositUnit,issuer,issuer)));
     neighbourExchange(world,issuer,seller);
-    Storm legacy;
-    auto prior=world.snapshot(44);
-    assert(legacy.restore(prior) && legacy.currency.adopted() && !legacy.currency.issued &&
-           !legacy.currency.reserve && legacy.receipts.empty() && legacy.snapshot(44)==prior);
     Replay tape;
     const wchar_t* path=L"Intermediate/PaymentReplay.txt";
     tape.begin(path,world);
@@ -342,7 +351,10 @@ static void payments(Storm& world){
 
 int main(){
     earlyCamp();
-    ballot();
+    Storm camp;
+    ballot(camp,false);
+    ballot(camp,true);
+    historicalPayments(camp);
     issuerDissent();
     Storm review;
     assert(currencyRefusal(review));
