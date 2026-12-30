@@ -63,6 +63,17 @@ class RendererAnalysisTest(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.analyze(self.record)
 
+    def test_equal_and_opposite_children_cancel(self):
+        # The second source has opposite polarity during overlap.
+        self.shared['sources'][1].update(buffer(1/4, .5))
+        self.shared['children'][1].update(buffer(1/16, .25))
+        self.shared['main'].update(buffer(0, 0))
+
+        result = self.analyze(self.record)
+        self.assertEqual(result['main_energy'], 3/32)
+        self.assertEqual(result['main_peak'], .25)
+        self.assertEqual(result['child_energy'], {11: 1/8, 12: 3/32})
+
     def test_internal_counts_and_attribution(self):
         result = self.analyze(self.record)
         self.assertEqual(result['received_frames'], 8)
