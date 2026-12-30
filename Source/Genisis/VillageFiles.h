@@ -978,6 +978,10 @@ public:
             if(!error.IsEmpty()) return FString::Printf(TEXT("Settler %d / invalid %s"),p.id,*error);
         }
         if(!migrateProfiles(candidate)) return TEXT("Cannot migrate profiles / previous camp retained");
+        // The temporary loader has its own generation. Advance the running
+        // world's identity only after every validation and migration succeeded.
+        if(s.encounterGeneration==~0ULL) return TEXT("Encounter identity exhausted");
+        candidate.encounterGeneration=s.encounterGeneration+1;
         s=std::move(candidate);
         return TEXT("Camp restored");
     }

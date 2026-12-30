@@ -532,7 +532,23 @@ struct Storm : Watershed, CampCouncil {
     // The scheduler supplies only witnesses spared a duplicate call this tick.
     using DeferredWitnesses=DecisionFlags;
     void step(const DeferredWitnesses& deferred={}){
-        if(tactical()){tacticalStep();return;}
+        // Only a published continuous wait admits a world tick. Strict waits,
+        // committed turns, offline rules and old tapes keep atomic resolution.
+        const bool localTurn=tactical();
+        if(localTurn && !continuousTurnWait()){
+            tacticalStep();
+            return;
+        }
+        DecisionFlags reserved;
+        if(localTurn){
+            reserved[combatant]=true;
+            if(rival>=0) reserved[rival]=true;
+            if(helper>=0) reserved[helper]=true;
+        }
+        advanceWorld(deferred,reserved);
+    }
+    void advanceWorld(const DeferredWitnesses& deferred,const DecisionFlags& reserved){
+        const bool localTurn=tactical();
         bool discussion=talking();
         if(discussion){
             // During a model wait only the participants yield their movement.
@@ -543,11 +559,11 @@ struct Storm : Watershed, CampCouncil {
                 advanceMeeting();
                 return;
             }
-        } else {
+        } else if(!localTurn){
             // A silent final commitment can close the floor between steps.
             if(advanceMeeting() || chanceEncounter()) return;
         }
-        if(!time && fireside) for(int c=0;c<campCount();++c)
+        if(!localTurn && !time && fireside) for(int c=0;c<campCount();++c)
             if(council(c).leader>=0) organizeSearch(c);
         auto engaged=[&](int i){return discussion && (participant(i) || waiting[i] || (approaching.contains(i)));};
         while(phaseIndex<5) sense();
@@ -576,7 +592,7 @@ struct Storm : Watershed, CampCouncil {
             else people[i].tendStores(time,home);
             if(!engaged(i)){
                 metabolism(i);
-                if(ecology() && adult(i) && !people[i].collapse && time%2==0) gatherNearby(i);
+                if(ecology() && adult(i) && !reserved[i] && !people[i].collapse && time%2==0) gatherNearby(i);
             }
         }
         // Both partners must clear emergencies before either advances shared work.
@@ -584,6 +600,10 @@ struct Storm : Watershed, CampCouncil {
         for(int i=0;i<size();++i) deadline[i]=people[i].rescue==1 && !engaged(i);
         DecisionFlags recovering(size());
         for(int i=0;i<size();i++) recovering[i]=!member(i)||engaged(i)||emergency(i);
+        if(localTurn) for(int i=0;i<size();++i){
+            if(reserved[i] || (people[i].partner>=0 && reserved[people[i].partner]))
+                recovering[i]=true;
+        }
         if(!replayBeforeFire) for(int i=0;i<size();++i)
             if((member(i) || people[i].deathCause) && people[i].project.fire.active()) fireResponse(i,recovering);
         for(int i=0;i<size();++i){
@@ -606,9 +626,16 @@ struct Storm : Watershed, CampCouncil {
         }
         if(fireside && !discussion){
             wildlifeStep();
-            if(tactical()){
+            if(!localTurn && tactical()){
                 resolveStockStrain();
                 return;
+            }
+        }
+        if(localTurn){
+            if(!encounterIntact()) interruptEncounter();
+            else if(helper>=0 && !helperAvailable()){
+                helper=-1;
+                assistance.clear();
             }
         }
         for(int i=0;i<size();i++){
@@ -631,7 +658,8 @@ struct Storm : Watershed, CampCouncil {
                p.forgive>.5) interact(p.guest,i,Sorry);
             if(occupied || mourn(i)) continue;
             if(p.partner>=0 && p.source<0) continue;
-            if(p.task==Think && controlled[i] && !waiting[i] && !fallback[i] && (boundary(i) || (discussion && !urgent(p)))) continue;
+            if(p.task==Think && controlled[i] && !waiting[i] && !fallback[i] &&
+               (boundary(i) || ((discussion || localTurn) && !urgent(p)))) continue;
             if(p.task==Think && (waiting[i] || awaitingAnswer(i)) && !urgent(p)) continue;
             if(p.task==Think){
                 if(controlled[i] && urgent(p)){

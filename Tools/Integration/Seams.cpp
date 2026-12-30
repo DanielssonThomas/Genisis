@@ -5,8 +5,8 @@
 using namespace Clearing;
 namespace C=Clearing::Construction;
 
-static Storm lot(){
-    Storm s(97,false,1);
+static Storm lot(int count=1){
+    Storm s(97,false,count);
     s.settle();
     s.turns=0;
     s.beasts.clear();
@@ -118,6 +118,40 @@ static bool intent(){
     }
     return true;
 }
+static void builderDuringWait(){
+    auto s=lot(2);
+    auto& p=s.people[0];
+    p.project.design=C::Bough;
+    p.pos=p.project.entry(p.site);
+    p.task=Build;
+    p.wood=6;
+    assert(s.constructionAnchor(0).active && Motion::work(s,0)!=Motion::Action::Idle);
+
+    auto committed=s;
+    committed.beasts={{{p.pos.x+1,p.pos.y},Storm::Bear}};
+    committed.beginEncounter(0,0,-1);
+    assert(committed.committedToTurn(0) && !committed.constructionAnchor(0).active);
+    assert(Motion::work(committed,0)==Motion::Action::Guard);
+
+    s.people[1].pos={100,0};
+    s.people[1].hunger=s.people[1].thirst=s.people[1].tired=.1;
+    s.controlled[1]=true;
+    s.beasts={{{101,0},Storm::Bear}};
+    s.beginEncounter(1,0,-1);
+    assert(s.turnActor()==1 && !s.committedToTurn(0));
+    const auto start=s.time;
+    s.step();
+    assert(s.time==start && !p.work && !p.project.fraction);
+
+    s.waiting[1]=true;
+    for(int tick=1;tick<=4;++tick){
+        s.step();
+        assert(s.time==start+tick && s.turnActor()==1 && s.waiting[1]);
+    }
+    assert(p.work>0);
+    assert(s.constructionAnchor(0).active);
+    assert(Motion::work(s,0)!=Motion::Action::Idle);
+}
 static bool originalStand(){
     Storm s(731,false,8,Forest,false,1),copy;
     // A valid historical list can predate today's bank clearance. Restore
@@ -133,6 +167,7 @@ static bool originalStand(){
     return true;
 }
 int main(){
+    builderDuringWait();
     const bool wood=provenance(),room=protection(),original=originalStand(),action=intent();
     if(!(wood && room && original && action)) return 1;
     std::cout<<"Seams PASS species on interrupted haul, evacuation, anchor invalidation\n";
