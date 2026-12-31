@@ -203,15 +203,17 @@ void AStormView::Details(float w,float h){
         if(p.wastedFood) field(TEXT("Food waste"),FString::Printf(TEXT("%lld servings"),p.wastedFood));
         auto foodRows=[&](const TCHAR* custody,const auto& store){
             for(auto& lot:store.exposure.view(store.lots)){
-                FString batchCondition=lot.expiry?number(lot.expiry-s.time)+TEXT(" s"):TEXT("Unknown age");
-                if(lot.expiry && lot.expiry-s.time<=120)
-                    batchCondition=lot.expiry<=s.time?TEXT("Spoiled"):TEXT("Stale / ")+batchCondition;
-                if(lot.harvested>=0) batchCondition+=TEXT(" / age ")+number(s.time-lot.harvested)+TEXT(" s");
-                batchCondition+=FString::Printf(TEXT(" / Rot %.2f s / Mold %.2f s"),lot.rot/100.,lot.mold/100.);
-                if(lot.preparation==Preparation::Dried) batchCondition=TEXT("Dried / ")+batchCondition;
-                if(lot.preparation==Preparation::Smoked) batchCondition=TEXT("Smoked / ")+batchCondition;
-                if(lot.preparation==Preparation::FireCooked) batchCondition=TEXT("Campfire / ")+batchCondition;
-                field(custody,number(lot.units)+TEXT(" x ")+str(lot.name())+TEXT(" / ")+batchCondition);
+                field(custody,number(lot.units)+TEXT(" x ")+str(lot.name()),Mint);
+                const TCHAR* method=lot.preparation==Preparation::Dried?TEXT("Dried"):
+                    lot.preparation==Preparation::Smoked?TEXT("Smoked"):
+                    lot.preparation==Preparation::FireCooked?TEXT("Campfire"):TEXT("Harvest");
+                field(method,lot.harvested<0?FString(TEXT("Age unknown")):
+                      TEXT("Age ")+number(s.time-lot.harvested)+TEXT(" s"));
+                int left=lot.expiry-s.time;
+                field(lot.expiry && left<=120?TEXT("Stale / left"):TEXT("Spoils in"),
+                      !lot.expiry?FString(TEXT("Unknown")):left<=0?FString(TEXT("Spoiled")):number(left)+TEXT(" s"),
+                      lot.expiry && left<=120?Gold:Paper);
+                note(FString::Printf(TEXT("Rot %.2f s    Mold %.2f s"),lot.rot/100.,lot.mold/100.),Muted);
             }
         };
         foodRows(TEXT("Available"),p);
