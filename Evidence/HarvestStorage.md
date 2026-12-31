@@ -7,7 +7,9 @@ On 31 December 2026 the full `Tools/Check.ps1` suite and the UE 5.9 Development 
 - The household fixture measured 50 seconds to spoil in damp storage, 63 in heat and 100 under shelter. At a fixed one lot, both one and one million servings required 63 first-deadline projections and one full settlement. A transfer with accrued exposure matched reference stepping across reload.
 - The [preservation trials](../docs/decisions.md#2026-12-31--fruit-preservation-and-cellar-storage) measured 336 seconds remaining after smoking and 243 after drying. The [cold storage evaluation](ColdStorage.md) distinguishes observations from illustrative assumptions.
 - The rebuilt game passed `-StorageCheck` with 18 historical migrations and zero provider calls. The resumed smoking job paid once. The untreated and smoked deadlines were 110 and 206. Revocation after a disk restore kept private stock intact. At day ten, the 30-person world occupied 140,306 raw bytes and 29,456 packed bytes.
-- The council and Pack capture passed at 1920 × 1080. The staged lot showed two smoked Lingonberries, age 0 s, 420 s left, 4.25 s rot and 1.50 s mold. These are display inputs. The soil overlays and campfire animation did not receive a separate visual walkthrough.
+- The council and Pack capture passed at 1920 × 1080. The staged lot showed two smoked Lingonberries, age 0 s, 420 s left, 4.25 s rot and 1.50 s mold. These are display inputs.
+- In a fresh offline editor build, a temporary capture driver ran the seed 473 campfire scenario from the ecology fixture at 1920 x 1080. Successive frames showed the cook beside the suspended pot, changing flames and steam. The job consumed the stick and produced one fire-cooked serving. Pack showed one Embercap aged 28 s with 152 s remaining.
+- Backslash cycled fertility, moisture, temperature, biome, resources and foundation overlays, then cleared the grid. At the wet shore the ground inspector showed silt, 81% moisture, 25% drainage, weak footing and an unconfirmed deposit. The driver was removed after inspection. No production rendering changes were needed.
 
 ## Population comparison
 
