@@ -118,6 +118,14 @@ $env:OLLAMA_MAX_LOADED_MODELS = '1'
 ollama serve
 ```
 
+### Daily calls
+
+Open **F8 → Activity** in setup to switch between unlimited calls and 124 calls per 720 world seconds. You can also launch a new clearing with **-CallsPerDay=12** to try twelve calls. The game starts with the limit off. The choice applies to continuous play. Strict mode always waits for the provider. Offline play uses rules and spends zero calls.
+
+Camps share the same limit. Each model request counts when sent. A correction costs another call, a shared sighting costs one, and an interrupted request keeps its charge. Dispatch order follows danger and personal needs. Equal priorities favour the camp with fewer calls today and rotate through residents. Each resident retains a private prompt. A call means one attempted decision, regardless of tokens, price or success.
+
+Once the allowance runs out, new decisions use the local rules immediately. A provider can still finish a request it already received. The next 720-second boundary restores the allowance. Open **F8 → Activity** during play to see each camp’s calls and choices deferred to rules for the current day. **F5** and **F9** preserve the allowance and camp totals.
+
 In continuous mode, while the clock runs, a queued local request can start between simulation steps. The queue waits at least 150 ms after each local reply, including one that returns after cancellation. The simulation checks and applies replies only at the next decision update.
 
 Other settlers keep working while a request stalls. If everyone is waiting for routine decisions, the clock holds after eight simulation seconds. Encounter turns use the existing queue and provider timeouts while the world keeps moving. Strict mode waits immediately and keeps individual choices.

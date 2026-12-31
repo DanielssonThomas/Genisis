@@ -60,6 +60,7 @@ void AStormView::StartRoute(){
         return;
     }
     PrepareRoute();
+    Camp().Sim.allowance.limit=Minds.OpeningLimit;
     if(FParse::Param(args,TEXT("RouteLocal")) && !Minds.ForcedOffline){
         Minds.Locked=false;
         Minds.Strict=FParse::Param(args,TEXT("RouteStrict"));
@@ -129,6 +130,11 @@ void AStormView::Route(){
                 row.Completed,row.Validated,row.Decisions,row.Failed,row.Queue,row.Roofs,row.Leg,row.QueueAge,row.QueuePeak,row.EligibleMask);
         if(!FFileHelper::SaveStringToFile(data,*SamplePath,FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)){
             UE_LOG(LogTemp,Error,TEXT("Cannot write route results"));
+        }
+        if(Sim.allowance.limit && !Minds.Strict) for(int c=0;c<Sim.campCount();++c){
+            auto record=Sim.allowance.on(Sim.time,c);
+            UE_LOG(LogTemp,Display,TEXT("Continuous day=%d limit=%d camp=%d calls=%d deferred=%lld"),
+                Sim.time/720,Sim.allowance.limit,c+1,record.calls,record.deferred);
         }
         if(!Minds.Tape.finish(Sim)){UE_LOG(LogTemp,Error,TEXT("Replay write failed"));}
         UKismetSystemLibrary::QuitGame(this,GetOwningPlayerController(),EQuitPreference::Quit,false);

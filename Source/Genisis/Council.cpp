@@ -161,7 +161,7 @@ bool Council::fixtures(){
     walking.people[0].task=Think;
     live.advance(walking,true);
     if(live.Arrivals!=1) return false;
-    if(!schedulingFixtures() || !walkingFixtures() || !groupFixture()) return false;
+    if(!schedulingFixtures() || !walkingFixtures() || !groupFixture() || !allowanceFixtures()) return false;
     if(FParse::Param(FCommandLine::Get(),TEXT("EncounterStudy")) && !encounterStudy()) return false;
     // A slow decision must not turn into endless emergency trips while the model is queued.
     Storm delayed(731,false,1);
@@ -718,6 +718,8 @@ bool Council::handoffFixtures(){
     return expired.Failed==1 && !expired.Calls;
 }
 
+#include "Decision/AllowanceCheck.inl"
+
 bool Council::schedulingFixtures(){
     for(int limit:{1,2}){
         Storm camp(731,false,2);
@@ -1136,23 +1138,35 @@ bool Council::update(Storm& world,Update mode){
         for(int i=0;i<world.size();i++) world.controlled[i]=world.member(i) && !effective(i).IsEmpty();
     }
     Storm::DeferredWitnesses deferred{};
+    // Fractional frames may launch an already queued local choice. Only a
+    // world step can publish deferrals or authorize rules for an actor.
+    const bool limited=!Strict && world.allowance.limit>0;
+    const bool exhausted=limited && world.allowance.exhausted(world.time);
+    if(!running && exhausted) return false;
+    auto account=[&](int i,bool sent){
+        if(!limited) return;
+        const bool recorded=world.accountRequest(i,sent);
+        if(!recorded) UE_LOG(LogTemp,Fatal,TEXT("Invalid daily dispatch actor=%d at t=%d"),i,world.time);
+        Tape.request(world,i,sent);
+    };
     int next=-1;
     auto consider=[&](int i){
-        if(next<0 || Schedule.priority(world,i)>Schedule.priority(world,next)) next=i;
+        if(Schedule.prefer(world,i,next,limited)) next=i;
     };
     if(!Locked && !ForcedOffline) Schedule.refresh(world,Strict);
     // Admit the planner first, even when parallel work or the rotating
     // scheduler would otherwise dispatch member prompts before its response.
     std::vector<int> reserved;
-    for(int c=0;c<world.campCount();++c){
+    if(!exhausted) for(int c=0;c<world.campCount();++c){
         int chair=world.council(c).leader;
         if(chair<0 || !world.controlled[chair] || Fallback[chair] || world.talking() ||
            world.tactical() || !Correction[chair].empty() || !world.boundary(chair)) continue;
         auto crew=world.workParty(chair);
         reserved.insert(reserved.end(),crew.begin(),crew.end());
     }
+    const int first=limited?world.allowance.last+1:Cursor;
     for(int offset=0;offset<world.size();offset++){
-        int i=(Cursor+offset)%world.size();
+        int i=(first+offset)%world.size();
         auto& p=world.people[i];
 
         bool preview=FixturePreview && !world.tactical() && world.previewWalk(i);
@@ -1190,6 +1204,15 @@ bool Council::update(Storm& world,Update mode){
             Queued[i]=now;
             WaitStart[i]=world.time;
             world.observe(p);
+        }
+        // Keep the last flight alive. All other admitted actors get a
+        // rules decision on this tick, including the reserved encounter turn.
+        if(exhausted && Waiting[i] && !busy(i)){
+            account(i,false);
+            Waiting[i]=false;
+            Fallback[i]=true;
+            Correction[i].clear();
+            Status=TEXT("Daily calls used / rules until tomorrow");
         }
         if(world.tactical() && Waiting[i] && !Strict &&
            (!Schedule.turn.eligible(world) || Schedule.turn.due(world))){
@@ -1249,6 +1272,7 @@ bool Council::update(Storm& world,Update mode){
                 denied.Error=TEXT("Model unavailable / refresh installed models");
                 job.Pending=MakeFulfilledPromise<Reply>(MoveTemp(denied)).GetFuture();
             } else {
+                account(next,true);
                 ++Calls;
                 ++PerCalls[next];
                 Schedule.dispatched(next);

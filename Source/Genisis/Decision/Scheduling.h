@@ -2,7 +2,7 @@
 #include "../Storm.h"
 
 namespace Clearing {
-// Scheduling metadata lives only for this provider session. A sighting identifies
+// Sightings and turn reservations belong to a provider session. A sighting identifies
 // an animal, never a shared prompt, response or instruction to other witnesses.
 struct DecisionSchedule {
     // Only one encounter can own the tactical slot. Reserve at admission,
@@ -115,6 +115,16 @@ struct DecisionSchedule {
         if(world.talking() || world.inbox[i].sender>=0) return 3;
         if(world.reconsider(i)) return 2;
         return 1;
+    }
+    // Urgency always wins. On equal priority, favour the camp with less
+    // service today. The scan starts after the last charged roster slot.
+    bool prefer(const Storm& world,int actor,int previous,bool limited) const {
+        if(previous<0) return true;
+        const int rank=priority(world,actor),incumbent=priority(world,previous);
+        if(rank!=incumbent) return rank>incumbent;
+        if(!limited) return false;
+        return world.allowance.on(world.time,world.campOf(actor)).calls<
+               world.allowance.on(world.time,world.campOf(previous)).calls;
     }
     static bool queueExpired(const Storm& world,double seconds){
         return seconds>=8 && (world.tactical() || !world.talking());

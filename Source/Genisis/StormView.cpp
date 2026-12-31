@@ -511,6 +511,7 @@ void AStormView::DrawHUD(){
             bool passed=Council::fixtures();
             UE_LOG(LogTemp,Display,TEXT("Decision fixtures: %s"),passed?TEXT("PASS"):TEXT("FAIL"));
             SettingsPage=true;
+            if(Minds.OpeningLimit) DecisionTab=2;
             Sim=Storm(WorldSeed,false,Count);
             CheckFrame=1;
         }
@@ -1133,6 +1134,8 @@ void AStormView::DrawHUD(){
 
 void AStormMode::BeginPlay(){
     Super::BeginPlay();
+    int32 daily=0;
+    if(FParse::Value(FCommandLine::Get(),TEXT("CallsPerDay="),daily) && daily>0) Minds.OpeningLimit=daily;
     if(FParse::Param(FCommandLine::Get(),TEXT("SoundBudget"))){
         Voices=false;
         Minds.ForcedOffline=true;

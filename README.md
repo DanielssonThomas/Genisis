@@ -40,6 +40,8 @@ The settler action menu uses **try-Barrel** for the three-stick, two-fibre recip
 
 A completed shelter with a rack can serve as a granary. Use **grant-use** to let another settler deposit food and **grant-extraction** to let them recover their own servings. Near the rack, choose **deposit-harvest** or **retrieve-harvest** with the builder’s number. Open **Pack** to check free slots, your private lots and withdrawal access. Household sharing applies only to the ordinary rack stock. A council leader who holds title can choose **party-granary** to send willing workers with surplus food to store one serving each. A holder can choose **revoke-extraction** with a settler’s number. The depositor can record the refusal with **dispute-extraction** and recover the food when extraction resumes. See the Chronicle for receipts. Dismantling leaves each owner’s servings at the site or returns them to the owner’s pack if no more placements fit. See the [observer controls](docs/play.md#observer-controls).
 
+During setup, open **F8 → Activity** to share 124 model calls per world day across camps in continuous play. The limit starts off. After the last call, settlers use their own rules until the next day. [Model controls](docs/play.md#daily-calls) include other limits and camp totals.
+
 ## Gameplay gallery
 
 [![Paths connect timber homes around a campfire in a village of 30 settlers.](docs/gallery/village.jpg)](docs/gallery/README.md)
