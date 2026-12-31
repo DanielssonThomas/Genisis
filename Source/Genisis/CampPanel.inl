@@ -299,6 +299,7 @@ void AStormView::Observer(float width,float height,bool gate){
                 actorNew.assignVoice(FGuid::NewGuid().A);
             }
             if(!Sim.legacy) Sim.settle(OpeningCamps);
+            Sim.allowance.limit=Minds.OpeningLimit;
             OpeningCamps=1;
             Setup=false;Panel=false;Recreate();Rate=1;return;
         }

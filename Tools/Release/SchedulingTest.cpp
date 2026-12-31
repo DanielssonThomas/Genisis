@@ -480,7 +480,59 @@ static void betweenSteps(){
     assert(!world.time && !world.modelDecisions);
 }
 
+// A three-camp checkpoint after the final call of the day. There are no
+// provider futures in a save. The charge must survive even without a reply.
+static void savedAllowance(){
+    Storm world(731,false,9,Forest,false,Storm::CampTerrain);
+    world.settle(3);
+    const auto legacy=world.snapshot(59);
+    assert(!legacy.empty());
+    Storm loaded;
+    assert(loaded.restore(legacy));
+    auto limited=legacy;
+    limited.replace(std::string("Genisis 2 ").size(),2,"60");
+    limited.insert(limited.rfind(" EndOfCamp"),"3 0 2 3 1 4 1 2 1 6 ");
+    assert(loaded.restore(limited) && "the final daily dispatch and urgent tie order must survive reload");
+    assert(loaded.snapshot()==limited && loaded.snapshot(59)==legacy);
+    auto overspent=limited;
+    overspent.replace(overspent.rfind("3 0 2 3 1 4 1 2 1 6 "),1,"2");
+    assert(!loaded.restore(overspent) && loaded.snapshot()==limited);
+    auto& quota=loaded.allowance;
+    assert(quota.spent(loaded.time)==3 && quota.exhausted(loaded.time) && quota.last==2);
+    assert(!loaded.accountRequest(1,true) && loaded.snapshot()==limited);
+    loaded.time=719;
+    assert(quota.exhausted(loaded.time));
+    loaded.time=720;
+    assert(!quota.exhausted(loaded.time) && !quota.spent(loaded.time));
+    assert(loaded.accountRequest(2,true));
+    auto recorded=loaded.snapshot();
+    assert(!recorded.empty() && world.restore(recorded));
+    assert(world.allowance.spent(world.time)==1 && world.allowance.last==2);
+    assert(world.accountRequest(2,true) && world.accountRequest(2,true));
+    assert(!world.accountRequest(2,true) && world.accountRequest(2,false));
+    assert(world.allowance.on(world.time,world.campOf(2)).deferred==1);
+    assert(!world.allowance.on(719,world.campOf(2)).calls);
+    const auto path=L"Intermediate/AllowanceReplay.txt";
+    Replay tape;
+    tape.begin(path,loaded);
+    for(bool sent:{true,true,false}){
+        tape.request(loaded,0,sent);
+        assert(loaded.accountRequest(0,sent));
+    }
+    for(int tick=0;tick<12;tick++){
+        tape.step(loaded);
+        loaded.step();
+    }
+    assert(tape.finish(loaded));
+    std::ifstream input(path);
+    Storm played;
+    assert(Replay::play(input,played) && played.snapshot()==loaded.snapshot());
+    input.close();
+    std::filesystem::remove(path);
+}
+
 int main(){
+    savedAllowance();
     routeMeasurement();
     stalledWitness();
     betweenSteps();

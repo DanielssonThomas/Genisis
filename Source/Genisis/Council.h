@@ -75,6 +75,7 @@ struct Council : Flight {
     bool Pacing=false;
     int Arrivals=0,Completed=0;
     int Cursor=0,Calls=0,Failed=0,Tokens=0,Blocked=0;
+    int OpeningLimit=0; // New worlds only. Checkpoints own their own continuous policy.
     double Next=0,Latency=0,Age=0;
     std::vector<double> Queued;
     Council(){ensureSlots(PublicPopulation);}
@@ -115,6 +116,7 @@ private:
     static bool encounterStudy();
     static bool walkingFixtures();
     static bool schedulingFixtures();
+    static bool allowanceFixtures();
     static bool handoffFixtures();
     static bool groupFixture();
 public:

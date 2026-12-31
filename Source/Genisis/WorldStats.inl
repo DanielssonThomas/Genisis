@@ -47,6 +47,41 @@ struct Usage {
     }
 } usage;
 
+// The continuous scheduler charges launches, including corrections and orphaned
+// calls. Token usage is still measured when a reply arrives. One bucket spans
+// all councils, so a busy camp may use a quiet neighbour's spare capacity.
+struct Allowance {
+    static constexpr int Suggested=124;
+    struct Counts { int calls=0; long long deferred=0; };
+    int limit=0,day=-1,last=-1;
+    std::vector<Counts> camps;
+
+    Counts on(int at,int camp) const {
+        return day==at/720 && camp>=0 && camp<int(camps.size())?camps[camp]:Counts{};
+    }
+    int spent(int at) const {
+        int n=0;
+        if(day==at/720) for(auto& row:camps) n+=row.calls;
+        return n;
+    }
+    bool exhausted(int at) const {return limit>0 && spent(at)>=limit;}
+} allowance;
+
+bool accountRequest(int actor,bool sent){
+    auto& a=allowance;
+    if(a.limit<=0 || !member(actor) || sent==a.exhausted(time)) return false;
+    if(a.day!=time/720){
+        a.day=time/720;
+        a.camps.assign(campCount(),{});
+    }
+    auto& row=a.camps[campOf(actor)];
+    if(sent){
+        ++row.calls;
+        a.last=actor;
+    }else ++row.deferred;
+    return true;
+}
+
 bool satisfied(int i) const {
     auto& p=people[i];
     return p.hunger<.2 && p.thirst<.2 && p.sleptWell && p.tired<.45 &&

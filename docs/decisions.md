@@ -6,6 +6,10 @@ When a PR changes a lasting rule, interface or limit, the affected feature maint
 
 The owner selected the 4,096 m option in the [extent comparison](finite-world.md). [Generation 4](https://github.com/DanielssonThomas/Genisis/commit/0e176d65b02a6ecc3fccc32e3ce03b551cb88123) gives new settlements room to explore beyond the original chart. An ocean blocks the edges. The simulation derives terrain from the seed and retains discoveries independently of each 64 m resource survey. The [regional tests](../Tools/ResourceRegionsTest.cpp) trace both rivers and revisit the same survey strip in reverse. [Older camps](saves.md#camp-compatibility) keep their original terrain, boundaries and chart cells.
 
+## 2026-12-31 · Continuous calls across camps
+
+[#78](https://github.com/DanielssonThomas/Genisis/issues/78) uses an optional shared allowance of 124 continuous dispatches per 720 simulated seconds. The owner selected the rounded [two-camp journey](../Evidence/Population.md) rate of 123.55. A call pays for one provider attempt irrespective of tokens or transport outcome. One gate in [Council](../Source/Genisis/Council.cpp) serves full steps and local work between steps. Keep strict waits and offline rules. [Daily accounting](../Source/Genisis/WorldStats.inl) follows the camp across saves. See [the burst and local results](../Evidence/Population.md#daily-continuous-allowance--78) for controlled bursts and final-call encounters.
+
 ## 2026-12-31 · Harvests and shared storage
 
 [Food lots](../Source/Genisis/Inventory/Stock.h) retain their original harvest, preparation and exposure through custody changes. A container tracks the accumulated heat and dampness shared by its lots. Only the earliest deadline needs a projection until food moves or expires. The [household check](../Tools/HouseholdTest.cpp) compares single servings with a million servings in one lot.
