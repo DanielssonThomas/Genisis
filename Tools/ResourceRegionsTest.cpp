@@ -409,6 +409,17 @@ static void testOrchard(Storm world,int stand){
     world.observe(actor);
     int stock=tree.stock;
     assert(actor.discoveredMask[stand]);
+    if(tree.fruit==PlantSpecies::Mango){
+        // A visible local meal must outrank rest even far from camp.
+        auto scout=world;
+        auto& hungry=scout.people[0];
+        hungry.hunger=.93;
+        hungry.tired=hungry.thirst=0;
+        hungry.known.reset(1);
+        assert(scout.nearbyFruit(hungry)==stand);
+        scout.plan(0);
+        assert(hungry.task==Eat);
+    }
     world.gatherNearby(0);
     assert(tree.stock==stock && tree.crop.units==spec.capacity-1);
     assert(actor.lots.size()==1 && actor.lots.front().plant==tree.fruit);

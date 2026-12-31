@@ -507,8 +507,14 @@ struct Storm : Watershed, CampCouncil {
             if(value>best && canWork(i,task)){best=value;p.task=task;}
         };
         if((!fireside || p.thirst>=.35) && (p.known[0] || p.water)) score(Drink,p.thirst*2-p.pos.distance(resources[0])*.005);
-        if((!fireside || p.hunger>=.35) && (p.known[1] || p.provisions || nearbyFruit(p)>=0))
-            score(Eat,p.taste+p.hunger*2-p.pos.distance(resources[1])*.005);
+        if(!fireside || p.hunger>=.35){
+            int stand=nearbyFruit(p);
+            if(p.known[1] || p.provisions || stand>=0){
+                double distance=p.pos.distance(stand>=0?trees[stand].pos:resources[1]);
+                if(regionalYields && p.provisions) distance=0;
+                score(Eat,p.taste+p.hunger*2-distance*.005);
+            }
+        }
         score(Rest,p.tired*2);
         const bool housed=place(i)>=0;
         if(housed) score(Sleep,.35+p.wet+p.tired*2+(!legacy?p.comfort*.22+p.joy-p.crowding:0));
@@ -734,7 +740,7 @@ struct Storm : Watershed, CampCouncil {
                 } else plan(i);
                 if(p.job.type<0) switch(p.task){
                     case Drink: p.reason="Thirst / nearest spring"; break;
-                    case Eat: p.reason="Hunger / berries"; break;
+                    case Eat: p.reason=nearbyFruit(p)>=0?"Hunger / ripe fruit":"Hunger / berries"; break;
                     case Sleep: if(!warming(p)) p.reason="Recover under roof"; break;
                     case Study: break;
                     case Build: p.reason=p.guest>=0?"Finish promised bed":"Finish dry place"; break;

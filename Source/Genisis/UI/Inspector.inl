@@ -193,8 +193,8 @@ void AStormView::Details(float w,float h){
             if(!s.sees(p,site.pos)) continue;
             for(const auto& vein:s.knownDeposits(Selected,s.resourceCell(site.pos.x),s.resourceCell(site.pos.y))){
                 if(vein.kind==site.kind)
-                    field(vein.kind==Good::Tin?(site.pos.y< -900?TEXT("Tundra tin"):TEXT("Tin left west")):
-                        (site.pos.y>900?TEXT("Tropical copper"):TEXT("Copper left east")),number(vein.units));
+                    field(vein.kind==Good::Tin?(s.region(site.pos)==Tundra?TEXT("Tundra tin"):TEXT("Tin left west")):
+                        (s.region(site.pos)==Tropical?TEXT("Tropical copper"):TEXT("Copper left east")),number(vein.units));
             }
         }
         if(p.metalworking || p.carriedStock(Good::Bronze)) supply(TEXT("Bronze"),Good::Bronze);
