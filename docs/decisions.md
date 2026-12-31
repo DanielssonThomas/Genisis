@@ -2,6 +2,12 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2026-12-31 · Harvests and shared storage
+
+[Food lots](../Source/Genisis/Inventory/Stock.h) retain their original harvest, preparation and exposure through custody changes. A container tracks the accumulated heat and dampness shared by its lots. Only the earliest deadline needs a projection until food moves or expires. The [household check](../Tools/HouseholdTest.cpp) compares single servings with a million servings in one lot.
+
+A furnished rack has six slots across building materials, household meals and [private deposits](../Source/Genisis/Furnishings/Granary.inl). A grant controls access while ownership stays with the depositor. Revocation can therefore stop a withdrawal without confiscating food. The [furnishing check](../Tools/FurnishingTest.cpp) follows the grant, refusal and replay. [Schema 59](saves.md) preserves the separate balances. See the [cold storage evaluation](../Evidence/ColdStorage.md) for the conditions that would justify an ice trial or powered cooling.
+
 ## 2026-12-31 · Fruit preservation and cellar storage
 
 [#120](https://github.com/DanielssonThomas/Genisis/issues/120) uses [one reserved input](../Source/Genisis/Furnishings/Preservation.inl) for both jobs. The cook needs a second serving for immediate use. Offline cooks with low needs consider fruit within 120 s of expiry and try free drying before spending fuel. Both methods keep the original harvest and damage. Age, exposure and work consume time before the single extension. [EcologyTest](../Tools/EcologyTest.cpp) starts with two 180 s servings. Smoking takes one stick and 12 s, leaving 336 s on the smoked serving and 168 s on the raw one. Drying takes 18 s and zero fuel, leaving 243 s and 162 s respectively. Rain during drying or a gale during smoking costs the reserved serving.
