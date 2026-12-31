@@ -1,9 +1,31 @@
 #include "../Source/Genisis/Civilization/CurrencyReview.h"
 #include "../Source/Genisis/Storage/Replay.h"
 #include "../Source/Genisis/UI/JourneyReview.h"
+#include "../Source/Genisis/Environment/GroundCover.h"
 #include <cassert>
 #include <cstdio>
 using namespace Clearing;
+
+static void followCover(){
+    // At 125 m the last grass cluster has faded. A cell straddling that
+    // distance must still be submitted, even when its centre lies beyond it.
+    using Meadow::groundDetail;
+    assert(groundDetail(12499,12500,0,0,0));
+    assert(!groundDetail(12501,12500,0,0,0));
+    // Unlimited scenery still needs a shadow and projected-size test.
+    assert(groundDetail(11000,0,11000,0,0));
+    assert(groundDetail(20000,0,11000,45,1000));
+    assert(!groundDetail(20001,0,11000,45,1000));
+    assert(groundDetail(-3200,0,0,16,600));
+    // Retreat and return, including the signed cell boundary at the origin.
+    assert(Meadow::coverCell(-.1)==-1 && Meadow::coverCell(0)==0);
+    assert(Meadow::coverCell(6399)==0 && Meadow::coverCell(6400)==1);
+    assert(groundDetail(2200,12500,0,0,0));
+    assert(!Meadow::withinView(-301,0,100,.5));
+    assert(!Meadow::withinView(500,-400,50,.5));
+    assert(Meadow::withinView(500,-300,50,.5));
+    assert(Meadow::withinView(500,300,50,.5));
+}
 
 static std::vector<int> openingGroup(const Storm& world){
     assert(world.talking() && world.listener<0);
@@ -474,4 +496,5 @@ int main(){
     }
     independentCharter();
     independentJourneys();
+    followCover();
 }

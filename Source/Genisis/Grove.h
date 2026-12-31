@@ -62,6 +62,7 @@ class AGrove : public AActor
     struct GroundCover {
         UInstancedStaticMeshComponent* Plants;
         double Diameter;
+        double FadeEnd=0;
     };
     TArray<GroundCover> Colonies;
     void UpdateGroundCover(FVector eye,FVector aim);
@@ -114,6 +115,11 @@ class AGrove : public AActor
         bool Shrub=false,Hidden=false,Cleared=false;
     };
     TArray<Canopy> Trees;
+    struct Stand {
+        TArray<int> Indices;
+        bool Obstructed=false;
+    };
+    TMap<FIntPoint,Stand> Stands;
     TMap<int,int> StandCanopies;
     FVector PreviousEye=FVector::ZeroVector,PreviousAim=FVector::ZeroVector;
     std::vector<Motion::Performance> Movement;
