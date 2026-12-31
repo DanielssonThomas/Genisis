@@ -379,6 +379,139 @@ static void compareTransport(){
         trail.walk.trips,trail.walk.seconds,trail.cart.trips,trail.cart.seconds,trail.cart.upkeep,
         road.cart.seconds,road.cart.upkeep);
 }
+static void testOrchard(Storm world,int stand){
+    auto& tree=world.trees[stand];
+    auto& spec=plantSpec(tree.fruit);
+    int ripe=-1;
+    for(int q=0;q<4;++q){
+        world.time=5+q*Storm::yearSeconds/4;
+        tree.crop={0,1};
+        world.growPlants();
+        bool eligible=(spec.seasonMask&(1<<q))!=0;
+        assert(tree.crop.units==(eligible?spec.flush:0));
+        if(!eligible){
+            auto& scout=world.people[0];
+            scout.pos=tree.pos;
+            world.observe(scout);
+            tree.crop={spec.capacity,0};
+            world.gatherNearby(0);
+            assert(tree.crop.units==spec.capacity && scout.lots.empty());
+        }
+        if(eligible) ripe=world.time;
+    }
+    assert(ripe>=0);
+    world.time=ripe;
+    tree.crop={spec.capacity,0};
+    auto& actor=world.people[0];
+    actor.pos=tree.pos;
+    actor.hunger=.2;
+    assert(!world.people[1].discoveredMask[stand] || world.people[1].pos.distance(tree.pos)<Storm::sightRange);
+    world.observe(actor);
+    int stock=tree.stock;
+    assert(actor.discoveredMask[stand]);
+    if(tree.fruit==PlantSpecies::Mango){
+        // A visible local meal must outrank rest even far from camp.
+        auto scout=world;
+        auto& hungry=scout.people[0];
+        hungry.hunger=.93;
+        hungry.tired=hungry.thirst=0;
+        hungry.known.reset(1);
+        assert(scout.nearbyFruit(hungry)==stand);
+        scout.plan(0);
+        assert(hungry.task==Eat);
+    }
+    world.gatherNearby(0);
+    assert(tree.stock==stock && tree.crop.units==spec.capacity-1);
+    assert(actor.lots.size()==1 && actor.lots.front().plant==tree.fruit);
+    Storm loaded;
+    assert(loaded.restore(world.snapshot()) && loaded.snapshot()==world.snapshot());
+    if(tree.fruit==PlantSpecies::Banana){
+        assert(!tree.stock && tree.standing());
+        return;
+    }
+    world.extract(tree,tree.stock,actor);
+    assert(!tree.crop.units && !tree.crop.ready);
+    assert(loaded.restore(world.snapshot()) && loaded.snapshot()==world.snapshot());
+    for(int dt=5;dt<=Storm::yearSeconds;dt+=5){
+        loaded.time=ripe+dt;
+        loaded.growPlants();
+        assert(!loaded.trees[stand].crop.units);
+    }
+}
+
+static void checkRegionalSeeds(){
+    for(unsigned key=1;key<=32;++key) for(auto zone:{Forest,Ridge,Marsh}){
+        Storm s(key,false,8,zone,false,Storm::ContinentalTerrain);
+        s.settle();
+        if(!s.regionalYields || !s.validYields()){
+            std::fprintf(stderr,"Incomplete regional placement seed %u biome %d\n",key,int(zone));
+            assert(false);
+        }
+        for(auto& site:Storm::outcrops){
+            bool present=false;
+            for(auto& b:s.beasts) if(s.region(b.pos)==site.zone && b.kind==site.animal) present=true;
+            assert(present);
+        }
+        Storm loaded;
+        assert(loaded.restore(s.snapshot()) && loaded.snapshot()==s.snapshot());
+    }
+}
+
+static void checkRegionalYields(){
+    checkRegionalSeeds();
+    Storm world(731,false,8,Forest,false,Storm::ContinentalTerrain);
+    world.settle();
+    for(auto name:{"Apple","Plum","Coconut","Banana","Mango"}){
+        bool registered=false;
+        for(auto& plant:plantKinds) registered|=std::string(plant.name)==name;
+        assert(registered && "Missing named fruit in the shared catalogue");
+    }
+    for(auto climate:{Forest,Tropical,Tundra}){
+        bool fauna=false,ore=false;
+        for(auto& animal:world.beasts) fauna|=world.region(animal.pos)==climate;
+        for(auto& vein:world.deposits) ore|=world.region(vein.pos)==climate && vein.units>0;
+        assert(fauna && ore);
+    }
+    std::set<PlantSpecies> named;
+    for(int stand=0;stand<90;++stand){
+        auto& tree=world.trees[stand];
+        if(tree.fruit==PlantSpecies::Unknown) continue;
+        assert(world.dryTreeSite(tree.pos));
+        auto climate=world.region(tree.pos);
+        assert(climate==(tree.fruit>=PlantSpecies::Coconut?Tropical:Forest));
+        if(tree.fruit==PlantSpecies::Plum) assert(tree.pos.distance(world.people[0].pos)<32);
+        auto chunk=world.resourceChunk(Storm::resourceCell(tree.pos.x),Storm::resourceCell(tree.pos.y));
+        assert(std::count(chunk.stands.begin(),chunk.stands.end(),stand)==1);
+        assert(chunk.forage>=tree.crop.units);
+        assert(named.insert(tree.fruit).second);
+        testOrchard(world,stand);
+    }
+    assert(named.size()==5);
+    for(int index:{2,3}){
+        auto& vein=world.deposits[index];
+        assert(world.region(vein.pos)==(index==2?Tropical:Tundra));
+        assert(vein.kind==(index==2?Inventory::Good::Copper:Inventory::Good::Tin));
+        auto& actor=world.people[0];
+        actor.pos=vein.pos;
+        world.time=2;
+        world.observe(actor);
+        assert(world.knowsSeam(actor,index) && !world.knowsSeam(world.people[1],index));
+        actor.tool=true;
+        actor.hunger=actor.thirst=actor.tired=0;
+        world.turns=0;
+        int before=vein.units;
+        assert(world.mineOre(0,index));
+        Storm pending;
+        assert(pending.restore(world.snapshot()));
+        for(int t=0;t<3;++t){
+            assert(world.advanceMetal(0));
+            assert(pending.advanceMetal(0));
+        }
+        assert(vein.units==before-1 && actor.carriedStock(vein.kind)==1);
+        assert(pending.snapshot()==world.snapshot());
+        assert(pending.restore(world.snapshot()));
+    }
+}
 int main(){
     checkHaulChoice();
     assert(tripsForTwoLogs(false)==2);
@@ -539,4 +672,5 @@ int main(){
         assert(restored.time==resumeUntil);
         assert(restored.snapshot()==continent.snapshot());
     }
+    checkRegionalYields();
 }

@@ -40,7 +40,8 @@ UInstancedStaticMeshComponent* AGrove::PlantBatch(const TCHAR* id,const TCHAR* a
         GConfig->GetArray(TEXT("Genisis.Rendering"),TEXT("DistanceMesh"),names,GGameIni);
         return names;
     }();
-    if(river || distanceMeshes.Contains(asset)){
+    if(asset[0]==TEXT('/')) batch->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,asset));
+    else if(river || distanceMeshes.Contains(asset)){
         const TCHAR* folder=river?TEXT("Ecology"):TEXT("Distance");
         batch->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,
             *FString::Printf(TEXT("/Game/Art/%s/%s.%s"),folder,asset,asset)));

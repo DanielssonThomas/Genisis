@@ -178,6 +178,30 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         if(id<90 && s.ecology()){
             auto& wood=timber(tree.species);
             title=str(wood.name)+TEXT(" stand");
+            if(tree.bearsFruit()){
+                auto& spec=plantSpec(tree.fruit);
+                for(auto& item:Storm::orchard) if(item.fruit==tree.fruit) title=str(item.form);
+                field(TEXT("Fruit"),str(spec.name));
+                field(TEXT("Harvest"),!tree.standing()?FString(TEXT("Felled")):
+                    number(tree.ripe(s.time,Storm::yearSeconds)?tree.crop.units:0)+TEXT(" / ")+number(spec.capacity));
+                FString season;
+                static constexpr const TCHAR* quarters[]={TEXT("Spring"),TEXT("Summer"),TEXT("Autumn"),TEXT("Winter")};
+                for(int q=0;q<4;++q) if(spec.seasonMask&(1<<q)){
+                    if(!season.IsEmpty()) season+=TEXT(" / ");
+                    season+=quarters[q];
+                }
+                field(TEXT("Ripens"),spec.seasonMask==allSeasons?FString(TEXT("All year")):season);
+                if(tree.standing()) field(TEXT("Pick"),tree.ripe(s.time,Storm::yearSeconds)?TEXT("Walk within 1.8 m"):
+                    growsIn(spec.seasonMask,s.time,Storm::yearSeconds)?TEXT("Regrowing"):TEXT("Out of season"));
+                if(!tree.standing()) break;
+                if(tree.fruit==PlantSpecies::Banana){
+                    field(TEXT("Stem"),TEXT("Non-woody"));
+                    break;
+                }
+                field(TEXT("Timber"),str(wood.name)+TEXT(" / ")+number(tree.stock));
+                field(TEXT("Owner"),tree.owner<0?FString(TEXT("Unclaimed")):name(tree.owner));
+                break;
+            }
             field(TEXT("Use"),str(wood.use));
             field(TEXT("Growth"),tree.stock==wood.yield?TEXT("Mature"):tree.stock>2?TEXT("Growing"):TEXT("Young"));
             field(TEXT("Maturity"),percent(tree.maturity()));

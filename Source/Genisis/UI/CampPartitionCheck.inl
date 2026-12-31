@@ -2,6 +2,10 @@
 #include "CampMarketCheck.inl"
 #include "JourneyReview.h"
 #include "RHIStats.h"
+#include "Engine/StaticMesh.h"
+#include "StaticMeshResources.h"
+#include "Components/InstancedStaticMeshComponent.h"
+#include "../Environment/Orchard.h"
 
 // Opt-in offscreen check. Drive the same setup controls as DesktopCheck using
 // in-process key events only. Stop the realtime clock while cycling disk saves.
@@ -26,13 +30,15 @@ void AStormView::CampPartitionCheck(){
     const bool markets=FParse::Param(args,TEXT("CampMarketCheck"));
     if(markets && councils){finish(false,TEXT("choose one focused check"));return;}
     const bool journeys=FParse::Param(args,TEXT("JourneyCheck"));
-    const int run=(markets || journeys)?1:(councils?5:CheckFrame/20);
+    const bool orchard=FParse::Param(args,TEXT("OrchardPairs"));
+    const bool regional=orchard || FParse::Param(args,TEXT("RegionalYieldCheck"));
+    const int run=regional?0:(markets || journeys)?1:(councils?5:CheckFrame/20);
     // The optional follow capture holds each journey checkpoint for a
     // repeatable camera sweep. The simulation still advances at the same gates.
     const bool study=journeys && FParse::Param(args,TEXT("FollowScenery"));
     const int span=study?601:2;
     const int sample=CheckFrame%span;
-    const int frame=journeys?2*(CheckFrame/span)+int(sample!=0):(markets || councils)?CheckFrame:CheckFrame%20;
+    const int frame=regional?CheckFrame:journeys?2*(CheckFrame/span)+int(sample!=0):(markets || councils)?CheckFrame:CheckFrame%20;
     const int camps=1+run%3,roster=run<3?8:30;
     ++CheckFrame;
     const FString folder=FPaths::ConvertRelativePathToFull(FPaths::GetPath(VillageFiles::worldPath(TEXT("capture"))));
@@ -64,7 +70,11 @@ void AStormView::CampPartitionCheck(){
         Grove->ClearSight(Eye->GetActorLocation(),target,true);
         Grove->Sync(world,UIDelta,target,0);
     };
-    if(frame==0){
+    if(orchard){
+        #include "OrchardReview.inl"
+        return;
+    }
+    if(!regional && frame==0){
         if(!IFileManager::Get().MakeDirectory(*folder,true)){finish(false,TEXT("capture directory"));return;}
         if(OpeningCamps!=1){finish(false,TEXT("default camp count"));return;}
         state.Voices=false;
@@ -79,6 +89,10 @@ void AStormView::CampPartitionCheck(){
         controller->InputKey(FInputKeyEventArgs(viewport,FInputDeviceId::CreateFromInternalId(0),
             key,down?IE_Pressed:IE_Released,down?1.f:0.f,false,FPlatformTime::Cycles64()));
     };
+    if(regional){
+        #include "RegionalYieldCheck.inl"
+        return;
+    }
     if(journeys){
         #include "JourneyCheck.inl"
         return;

@@ -493,13 +493,20 @@ static void savedAllowance(){
     limited.replace(std::string("Genisis 2 ").size(),2,"60");
     limited.insert(limited.rfind(" EndOfCamp"),"3 0 2 3 1 4 1 2 1 6 ");
     assert(loaded.restore(limited) && "the final daily dispatch and urgent tie order must survive reload");
-    assert(loaded.snapshot()==limited && loaded.snapshot(59)==legacy);
+    // Schema 61 adds regional records only to continental worlds. This
+    // generation-three save still has the exact allowance payload from 60.
+    auto current=limited;
+    current.replace(std::string("Genisis 2 ").size(),2,"61");
+    auto unchanged=[&](){
+        return loaded.snapshot()==current && loaded.snapshot(60)==limited && loaded.snapshot(59)==legacy;
+    };
+    assert(unchanged());
     auto overspent=limited;
     overspent.replace(overspent.rfind("3 0 2 3 1 4 1 2 1 6 "),1,"2");
-    assert(!loaded.restore(overspent) && loaded.snapshot()==limited);
+    assert(!loaded.restore(overspent) && unchanged());
     auto& quota=loaded.allowance;
     assert(quota.spent(loaded.time)==3 && quota.exhausted(loaded.time) && quota.last==2);
-    assert(!loaded.accountRequest(1,true) && loaded.snapshot()==limited);
+    assert(!loaded.accountRequest(1,true) && unchanged());
     loaded.time=719;
     assert(quota.exhausted(loaded.time));
     loaded.time=720;

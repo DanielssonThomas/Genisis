@@ -183,15 +183,18 @@ void AStormView::Details(float w,float h){
                 field(label,FString::Printf(TEXT("%d free / %d reserved"),freeUnits,held.units),Gold);
             else field(label,number(freeUnits)+capacity);
         };
-        if(p.seams[0] || p.carriedStock(Good::Copper)) supply(TEXT("Copper"),Good::Copper);
-        if(p.seams[1] || p.carriedStock(Good::Tin)) supply(TEXT("Tin"),Good::Tin);
+        if(p.seams[0] || p.outerSeams[0] || p.carriedStock(Good::Copper)) supply(TEXT("Copper"),Good::Copper);
+        if(p.seams[1] || p.outerSeams[1] || p.carriedStock(Good::Tin)) supply(TEXT("Tin"),Good::Tin);
         if(p.seams.any()) field(TEXT("Seams known"),p.seams.all()?TEXT("East Cu / West Sn"):
             p.seams[0]?TEXT("East copper"):TEXT("West tin"));
-        if(p.seams.any()) for(const auto& site:s.deposits){
+        if(p.outerSeams.any()) field(TEXT("Distant seams"),p.outerSeams.all()?TEXT("Tropical Cu / Tundra Sn"):
+            p.outerSeams[0]?TEXT("Tropical Cu"):TEXT("Tundra Sn"));
+        if(p.seams.any() || p.outerSeams.any()) for(const auto& site:s.deposits){
             if(!s.sees(p,site.pos)) continue;
             for(const auto& vein:s.knownDeposits(Selected,s.resourceCell(site.pos.x),s.resourceCell(site.pos.y))){
                 if(vein.kind==site.kind)
-                    field(vein.kind==Good::Tin?TEXT("Tin left west"):TEXT("Copper left east"),number(vein.units));
+                    field(vein.kind==Good::Tin?(s.region(site.pos)==Tundra?TEXT("Tundra tin"):TEXT("Tin left west")):
+                        (s.region(site.pos)==Tropical?TEXT("Tropical copper"):TEXT("Copper left east")),number(vein.units));
             }
         }
         if(p.metalworking || p.carriedStock(Good::Bronze)) supply(TEXT("Bronze"),Good::Bronze);
