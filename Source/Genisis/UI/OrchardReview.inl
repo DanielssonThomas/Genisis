@@ -1,6 +1,6 @@
 // Paused scenery comparison only. Move the specimens in this disposable
 // opening, leaving the ordinary generator, materials and camera lens in use.
-constexpr int pairs=int(std::size(Storm::orchard)),views=6,hold=100;
+constexpr int pairs=int(std::size(Storm::orchard)),views=9,hold=100;
 constexpr Wood reference[pairs]={Oak,Birch,Willow,Birch,Oak};
 const bool control=FParse::Param(args,TEXT("OrchardControl"));
 const int pair=frame/(views*hold),shot=(frame/hold)%views,tick=frame%hold;
@@ -20,13 +20,15 @@ if(!frame){
     state.Rate=0;
     state.Setup=state.Voices=false;
     world.time=360;
+    world.start=600;
+    world.end=711;
     world.explored.set();
     // Both rows use the ordinary stand renderer. At this distance from
     // camp, the established trees use Copse, SilverBirch and RiverWillow.
     for(int k=0;k<pairs;k++){
         auto& specimen=world.trees[Storm::orchard[k].stand];
         auto& original=world.trees[20+2*k];
-        Point center{(k-2)*180.,-360.};
+        Point center{(k-2)*180.,k==3?-460.:-360.};
         for(int n=0;n<40;++n){
             Point left{center.x-4.5,center.y},right{center.x+4.5,center.y};
             if(world.dryTreeSite(left) && world.dryTreeSite(right) &&
@@ -60,11 +62,12 @@ if(!shot && !tick){
     ++world.stockRevision;
     world.growPlants();
 }
-// Bracket both authored LOD thresholds. Projected diameter follows UE's
-// ComputeBoundsScreenSize with the game's horizontal field of view.
+// Bracket both authored LOD thresholds using the instanced mesh bounds
+// and the local player's view distance scale. Then hold the lens fixed
+// and request each authored body level on the comparison specimen alone.
 const FVector aim=(Grove->Ground(original.pos)+Grove->Ground(specimen.pos))*.5+FVector(0,0,350);
-double distance=shot?6500.:3400.;
-if(shot>=2 && !tick){
+double distance=shot>=6?4600.:shot?6500.:3400.;
+if(shot>=2 && shot<6 && !tick){
     auto* mesh=LoadObject<UStaticMesh>(nullptr,*Orchard::path(entry.fruit,TEXT("")));
     const auto* data=mesh?mesh->GetRenderData():nullptr;
     if(!data || data->LODResources.Num()<3){finish(false,TEXT("missing orchard detail levels"));return;}
@@ -72,10 +75,24 @@ if(shot>=2 && !tick){
     const double threshold=data->ScreenSize[lod].GetValue();
     const double fov=Eye->GetCameraComponent()->FieldOfView;
     const double projection=double(Canvas->SizeX)/Canvas->SizeY/FMath::Tan(FMath::DegreesToRadians(fov*.5));
-    if(threshold<=0){finish(false,TEXT("invalid orchard LOD"));return;}
-    distance=projection*mesh->GetBounds().SphereRadius/threshold*(shot%2?1.09:.91);
-    UE_LOG(LogTemp,Display,TEXT("Orchard %s lod=%d threshold=%.4f triangles=%d"),
-        *name,lod,threshold,mesh->GetNumTriangles(lod));
+    const auto* scale=IConsoleManager::Get().FindConsoleVariable(TEXT("r.StaticMeshLODDistanceScale"));
+    const double factor=controller->LocalPlayerCachedLODDistanceFactor*(scale?scale->GetFloat():1.f);
+    if(threshold<=0 || factor<=0){finish(false,TEXT("invalid orchard LOD"));return;}
+    distance=projection*mesh->GetBounds().BoxExtent.Size()/(threshold*factor)*(shot%2?1.09:.91);
+    UE_LOG(LogTemp,Display,TEXT("Orchard %s lod=%d threshold=%.4f factor=%.4f triangles=%d"),
+        *name,lod,threshold,factor,mesh->GetNumTriangles(lod));
+}
+const bool restoreDetail=shot==views-1 && tick==hold-1;
+if(((shot>=6 && !tick) || restoreDetail) && !control){
+    TInlineComponentArray<UInstancedStaticMeshComponent*> batches(Grove);
+    int found=0;
+    for(auto* batch:batches){
+        const UStaticMesh* mesh=batch->GetStaticMesh();
+        if(!mesh || mesh->GetPathName()!=Orchard::path(entry.fruit,TEXT(""))) continue;
+        batch->SetForcedLodModel(restoreDetail?0:shot-5);
+        ++found;
+    }
+    if(found!=1){finish(false,TEXT("fruit body batch"));return;}
 }
 const FRotator view(-22,0,0);
 if(!tick) Eye->SetActorLocationAndRotation(aim-view.Vector()*distance,view);

@@ -66,9 +66,9 @@ if(!subframe){
 const FVector base=Grove->Ground(Focus);
 const bool palm=site.fruit==PlantSpecies::Coconut;
 const bool herb=site.fruit==PlantSpecies::Banana;
-const FVector aim=base+FVector(0,0,stump?22:palm?355:herb?185:255);
-const FRotator view(-22,12,0);
-Eye->SetActorLocationAndRotation(aim-view.Vector()*(stump?610:palm?2500:herb?1460:1980),view);
+const FVector aim=base+FVector(0,0,stump?22:palm?385:herb?230:site.fruit==PlantSpecies::Mango?270:235);
+const FRotator view(-22,palm?-18:12,0);
+Eye->SetActorLocationAndRotation(aim-view.Vector()*(stump?610:palm?3050:herb?1910:site.fruit==PlantSpecies::Mango?2250:1980),view);
 Grove->Sync(world,UIDelta,aim,0);
 if(subframe==4){
     const Picking::Target key{Subject::Timber,site.stand};

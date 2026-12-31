@@ -4,6 +4,7 @@
 #include "RHIStats.h"
 #include "Engine/StaticMesh.h"
 #include "StaticMeshResources.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "../Environment/Orchard.h"
 
 // Opt-in offscreen check. Drive the same setup controls as DesktopCheck using
