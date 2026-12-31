@@ -1,8 +1,11 @@
 double breeze() const {return windy()?intensity:rain()?.45*intensity:.12;}
 LocalClimate climateAt(Point at) const {
     // The closed village uses fixed regional weather with its single staple.
-    auto& season=fireside?seasons[seasonIndex(time,yearSeconds)]:regionalWeather;
-    return localClimate(time,season,terrain().sample(at.x,at.y),
+    auto season=fireside?seasons[seasonIndex(time,yearSeconds)]:regionalWeather;
+    auto map=terrain();
+    if(map.continental) season.warming+=7*map.torrid(at.x,at.y)
+        +8*map.tropical(at.x,at.y)-17*map.polar(at.x,at.y);
+    return localClimate(time,season,map.sample(at.x,at.y),
         rain()?intensity:0,breeze(),freeze()?intensity:0);
 }
 double ambient(Point at) const {return climateAt(at).air;}

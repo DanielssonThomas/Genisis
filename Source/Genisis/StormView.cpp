@@ -694,7 +694,7 @@ void AStormView::DrawHUD(){
         LoadCamp(key(EKeys::F10));
     }
     if(!SettingsPage && (key(EKeys::R)||key(EKeys::D))){
-        Sim=key(EKeys::R)?Storm(FMath::Rand(),false,Sim.size(),Sim.biome,Sim.equal,Storm::CampTerrain,Sim.density):Storm();
+        Sim=key(EKeys::R)?Storm(FMath::Rand(),false,Sim.size(),Sim.biome,Sim.equal,Storm::ContinentalTerrain,Sim.density):Storm();
         Message=VillageFiles::definitions(Sim);
         if(!Sim.legacy) Sim.settle();
         Focus={};
@@ -769,8 +769,9 @@ void AStormView::DrawHUD(){
         if(CameraRoom) ChooseRoom({});
     }
     FollowSubject(dt);
-    Focus.x=FMath::Clamp(Focus.x+move.Y,-480.,480.);
-    Focus.y=FMath::Clamp(Focus.y-move.X,-480.,480.);
+    const double extent=Sim.mapRadius()-20.;
+    Focus.x=FMath::Clamp(Focus.x+move.Y,-extent,extent);
+    Focus.y=FMath::Clamp(Focus.y-move.X,-extent,extent);
     if((Check||gate) && LastCapture!=Sim.time){
         LastCapture=Sim.time;
         if(Check && (Sim.time==180 || Sim.time==360 || Sim.time==540)){

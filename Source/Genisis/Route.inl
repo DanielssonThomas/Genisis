@@ -23,7 +23,10 @@ void AStormView::PrepareRoute(){
     Setup=false;
     int32 camps=0;
     const bool paired=FParse::Value(FCommandLine::Get(),TEXT("RouteCamps="),camps);
-    Sim=Storm(731,false,Clearing::RouteMeasurement::RouteSeats,Clearing::Forest,false,paired?Storm::CampTerrain:-1);
+    const bool finiteRoute=paired && FParse::Param(FCommandLine::Get(),TEXT("FiniteRoute"));
+    const int terrain=finiteRoute?Storm::ContinentalTerrain:(paired?Storm::CampTerrain:-1);
+    Sim=Storm(731,false,Clearing::RouteMeasurement::RouteSeats,Clearing::Forest,false,terrain);
+    if(finiteRoute) UE_LOG(LogTemp,Display,TEXT("Finite route terrain=%d"),Sim.terrainVersion);
     Message=Clearing::VillageFiles::definitions(Sim);
     if(paired){
         for(int i=0;i<Sim.size() && Message.IsEmpty();++i)

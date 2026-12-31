@@ -164,18 +164,58 @@ void AStormView::ResourceCheck(){
     using namespace Clearing;
     auto& owner=Camp();
     auto& s=owner.Sim;
+    const bool finite=FParse::Param(FCommandLine::Get(),TEXT("FiniteCheck"));
     auto finish=[&](bool passed){
-        AcceptanceReceipt(TEXT("Resource"),passed);
+        AcceptanceReceipt(finite?TEXT("Finite"):TEXT("Resource"),passed);
         UE_LOG(LogTemp,Display,TEXT("Resource gate: %s frame=%d provider calls=%d"),passed?TEXT("PASS"):TEXT("FAIL"),CheckFrame,owner.Minds.Calls);
         UKismetSystemLibrary::QuitGame(this,GetOwningPlayerController(),EQuitPreference::Quit,false);
     };
-    if(!owner.Minds.ForcedOffline || owner.Minds.Calls || ResourcePackFrame!=CheckFrame){
+    if(!owner.Minds.ForcedOffline || owner.Minds.Calls || (!finite && ResourcePackFrame!=CheckFrame)){
         finish(false);
         return;
     }
     ++CheckFrame;
     owner.Setup=false;
     owner.Rate=0;
+    if(finite){
+        // Isolated survey fixture. Spawn a scout beside a distant seam of
+        // the chart, walk across it, then use an ordinary on-disk slot.
+        Point site{1028,-512};
+        if(CheckFrame==1){
+            s=Storm(731,false,8,Forest,false,Storm::ContinentalTerrain);
+            s.settle();
+            if(s.revealed(site) || !s.reachable(site) ||
+               ResourceReview::trip(s,{995,-512},site)<=0){finish(false);return;}
+            s.explore(s.people[0].pos);
+            s.observe(s.people[0]);
+            Focus=site;
+            Desired=Zoom=7;
+            Following=false;
+            ManualCamera=true;
+            Recreate();
+        }
+        if(CheckFrame==6){
+            auto control=MakeUnique<Storm>(s);
+            if(!ResourceReview::reload(s)){finish(false);return;}
+            const int resumeUntil=s.time+20;
+            for(int i=0;i<300 && s.time<resumeUntil;++i){s.step();control->step();}
+            if(s.time!=resumeUntil || s.snapshot()!=control->snapshot()){finish(false);return;}
+            Recreate();
+        }
+        if(CheckFrame==12){
+            Point picked{};
+            if(!Grove){finish(false);return;}
+            const auto eye=Grove->Ground(site)+FVector(0,0,5000);
+            const bool hit=Grove->SampleSurface(eye,FVector(0,0,-1),picked);
+            bool ok=hit && picked.distance(site)<.01 && s.surveyGround(picked,0).has_value() &&
+                !s.revealed({499,-499}) && !s.revealed({2048,-512}) &&
+                !s.reachable({2047,-512}) && s.people[0].pos.x>1000;
+            UE_LOG(LogTemp,Display,TEXT("Finite gate: %s pick=(%.2f,%.2f) actor=%.2f time=%d calls=%d"),
+                ok?TEXT("PASS"):TEXT("FAIL"),picked.x,picked.y,s.people[0].pos.x,s.time,owner.Minds.Calls);
+            finish(ok);
+        }
+        return;
+    }
     if(CheckFrame==1){
         if(!ResourceReview::routes() || !ResourceReview::prepare(s)){finish(false);return;}
         Recreate();

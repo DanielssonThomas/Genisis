@@ -79,12 +79,12 @@ void seedPlants(){
         std::mt19937 local(seed+7717+97*i);
         double best=-1;
         // Extend only a failed stand's local search in fresh camps.
-        for(int n=0;n<16 || (terrainVersion==CampTerrain && best<0 && n<64);++n){
+        for(int n=0;n<16 || (terrainVersion>=CampTerrain && best<0 && n<64);++n){
             double radius=i<16?7.+local()%15:22.+local()%108;
             double a=local()%6283*.001;
             Point q{radius*cos(a),radius*sin(a)};
             if(!dryTreeSite(q) || corridor(q)) continue;
-            if(terrainVersion==CampTerrain && i==0 && radius>15) continue;
+            if(terrainVersion>=CampTerrain && i==0 && radius>15) continue;
             bool open=true;
             for(int j=0;j<i;++j) if(trees[j].pos.distance(q)<3) open=false;
             for(auto p:patches) if(q.distance(p)<2) open=false;

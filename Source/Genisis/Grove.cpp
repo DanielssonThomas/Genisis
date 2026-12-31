@@ -45,6 +45,11 @@ double AGrove::Height(double x,double y) const {
         (1-FMath::SmoothStep(26.,36.,hypot(x,y)));
     if(Shoreline) hills=FMath::Lerp(30.+2.8*sin(x*1.1+y)*cos(y*1.7),hills,FMath::SmoothStep(6.,14.,Point{x,y}.distance(Lakeside::Meeting)));
     double river=fabs(y-Map.channel(x));
+    if(Map.continental()){
+        auto t=Map.terrain();
+        river=t.riverDistance(x,y);
+        if(t.ocean(x,y)) return hills;
+    }
     if(Map.terrainVersion){
         double depth=Map.ford(x)?24.:114.;
         hills-=depth*(1-FMath::SmoothStep(1.7,5.6,river));
@@ -82,7 +87,23 @@ void AGrove::Landscape(const Storm& S){
     FRandomStream random(S.seed+157);
     SurfaceMesh(S,focus);
     Shape river;
-    for(int x=-500;x<500;x++){
+    if(S.continental()){
+        const auto terrain=S.terrain();
+        const int half=S.mapRadius();
+        auto sea=[&](double x,double y){return WorldPoint({x,y},Terrain::seaLevel);};
+        river.Quad(sea(-half,-half),sea(half,-half),sea(half,half),sea(-half,half),0x226681);
+        for(int x=Terrain::source;x<Terrain::mouth;++x){
+            auto ribbon=[&](bool feeder){
+                auto bank=[&](double east,double side){
+                    double south=feeder?terrain.tributary(east):terrain.channel(east);
+                    return WorldPoint({east,south+side*5.7},terrain.surface(east)+(feeder?.5:0.));
+                };
+                river.Quad(bank(x,-1),bank(x+1,-1),bank(x+1,1),bank(x,1),S.ford(x)?0x9dcebb:0x378996);
+            };
+            ribbon(false);
+            if(x<Terrain::confluence) ribbon(true);
+        }
+    } else for(int x=-500;x<500;x++){
         auto bankPoint=[&](double east,double side){
             if(S.terrainVersion){
                 double south=S.channel(east)+side*5.7;
@@ -289,11 +310,13 @@ void AGrove::Landscape(const Storm& S){
     auto* rushes=Natural?PlantBatch(TEXT("Reeds"),TEXT("Sedge")):scatter(TEXT("Reeds"),reeds,12500,nullptr,true);
     supply=3; place(rushes,S.resources[3],1); supply=-1;
     FRandomStream stands(S.seed+306);
+    const float span=float(S.mapRadius());
     for(int j=0;j<8500;j++){
-        Point a{random.FRandRange(-500,500),random.FRandRange(-500,500)};
+        Point a{random.FRandRange(-span,span),random.FRandRange(-span,span)};
         if(fabs(a.x)<100 && fabs(a.y)<100) continue;
         if(!S.reachable(a)) continue;
         switch(S.region(a)){
+            case Ocean:case Coast:case Desert:case Tundra:break;
             case Ridge: place(rocks,a,random.FRandRange(1.3,5.));break;
             case Marsh: place(rushes,a,1.8);break;
             default:
@@ -322,7 +345,7 @@ void AGrove::Landscape(const Storm& S){
         }
     }
     for(int j=0;j<1000;j++){
-        double x=random.FRandRange(-500,500);
+        double x=S.continental()?random.FRandRange(float(Terrain::source),float(Terrain::mouth)):random.FRandRange(-500,500);
         if(!S.ford(x)) place(rushes,{x,S.channel(x)+(j%2?3.5:-3.5)},1.25);
     }
     for(int j=0;j<3100;j++){
@@ -1236,7 +1259,8 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         if(S.fireside){
             if(Overlay && (LastTime<0 || Chart!=S.explored)){
                 Chart=S.explored;
-                constexpr int width=Storm::chartWidth;
+                const int width=S.chartSize();
+                Overlay->SetScalarParameterValue(TEXT("WorldMetres"),2.f*S.mapRadius());
                 auto* mask=UTexture2D::CreateTransient(width,width,PF_B8G8R8A8);
                 mask->SRGB=true;
                 mask->AddressX=mask->AddressY=TA_Clamp;

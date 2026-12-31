@@ -11,7 +11,7 @@
 #include <cmath>
 
 namespace Clearing {
-enum Biome { Forest, Ridge, Marsh, Surprise };
+enum Biome { Forest, Ridge, Marsh, Surprise, Ocean, Coast, Desert, Tropical, Tundra };
 enum Climate { Fair, Shower, Gale, Frost };
 enum class Outfit { Summer, Winter, Unclothed };
 enum Technique { Branches, Rope, Pack, Masonry, Timber, Fire, Meal, StoneAxe, Bucket, Barrel, Farming, Snaring, Defence, Footings, TechniqueCount };

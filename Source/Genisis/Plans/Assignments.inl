@@ -17,7 +17,7 @@ bool validPlan(const GroupPlan& proposal,int camp=0) const {
         if(workerIndex(a.actor)<0 || campOf(a.actor-1)!=camp || !actors.insert(a.actor).second || a.kind<1 || a.kind>4 ||
            a.priority<1 || a.priority>3 || a.start<0 || (a.start>time && a.start-time>600) ||
            !std::isfinite(a.target.x) || !std::isfinite(a.target.y) ||
-           std::abs(a.target.x)>500 || std::abs(a.target.y)>500) return false;
+           !withinMap(a.target)) return false;
         if((a.finished && (a.paused || a.running)) || (a.running && a.paused) || ((a.running || a.paused) && a.start>time)) return false;
         if(a.kind==1 && (a.node<0 || a.node>=int(trees.size()))) return false;
         if((a.kind==2 || a.kind==3) && a.node!=a.kind-2) return false;

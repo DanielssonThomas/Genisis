@@ -1,4 +1,16 @@
-# Finite exploration and residency (#101)
+# Finite exploration and residency (#101, #109)
+
+## Owner decision
+
+New settlements use **4,096 m per side** with an impassable ocean perimeter. The square runs from −2,048 m inclusive to +2,048 m exclusive on both axes. Coordinates never wrap. The owner selected the larger of the two options below for separation between settlements. Existing camps retain their saved generator and travel bounds.
+
+Generation 4 samples the seeded landscape directly in world metres. The two springs at x = −896 m feed a tributary and main channel. At x = 1,024 m their centrelines coincide. Both lose 0.54 cm per metre east to the ocean at x = 1,792 m. Elevations, fords, shore, moisture, climate and ground surveys share the sampler. Humid forest lies southwest, warm dry ground to the south and tundra to the north. The familiar spring, lake, gathering sites and individual discoveries keep their camp rules. Stock placement and later maritime travel are separate work.
+
+The simulation reuses 64 m resource keys on both axes from −32 through 31. Surveys are disposable values. A query neither requires neighbours in memory nor advances time. Reload reconstructs views from the seed and authoritative journal, including depleted quantities and private knowledge. An 8 m chart aligns eight cells to each chunk, with 32 KiB of discovery bits. [Save format](saves.md#camp-compatibility) describes the version tag. The renderer bakes a coarse overview with extra samples for riverbanks and camp. The overview, relief texture and discovery mask have finite, map-wide costs. There is no resident array of resource surveys or generated simulation heights.
+
+**Repeatable checks.** ResourceRegionsTest covers seeds 44, 473 and 731. It walks the generated water profiles at 1 m intervals, checks 360 coast rays at 8 m intervals, rebuilds a 64-chunk strip in reverse and reloads a distant survey. In the offline editor combine `-ResourceCheck -FiniteCheck -Receipt` in a fresh profile to walk a scout through x = 1,024 m, save and restore, compare twenty continued ticks, then pick the revealed site beside the seam. The gate requires zero provider calls.
+
+## Original comparison
 
 Design proposal for #96. Start with **1,024 m per side** for new worlds. It keeps the current 16 by 16 resource grid and gives every edge chunk its full width. The extra 12 m per edge buys little new travel. Use this size to test uninterrupted journeys and persistent consequences before increasing distances. A 4,096 m side gives settlements more separation at four times the straight crossing distance. It also exposes much more empty land if site placement stays near camp.
 
@@ -41,4 +53,4 @@ The smaller layout uses radius one for detail and radius two for prefetch. The l
 - **Migration.** Preserve schema 59 and earlier supported worlds on their original bounds, terrain version, chart centres and inclusive endpoints. Introduce a versioned layout for new saves. Load old edge discoveries at ±500 m and exhausted seams, resave and compare restored positions, fog, privacy and subsequent replay. Reject unknown layouts and duplicate changes atomically.
 - **Scale trial.** Repeat the same seeded walk and separated camps in fresh builds. Record frame time (ms), VRAM and peak RSS (MiB), simulation seconds per wall second, provider calls per simulated hour and oldest queue age (s), save bytes and reload ms. Those limits and candidate timings remain unknown.
 
-The owner still needs to choose the desired crossing distance and whether an edge blocks travel, follows a coastline or connects opposite sides. Wrapping changes route distances and neighbours. A coast needs water and reachability checks. Confirm these choices before fixing the new save layout.
+The recorded decision above resolves the scale and edge choices. Resident ring sizes and performance limits remain estimates.

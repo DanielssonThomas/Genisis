@@ -11,7 +11,8 @@ bool AGrove::Locate(const Storm& s,Target key,Point& spot) const {
     if(i<0) return false;
     switch(key.kind){
     case Subject::Ground:
-        spot={i*.01-500,key.part*.01-500};
+        spot={i*.01-s.mapRadius(),key.part*.01-s.mapRadius()};
+        if(!s.withinMap(spot)) return false;
         break;
     case Subject::Patch:
         if(!s.ecology() || i<Herbs || i>Fungi || !s.harvest[i].units) return false;
@@ -60,10 +61,12 @@ double AGrove::TerrainHit(FVector eye,FVector ray,Point* surfacePoint) const {
     // March only the vertical band occupied by this terrain. Near the surface
     // refine the first crossing so a cursor cannot reach through a ridge.
     double stop=800000;
-    double start=ray.Z<-.001?FMath::Max(0.,(eye.Z-3000)/-ray.Z):0;
+    const double top=Map.continental()?6400.:3000.;
+    const double bottom=Map.continental()?-2400.:-800.;
+    double start=ray.Z<-.001?FMath::Max(0.,(eye.Z-top)/-ray.Z):0;
     for(double d=start;d<stop && d-start<160000;){
         FVector a=eye+d*ray;
-        if(a.Z>3100 || a.Z< -800) break;
+        if(a.Z>top+100 || a.Z<bottom) break;
         double gap=a.Z-Height(a.Y*.01,-a.X*.01);
         if(gap<0){stop=d;break;}
         d+=FMath::Clamp(gap*.42,12.,210.);

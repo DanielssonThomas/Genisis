@@ -2,6 +2,10 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2026-12-31 · Continental worlds
+
+The owner selected the 4,096 m option in the [extent comparison](finite-world.md). [Generation 4](https://github.com/DanielssonThomas/Genisis/commit/0e176d65b02a6ecc3fccc32e3ce03b551cb88123) gives new settlements room to explore beyond the original chart. An ocean blocks the edges. The simulation derives terrain from the seed and retains discoveries independently of each 64 m resource survey. The [regional tests](../Tools/ResourceRegionsTest.cpp) trace both rivers and revisit the same survey strip in reverse. [Older camps](saves.md#camp-compatibility) keep their original terrain, boundaries and chart cells.
+
 ## 2026-12-31 · Harvests and shared storage
 
 [Food lots](../Source/Genisis/Inventory/Stock.h) retain their original harvest, preparation and exposure through custody changes. A container tracks the accumulated heat and dampness shared by its lots. Only the earliest deadline needs a projection until food moves or expires. The [household check](../Tools/HouseholdTest.cpp) compares single servings with a million servings in one lot.

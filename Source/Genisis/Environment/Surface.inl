@@ -6,6 +6,8 @@ void AGrove::SurfaceMesh(const Storm& S,Point focus){
     const bool coarse=Shoreline && FParse::Param(FCommandLine::Get(),TEXT("LakeSampling"));
     Shape land;
     auto vertex=[this](int x,int y){
+        if(Map.continental() && (FMath::Abs(x)>3600 || FMath::Abs(y)>3600))
+            return Ground({x*.01,y*.01});
         double east=x*.01+(Natural?.075:.24)*sin(x*5.31+y*2.7);
         double south=y*.01+(Natural?.063:.21)*cos(y*3.13-x*1.1);
         return Ground({east,south});
@@ -20,6 +22,18 @@ void AGrove::SurfaceMesh(const Storm& S,Point focus){
             if(coarse){
                 double patches=.47+.21*sin(.83*east+.43*south)+.19*cos(.71*south-.31*east)+.13*sin(east*2.7+south*1.61);
                 return Woodland::Blend(0x356633,0x829e3c,patches);
+            }
+            if(S.continental()){
+                auto field=S.terrain();
+                double shoreDistance=field.inland(east,south);
+                if(shoreDistance<=0) return 0x426b78;
+                if(shoreDistance<24) return Woodland::Blend(0xe4c88a,0x829e68,shoreDistance/24.);
+                if(field.tropical(east,south)>.1)
+                    return Woodland::Blend(0x638d45,0x12663c,field.tropical(east,south));
+                if(field.polar(east,south)>.1)
+                    return Woodland::Blend(0x758377,0xe3edef,field.polar(east,south));
+                if(field.torrid(east,south)>.1)
+                    return Woodland::Blend(0x829460,0xd4a35a,field.torrid(east,south));
             }
             double clearingDistance=Point{east,south}.distance(focus);
             // The local cover weight is zero beyond 32 m for every terrain version.
@@ -87,10 +101,18 @@ void AGrove::SurfaceMesh(const Storm& S,Point focus){
     };
 
     TArray<int> axis;
-    for(int value=-50000;value<50000;value=next(value)) axis.Add(value);
-    axis.Add(50000);
+    // A coarse overview outside camp, with extra samples on the two banks.
+    // Neighbouring columns reuse exactly the same vertices on their seam.
+    const int extent=S.mapRadius()*100;
+    for(int value=-extent;value<extent;){
+        axis.Add(value);
+        if(S.continental() && (value< -12800 || value>=12800))
+            value=FMath::Min(value+1200,value<0?-12800:extent);
+        else value=next(value);
+    }
+    axis.Add(extent);
     const int cells=axis.Num()-1;
-    const int triangles=2*cells*cells;
+    const int triangles=2*cells*(cells+(S.continental()?14:0));
     land.Mesh.ReserveNewVertices(triangles*3);
     land.Mesh.ReserveNewVertexInstances(triangles*3);
     land.Mesh.ReserveNewEdges(triangles*3);
@@ -101,7 +123,21 @@ void AGrove::SurfaceMesh(const Storm& S,Point focus){
     TArray<Sample> left,right;
     auto row=[&](int x,TArray<Sample>& out){
         out.Reset(axis.Num());
-        for(int y:axis){
+        TArray<int> coordinates;
+        if(S.continental() && x>=Terrain::source*100 && x<=Terrain::mouth*100){
+            coordinates=axis;
+            auto addBanks=[&](double south){
+                for(int offset:{-900,-450,-180,0,180,450,900})
+                    coordinates.Add(FMath::RoundToInt(south*100)+offset);
+            };
+            addBanks(S.channel(x*.01));
+            if(x<Terrain::confluence*100) addBanks(S.terrain().tributary(x*.01));
+            coordinates.Sort();
+            int unique=0;
+            for(int coord:coordinates) if(!unique || coordinates[unique-1]!=coord) coordinates[unique++]=coord;
+            coordinates.SetNum(unique);
+        }
+        for(int y:coordinates.IsEmpty()?axis:coordinates){
             const auto point=vertex(x,y);
             out.Add({point,pigment(point)});
         }
@@ -109,6 +145,19 @@ void AGrove::SurfaceMesh(const Storm& S,Point focus){
     row(axis[0],left);
     for(int i=1;i<=cells;++i){
         row(axis[i],right);
+        if(S.continental()){
+            int l=0,r=0;
+            while(l+1<left.Num() || r+1<right.Num()){
+                const auto& a=left[l];
+                const auto& b=right[r];
+                bool advanceRight=l+1==left.Num() || (r+1<right.Num() &&
+                    right[r+1].position.X>=left[l+1].position.X);
+                const auto& c=advanceRight?right[++r]:left[++l];
+                land.Face(a.position,b.position,c.position,a.color,1,b.color,c.color);
+            }
+            Swap(left,right);
+            continue;
+        }
         for(int j=0;j<cells;++j){
             const auto& a=left[j];
             const auto& b=right[j];

@@ -7,7 +7,7 @@ void AStormView::PointAtWorld(CampUI::Sheet& ui,bool blocked){
         return;
     }
     const double focal=Canvas->SizeX/(2*tan(FMath::DegreesToRadians(Eye->GetCameraComponent()->FieldOfView*.5)));
-    Clearing::Point ground{999,999};
+    Clearing::Point ground{1.e9,1.e9};
     auto hits=Grove->Query(Camp().Sim,origin,ray,focal,Picking::tolerance(Canvas->SizeY),&ground);
     FVector2D pixel(x,y);
     if(FVector2D::Distance(pixel,CyclePixel)>Picking::tolerance(Canvas->SizeY)) Cycled={};
@@ -30,8 +30,12 @@ void AStormView::PointAtWorld(CampUI::Sheet& ui,bool blocked){
     if(EnteredRoom && (UnderCursor.kind!=Subject::Site || UnderCursor.index!=EnteredRoom.Owner)) ChooseRoom({});
     auto& world=Camp().Sim;
     if(ui.click && world.ecology() && (!UnderCursor || pc->IsInputKeyDown(EKeys::LeftShift)) &&
-        fabs(ground.x)<500 && fabs(ground.y)<500 && (!world.fireside || world.revealed(ground))){
-        UnderCursor={Subject::Ground,int(FMath::RoundToInt((ground.x+500)*100)),int(FMath::RoundToInt((ground.y+500)*100))};
+        world.withinMap(ground) && (!world.fireside || world.revealed(ground))){
+        auto centimetres=[&world](double coordinate){
+            int end=2*world.mapRadius()*100-int(world.continental());
+            return FMath::Min(end,FMath::RoundToInt32((coordinate+world.mapRadius())*100));
+        };
+        UnderCursor={Subject::Ground,centimetres(ground.x),centimetres(ground.y)};
         Cycled={};
     }
     ui.click=false;

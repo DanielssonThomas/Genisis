@@ -8,6 +8,8 @@ See the [5.9.0 qualification and rollback guide](docs/engine.md) for exact build
 
 ## Start an offline village
 
+New camps start on a [4,096 m island](docs/finite-world.md). Pan with the arrow keys or drag with the middle mouse button. Follow the river east to the sea, or explore north for tundra and south for dry country. Settlers stop at the ocean. Shift-click revealed ground to inspect local conditions. Older worlds keep their original extent.
+
 Install Unreal Engine 5.9.0 and Visual Studio 2022 with **Game development with C++**, the MSVC v143 x64/x86 tools and a Windows 10 or 11 SDK. Open PowerShell in the folder containing [Genisis.uproject](Genisis.uproject). Build and play from source with the following command.
 
 ```powershell

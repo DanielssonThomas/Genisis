@@ -5,6 +5,7 @@ param(
     [ValidateSet('offline','continuous','strict')][string[]]$Policy=@('offline','continuous','strict'),
     [ValidateSet(1,5,25)][int]$Speed=1,
     [ValidateSet(1,2)][int]$Camps,
+    [switch]$FiniteRoute,
     [switch]$MatchWindow,
     [string]$Engine=(& "$PSScriptRoot/Engine.ps1")
 )
@@ -13,6 +14,7 @@ if($MatchWindow -and ($Mode -ne 'population' -or $Speed -ne 1 -or $Policy.Count 
     throw 'Matched windows require population -Policy offline -Speed 1'
 }
 if($Camps -and ($Mode -ne 'population' -or $Speed -ne 1)){throw 'Paired camps require population at 1x'}
+if($FiniteRoute -and !$Camps){throw 'Finite routes require an explicit camp count'}
 . "$PSScriptRoot/Integration/UnrealLog.ps1"
 $root=Split-Path $PSScriptRoot
 $exe="$root/Saved/Package/Windows/Genisis/Binaries/Win64/Genisis.exe"
@@ -91,6 +93,7 @@ switch ($Mode) {
             if($Camps){
                 $flags+=" -RouteCamps=$Camps"
                 $meta.camps=$Camps
+                if($FiniteRoute){$flags+=' -FiniteRoute'}
             }
             Measure-Clearing $type $Speed $flags
             if($MatchWindow){
@@ -103,6 +106,10 @@ switch ($Mode) {
             }
             $out="$dir/$type"
             $log=Get-Content "$out.log" -Raw
+            if($FiniteRoute){
+                if($log -notmatch 'LogTemp: Display: Finite route terrain=4\b'){throw "Missing finite route identity in $out.log"}
+                $meta.terrain=4
+            }
             if($model -ne 'NA' -and $log -notmatch "shadows=3 rate=$Speed $([regex]::Escape($model)) "){throw "Model mismatch in $out.log"}
             $failure=Find-UnrealLogError $log
             if($failure){throw "Route error in $out.log -- $failure"}
