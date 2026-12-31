@@ -160,7 +160,11 @@ void gatherNearby(int i){
     for(int k=Herbs;k<=Fungi;++k){
         if((k==Herbs?p.tired:p.hunger)<.38 || p.pos.distance(productSite(k))>1.8) continue;
         if(k==Fungi && !historicalTasting && productSpecies(k)!=PlantSpecies::Unknown){
-            if(p.triedWoodland || !harvest[k].take(time,productSpec(k).interval)) continue;
+            if(p.triedWoodland){
+                if(!historicalCampMeal && startWoodlandMeal(i)) ++stockRevision;
+                continue;
+            }
+            if(!harvest[k].take(time,productSpec(k).interval)) continue;
             ++stockRevision;
             tasteWoodland(i);
             continue;

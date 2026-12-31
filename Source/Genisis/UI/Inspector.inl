@@ -208,6 +208,7 @@ void AStormView::Details(float w,float h){
                     batchCondition=lot.expiry<=s.time?TEXT("Spoiled"):TEXT("Stale / ")+batchCondition;
                 if(lot.harvested>=0) batchCondition+=TEXT(" / age ")+number(s.time-lot.harvested)+TEXT(" s");
                 batchCondition+=FString::Printf(TEXT(" / Rot %.2f s / Mold %.2f s"),lot.rot/100.,lot.mold/100.);
+                if(lot.preparation==Preparation::FireCooked) batchCondition=TEXT("Campfire / ")+batchCondition;
                 field(custody,number(lot.units)+TEXT(" x ")+str(lot.name())+TEXT(" / ")+batchCondition);
             }
         };
@@ -520,7 +521,7 @@ void AStormView::Details(float w,float h){
     if(p.job.type==Lesson) action=p.skills[p.job.skill]?TEXT("Teaching"):TEXT("Learning");
     if(p.job.type==Design) action=TEXT("Designing");
     if(p.job.type>=100) action=TEXT("Upgrading home");
-    if(p.job.type==80) action=TEXT("Cooking");
+    if(p.job.type==80) action=p.cookingOutside()?TEXT("Campfire meal"):TEXT("Cooking");
     if(Storm::masonryJob(p.job.type)) action=str(Storm::masonryAction(p.job.type));
     if(Storm::metalJob(p.job.type)) action=str(Storm::metalAction(p.job.type));
     if(s.trips[Selected].guide>=0) action=s.trips[Selected].guide==Selected?TEXT("Leading"):TEXT("Following guide");

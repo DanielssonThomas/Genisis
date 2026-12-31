@@ -41,7 +41,7 @@ inline const TCHAR* task(const Clearing::Person& p){
     if(p.job.type==Clearing::Storm::DressStone) return TEXT("Dressing stone");
     if(p.job.type==Clearing::Storm::FitMasonry) return TEXT("Fitting masonry");
     if(p.job.type==Clearing::Storm::MakeAxe) return TEXT("Making stone axe");
-    if(p.job.type==80) return TEXT("Cooking");
+    if(p.job.type==80) return p.cookingOutside()?TEXT("Campfire meal"):TEXT("Cooking");
     if(p.job.type==79) return TEXT("Waiting");
     if(p.job.type>=0) return TEXT("Experimenting");
     const TCHAR* verbs[]={TEXT("Planning"),TEXT("Getting water"),TEXT("Foraging"),TEXT("Resting"),

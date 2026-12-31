@@ -229,7 +229,98 @@ static void woodlandTrial(){
     }
 }
 
+static void woodlandMeal(){
+    Storm world(473,false,1);
+    world.settle();
+    auto& cook=world.people[0];
+    cook.pos=world.productSite(Fungi);
+    cook.hunger=.7;
+    cook.skills.set(Fire);
+    cook.sticks=1;
+    cook.packWood.add(Oak,1);
+    world.gatherNearby(0);
+    assert(cook.job.type<0 && cook.sticks==1);
+    const int available=world.harvest[Fungi].units;
+    world.gatherNearby(0);
+    assert(cook.job.type<0 && cook.sticks==1 && world.harvest[Fungi].units==available);
+    cook.discover(Meal);
+    world.gatherNearby(0);
+    assert(world.harvest[Fungi].units==available-1);
+    assert(cook.job.type==80 && cook.sticks==0 && !cook.provisions);
+    cook.pos={1,0};
+    world.time=10;
+    for(int tick=0;tick<4;++tick) world.advanceJob(0);
+    Storm loaded;
+    assert(world.snapshot(55).empty());
+    const int deadline=cook.campInput.expiry;
+    cook.campInput.expiry++;
+    assert(!loaded.restore(world.snapshot()));
+    cook.campInput.expiry=deadline;
+    assert(loaded.restore(world.snapshot()));
+    auto& saved=loaded.people[0];
+    for(int tick=0;tick<6;++tick) loaded.advanceJob(0);
+    assert(saved.job.type<0 && !saved.sticks && saved.provisions==1 && saved.hunger==.7);
+    assert(saved.lots.size()==1 && saved.lots.front().plant==world.productSpecies(Fungi));
+    assert(saved.lots.front().preparation==Preparation::FireCooked && saved.lots.front().harvested==0);
+    assert(!saved.intake.grams(Inventory::FoodGroup::Fungi));
+    assert(loaded.restore(loaded.snapshot()));
+    loaded.people[0].eatStored(loaded.time);
+    assert(!loaded.people[0].provisions && loaded.people[0].intake.grams(Inventory::FoodGroup::Fungi)==2);
+    assert(loaded.restore(world.snapshot()));
+    loaded.weather=Gale;
+    loaded.start=loaded.time;
+    loaded.end=loaded.time+10;
+    loaded.advanceJob(0);
+    assert(!loaded.people[0].cookingOutside() && !loaded.people[0].sticks);
+    assert(!loaded.people[0].provisions && loaded.people[0].wastedFood==1);
+    assert(loaded.restore(world.snapshot()));
+    loaded.time=loaded.people[0].campInput.expiry;
+    loaded.advanceJob(0);
+    assert(!loaded.people[0].provisions && loaded.people[0].wastedFood==1 && !loaded.people[0].sticks);
+    world.cancelJob(0);
+    assert(loaded.restore(world.snapshot()));
+    assert(!loaded.people[0].sticks && loaded.people[0].job.type<0);
+    assert(loaded.people[0].intake.grams(Inventory::FoodGroup::Fungi)==0);
+}
+
+static void offlineCampfire(){
+    Storm world(473,false,1);
+    world.settle();
+    auto& p=world.people[0];
+    world.turns=0;
+    world.time=1;
+    p.pos=world.productSite(Fungi);
+    p.skills.set(Masonry);
+    p.discover(Fire);
+    p.discover(Meal);
+    p.sticks=1;
+    p.packWood.add(Oak,1);
+    p.hunger=.56;
+    p.thirst=.05;
+    p.tired=.05;
+    world.gatherNearby(0);
+    assert(p.triedWoodland && p.job.type<0 && p.sticks==1);
+    const auto initial=world.harvest[Fungi].units;
+    world.step();
+    assert(p.cookingOutside() && !p.sticks && world.harvest[Fungi].units==initial-1);
+    for(int tick=0;tick<80 && p.job.remaining==9;++tick) world.step();
+    assert(p.cookingOutside() && p.job.remaining==8 && p.pos.distance({})<=1.55);
+    Storm loaded;
+    assert(loaded.restore(world.snapshot()));
+    for(int tick=0;tick<8;++tick){
+        loaded.step();
+        world.step();
+    }
+    assert(world.snapshot()==loaded.snapshot());
+    assert(p.provisions==1 && p.lots.front().preparation==Preparation::FireCooked);
+    assert(p.lots.front().harvested==2 && !p.sticks && !p.cookingOutside());
+    p.tendStores(p.foodExpiry,false);
+    assert(!p.provisions && p.wastedFood==1 && !p.intake.grams(Inventory::FoodGroup::Fungi));
+}
+
 int main(){
+    offlineCampfire();
+    woodlandMeal();
     woodlandTrial();
     localSeasons();
     migration();

@@ -720,6 +720,16 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
             flames.Crown({19*cos(a),19*sin(a),30},{14,14,25.+k%4*7},k%2?0xff8024:0xffb226,5);
         }
         flames.Crown({0,0,46},{17,17,42},0xffdd64,6);
+        // The communal cooking frame straddles the logs at the origin.
+        for(int side:{-1,1}){
+            double x=side*69.;
+            hearth.Beam({x,-29,0},{x,0,94},4,0x684934,7);
+            hearth.Beam({x,29,0},{x,0,94},4,0x684934,7);
+        }
+        hearth.Beam({-79,0,87},{79,0,87},4,0x97683c,8);
+        hearth.Beam({0,0,87},{0,0,70},1.7,0x383531,7);
+        hearth.Beam({0,0,52},{0,0,74},15,0x473b32,12,1.42);
+        hearth.Beam({0,0,74},{0,0,75},19,0xc48141,12);
         auto* firepit=hearth.Bake(this,0,Surface());
         Batches.Add(TEXT("Hearth"),firepit);
         firepit->AddInstance(At(Ground({})));

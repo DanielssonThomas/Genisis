@@ -171,6 +171,7 @@ void cancelJob(int i){
         p.jobWood={};
     }
     p.job={};
+    if(p.cookingOutside()) p.discardCampInput();
     p.cooking=Inventory::FoodGroup::Unknown;
     p.task=Think;
     p.nextTalk=time+80;
@@ -335,7 +336,9 @@ bool advanceJob(int i){
         return true;
     }
     if(job.type>=100 && (!permits(i,i,Alter) || !p.project.safe())){cancelJob(i);return true;}
-    if(job.type==80){
+    if(job.type==80 && p.cookingOutside()){
+        if(!workAtCampfire(i)) return true;
+    }else if(job.type==80){
         int site;
         if(!workAtHearth(i,site)) return true;
         if(job.remaining==9) igniteRack(site,Blaze::Cooking,i);
@@ -412,6 +415,8 @@ bool advanceJob(int i){
         }
     } else if(job.type==79){
         return true;
+    } else if(job.type==80 && p.cookingOutside()){
+        serveWoodland(i);
     } else if(job.type==80){
         p.consumeFood(p.cooking);
         p.cooking=Inventory::FoodGroup::Unknown;

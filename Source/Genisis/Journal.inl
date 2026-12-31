@@ -5,11 +5,13 @@ static constexpr int LotSchema=52;
 static constexpr int StoreSchema=53;
 static constexpr int ExposureSchema=54;
 static constexpr int TastingSchema=55;
-static constexpr int CurrentSchema=TastingSchema;
+static constexpr int CampMealSchema=56;
+static constexpr int CurrentSchema=CampMealSchema;
 // Replay uses the inventory rules of the recorded schema.
 void replayInventory(int schema){
     historicalExposure=schema<ExposureSchema;
     historicalTasting=schema<TastingSchema;
+    historicalCampMeal=schema<CampMealSchema;
     for(auto& p:people){
         if(p.historicalStores && schema>=StoreSchema) p.barrel=p.skills[Barrel];
         p.historicalStores=schema<StoreSchema;
@@ -304,7 +306,11 @@ void archiveLots(Record& r,Inventory::Lots& lots,const Inventory::ExposureLedger
            (!lot.expiry && (lot.rot || lot.mold)) || lot.units<=0 || lot.units>units || lot.expiry<0 ||
            lot.harvested< -1 || lot.harvested>time || (lot.expiry && lot.harvested>=lot.expiry) ||
            (lot.preparation!=Preparation::Unknown && lot.preparation!=Preparation::Fresh &&
-            lot.preparation!=Preparation::WoodlandFood) ||
+            lot.preparation!=Preparation::WoodlandFood &&
+            !(schema>=CampMealSchema && lot.preparation==Preparation::FireCooked &&
+              lot.group==woodlandRecipe.output && lot.harvested>=0 &&
+              lot.plant!=PlantSpecies::Unknown && lot.plant==productSpecies(woodlandRecipe.input) &&
+              lot.expiry>0 && lot.expiry-lot.harvested<=woodlandRecipe.shelfLife)) ||
            lot.group<FoodGroup::Fruit || lot.group>FoodGroup::Unknown ||
            lot.plant<PlantSpecies::Unknown || lot.plant>=PlantSpecies::Count ||
            (lot.plant!=PlantSpecies::Unknown &&
@@ -461,6 +467,18 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     for(auto& actor:people){
         if(!r.data) return;
         if(schema>=TastingSchema) r(actor.triedWoodland);
+        if(schema>=CampMealSchema){
+            auto& lot=actor.campInput;
+            r(lot.units);
+            if(lot.units){
+                r(lot.expiry,lot.plant,lot.harvested,lot.rot,lot.mold);
+                if(r.reading){
+                    lot.group=woodlandRecipe.output;
+                    lot.preparation=productSpec(woodlandRecipe.input).preparation;
+                }
+            }
+        }
+        else if(actor.cookingOutside()) r.data.setstate(std::ios::failbit);
         if(schema>=ExposureSchema){
             r(actor.wastedFood);
             if(actor.wastedFood<0 || actor.wastedFood>1LL*time*std::numeric_limits<int>::max()){
@@ -545,6 +563,15 @@ bool validWork(int i,int schema) {
         } else if(job.other<0 || a->kind!=job.type ||
                   (a->from==i?a->to:a->from)!=job.other) return false;
     }
+    const auto& input=p.campInput;
+    if(input.units<0 || input.units>1) return false;
+    if(p.cookingOutside() && (schema<CampMealSchema || !fireside || job.type!=80 ||
+       job.other!=-1 || p.task!=Think || !p.skills[Meal] || !p.skills[Fire] || !p.triedWoodland ||
+       job.remaining>woodlandRecipe.seconds || input.plant==PlantSpecies::Unknown ||
+       p.cooking!=Inventory::FoodGroup::Fungi || input.expiry<=time || input.harvested<0 ||
+       input.harvested>time || input.rot<0 || input.mold || input.rot>100LL*(time-input.harvested) ||
+       input.plant!=productSpecies(woodlandRecipe.input) ||
+       input.expiry!=1LL*input.harvested+woodlandRecipe.shelfLife-input.rot/100)) return false;
     if(job.type==-1) return job.other==-1 && !job.remaining && job.skill==-1;
     if(job.remaining<=0 || p.partner>=0 || p.source>=0 || p.load || p.collapse || p.task==Study) return false;
     if(job.other>=0){

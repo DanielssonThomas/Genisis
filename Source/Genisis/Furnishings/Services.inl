@@ -68,6 +68,7 @@ int cookingSite(int i) const {
     if(cook.bed>=0 && cook.bed<size() && !titles.count(cook.bed) && canVisit(cook.bed)) return cook.bed;
     return permits(i,i,UseSite) && installed(cook,Hearth) && !flooded(fittingSite(cook))?i:-1;
 }
+#include "Campfire.inl"
 bool canCook(const Person& p) const {
     if(!p.skills[Meal] || !p.sticks || !p.provisions) return false;
     if(!historicalTasting && p.spoiledUnits(time)) return false;
@@ -103,6 +104,12 @@ bool workAtHearth(int i,int& site){
 bool historicalExposure=false;
 void ageFood(Person& p){
     if(historicalExposure) return;
+    if(p.cookingOutside()){
+        Inventory::ExposureLedger heat;
+        heat.rot=Inventory::StorageClimate{climateAt(p.pos).air,0}.rotRate();
+        heat.apply(p.campInput);
+        if(p.campInput.expiry<=time) cancelJob(p.id-1);
+    }
     if(p.provisions || (p.offer.goods.kind==Good::Food && p.offer.goods.units)){
         auto local=climateAt(p.pos);
         Inventory::StorageClimate carried{local.air,0};
