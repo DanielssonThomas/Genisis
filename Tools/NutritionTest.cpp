@@ -282,6 +282,36 @@ static void tendedPlots(){
     p.skills.reset(Farming);
     assert(!world.tendGarden(0) && p.water==2);
     p.skills.set(Farming);
+    // Idle farming is routine home work, including between provider decisions.
+    auto routine=world;
+    routine.controlled[0]=true;
+    routine.people[0].task=Think;
+    routine.turns=0;
+    auto classic=routine;
+    classic.terrainVersion=1;
+    assert(!classic.ecology() && routine.shelter(0).capacity && classic.shelter(0).capacity);
+    auto pending=routine;
+    pending.waiting[0]=true;
+    pending.step();
+    assert(!pending.people[0].garden.labor && pending.people[0].water==2);
+    const bool dispatched=routine.boundary(0);
+    routine.step();
+    classic.step();
+    const bool planted=routine.people[0].garden.labor==1 && routine.people[0].water==1;
+    const bool harvested=classic.people[0].provisions && classic.people[0].water==1;
+    if(!planted || !harvested)
+        std::cerr<<"Provider planted "<<planted<<", classic harvested "<<harvested<<std::endl;
+    assert(planted && harvested);
+    assert(!dispatched);
+    for(int tick=0;tick<7 && !routine.people[0].garden.ripeAt;++tick){
+        assert(!routine.boundary(0) && routine.people[0].garden.labor<7);
+        routine.step();
+    }
+    assert(routine.people[0].garden.ripeAt && routine.boundary(0));
+    routine.time=routine.people[0].garden.ripeAt;
+    assert(!routine.boundary(0));
+    routine.step();
+    assert(routine.people[0].supplies.grown && routine.people[0].water==1);
     auto alternative=world;
     auto& grower=alternative.people[0];
     grower.site=grower.pos={wet.x-2,wet.y};

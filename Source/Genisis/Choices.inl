@@ -147,6 +147,7 @@ bool boundary(int i) const {
     if(scheduled(i)) return false;
     if(trips[i].guide>=0) return false;
     if(reconsider(i)) return true;
+    if(gardenRoutine(i) && gardenWork(i).crop!=Crop::Empty) return false;
     auto& p=people[i];
     return !awaitingAnswer(i) && p.task==Think && available(i) && !p.load && p.retry!=time+1 &&
         !urgent(p);

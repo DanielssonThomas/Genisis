@@ -637,7 +637,7 @@ struct Storm : Watershed, CampCouncil {
             bool home=shelter(i).capacity && people[i].pos.distance(people[i].site)<3;
             if(!adult(i)) people[i].tendStores(time,false);
             else if(trackSupplies()) supplyHome(i,home);
-            else people[i].tendStores(time,historicalGardens && home);
+            else people[i].tendStores(time,home && (!ecology() || historicalGardens));
             if(!engaged(i)){
                 metabolism(i);
                 if(ecology() && adult(i) && !reserved[i] && !people[i].collapse && time%2==0) gatherNearby(i);
@@ -706,8 +706,7 @@ struct Storm : Watershed, CampCouncil {
                p.forgive>.5) interact(p.guest,i,Sorry);
             if(occupied || mourn(i)) continue;
             if(p.partner>=0 && p.source<0) continue;
-            if(!historicalGardens && !controlled[i] && !assigned && !urgent(p) &&
-               p.task==Think && p.skills[Farming] && shelter(i).capacity && tendGarden(i)) continue;
+            if(!assigned && gardenRoutine(i) && tendGarden(i)) continue;
             if(p.task==Think && controlled[i] && !waiting[i] && !fallback[i] &&
                (boundary(i) || ((discussion || localTurn) && !urgent(p)))) continue;
             if(p.task==Think && (waiting[i] || awaitingAnswer(i)) && !urgent(p)) continue;

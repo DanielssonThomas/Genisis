@@ -13,7 +13,7 @@ On 31 December 2026 the full `Tools/Check.ps1` suite and the UE 5.9 Development 
 
 ## Population comparison
 
-One 180-second sample per policy on each revision using the [30-adult route](Population.md) at 1×. Both runs used the i7-14700K, RTX 4070 SUPER, UE 5.9 and local Q4_K_M qwen3-vl:4b-instruct for model traffic. The first build was `0803cae`. The integrated build was `b36292b`, before the Pack layout and capture-only revision. The simulation was unchanged after these measurements. The final portable verifier matched all three integrated recordings at world seconds 402, 402 and 166.
+One 180-second sample per policy on each revision using the [30-adult route](Population.md) at 1×. Both runs used the i7-14700K, RTX 4070 SUPER, UE 5.9 and local Q4_K_M qwen3-vl:4b-instruct for model traffic. The first build was `0803cae`. The integrated build was `b36292b`, before the Pack layout and capture-only revision. These samples predate the provider and Classic gardening repair below. They establish the comparison for that revision only. The final portable verifier matched all three integrated recordings at world seconds 402, 402 and 166.
 
 | Build and policy | World s | FPS | Calls / applied | Peak queue age s | Peak RSS MiB | Peak device VRAM MiB |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -27,3 +27,7 @@ One 180-second sample per policy on each revision using the [30-adult route](Pop
 Both local policies exceeded the eight-second queue limit. Continuous participation reached 41.38% of eligible residents. Strict advancement missed the 99% target. The integrated offline sample averaged fewer frames per second, with GPU p95 rising from 4.26 to 6.20 ms. No measured frame exceeded 100 ms. Single samples cannot isolate the cause or establish release performance. Keep the population limit unchanged.
 
 Local capture labels are `Stores98/offline`, `Stores98Local/continuous`, `Stores98Local/strict` and `Stores98Final` for all three integrated policies. Use `Tools/Report.py` with those policy paths to reproduce the comparison from the private captures.
+
+## Farming review follow-up
+
+The new nutrition regression failed on the reviewed build for both provider planting and Classic harvest. After the repair it passed in the portable fixture and a fresh offline UE build with a temporary scenario driver. A farmer with a pending decision kept both drinks. The idle provider-controlled farmer spent one to plant, returned to the decision boundary during growth and harvested at maturity. Classic retained the home harvest without a terrain survey. The test exercised provider scheduling locally without calling a model.

@@ -43,21 +43,35 @@ Garden chooseGarden(const Person& p) const {
     }
     return {};
 }
+// Preview the same work at the decision boundary and when advancing the clock.
+Garden gardenWork(int i) const {
+    const auto& p=people[i];
+    if(!p.skills[Farming] || !ecology() || historicalGardens || p.collapse ||
+       time<p.harvestAt || p.pos.distance(p.site)>=3 || !permits(i,i,UseSite|Alter|Extract)) return {};
+    const auto& bed=p.garden;
+    if(bed.crop==Crop::Empty){
+        if(!p.water || p.drinks.first()==Inventory::WaterSource::Contaminated || p.provisions>2) return {};
+        return chooseGarden(p);
+    }
+    if(bed.ripeAt && (time<bed.ripeAt || p.provisions || !p.harvestRoom())) return {};
+    return bed;
+}
+bool gardenRoutine(int i) const {
+    const auto& p=people[i];
+    return p.skills[Farming] && p.task==Think && !urgent(p) && !waiting[i] &&
+        !awaitingAnswer(i) && !(p.partner>=0 && p.source<0) && shelter(i).capacity;
+}
 bool tendGarden(int i){
     auto& p=people[i];
     auto& bed=p.garden;
-    if(!p.skills[Farming] || p.collapse || time<p.harvestAt || p.pos.distance(p.site)>=3 ||
-       !permits(i,i,UseSite|Alter|Extract)) return false;
+    auto work=gardenWork(i);
+    if(work.crop==Crop::Empty) return false;
     if(bed.crop==Crop::Empty){
-        if(!p.water || p.drinks.first()==Inventory::WaterSource::Contaminated || p.provisions>2) return false;
-        auto chosen=chooseGarden(p);
-        if(chosen.crop==Crop::Empty) return false;
-        bed=chosen;
+        bed=work;
         if(bed.tool) p.spendSticks(1);
         p.takeStock(Inventory::Good::Water,1);
         p.remember(std::string("Watered ")+bed.name());
     }
-    if(bed.ripeAt && time<bed.ripeAt) return false;
     Point at{bed.x,bed.y};
     if(p.site.distance(at)>2.01 || (!bed.ripeAt && !cropFits(bed.crop,at))){
         p.remember(std::string(bed.name())+" failed in local conditions");
@@ -74,7 +88,6 @@ bool tendGarden(int i){
         }
         return true;
     }
-    if(p.provisions) return false;
     auto pulse=bed.crop==Crop::Peas?bed.mainCrop():bed.companion();
     auto root=bed.crop==Crop::Peas?bed.companion():bed.mainCrop();
     const int yield=std::min(p.harvestRoom(),plantSpec(pulse).yield+plantSpec(root).yield);
