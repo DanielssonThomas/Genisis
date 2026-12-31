@@ -1,6 +1,43 @@
 // Positions are in world metres. Line of sight and earshot are independent.
 std::vector<double> facing{};
 ActorSet visitors,approaching,noticed;
+
+// Batch the search for fixed obstructions around each observer. A trunk that
+// could touch a sight line lies within the sight radius plus its own width.
+// The extra travel margin keeps that guarantee between scheduled surveys.
+enum class StandChecks { Scheduled, Exhaustive };
+struct StandSurvey {
+    static constexpr double margin=6;
+    Point origin{};
+    int due=-1;
+    std::vector<Point> trunks;
+    bool covers(Point at) const {
+        return fabs(at.x-origin.x)<=margin && fabs(at.y-origin.y)<=margin;
+    }
+};
+std::vector<StandSurvey> surveys;
+bool surveying=false;
+void refreshSurveys(){
+    surveys.resize(size());
+    for(int i=0;i<size();++i){
+        if(!member(i)) continue;
+        auto& pending=surveys[i];
+        auto at=people[i].pos;
+        if(time<pending.due && pending.covers(at)) continue;
+        pending.origin=at;
+        // Spread the five-second refresh across roster slots. Crossing the
+        // margin can interrupt a batch earlier, including between two actions.
+        pending.due=time+5-(time+i)%5;
+        pending.trunks.clear();
+        constexpr double range=sightRange+StandSurvey::margin+.3;
+        for(int k=0;k<90;k++){
+            auto tree=trees[k].pos;
+            if(fabs(tree.x-at.x)<range && fabs(tree.y-at.y)<range) pending.trunks.push_back(tree);
+        }
+        nearbyTrunks(at,range,[&](Point tree){pending.trunks.push_back(tree);});
+    }
+}
+
 bool sees(const Person& p,Point point) const {
     double d=p.pos.distance(point);
     if(d>sightRange) return false;
@@ -12,6 +49,15 @@ bool sees(const Person& p,Point point) const {
             !misses(p.pos,point,center,radius);
     };
     for(auto& q:people) if(q.work && blocks(q.site,1.8)) return false;
+    // Each observer still checks their own ray. A meeting, turn, choice or
+    // move out of the surveyed area falls through to the complete scan.
+    int i=p.id-1;
+    if(surveying && i>=0 && i<int(surveys.size()) && p.task!=Think && !waiting[i] &&
+       !talking() && !tactical() && surveys[i].due>=time && surveys[i].covers(p.pos)){
+        for(auto spot:surveys[i].trunks)
+            if(fabs(spot.x-p.pos.x)<d+.3 && fabs(spot.y-p.pos.y)<d+.3 && blocks(spot,.23)) return false;
+        return true;
+    }
     for(int k=0;k<90;k++) if(blocks(trees[k].pos,.23)) return false;
     bool clear=true;
     nearbyTrunks(p.pos,d+.3,[&](Point t){if(blocks(t,.23)) clear=false;});

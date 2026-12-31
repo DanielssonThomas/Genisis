@@ -100,17 +100,77 @@ void run(std::ostream& out,int seed,int count,int calls){
         throw;
     }
 }
+
+// The same roster, clock and rules advance both sides. Alternate the first
+// runner to avoid consistently charging one side for a cold checkpoint.
+void regional(std::ostream& out,int seed,int count,int camps,int calls){
+    Storm world(seed,false,count,Forest,false,Storm::CampTerrain);
+    world.settle(camps);
+    Storm full;
+    verify(world,full);
+    if(world.campCount()!=camps || world.size()!=count) throw std::runtime_error("opening partition differs");
+    for(int call=0;call<calls;){
+        int n=std::min(interval,calls-call);
+        std::vector<double> direct,scheduled;
+        direct.reserve(n);
+        scheduled.reserve(n);
+        int start=world.time;
+        auto measure=[](Storm& s,Storm::StandChecks mode,std::vector<double>& costs){
+            auto begin=Clock::now();
+            s.step({},mode);
+            costs.push_back(std::chrono::duration<double,std::micro>(Clock::now()-begin).count());
+        };
+        for(int k=0;k<n;++k,++call){
+            if(call%2) measure(full,Storm::StandChecks::Exhaustive,direct);
+            measure(world,Storm::StandChecks::Scheduled,scheduled);
+            if(!(call%2)) measure(full,Storm::StandChecks::Exhaustive,direct);
+            if(world.time!=full.time || world.population()!=count || full.population()!=count){
+                std::cerr<<"seed="<<seed<<" population="<<count<<" camps="<<camps<<" call="<<call+1
+                         <<" scheduled t="<<world.time<<" members="<<world.population()
+                         <<" full t="<<full.time<<" members="<<full.population()
+                         <<" equal="<<(world.snapshot()==full.snapshot())<<std::endl;
+                for(auto& p:full.people) if(p.departed)
+                    std::cerr<<"slot "<<p.id<<" cause "<<p.deathCause<<" at "<<p.diedAt<<std::endl;
+                throw std::runtime_error("roster or world clock failed");
+            }
+        }
+        if(world.time<=start || world.snapshot()!=full.snapshot())
+            throw std::runtime_error("stalled clock or regional divergence at "+std::to_string(call));
+        size_t workspace=world.surveys.capacity()*sizeof(Storm::StandSurvey);
+        for(auto& batch:world.surveys) workspace+=batch.trunks.capacity()*sizeof(Point);
+        Storm restored;
+        auto checkpoint=verify(world,restored);
+        world=std::move(restored);
+        auto write=[&](const char* policy,std::vector<double>& samples){
+            std::sort(samples.begin(),samples.end());
+            double elapsed=std::accumulate(samples.begin(),samples.end(),0.)/1e6;
+            auto p95=samples[(n*95+99)/100-1];
+            out<<count<<','<<camps<<','<<seed<<','<<call<<','<<n<<','<<world.time<<','<<world.time-start<<','
+                <<policy<<','<<elapsed<<','<<p95<<','<<samples.back()<<','<<checkpoint.bytes<<','
+                <<checkpoint.restoreUs<<','<<(policy==std::string("full")?0:workspace)<<",0,"
+                <<(p95>2000 || samples.back()>=16667?"hold":"within")<<std::endl;
+        };
+        write("full",direct);
+        write("scheduled",scheduled);
+    }
+}
 }
 
 int main(int argc,char** argv){
     try {
-        if(argc!=3) return 2;
+        bool regions=argc==4 && std::string(argv[3])=="regions";
+        if(!regions && argc!=3) return 2;
         int calls=std::stoi(argv[1]);
         if(calls<512 || calls>1000000) return 2;
         std::ofstream out;
         out.exceptions(std::ios::badbit|std::ios::failbit);
         out.open(argv[2]);
         out.precision(12);
+        if(regions){
+            out<<"residents,camps,seed,calls,samples,world_s,delta_s,checks,step_s,p95_us,max_us,bytes,restore_us,survey_bytes,divergence,growth_gate\n";
+            for(int count:{8,30}) for(int camps:{2,3}) for(int seed:{44,473}) regional(out,seed,count,camps,calls);
+            return 0;
+        }
         out<<"status,requested,accepted,seed,calls,samples,world_s,delta_s,bytes,step_s,steps_per_s,"
               "p50_us,p95_us,p99_us,max_us,ge16667_us,talk_calls,tactical_calls,weather_calls,night_calls,"
               "moves,load_gains,work_gains,repair_actions,peak_sites,peak_covered_owners,roofs,beasts,trees,residents,snapshot_us,restore_us\n";

@@ -427,6 +427,118 @@ static void independentJourneys(){
         started,receipt.finished,receipt.delivered);
 }
 
+static void surveyBoundary(){
+    Storm world(731,false,8,Forest,false,Storm::CampTerrain);
+    world.settle(2);
+    world.turns=0;
+    world.leader=-1;
+    auto& observer=world.people[0];
+    observer.task=Walk;
+    observer.pos={};
+    world.facing[0]=0;
+    world.woodland.clear();
+    for(auto& tree:world.trees) tree.pos={-100,-100};
+    world.trees[0].pos={Storm::sightRange+Storm::StandSurvey::margin-.1,.22};
+    world.trees[1].pos={74.,0};
+    world.refreshSurveys();
+    world.surveying=true;
+    observer.pos={Storm::StandSurvey::margin,0};
+    assert(!world.sees(observer,{observer.pos.x+Storm::sightRange,0}));
+    // A move before the deadline puts the second tree in range.
+    observer.pos={70.,0};
+    assert(!world.surveys[0].covers(observer.pos) && !world.sees(observer,{76.,0}));
+    world.refreshSurveys();
+    assert(world.surveys[0].covers(observer.pos));
+    assert(world.sees(observer,{73.,0}));
+    world.people[1].work=1;
+    world.people[1].site={72.,0};
+    assert(!world.sees(observer,{73.,0}));
+    world.surveying=false;
+    world.rebuildIndices();
+    assert(world.surveys.empty());
+}
+
+static void regionalInterruption(){
+    Storm world(731,false,8,Forest,false,Storm::CampTerrain);
+    world.settle(2);
+    world.turns=0;
+    world.leader=-1;
+    world.people[0].pos={100.,0};
+    world.people[0].tired=world.people[0].thirst=world.people[0].hunger=.1;
+    world.beasts={{{101,0},Storm::Bear}};
+    world.refreshSurveys();
+    assert(world.surveys[0].due>world.time && world.surveys[0].covers(world.people[0].pos));
+    Storm reference=world;
+    auto turn=[](Storm& s){
+        s.beginEncounter(0,0,-1);
+        assert(s.tactical() && s.turnActor()==0);
+        s.controlled[0]=s.waiting[0]=true;
+    };
+    turn(world);
+    turn(reference);
+    for(int tick=0;tick<2;++tick){
+        world.step();
+        reference.step({},Storm::StandChecks::Exhaustive);
+        assert(world.time==tick+1 && world.snapshot()==reference.snapshot());
+    }
+    assert(world.options(0)==reference.options(0));
+    for(auto* s:{&world,&reference}){
+        s->waiting[0]=false;
+        assert(s->commit(0,{"guard",0},s->options(0)));
+    }
+    world.step();
+    reference.step({},Storm::StandChecks::Exhaustive);
+    assert(world.snapshot()==reference.snapshot());
+}
+
+// The tape advances the ordinary scheduler. Build its expected endpoint with
+// exhaustive obstruction tests, including private knowledge and event order.
+static void regionalReturn(){
+    for(int version:{Storm::CampTerrain,Storm::ContinentalTerrain}) for(int camps:{2,3}){
+        Storm full(731,false,8,Forest,false,version);
+        full.settle(camps);
+        int chair=full.speaker();
+        full.people[chair].remember("I disagree about the distant timber");
+        full.people[chair].injury=4;
+        auto raw=full.snapshot();
+        Storm scheduled;
+        assert(scheduled.restore(raw));
+        Replay tape;
+        const auto path=L"Intermediate/RegionalReturn.replay";
+        tape.begin(path,full);
+        int selected=chair,away=0;
+        while(full.sameCamp(chair,away)) ++away;
+        bool reloaded=false;
+        for(int tick=0;tick<240;tick++){
+            tape.step(full);
+            full.step({},Storm::StandChecks::Exhaustive);
+            scheduled.step();
+            if(tick==102){
+                for(int n=0;n<scheduled.size() && selected!=away;++n)
+                    selected=CampUI::cycleResident(scheduled,selected,1);
+                assert(selected==away);
+            }
+            if(!reloaded && tick>102 && !scheduled.talking() && !scheduled.tactical() &&
+               scheduled.surveys[chair].due>scheduled.time && scheduled.surveys[chair].covers(scheduled.people[chair].pos)){
+                Storm resumed;
+                assert(resumed.restore(scheduled.snapshot()));
+                assert(resumed.surveys.empty());
+                scheduled=std::move(resumed);
+                reloaded=true;
+            }
+            if(tick==153) for(int n=0;n<scheduled.size() && selected!=chair;++n)
+                selected=CampUI::cycleResident(scheduled,selected,-1);
+            if(tick%20==0 || full.tactical() || full.talking())
+                assert(full.snapshot()==scheduled.snapshot());
+        }
+        assert(reloaded && selected==chair && full.snapshot()==scheduled.snapshot());
+        assert(tape.finish(full));
+        std::ifstream input(path);
+        Storm played;
+        assert(Replay::play(input,played) && played.snapshot()==full.snapshot());
+    }
+}
+
 int main(){
     silentCouncilHandoff();
     privateMarket();
@@ -497,4 +609,7 @@ int main(){
     independentCharter();
     independentJourneys();
     followCover();
+    surveyBoundary();
+    regionalInterruption();
+    regionalReturn();
 }

@@ -28,6 +28,8 @@ In a settled camp, Shift-click revealed ground to compare air temperature, rain,
 
 In **New clearing**, press **K** to choose two camps. Click a settler and press **F** to follow. Switch to a local builder while the traveller is away, then follow the traveller again. Distant plants drop out of view while both camps keep working. Open **Plan** to compare estimated and actual trip times and see how much wood arrived. **Space** pauses or resumes play. Press **.** while paused to advance one step. **K** opens the Chronicle. **F5** saves your camp and **F9** restores a manual checkpoint. Open the Pack page for a selected settler to compare the visible basket or pack with its contents, capacity and fatigue.
 
+Switching camps leaves each settler’s decisions and discoveries private. [The return journey](Evidence/Population.md#distant-work-across-camps--80) checks that the same timber reaches the same camp after you look away and reload.
+
 ### Food and storage
 
 Check the Pack page for available, reserved and placed food. Each harvest keeps its species, remaining seconds and rot and mold damage through gifts, drops and pickups. Heat above 22 C speeds rot. Dampness above 60% speeds mold on exposed ground or racks under wet, leaking roofs. The Pack page shows extra seconds lost to each cause and total servings wasted by that settler. Settlers use the earliest expiry first.
