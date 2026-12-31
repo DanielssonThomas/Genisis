@@ -13,6 +13,7 @@ $startup=@(
 
 function Start-Process {
     param($FilePath,$ArgumentList,$WindowStyle,[switch]$PassThru)
+    if($finite -and $ArgumentList -notmatch '-RouteCamps=1 -FiniteRoute'){throw 'Missing finite route selection'}
     if($ArgumentList -notmatch '-abslog="([^"]+)"'){throw 'Missing log argument'}
     # Ensure synthetic output timestamps follow the freshness check even on coarse clocks.
     Start-Sleep -Milliseconds 50
@@ -24,15 +25,19 @@ function Start-Process {
     return $stub
 }
 
-function Test-PopulationLog([string]$fixture,[bool]$accept,[int]$middle=0){
+function Test-PopulationLog([string]$fixture,[bool]$accept,[int]$middle=0,[switch]$finite){
     $label='LogTest_'+[guid]::NewGuid().ToString('N')
     $folder="$root/Saved/Routes/$label"
     $accepted=$true
     try {
         try {
-            & "$root/Tools/Route.ps1" population -MatchWindow:($middle -ne 0) -Policy offline -Label $label -Engine $Engine | Out-Null
+            $options=@{}
+            if($finite){$options=@{Camps=1;FiniteRoute=$true}}
+            & "$root/Tools/Route.ps1" population @options -MatchWindow:($middle -ne 0) -Policy offline -Label $label -Engine $Engine | Out-Null
         } catch {
-            if($middle){
+            if($finite){
+                if($_.Exception.Message -notlike 'Missing finite route identity*'){throw}
+            } elseif($middle){
                 if($_.Exception.Message -notlike 'Mismatched simulation window:*'){throw}
             } elseif($_.Exception.Message -notlike "Route error in $folder/offline.log -- *"){throw}
             $reason=$_.InvocationInfo.Line; $accepted=$false
@@ -47,6 +52,8 @@ function Test-PopulationLog([string]$fixture,[bool]$accept,[int]$middle=0){
     }
 }
 Test-PopulationLog 'LogTemp: Display: Ready' $true
+Test-PopulationLog 'LogTemp: Display: Ready' $false -finite
+Test-PopulationLog 'LogTemp: Display: Finite route terrain=4' $true -finite
 foreach($bad in 'LogTemp: Error: save failed','Replay write failed','Fatal error','Ensure condition failed'){
     Test-PopulationLog $bad $false
 }

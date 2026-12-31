@@ -177,7 +177,13 @@ For entrances, substitute [FurnishingTest](../Tools/FurnishingTest.cpp) for Vill
 
 ## Measuring a settlement
 
-Route benchmarks and reference trials still use generation 2.
+Default population runs use generation 2. Compare the same 30 adults on generation 3 and the new 4,096 m world with separate labels and the same camp count. Verify the second log contains `Finite route terrain=4` and check both recordings with `Intermediate/Replay.exe`. The two terrain versions can produce different decisions. Compare each replay with its own recording.
+
+```powershell
+./Tools/Route.ps1 population -Label CampControl -Camps 1 -Policy offline
+./Tools/Route.ps1 population -Label Continent -Camps 1 -Policy offline -FiniteRoute
+& $python -B Tools/Report.py CampControl/offline Continent/offline
+```
 
 Use one process at a time on an idle host. Preserve previous outputs before running fixed names again. An offline run requires no model. **Only for local trials**, start a cloud-disabled loopback Ollama with an installed text-capable GGUF model as described in [Optional models and speech](play.md#optional-models-and-speech). Check the exact selected model in the game log. Keep captures, traces and background inference out of timing runs.
 
