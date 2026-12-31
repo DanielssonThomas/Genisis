@@ -531,10 +531,12 @@ int main(){
         auto known=restored.knownDeposits(0,0,0);
         assert(known.size()==1 && !known[0].units && restored.people[1].seams.none());
         restored.people[0].pos=remote;
-        for(int i=0;i<20;++i){
+        const int resumeUntil=restored.time+20;
+        for(int i=0;i<300 && restored.time<resumeUntil;++i){
             continent.step();
             restored.step();
         }
+        assert(restored.time==resumeUntil);
         assert(restored.snapshot()==continent.snapshot());
     }
 }

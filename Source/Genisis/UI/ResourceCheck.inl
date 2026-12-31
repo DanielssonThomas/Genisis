@@ -197,8 +197,9 @@ void AStormView::ResourceCheck(){
         if(CheckFrame==6){
             auto control=MakeUnique<Storm>(s);
             if(!ResourceReview::reload(s)){finish(false);return;}
-            for(int i=0;i<20;++i){s.step();control->step();}
-            if(s.snapshot()!=control->snapshot()){finish(false);return;}
+            const int resumeUntil=s.time+20;
+            for(int i=0;i<300 && s.time<resumeUntil;++i){s.step();control->step();}
+            if(s.time!=resumeUntil || s.snapshot()!=control->snapshot()){finish(false);return;}
             Recreate();
         }
         if(CheckFrame==12){

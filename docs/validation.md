@@ -45,7 +45,8 @@ function Invoke-OfflineGame([string]$name, [string]$flags) {
     if (!$process.WaitForExit(420000)) { throw "$name timed out, close PID $($process.Id) before continuing" }
     if ($process.ExitCode -ne 0) { throw "$name failed with exit $($process.ExitCode)" }
     $log = Get-Content -Raw -LiteralPath "$run/$name.log"
-    if ($log -match 'Fatal error|Ensure condition failed|LogTemp: Error|gate: FAIL') { throw "Inspect $run/$name.log" }
+    . ./Tools/Integration/UnrealLog.ps1
+    if (Find-UnrealLogError $log 'gate: FAIL|Failed to compile Material') { throw "Inspect $run/$name.log" }
 }
 Invoke-OfflineGame route ('-Route=5 -RecordRun -Samples="{0}/route.csv"' -f $run)
 ```
