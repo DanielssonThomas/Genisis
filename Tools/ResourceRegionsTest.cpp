@@ -296,6 +296,49 @@ static void checkValleyWalk(){
     std::fprintf(stderr,"Timber climb %.1fm %ds, valley %.1fm %ds\n",climb.metres,uphill,descent.metres,throughValley);
     assert(throughValley>0 && throughValley<uphill);
 }
+static void groundLayers(Storm& world){
+    using Layer=Storm::GroundLayer;
+    world.explored.reset();
+    assert(!world.surveyGround({},0));
+    world.explored.set();
+    auto seam=world.deposits[0].pos;
+    world.people[0].pos=seam;
+    world.people[0].seams.reset();
+    world.people[1].seams.set();
+    auto before=world.snapshot();
+    assert(world.surveyGround(seam,0)->ore==-1);
+    assert(world.snapshot()==before);
+    world.people[0].seams.set(0);
+    assert(world.surveyGround(seam,0)->ore==world.deposits[0].units);
+    world.people[0].pos={-400,-400};
+    assert(world.surveyGround(seam,0)->ore==-1);
+    before=world.snapshot();
+    double wet=0,dry=1;
+    bool blocked=false;
+    for(int x=-100;x<=100;x+=4){
+        for(double y:{world.channel(x),-70.}){
+            Point pos{double(x),y};
+            auto g=world.assessGround(pos);
+            auto local=world.climateAt(pos);
+            auto sample=world.surveyGround(pos,0);
+            assert(sample && sample->land.temperature==local.air);
+            assert(sample->water==local.moisture(g) && sample->land.fertility==g.fertility);
+            assert(sample->land.drainage==g.drainage && sample->land.soilType()==g.soilType());
+            assert(sample->biome==world.region(pos) && sample->land.suitability==g.suitability);
+            assert(bool(sample->land.restriction())==!g.supports(true));
+            blocked|=!g.supports(true);
+            wet=std::max(wet,sample->water);
+            dry=std::min(dry,sample->water);
+            auto layer=Layer::Off;
+            for(int j=0;j<6;++j){
+                layer=Storm::nextLayer(layer);
+                assert(layer!=Layer::Off && !sample->label(layer).empty());
+            }
+            assert(Storm::nextLayer(layer)==Layer::Off);
+        }
+    }
+    assert(blocked && wet-dry>.3 && world.snapshot()==before);
+}
 int main(){
     checkHaulChoice();
     assert(tripsForTwoLogs(false)==2);
@@ -355,6 +398,7 @@ int main(){
     survey(loaded);
     checkSeam(loaded);
     assert(loaded.snapshot()==camp.snapshot());
+    groundLayers(loaded);
     checkPrivateMining();
     for(unsigned seed:{44u,473u,731u}) checkOpeningRegions(seed);
 }

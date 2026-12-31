@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdlib>
 #include <map>
+#include <optional>
 #include <set>
 #include <bitset>
 #include <vector>
@@ -326,6 +327,7 @@ struct Storm : Watershed, CampCouncil {
     #include "Perception.inl"
     #include "Wildlife.inl"
     #include "Environment/ResourceRegions.inl"
+    #include "Environment/GroundSurvey.inl"
     #include "WorldStats.inl"
     #include "Construction/Sites.inl"
     #include "Construction/Inventory.inl"

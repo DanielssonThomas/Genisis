@@ -56,8 +56,7 @@ bool AGrove::Locate(const Storm& s,Target key,Point& spot) const {
     return !s.fireside || s.revealed(spot);
 }
 
-TArray<Hit> AGrove::Query(const Storm& s,FVector eye,FVector ray,double focal,double slop,Point* surfacePoint) const {
-    TArray<Hit> hits;
+double AGrove::TerrainHit(FVector eye,FVector ray,Point* surfacePoint) const {
     // March only the vertical band occupied by this terrain. Near the surface
     // refine the first crossing so a cursor cannot reach through a ridge.
     double stop=800000;
@@ -73,6 +72,16 @@ TArray<Hit> AGrove::Query(const Storm& s,FVector eye,FVector ray,double focal,do
         FVector a=eye+ray*stop;
         *surfacePoint={a.Y*.01,-a.X*.01};
     }
+    return stop;
+}
+
+bool AGrove::SampleSurface(FVector eye,FVector ray,Point& spot) const {
+    return TerrainHit(eye,ray,&spot)<800000;
+}
+
+TArray<Hit> AGrove::Query(const Storm& s,FVector eye,FVector ray,double focal,double slop,Point* surfacePoint) const {
+    TArray<Hit> hits;
+    double stop=TerrainHit(eye,ray,surfacePoint);
     auto test=[&](Target key,FVector center,FVector extent,FRotator rotation=FRotator::ZeroRotator){
         FVector delta=center-eye;
         double along=delta|ray;

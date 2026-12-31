@@ -46,6 +46,31 @@ void AStormView::PointAtWorld(CampUI::Sheet& ui,bool blocked){
     else if(!cycle) Following=false;
 }
 
+void AStormView::DrawSurvey(CampUI::Sheet& ui){
+    using namespace CampUI;
+    const auto& world=Camp().Sim;
+    auto* player=GetOwningPlayerController();
+    // Sample a fixed screen grid. Deprojection keeps labels legible at any zoom.
+    const float left=Chronicle?340:12,right=ui.w-(Inspect?340:12);
+    const float width=SurveyLayer==Clearing::Storm::GroundLayer::Resources?160:113;
+    const int columns=FMath::Clamp(int((right-left)/width),1,7);
+    const float top=112,bottom=ui.h-80;
+    if(right-left<width || bottom<=top) return;
+    ui.panel((ui.w-264)/2,58,264,28);
+    ui.text((ui.w-264)/2,72,264,str(Clearing::Storm::layerName(SurveyLayer))+TEXT("    ·    Backslash to cycle"),Mint,Body,true,1);
+    for(int row=0;row<5;++row) for(int col=0;col<columns;++col){
+        float cx=left+(right-left)*(col+.5f)/columns,cy=top+(bottom-top)*(row+.5f)/5;
+        FVector origin,ray;
+        if(!player->DeprojectScreenPositionToWorld(cx*ui.scale,cy*ui.scale,origin,ray) || ray.Z>=0) continue;
+        Clearing::Point spot;
+        if(!Grove->SampleSurface(origin,ray,spot)) continue;
+        auto sample=world.surveyGround(spot,Selected);
+        if(!sample) continue;
+        ui.box(cx-width/2+3,cy-11,width-6,22,Ink,Corner);
+        ui.text(cx-width/2+5,cy,width-10,str(sample->label(SurveyLayer)),Paper,Body,true,1);
+    }
+}
+
 void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
     using namespace CampUI;
     using namespace Clearing;
@@ -70,22 +95,26 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
     };
     switch(Inspected){
     case Subject::Ground:{
-        auto g=s.assessGround(ObjectSpot);
+        auto plot=s.surveyGround(ObjectSpot,Selected);
+        if(!plot){Inspect=false;return;}
+        const auto& g=plot->land;
         title=str(g.zone());
+        field(TEXT("Biome"),str(plot->biomeName()));
         field(TEXT("Soil"),str(g.soil()));
         field(TEXT("Elevation"),FString::Printf(TEXT("%.1f m"),g.elevation));
         field(TEXT("Grade"),percent(g.slope));
-        field(TEXT("Moisture"),percent(s.climateAt(ObjectSpot).moisture(g)));
+        field(TEXT("Moisture"),percent(plot->water));
         field(TEXT("Drainage"),percent(g.drainage));
         field(TEXT("Fertility"),percent(g.fertility));
         field(TEXT("Planting"),percent(g.planting));
         field(TEXT("Stability"),percent(g.stability));
         field(TEXT("Flood risk"),percent(g.flood));
         field(TEXT("Foundation"),percent(g.suitability));
+        if(g.restriction()) field(TEXT("Blocked"),str(g.restriction()));
         if(g.footing(true)>g.suitability) field(TEXT("After drainage"),percent(g.footing(true)));
         field(TEXT("Preparation"),str(g.prepare()));
         field(TEXT("Surface clues"),str(g.geology()));
-        field(TEXT("Deposits"),TEXT("Unconfirmed"));
+        field(TEXT("Deposits"),plot->ore<0?FString(TEXT("Unconfirmed")):number(plot->ore)+TEXT(" ore"));
         break;
     }
     case Subject::Patch:

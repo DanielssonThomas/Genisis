@@ -116,6 +116,8 @@ class AStormView : public AHUD
     void LoadCamp(bool Automatic);
     int SeenRestore=0,LastCapture=-1;
     bool Following=false,Chronicle=false,SettingsPage=false;
+    Clearing::Storm::GroundLayer SurveyLayer=Clearing::Storm::GroundLayer::Off;
+    void DrawSurvey(CampUI::Sheet& ui);
     using Subject=Picking::Subject;
     Picking::Target UnderCursor,Cycled;
     FVector2D CyclePixel=FVector2D::ZeroVector;

@@ -47,6 +47,9 @@ ResourceRegion resourceRegion(Point pos,const GroundAssessment& land) const {
 ResourceRegion resourceRegion(Point pos) const {
     return resourceRegion(pos,assessGround(pos));
 }
+bool knowsSeam(const Person& actor,int k) const {
+    return !replayBeforeBronze && actor.seams[k] && sees(actor,deposits[k].pos);
+}
 // Simulation survey only. Never send an entire chunk's inventory to a resident.
 ResourceChunk resourceChunk(int x,int y,const Person* actor=nullptr) const {
     ResourceChunk result;
@@ -55,7 +58,7 @@ ResourceChunk resourceChunk(int x,int y,const Person* actor=nullptr) const {
     if(!withinMap(corner)) return result;
     if(actor && replayBeforeBronze) return result;
     for(int k=0;k<int(deposits.size());++k) if(inResourceChunk(deposits[k].pos,x,y)){
-        if(actor && (!actor->seams[k] || !sees(*actor,deposits[k].pos))) continue;
+        if(actor && !knowsSeam(*actor,k)) continue;
         result.veins.push_back(k);
         result.minerals+=deposits[k].units;
     }
