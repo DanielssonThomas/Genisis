@@ -317,7 +317,7 @@ void archiveLots(Record& r,Inventory::Lots& lots,const Inventory::ExposureLedger
             !(schema>=PreservationSchema && preservedFruit(lot)) &&
             !(schema>=CampMealSchema && lot.preparation==Preparation::FireCooked &&
               lot.group==woodlandRecipe.output && lot.harvested>=0 &&
-              lot.plant!=PlantSpecies::Unknown && lot.plant==productSpecies(woodlandRecipe.input) &&
+              lot.plant==PlantSpecies::Embercap && lot.plant==productSpecies(woodlandRecipe.input) &&
               lot.expiry>0 && lot.expiry-lot.harvested<=woodlandRecipe.shelfLife)) ||
            lot.group<FoodGroup::Fruit || lot.group>FoodGroup::Unknown ||
            lot.plant<PlantSpecies::Unknown || lot.plant>=PlantSpecies::Count ||
