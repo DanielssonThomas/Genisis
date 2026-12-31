@@ -1042,6 +1042,53 @@ void AGrove::SetRange(int metres){
     }
 }
 
+// Offline journey gate. Inspect submitted components and picking slots after
+// switching subjects, including a real restore while the carrier is away.
+bool AGrove::CheckJourney(const Storm& s) const {
+    if(!FitsRoster(s) || Batches[TEXT("Pole")]->GetInstanceCount()!=Targets.poles.Num()) return false;
+    TSet<UPrimitiveComponent*> residents;
+    TMap<UInstancedStaticMeshComponent*,TSet<int>> pieces;
+    int buildings=0,loads=0,eligible=0,total=0;
+    for(int i=0;i<s.size();++i){
+        const auto& p=s.people[i];
+        auto* body=Batches.FindRef(*FString::Printf(TEXT("Body%d"),i));
+        const bool skin=Actors[i] && Actors[i]->IsVisible();
+        if(!p.departed){
+            bool rigid=body && body->IsVisible() && body->GetInstanceCount()==1;
+            if(skin==rigid || p.id!=i+1) return false;
+            residents.Add(skin?static_cast<UPrimitiveComponent*>(Actors[i]):body);
+        }
+        auto* hut=Batches.FindRef(*FString::Printf(TEXT("Hut%d"),i));
+        if(!p.project.claimed() && (p.work || p.wood)){
+            FTransform pose;
+            if(!hut || !hut->IsVisible() || hut->GetInstanceCount()!=1 ||
+               !hut->GetInstanceTransform(0,pose) || !pose.GetLocation().Equals(Ground(p.site),.1)) return false;
+            ++buildings;
+        }
+        if(p.project.claimed() && (hut || Modules[i].IsEmpty())) return false;
+        for(const auto& part:Modules[i]){
+            if(!part.batch || !part.batch->IsVisible() || part.slot<0 || part.slot>=part.batch->GetInstanceCount()) return false;
+            auto& slots=pieces.FindOrAdd(part.batch);
+            if(slots.Contains(part.slot)) return false;
+            slots.Add(part.slot);
+        }
+        buildings+=Modules[i].Num();
+        int carried=0;
+        for(auto key:Targets.poles) if(key.kind==Picking::Subject::Resident && key.index==i) ++carried;
+        if(carried!=int(p.load && (!skin || Movement[i].gripped))) return false;
+        loads+=carried;
+    }
+    for(auto& batch:Parts) if(batch.Value->GetInstanceCount()!=pieces.FindRef(batch.Value).Num()) return false;
+    if(residents.Num()!=s.size()) return false;
+    for(auto group:Colonies){
+        total+=group.Plants->GetInstanceCount();
+        if(group.Plants->IsVisible()) eligible+=group.Plants->GetInstanceCount();
+    }
+    UE_LOG(LogTemp,Display,TEXT("Follow t=%d residents=%d buildingPieces=%d loads=%d cover=%d/%d"),
+        s.time,residents.Num(),buildings,loads,eligible,total);
+    return true;
+}
+
 void AGrove::UpdateGroundCover(V eye,V aim){
     if(Colonies.IsEmpty()) return;
     auto* player=GetWorld()->GetFirstPlayerController();
