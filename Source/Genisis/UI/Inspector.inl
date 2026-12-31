@@ -269,7 +269,7 @@ void AStormView::Details(float w,float h){
             if(!s.mealAccess(Selected,site)) return;
             auto& owner=s.people[site];
             field(owner.mealAgreement?TEXT("Shared rack free"):TEXT("Private rack free"),
-                  number(s.rackCapacity-s.rackLoad(owner.rack))+TEXT(" / ")+number(s.rackCapacity));
+                  number(s.freeRack(owner))+TEXT(" / ")+number(s.rackCapacity));
             if(owner.project.masonry){
                 auto local=s.climateAt(owner.site);
                 double cellar=s.cellarTemperature(owner,local);
@@ -277,6 +277,22 @@ void AStormView::Details(float w,float h){
             }
             foodRows(TEXT("Stored"),owner.rack);
         };
+        for(auto& entry:s.titles){
+            int site=entry.first;
+            auto& host=s.people[site];
+            if(!host.furniture[Rack] || !s.atFitting(p,host) ||
+               (!s.siteRights(site,Selected) && !s.granaryUnits(Selected,site))) continue;
+            field(TEXT("Granary #")+number(site+1),number(s.freeRack(host))+TEXT(" / ")+number(s.rackCapacity)+TEXT(" free"));
+            if(site==Selected){
+                field(TEXT("Private servings"),number(s.rackCapacity-s.freeRack(host)-s.rackLoad(host.rack)));
+                continue;
+            }
+            field(TEXT("Deposit"),s.granaryAccess(Selected,site,Clearing::Storm::UseSite)?TEXT("Allowed"):TEXT("Closed"));
+            field(TEXT("Your servings"),number(s.granaryUnits(Selected,site))+
+                  (s.granaryAccess(Selected,site,Clearing::Storm::Extract)?TEXT(" / can retrieve"):TEXT(" / locked")));
+            for(auto& bin:host.granary) if(bin.owner==Selected)
+                foodRows(TEXT("Private lot"),bin.goods);
+        }
         rackRows(Selected);
         int pantryPeer=s.mealPeer(Selected);
         if(pantryPeer>=0) rackRows(pantryPeer);

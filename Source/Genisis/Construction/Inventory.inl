@@ -77,6 +77,16 @@ void retireSite(int i,bool failed){
     int returned=p.rack.sticks;
     TimberBatch salvaged=p.rack.packWood;
     if(p.rack.provisions) p.receiveStock(p.rack.takeStock(Good::Food,p.rack.provisions));
+    // Leave salvaged bins at the demolished building under the depositor's
+    // custody. At the placement limit use the existing teardown refund rule.
+    for(auto& bin:p.granary){
+        auto& owner=people[bin.owner];
+        if(owner.deposits.size()<maxPlacements){
+            owner.scheduleExpiry(bin.goods.expiry);
+            owner.deposits.push_back({std::move(bin.goods),p.site});
+        }else owner.receiveStock(bin.goods);
+    }
+    p.granary.clear();
     p.mealAgreement=0;
     p.rack={};
     auto recover=[&](int work,int wood,auto& boards){

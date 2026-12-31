@@ -123,13 +123,17 @@ void ageFood(Person& p){
         d.goods.exposure.advance(d.goods.lots,d.goods.expiry,time,{local.air,local.rain});
         p.scheduleExpiry(d.goods.expiry);
     }
-    if(!p.rack.provisions) return;
+    ageRack(p);
+}
+void ageRack(Person& p){
+    if(!p.rack.provisions && p.granary.empty()) return;
     auto local=climateAt(p.site);
     if(p.project.masonry && p.furniture[Rack]) local.air=cellarTemperature(p,local);
     auto& shell=p.project;
     double leak=unit((.9-shell.roof.condition)/.3);
     double wet=std::max({shell.moisture,shell.walls.moisture,shell.roof.moisture*leak,
                          local.rain*leak,shell.moldLevel(),double(flooded(p.site))});
+    ageGranary(p,{local.air,wet});
     p.rack.exposure.advance(p.rack.lots,p.rack.foodExpiry,time,{local.air,wet});
 }
 
@@ -144,9 +148,11 @@ static bool validRack(const Person& p){
        rack.sticks<0 || rack.sticks>rackCapacity || !rack.packWood.valid(rack.sticks)) return false;
     if(rack.provisions<0 || rack.provisions>rackCapacity || !rack.food.valid(rack.provisions) ||
        rack.foodExpiry<0 || (p.mealAgreement && !p.furniture[Rack])) return false;
-    int units=rackLoad(rack);
+    int units=rackCapacity-freeRack(p);
     return units<=rackCapacity && (!units || (p.work==180 && p.furniture[Rack]));
 }
+#include "Granary.inl"
+
 // An explicit sharing decision names the live household agreement. A bed
 // or a right to use the building never grants custody of private provisions.
 int mealPeer(int site) const {
@@ -178,7 +184,7 @@ bool canMoveMeal(int actor,int site,bool store) const {
     auto& p=people[actor];
     auto& rack=people[site].rack;
     // The free count excludes promised food, which still occupies pack space.
-    if(store) return p.provisions && !p.spoiledUnits(time) && rackLoad(rack)<rackCapacity;
+    if(store) return p.provisions && !p.spoiledUnits(time) && freeRack(people[site])>0;
     return rack.provisions && !rack.spoiledUnits(time) && p.canStoreFood();
 }
 bool moveMeal(int actor,int site,bool store){
@@ -199,7 +205,7 @@ bool canMoveStock(int i,Good kind,bool store) const {
     auto& owner=people[i];
     auto& rack=owner.rack;
     if(!permits(i,i,store?UseSite:Extract) || !installed(owner,Rack) || !atFitting(owner)) return false;
-    if(store) return owner.availableStock(kind)>0 && rackLoad(rack)<rackCapacity;
+    if(store) return owner.availableStock(kind)>0 && freeRack(owner)>0;
     return rack.availableStock(kind)>0 && owner.canCarry(kind,1);
 }
 bool moveStock(int i,Good kind,bool store){

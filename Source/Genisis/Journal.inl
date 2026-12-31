@@ -8,7 +8,8 @@ static constexpr int TastingSchema=55;
 static constexpr int CampMealSchema=56;
 static constexpr int GardenSchema=57;
 static constexpr int PreservationSchema=58;
-static constexpr int CurrentSchema=PreservationSchema;
+static constexpr int GranarySchema=59;
+static constexpr int CurrentSchema=GranarySchema;
 #include "Storage/GardenRecord.inl"
 // Replay uses the inventory rules of the recorded schema.
 void replayInventory(int schema){
@@ -17,6 +18,7 @@ void replayInventory(int schema){
     historicalCampMeal=schema<CampMealSchema;
     historicalGardens=schema<GardenSchema;
     historicalPreservation=schema<PreservationSchema;
+    historicalGranaries=schema<GranarySchema;
     for(auto& p:people){
         if(p.historicalStores && schema>=StoreSchema) p.barrel=p.skills[Barrel];
         p.historicalStores=schema<StoreSchema;
@@ -509,6 +511,20 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
             }
             if(rack.provisions) archiveLots(r,rack.lots,rack.exposure,rack.provisions,rack.foodExpiry,rack.food,schema);
         }else if(r.reading) actor.barrel=actor.skills[Barrel];
+        if(schema>=GranarySchema){
+            std::set<int> owners;
+            r.list(actor.granary,[&](Person::GranaryBin& bin){
+                auto& b=bin.goods;
+                r(bin.owner,b.units,b.expiry,b.food.count);
+                if(!r.data || bin.owner<0 || bin.owner>=size() || bin.owner==actor.id-1 ||
+                   !owners.insert(bin.owner).second || b.units<1 || b.units>rackCapacity ||
+                   b.expiry<0 || !b.food.valid(b.units)){
+                    r.data.setstate(std::ios::failbit);
+                    return;
+                }
+                archiveLots(r,b.lots,b.exposure,b.units,b.expiry,b.food,schema);
+            },rackCapacity);
+        }else if(!actor.granary.empty()) r.data.setstate(std::ios::failbit);
         archiveLots(r,actor.lots,actor.exposure,actor.provisions,actor.foodExpiry,actor.food,schema);
         auto recordBatch=[&](Inventory::Batch& b){
             if(b.kind==Good::Food) archiveLots(r,b.lots,b.exposure,b.units,b.expiry,b.food,schema);

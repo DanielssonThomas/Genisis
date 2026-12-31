@@ -135,6 +135,157 @@ static void rackTransfers(){
     assert(!empty.restore(loaded.snapshot()) && before==empty.snapshot());
 }
 
+static void sharedGranary(){
+    using Inventory::Good;
+    Storm camp(731,false,3);
+    furnish(camp);
+    auto& host=camp.people[0];
+    auto& farmer=camp.people[1];
+    host.task=farmer.task=Think;
+    host.furniture.set(Rack);
+    farmer.pos=host.site;
+    farmer.receiveStock(Inventory::serving(Inventory::FoodGroup::Roots,400,2));
+    const auto legacy=camp.snapshot(57);
+    Storm loaded;
+    assert(loaded.restore(legacy) && loaded.snapshot(57)==legacy);
+    loaded.replayInventory(57);
+    assert(loaded.grantSite(0,0,{1},Storm::UseSite|Storm::Extract));
+    assert(!loaded.moveHarvest(1,0,true));
+    loaded.replayInventory(Storm::CurrentSchema);
+    assert(loaded.moveHarvest(1,0,true));
+    auto offered=[&](const char* action){
+        auto choices=camp.menu(1);
+        return std::find(choices.begin(),choices.end(),Storm::Choice{action,1})!=choices.end();
+    };
+    assert(!offered("deposit-harvest"));
+    camp.people[2].pos=host.site;
+    camp.controlled.fill(true);
+    assert(camp.commit(0,{"grant-use",2},camp.options(0)));
+    assert(camp.commit(1,{"accept",1},camp.options(1)));
+    for(int tick=0;tick<4;++tick) camp.advanceJob(1);
+    assert(offered("deposit-harvest"));
+    assert(camp.commit(1,{"deposit-harvest",1},camp.options(1)));
+    assert(camp.commit(1,{"deposit-harvest",1},camp.options(1)));
+    assert(host.granary.size()==1 && host.granary.front().goods.lots.size()==1);
+    auto& neighbour=camp.people[2];
+    neighbour.task=Think;
+    neighbour.pos=host.site;
+    neighbour.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,390));
+    assert(camp.grantSite(0,0,{2},Storm::UseSite|Storm::Extract));
+    assert(camp.commit(2,{"deposit-harvest",1},camp.options(2)));
+    assert(host.granary.size()==2 && camp.freeRack(host)==3);
+    assert(!farmer.provisions && !host.rack.provisions && !offered("retrieve-harvest"));
+    host.rack.stone=3;
+    host.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,500));
+    assert(!camp.moveMeal(0,0,true) && !camp.moveMeal(0,0,false));
+    assert(camp.commit(0,{"grant-extraction",2},camp.options(0)));
+    assert(camp.commit(1,{"accept",1},camp.options(1)));
+    for(int tick=0;tick<4;++tick) camp.advanceJob(1);
+    assert(offered("retrieve-harvest"));
+    // Record the same menu commands the decision layer journals. The stale
+    // withdrawal itself must not appear as a successful decision on tape.
+    {
+        Storm replay,source=camp;
+        std::stringstream tape;
+        tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(source.snapshot())<<'\n';
+        auto header=[&](char verb){
+            tape<<verb<<' '<<source.time<<' '<<source.start<<' '<<source.end<<' '<<int(source.weather)
+                <<' '<<source.intensity<<' '<<source.phaseIndex<<' '<<Replay::mask(source.controlled)<<' ';
+        };
+        auto act=[&](int actor,Storm::Choice choice){
+            header('C');
+            tape<<actor<<' '<<std::quoted(choice.action)<<' '<<choice.target<<" \"Granary\" \"\" 0 0 0 \"\" \"\"\n";
+            source.observe(source.people[actor]);
+            assert(source.commit(actor,choice,source.options(actor)));
+            source.recordReflection(actor,choice.action,"");
+            source.decision(actor,"Local","Granary");
+        };
+        act(2,{"retrieve-harvest",1});
+        act(0,{"revoke-extraction",2});
+        act(1,{"dispute-extraction",1});
+        header('E');
+        tape<<std::quoted(source.snapshot());
+        assert(Replay::play(tape,replay));
+        assert(replay.snapshot()==source.snapshot() && replay.granaryUnits(1,0)==2 && replay.people[2].provisions==1);
+    }
+    const auto pending=camp.options(1);
+    const auto checkpoint=camp.snapshot();
+    assert(loaded.restore(checkpoint) && loaded.snapshot()==checkpoint);
+    for(auto* world:{&camp,&loaded}){
+        assert(world->commit(0,{"revoke-extraction",2},world->options(0)));
+        assert(world->permits(0,1,Storm::UseSite) && !world->permits(0,1,Storm::Extract));
+        assert(!world->commit(1,{"retrieve-harvest",1},pending));
+        assert(!world->moveHarvest(1,0,false));
+        assert(world->commit(1,{"dispute-extraction",1},world->options(1)));
+        assert(world->events.back().topic==Storm::Refused && world->events.back().actor==1);
+        assert(world->granaryUnits(1,0)==2 && world->granaryUnits(2,0)==1);
+        assert(!world->people[1].provisions && world->people[0].provisions==1);
+        assert(world->grantSite(0,0,{1},Storm::Extract));
+        const auto approved=world->options(1);
+        assert(world->commit(1,{"retrieve-harvest",1},approved));
+        assert(!world->commit(1,{"retrieve-harvest",1},approved));
+        assert(world->people[1].provisions==1 && world->people[1].foodExpiry==400);
+        assert(world->people[0].rack.stone==3 && world->granaryUnits(1,0)==1);
+        assert(world->moveHarvest(2,0,false) && world->people[2].foodExpiry==390);
+        assert(!world->moveHarvest(2,0,false) && world->granaryUnits(1,0)==1);
+    }
+    assert(camp.snapshot()==loaded.snapshot());
+    assert(!camp.snapshot().empty() && camp.snapshot(57).empty());
+    Storm malformed=loaded;
+    malformed.people[0].granary.front().owner=malformed.size();
+    assert(!loaded.restore(malformed.snapshot()) && loaded.snapshot()==camp.snapshot());
+    malformed=loaded;
+    malformed.people[0].rack.stone=6;
+    assert(!loaded.restore(malformed.snapshot()) && loaded.snapshot()==camp.snapshot());
+    assert(loaded.leave(0));
+    assert(!loaded.moveHarvest(1,0,false));
+    loaded.time=400;
+    loaded.step();
+    assert(!loaded.granaryUnits(1,0) && loaded.people[1].wastedFood>=1);
+    host.project.design=Construction::Lodge;
+    camp.retireSite(0,false);
+    assert(host.granary.empty() && farmer.provisions==1 && host.provisions==1);
+    assert(camp.pickUpStock(2,Good::Food,1) && farmer.provisions==2);
+}
+
+static void granaryPlan(){
+    Storm camp(731,false,2);
+    camp.settle();
+    furnish(camp);
+    camp.turns=0;
+    camp.leader=0;
+    camp.controlled.fill(true);
+    auto& host=camp.people[0];
+    auto& farmer=camp.people[1];
+    host.furniture.set(Rack);
+    farmer.pos=host.pos=host.site;
+    host.task=farmer.task=Think;
+    farmer.trust=1;
+    farmer.hunger=farmer.thirst=farmer.tired=0;
+    host.tired=0;
+    farmer.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,600,2));
+    assert(camp.grantSite(0,0,{1},Storm::UseSite|Storm::Extract));
+    auto choices=camp.menu(0);
+    auto plan=std::find_if(choices.begin(),choices.end(),[](auto& c){return c.action.starts_with("party-granary-");});
+    assert(plan!=choices.end() && camp.commit(0,*plan,camp.options(0)));
+    assert(camp.scheduled(1) && farmer.task==Walk);
+    camp.controlled.fill(false);
+    auto before=camp.snapshot();
+    Storm loaded;
+    assert(loaded.restore(before) && loaded.snapshot()==before);
+    Storm interrupted=loaded;
+    interrupted.titles.at(0).grants.front().until=interrupted.time+1;
+    interrupted.step();
+    assert(!interrupted.granaryUnits(1,0) && interrupted.people[1].provisions==2);
+    for(auto* world:{&camp,&loaded}){
+        world->step();
+        assert(world->granaryUnits(1,0)==1 && world->people[1].provisions==1 && !world->scheduled(1));
+        world->step();
+        assert(world->granaryUnits(1,0)==1);
+    }
+    assert(camp.snapshot()==loaded.snapshot());
+}
+
 static void rackCapacity(){
     using Inventory::Good;
     Storm camp(731,false,1);
@@ -444,6 +595,22 @@ static void householdWithdrawal(){
     assert(camp.formHousehold(0,1));
     camp.controlled.fill(false);
     assert(camp.household(0) && camp.household(0)==camp.household(1));
+    {
+        auto privateHome=camp;
+        auto& host=privateHome.people[0];
+        auto& depositor=privateHome.people[1];
+        host.furniture.set(Rack);
+        host.pos=depositor.pos=host.site;
+        depositor.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,600));
+        assert(privateHome.grantSite(0,0,{1},Storm::UseSite|Storm::Extract));
+        assert(privateHome.moveHarvest(1,0,true));
+        assert(privateHome.shareMeals(0,1,true));
+        assert(!privateHome.moveMeal(0,0,false));
+        depositor.hunger=.7;
+        depositor.task=Think;
+        assert(privateHome.supplyHome(*privateHome.fact(privateHome.household(1)->id),1,0,false));
+        assert(depositor.provisions==1 && privateHome.granaryUnits(1,0)==0);
+    }
     assert(offered(camp,"make-door"));
     auto options=camp.options(0);
     {
@@ -576,6 +743,8 @@ int main(){
     guestSleep();
     returnFittings();
     interruptMeal();
+    sharedGranary();
+    granaryPlan();
     rackTransfers();
     rackCapacity();
     reservedStick();

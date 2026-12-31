@@ -1,3 +1,6 @@
+// Walk directions occupy nodes 0..7. The remaining targets name rack sites.
+static constexpr int granaryWaypoint=8;
+static bool granaryTrip(const Assignment& a){return a.kind==4 && a.node>=granaryWaypoint;}
 int workerIndex(int actor) const {
     return actor>0 && adult(actor-1) && people[actor-1].id==actor?actor-1:-1;
 }
@@ -18,12 +21,17 @@ bool validPlan(const GroupPlan& proposal,int camp=0) const {
         if((a.finished && (a.paused || a.running)) || (a.running && a.paused) || ((a.running || a.paused) && a.start>time)) return false;
         if(a.kind==1 && (a.node<0 || a.node>=int(trees.size()))) return false;
         if((a.kind==2 || a.kind==3) && a.node!=a.kind-2) return false;
-        if(a.kind==4 && (a.node<0 || a.node>=8)) return false;
+        if(a.kind==4 && (a.node<0 || a.node>=granaryWaypoint+(historicalGranaries?0:size()))) return false;
     }
     return true;
 }
 bool validTarget(int i,const Assignment& a) const {
     if((a.kind==1 && !canWork(i,Gather)) || !reachable(a.target) || flooded(a.target)) return false;
+    if(granaryTrip(a)){
+        int site=a.node-granaryWaypoint;
+        return canMoveHarvest(i,site,true) && people[i].provisions>1 &&
+            a.target.distance(fittingSite(people[site]))<.001;
+    }
     if(a.kind==4) return true;
     if(!usableNode(a.kind,a.node) || nodePosition(a.kind,a.node).distance(a.target)>.001) return false;
     auto& p=people[i];
@@ -87,7 +95,11 @@ bool proposePlan(int i,GroupPlan proposal){
     for(auto& a:proposal.members){
         int j=workerIndex(a.actor);
         if(a.start<time || a.running || a.paused || a.finished) return false;
-        a.target=a.kind==4?waypoint(j,a.node):nodePosition(a.kind,a.node);
+        if(granaryTrip(a)){
+            int site=a.node-granaryWaypoint;
+            if(!holdsTitle(site,i)) return false;
+            a.target=fittingSite(people[site]);
+        }else a.target=a.kind==4?waypoint(j,a.node):nodePosition(a.kind,a.node);
         if(!validTarget(j,a)) return false;
         if(a.kind==1 && !visibleStock(people[i],a.node)) return false;
         if(a.kind==2 || a.kind==3){
@@ -120,7 +132,7 @@ bool dispatchAssignment(int i,Assignment& a){
     else learnNode(i,a.kind,a.node);
     constexpr Task tasks[]={Think,Gather,Drink,Eat,Walk};
     p.task=tasks[a.kind];
-    p.reason="Group plan / "+std::string(duty(a.kind));
+    p.reason="Group plan / "+std::string(granaryTrip(a)?"Store harvest":duty(a.kind));
     p.goal=duty(councilFor(i).groupPlan.goal);
     p.divert=false;
     a.running=true;
@@ -164,6 +176,13 @@ void finishCampPlan(int c){
     for(auto& a:plan.members){
         int i=workerIndex(a.actor);
         if(a.running && i>=0 && people[i].task==Think && !people[i].collapse){
+            if(granaryTrip(a)){
+                if(people[i].provisions<2 || !moveHarvest(i,a.node-granaryWaypoint,true))
+                    logEvent(i,Refused,"Group plan / granary unavailable",a.node-granaryWaypoint);
+                a.running=false;
+                a.finished=true;
+                continue;
+            }
             a.running=false;
             a.finished=true;
             logEvent(i,Cooperation,"Finished / "+std::string(duty(a.kind)),councilFor(i).leader);

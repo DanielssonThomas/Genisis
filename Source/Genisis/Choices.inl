@@ -354,6 +354,20 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         if(canMoveMeal(i,i,false)) add("withdraw",int(Good::Food));
     }
     for(auto& recipe:fruitRecipes) if(canPreserve(i,recipe)) add(recipe.action);
+    if(!historicalGranaries){
+        for(auto& [site,title]:titles){
+            if(atFitting(p,people[site])){
+                if(canMoveHarvest(i,site,true)) add("deposit-harvest",site+1);
+                if(canMoveHarvest(i,site,false)) add("retrieve-harvest",site+1);
+                if(deniedExtraction(i,site)) add("dispute-extraction",site+1);
+            }
+            if(title.holds(i) && people[site].furniture[Rack]){
+                std::set<int> recipients;
+                for(auto& g:title.grants) if(canRevokeExtraction(site,i,g.recipient) &&
+                    recipients.insert(g.recipient).second) add(siteAction(site,i,"revoke-extraction"),g.recipient+1);
+            }
+        }
+    }
     appendGearChoices(p,result);
     return result;
 }
@@ -494,10 +508,18 @@ std::string options(int i,bool preview=false) const {
         auto describeRack=[&](int site){
             if(!mealAccess(i,site)) return;
             auto& owner=people[site];
-            s<<" Rack #"<<site+1<<" free "<<rackCapacity-rackLoad(owner.rack)<<"/"<<rackCapacity
+            s<<" Rack #"<<site+1<<" free "<<freeRack(owner)<<"/"<<rackCapacity
              <<(owner.mealAgreement?" shared":" private")<<".";
             for(auto& lot:owner.rack.exposure.view(owner.rack.lots)) s<<" "<<lot.units<<" "<<lot.name()<<" expires "<<lot.expiry<<" rot "<<lot.rot/100.<<"s mold "<<lot.mold/100.<<"s.";
         };
+        if(!historicalGranaries) for(auto& [site,title]:titles){
+            auto& host=people[site];
+            if(!atFitting(p,host) || !host.furniture[Rack] ||
+               (!siteRights(site,i) && !granaryUnits(i,site))) continue;
+            s<<" Granary #"<<site+1<<" free "<<freeRack(host)<<"/"<<rackCapacity
+             <<", yours "<<granaryUnits(i,site)<<", deposit "<<(granaryAccess(i,site,UseSite)?"yes":"no")
+             <<", retrieve own "<<(granaryAccess(i,site,Extract)?"yes":"no")<<".";
+        }
         describeRack(i);
         int peer=mealPeer(i);
         if(peer>=0) describeRack(peer);
@@ -529,6 +551,8 @@ std::string options(int i,bool preview=false) const {
     }
     std::vector<bool> included(size());
     bool planning=std::any_of(feasible.begin(),feasible.end(),[](auto& c){return c.action.starts_with("party-");});
+    if(planning && std::any_of(feasible.begin(),feasible.end(),[](auto& c){return c.action.starts_with("party-granary-");}))
+        s<<" Workers can store one surplus serving at the named rack.";
     if(planning) s<<" | Choose one party job for the listed nearby IDs. Scout fans out from the given direction. For wood you gather and others scout. Workers decide locally. No speech required.";
     for(auto& c:feasible) s<<((talking() && listener<0)?" / ":" ")<<c.token();
     for(auto& c:feasible){
@@ -606,6 +630,9 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     // These are immediate custody changes. A timed idle job would block
     // the carrier from correcting a newly accepted overload at this boundary.
     if(gearMenuActive()){
+        if(verb=="deposit-harvest" || verb=="retrieve-harvest") return moveHarvest(i,k-1,verb=="deposit-harvest");
+        if(verb=="dispute-extraction") return disputeExtraction(i,k-1);
+        if(verb.starts_with("revoke-extraction")) return revokeExtraction(offeredSite(i,verb),i,k-1);
         if(verb=="share-meals" || verb=="close-meals") return shareMeals(i,k-1,verb=="share-meals");
         if(verb=="store-meal" || verb=="take-meal") return moveMeal(i,k-1,verb=="store-meal");
         if(verb=="weave-basket") return startGearTrial(p,Gear::Basket);

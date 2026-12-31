@@ -57,6 +57,8 @@ struct Person : Life {
             [item](const PlacedGear& placed){return placed.item==item;}));
     }
     Inventory::Stock rack;
+    struct GranaryBin { int owner=-1; Inventory::Batch goods; };
+    std::vector<GranaryBin> granary;
     Construction::Project project;
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
     bool extending() const {return project.extension.building();}
@@ -618,7 +620,10 @@ struct Storm : Watershed, CampCouncil {
         if(fireside) for(int i=0;i<size();++i) if(member(i)) inspectStructure(i);
         growPlants();
         for(int i=0;i<size();i++) {
-            if(!member(i)) continue;
+            if(!member(i)){
+                if(!people[i].granary.empty()) ageRack(people[i]);
+                continue;
+            }
             ageFood(people[i]);
             tendOffer(people[i]);
             people[i].expireDeposits(time);
