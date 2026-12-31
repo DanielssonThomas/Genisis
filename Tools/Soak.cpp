@@ -39,12 +39,13 @@ static bool run(unsigned seed,int count,Biome region,double giving=-1){
             Job job;
             Point pos;
             int work;
+            bool unplanted;
             std::array<int,TechniqueCount> trials;
         };
         std::array<State,30> before;
         for(int i=0;i<count;i++){
             auto& p=sim.people[i];
-            before[i]={p.task,p.job,p.pos,p.work,{}};
+            before[i]={p.task,p.job,p.pos,p.work,p.garden.crop==Crop::Empty,{}};
             std::copy_n(p.trials,TechniqueCount,before[i].trials.begin());
         }
         control.step();
@@ -60,6 +61,11 @@ static bool run(unsigned seed,int count,Biome region,double giving=-1){
             if(current.sticks<0 || current.stone<0 || current.fibre<0 || current.provisions<0 || current.wood<0)
                 return fail("negative stock",i);
             for(int k=Rope;k<Footings;k++) accounted-=(current.trials[k]-prev.trials[k])*recipes[k].sticks;
+            // One stick becomes a digging implement when a plot is started.
+            if(prev.unplanted && current.garden.crop!=Crop::Empty && current.garden.tool){
+                if(current.garden.labor!=1) return fail("garden tool without planting work",i);
+                --accounted;
+            }
             if(current.job.type!=prev.job.type){
                 if(current.job.type==80) --accounted;
                 if(prev.job.type>=100 && current.furniture[prev.job.type-100])
