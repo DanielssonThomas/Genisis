@@ -152,6 +152,22 @@ Add `-FoodPackCheck` to the council check to capture the same paused leader with
 
 For an independent currency check, append `-CampMarketCheck` to the base `-CampPartitionCheck` command alone. The paused eight-person fixture stages smiths and local barter, selects residents directly and drives the World sheet with in-process keyboard events. Require `CampMarket` with `reserve=1 balance=1 originReserve=0 disk=PASS` and `CampPartition gate: PASS`. Inspect the five `Roster8-Camps2-*.png` captures in the new run directory. Check **Camp 1** shows a declined proposal in `Camp1Declined` and `Camp1Reload`. Check **Camp 2** shows adopted terms in `Camp2Adopted` and the logged issuer holding one unit backed by one bronze in `Camp2Payments` and `Camp2Reload`. Compare the deposit receipt and camp label before and after reload. The seller may reset to a different local resident. The gate checks file creation and simulation state. Review the rendered labels and values in the images.
 
+### Regional harvest and tree detail
+
+Use the [offline helper](#offline-route-and-replay) with separate profile directories for each of these runs.
+
+```powershell
+Invoke-OfflineGame harvest '-CampPartitionCheck -RegionalYieldCheck -Fidelity=3'
+Invoke-OfflineGame trees '-CampPartitionCheck -OrchardPairs -Fidelity=3'
+Invoke-OfflineGame control '-CampPartitionCheck -OrchardPairs -OrchardControl -Fidelity=3'
+```
+
+Require `CampPartition gate: PASS` in each log. The harvest run uses ordinary stand positions and a staged observer. Check five species panels, one fruit lot, standing timber after picking, disk restore and the felled apple after one year. The paired run moves specimens in an isolated scene for comparison. From left to right each frame shows a reference tree and a fruit plant. Apple and mango use Copse as the reference, plum and banana use SilverBirch, and coconut uses RiverWillow. The control substitutes regular timber stands on the right. Verify Ultra, noon lighting and the camera distances in the logs.
+
+Review frames 0 and 1 at 34 and 65 metres. Frames 2–5 bracket the two authored transitions using the mesh bounds, field of view and projected diameter. These distances estimate where the renderer switches detail. Compare shape, ground contact and leaf coverage across each pair. The capture directories contain `Orchard.csv` with 60 frame, GPU and primitive samples per static view after warm-up. Compare matching views separately from moving population runs.
+
+### Other offline checks
+
 For interactive review add one switch below to `& $editor $project -game -NoLiveCoding -windowed -ResX=1920 -ResY=1080 -ForceRes -OfflineLock -NoSound`. Keep a focused window for pointer and keyboard checks. Record manual input and visual inspection separately from automated gate results. Look in `Saved/Logs/Genisis.log` and `Saved/Screenshots/WindowsEditor`.
 
 | Switch | Observable outcome |

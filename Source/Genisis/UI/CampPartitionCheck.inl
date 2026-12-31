@@ -2,6 +2,8 @@
 #include "CampMarketCheck.inl"
 #include "JourneyReview.h"
 #include "RHIStats.h"
+#include "Engine/StaticMesh.h"
+#include "StaticMeshResources.h"
 
 // Opt-in offscreen check. Drive the same setup controls as DesktopCheck using
 // in-process key events only. Stop the realtime clock while cycling disk saves.
@@ -26,7 +28,8 @@ void AStormView::CampPartitionCheck(){
     const bool markets=FParse::Param(args,TEXT("CampMarketCheck"));
     if(markets && councils){finish(false,TEXT("choose one focused check"));return;}
     const bool journeys=FParse::Param(args,TEXT("JourneyCheck"));
-    const bool regional=FParse::Param(args,TEXT("RegionalYieldCheck"));
+    const bool orchard=FParse::Param(args,TEXT("OrchardPairs"));
+    const bool regional=orchard || FParse::Param(args,TEXT("RegionalYieldCheck"));
     const int run=regional?0:(markets || journeys)?1:(councils?5:CheckFrame/20);
     // The optional follow capture holds each journey checkpoint for a
     // repeatable camera sweep. The simulation still advances at the same gates.
@@ -65,7 +68,11 @@ void AStormView::CampPartitionCheck(){
         Grove->ClearSight(Eye->GetActorLocation(),target,true);
         Grove->Sync(world,UIDelta,target,0);
     };
-    if(frame==0){
+    if(orchard){
+        #include "OrchardReview.inl"
+        return;
+    }
+    if(!regional && frame==0){
         if(!IFileManager::Get().MakeDirectory(*folder,true)){finish(false,TEXT("capture directory"));return;}
         if(OpeningCamps!=1){finish(false,TEXT("default camp count"));return;}
         state.Voices=false;
