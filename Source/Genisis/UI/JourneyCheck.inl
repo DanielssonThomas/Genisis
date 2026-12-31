@@ -4,7 +4,7 @@ if(frame==0){
     auto opening=MakeUnique<Storm>(CampUI::JourneyReview::seed,false,roster,Forest,false,Storm::CampTerrain);
     opening->settle(camps);
     CampUI::JourneyReview review;
-    if(!review.observe(*opening)){finish(false,TEXT("no independent journeys"));return;}
+    if(!review.observe(*opening,Storm::StandChecks::Exhaustive)){finish(false,TEXT("no independent journeys"));return;}
     JourneyActor=review.traveller;
     JourneyLocal=review.local;
     JourneyControl=MakeShared<Storm>(MoveTemp(*opening));
@@ -37,12 +37,17 @@ if(frame==4 || frame==6){
 }
 if(frame==6){
     VillageFiles::identify(world);
-    *JourneyControl=world;
+    // Keep the exhaustive control running uninterrupted across the disk save.
+    JourneyControl->profileId=world.profileId;
+    if(world.snapshot()!=JourneyControl->snapshot() || int(world.surveys.size())!=world.size()){
+        finish(false,TEXT("regional control mismatch"));
+        return;
+    }
     const FString profile=UTF8_TO_TCHAR(world.profileId.c_str());
     auto restored=MakeUnique<Storm>();
     if(VillageFiles::save(world)!=TEXT("Camp saved") ||
        VillageFiles::load(*restored,false,profile)!=TEXT("Camp restored") ||
-       restored->snapshot()!=world.snapshot()){
+       !restored->surveys.empty() || restored->snapshot()!=world.snapshot()){
         finish(false,TEXT("journey disk restore"));
         return;
     }
@@ -53,7 +58,7 @@ if(frame==8){
     const int load=world.people[Selected].load;
     for(int tick=0;tick<300 && world.people[Selected].journey.finished<0;++tick){
         world.step();
-        JourneyControl->step();
+        JourneyControl->step({},Storm::StandChecks::Exhaustive);
     }
     const auto& receipt=world.people[Selected].journey;
     if(!load || receipt.delivered!=load || world.snapshot()!=JourneyControl->snapshot()){

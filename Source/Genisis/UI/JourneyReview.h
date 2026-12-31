@@ -8,10 +8,10 @@ struct JourneyReview {
     static constexpr int seed=3;
     int traveller=-1,local=-1;
 
-    bool observe(Clearing::Storm& world){
+    bool observe(Clearing::Storm& world,Clearing::Storm::StandChecks checks=Clearing::Storm::StandChecks::Scheduled){
         std::vector<bool> away(world.campCount());
         for(int tick=0;tick<1200;++tick){
-            world.step();
+            world.step({},checks);
             traveller=local=-1;
             for(int i=0;i<world.size();++i){
                 const auto& p=world.people[i];

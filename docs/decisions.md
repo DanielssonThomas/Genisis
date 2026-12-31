@@ -2,6 +2,10 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2026-12-31 · Distant work across camps
+
+[#80](https://github.com/DanielssonThomas/Genisis/issues/80) schedules [fixed tree surveys](../Source/Genisis/Perception.inl) around each resident. Repeated visibility checks cost more than movement in the measured two-camp opening. Each resident tests the actual line of sight on every observation. People, work sites, injuries, wildlife and decisions keep their original sequence. Camera position has no scheduling role. Reload rebuilds the temporary lists from the existing geography. The [paired controls](../Evidence/Population.md#distant-work-across-camps--80) matched full stepping and reproduced the same roster loss during the extended control. The cap remains 30.
+
 ## 2026-12-31 · Continental worlds
 
 The owner selected the 4,096 m option in the [extent comparison](finite-world.md). [Generation 4](https://github.com/DanielssonThomas/Genisis/commit/0e176d65b02a6ecc3fccc32e3ce03b551cb88123) gives new settlements room to explore beyond the original chart. An ocean blocks the edges. The simulation derives terrain from the seed and retains discoveries independently of each 64 m resource survey. The [regional tests](../Tools/ResourceRegionsTest.cpp) trace both rivers and revisit the same survey strip in reverse. [Older camps](saves.md#camp-compatibility) keep their original terrain, boundaries and chart cells.
