@@ -4,6 +4,7 @@
 #include "RHIStats.h"
 #include "Engine/StaticMesh.h"
 #include "StaticMeshResources.h"
+#include "../Environment/Orchard.h"
 
 // Opt-in offscreen check. Drive the same setup controls as DesktopCheck using
 // in-process key events only. Stop the realtime clock while cycling disk saves.

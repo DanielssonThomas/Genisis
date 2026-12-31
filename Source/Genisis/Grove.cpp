@@ -25,7 +25,7 @@
 
 using namespace Meadow;
 using namespace Clearing;
-#include "Environment/Orchard.inl"
+#include "Environment/Orchard.h"
 
 AGrove::AGrove(){
     SetRootComponent(CreateDefaultSubobject<USceneComponent>(TEXT("Clearing")));

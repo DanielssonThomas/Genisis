@@ -65,7 +65,7 @@ if(!shot && !tick){
 const FVector aim=(Grove->Ground(original.pos)+Grove->Ground(specimen.pos))*.5+FVector(0,0,350);
 double distance=shot?6500.:3400.;
 if(shot>=2 && !tick){
-    auto* mesh=LoadObject<UStaticMesh>(nullptr,*FString::Printf(TEXT("/Game/Art/Ecology/%s.%s"),*name,*name));
+    auto* mesh=LoadObject<UStaticMesh>(nullptr,*Orchard::path(entry.fruit,TEXT("")));
     const auto* data=mesh?mesh->GetRenderData():nullptr;
     if(!data || data->LODResources.Num()<3){finish(false,TEXT("missing orchard detail levels"));return;}
     const int lod=shot/2;
