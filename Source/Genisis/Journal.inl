@@ -319,7 +319,7 @@ void archiveLots(Record& r,Inventory::Lots& lots,const Inventory::ExposureLedger
               lot.expiry>0 && lot.expiry-lot.harvested<=woodlandRecipe.shelfLife)) ||
            lot.group<FoodGroup::Fruit || lot.group>FoodGroup::Unknown ||
            lot.plant<PlantSpecies::Unknown || lot.plant>=PlantSpecies::Count ||
-           (schema<GardenSchema && lot.plant>=PlantSpecies::Pea) ||
+           (schema<GardenSchema && lot.plant>=PlantSpecies::Pea && lot.plant<=PlantSpecies::Bean) ||
            (lot.plant!=PlantSpecies::Unknown &&
             !((lot.group==FoodGroup::Fruit && plantSpec(lot.plant).product==Berries) ||
               (lot.group==FoodGroup::Fungi && plantSpec(lot.plant).product==Fungi) ||
@@ -588,7 +588,7 @@ bool validWork(int i,int schema) {
     }
     if(p.cookingOutside() && (schema<CampMealSchema || !fireside || job.type!=80 ||
        job.other!=-1 || p.task!=Think || !p.skills[Meal] || !p.skills[Fire] || !p.triedWoodland ||
-       job.remaining>woodlandRecipe.seconds || input.plant==PlantSpecies::Unknown ||
+       job.remaining>woodlandRecipe.seconds || input.plant!=PlantSpecies::Embercap ||
        p.cooking!=Inventory::FoodGroup::Fungi || input.expiry<=time || input.harvested<0 ||
        input.harvested>time || input.rot<0 || input.mold || input.rot>100LL*(time-input.harvested) ||
        input.plant!=productSpecies(woodlandRecipe.input) ||

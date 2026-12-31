@@ -45,7 +45,7 @@ std::string viewData(int i) const {
         data<<" "<<animal.species()<<" ("<<animal.activity<<", "<<animal.threat()<<")";
         at(animal.pos);
     }
-    if(ecology() && !historicalTasting && productSpecies(Fungi)!=PlantSpecies::Unknown && sees(p,productSite(Fungi))){
+    if(ecology() && !historicalTasting && productSpecies(Fungi)==PlantSpecies::Embercap && sees(p,productSite(Fungi))){
         data<<" "<<productSpec(Fungi).name;
         at(productSite(Fungi));
         data<<(p.triedWoodland?" (observed bitter raw)":" (untested)");

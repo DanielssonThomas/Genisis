@@ -14,7 +14,8 @@ bool startWoodlandMeal(int i){
     auto& recipe=woodlandRecipe;
     int kind=recipe.input;
     auto& technique=recipes[recipe.technique];
-    if(!fireside || windy() || productSpecies(kind)==PlantSpecies::Unknown || !available(i) || !canWork(i,Study) || !p.skills[recipe.technique] ||
+    if(productSpecies(kind)!=PlantSpecies::Embercap || !fireside || windy() ||
+       !available(i) || !canWork(i,Study) || !p.skills[recipe.technique] ||
        !p.skills[Fire] || !p.ready(recipe.technique) || !p.triedWoodland || p.obligation ||
        p.pos.distance(productSite(kind))>1.8 || p.thirst>=.8 ||
        p.hunger>=.96 || p.tired>=.92 || !reachable({}) || flooded({}) ||

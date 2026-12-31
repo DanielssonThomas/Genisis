@@ -17,7 +17,13 @@ bool inSeason(int kind) const {
 PlantSpecies nativePlant(int kind) const {
     if(kind==Reeds) return PlantSpecies::CommonReed;
     if(kind==Herbs) return PlantSpecies::Yarrow;
-    if(kind==Fungi) return PlantSpecies::Chanterelle;
+    if(kind==Fungi){
+        auto site=assessGround(productSite(kind));
+        // The bitter cap grows in moist woodland. Other patches retain
+        // the ready-to-eat foraging outcome used before woodland trials.
+        return site.habitat==Habitat::Woodland && site.moisture>=.5?
+            PlantSpecies::Embercap:PlantSpecies::Mossbell;
+    }
     auto habitat=assessGround(productSite(kind)).habitat;
     for(int id=1;id<int(PlantSpecies::Count);++id){
         auto& type=plantSpec(PlantSpecies(id));
@@ -53,10 +59,7 @@ void seedPlants(){
     bankStone=scree+ShelfUnits*Shelves;
     // Keep near-bank staples in sight of the opening camp.
     if(terrainVersion==2) resources[3]={-16.,8.};
-    for(int k=0;k<ProductCount;++k){
-        plantIds[k]=nativePlant(k);
-        harvest[k].units=productSpec(k).capacity;
-        if(k<Herbs) continue;
+    for(int k=Herbs;k<ProductCount;++k){
         double best=-1;
         std::mt19937 local(seed+3021+k);
         for(int n=0;n<64;++n){
@@ -66,6 +69,10 @@ void seedPlants(){
             double score=k==Fungi?land.canopy+.4*land.moisture:land.planting;
             if(score>best){best=score;patches[k-Herbs]=q;}
         }
+    }
+    for(int k=0;k<ProductCount;++k){
+        plantIds[k]=nativePlant(k);
+        harvest[k].units=productSpec(k).capacity;
     }
     for(int i=0;i<90;++i){
         auto& tree=trees[i];
@@ -159,7 +166,7 @@ void gatherNearby(int i){
     auto& p=people[i];
     for(int k=Herbs;k<=Fungi;++k){
         if((k==Herbs?p.tired:p.hunger)<.38 || p.pos.distance(productSite(k))>1.8) continue;
-        if(k==Fungi && !historicalTasting && productSpecies(k)!=PlantSpecies::Unknown){
+        if(k==Fungi && !historicalTasting && productSpecies(k)==PlantSpecies::Embercap){
             if(p.triedWoodland){
                 if(!historicalCampMeal && startWoodlandMeal(i)) ++stockRevision;
                 continue;

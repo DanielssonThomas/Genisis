@@ -79,7 +79,7 @@ static void namedHarvest(){
     auto invalid=plantSpec(PlantSpecies::Blackberry);
     invalid.interval=0;
     assert(!invalid.valid());
-    invalid=plantSpec(PlantSpecies::Chanterelle);
+    invalid=plantSpec(PlantSpecies::Embercap);
     invalid.flush=invalid.capacity+1;
     assert(!invalid.valid());
     invalid=plantSpec(PlantSpecies::CommonReed);
@@ -193,6 +193,15 @@ static void localSeasons(){
 }
 
 static void woodlandTrial(){
+    Storm forage(4,false,8,Forest,false,2);
+    forage.settle();
+    auto& gatherer=forage.people[0];
+    gatherer.pos=forage.productSite(Fungi);
+    gatherer.hunger=.7;
+    assert(forage.productSpecies(Fungi)==PlantSpecies::Mossbell);
+    forage.gatherNearby(0);
+    assert(gatherer.hunger<.7 && !gatherer.triedWoodland);
+    assert(!forage.startWoodlandMeal(0));
     Storm world(473,false,4);
     world.settle();
     auto& picker=world.people[0];
