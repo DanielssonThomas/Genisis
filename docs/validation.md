@@ -164,7 +164,7 @@ Invoke-OfflineGame control '-CampPartitionCheck -OrchardPairs -OrchardControl -F
 
 Require `CampPartition gate: PASS` in each log. The harvest run uses ordinary stand positions and a staged observer. Check five species panels, one fruit lot, standing timber after picking, disk restore and the felled apple after one year. The paired run moves specimens in an isolated scene for comparison. From left to right each frame shows a reference tree and a fruit plant. Apple and mango use Copse as the reference, plum and banana use SilverBirch, and coconut uses RiverWillow. The control substitutes regular timber stands on the right. Verify Ultra, noon lighting and the camera distances in the logs.
 
-Review frames 0 and 1 at 34 and 65 metres. Frames 2–5 bracket the two authored transitions using the mesh bounds, field of view and projected diameter. These distances estimate where the renderer switches detail. Compare shape, ground contact and leaf coverage across each pair. The capture directories contain `Orchard.csv` with 60 frame, GPU and primitive samples per static view after warm-up. Compare matching views separately from moving population runs.
+Review frames 0 and 1 at 34 and 65 metres. Frames 2–5 bracket the two authored transitions using the instance bounds, field of view and camera distance factor. These distances estimate where the renderer switches detail. Frames 6–8 request each of the three body detail levels at a fixed 46 m on the fruit plant alone. Compare shape, ground contact and leaf coverage across each pair. The capture directories contain `Orchard.csv` with 60 frame, GPU and primitive samples per static view after warm-up. Compare matching views separately from moving population runs.
 
 ### Other offline checks
 
