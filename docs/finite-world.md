@@ -54,3 +54,19 @@ The smaller layout uses radius one for detail and radius two for prefetch. The l
 - **Scale trial.** Repeat the same seeded walk and separated camps in fresh builds. Record frame time (ms), VRAM and peak RSS (MiB), simulation seconds per wall second, provider calls per simulated hour and oldest queue age (s), save bytes and reload ms. Those limits and candidate timings remain unknown.
 
 The recorded decision above resolves the scale and edge choices. Resident ring sizes and performance limits remain estimates.
+
+## Coastal discovery and passage (#111)
+
+Generation 4 supplies ground and water geometry (#109). `Watershed::reachable` checks travel on foot. Its fords and 24 m coastal biome cannot establish navigable depth or safe landings. The following examples propose future simulation rules. All depths and clearances are illustrative.
+
+Connect adjacent water reaches only across a continuous wet passage wide enough for the load. Check minimum seasonal depth against loaded draft plus clearance in each direction at expected passage time. Launch and land only where a reachable, firm bank with a manageable slope meets sheltered water of adequate depth and has a usable path inland.
+
+- **River mouth.** Walk to a sheltered bank below the confluence at x = 1,024 m. Launch beside the main channel and follow its bends east to x = 1,792 m. A 0.6 m minimum depth clears a 0.5 m requirement. If low water leaves 0.4 m at the mouth, close that crossing even if the upstream launch remains open.
+- **Isolated lake.** Assume the camp lake has a clear interior and two gentle beaches. Launch from one and land at the other. Without a wet outlet the river stays unreachable by water, even across a narrow strip of land. Ice could close both beaches until thaw.
+- **Open sea.** Leave a protected cove for connected deep water and follow the coast to another sheltered beach. An exposed cliff permits passage offshore but blocks landing. Keep the entire trip inside the finite map. Open water provides no launch point on its own.
+
+Extend #75's known routes with foot approaches, transfers and water legs. Compare delivered yield per total trip time including detours, waits, carrying limits, repeated trips and the loaded return. Reject a return through a closing mouth unless a known safe wait or alternate route works. Recheck conditions before entry without erasing discoveries.
+
+A scout walking to an unknown headland records only the visible shore in personal memory. Inspecting the beach adds a dated access observation. The unseen inlet beyond the bend stays unknown. A second settler must explore or receive a specific report before using that information. Check offline reload mid-trip for identical cargo, arrival time and private observations, with no route discovery from camera movement or provider calls per step.
+
+**Decide before boats.** Choose sampling resolution and connectivity at shallows, seasonal water and ice schedules, load and clearance limits, current and exposure thresholds, bank slope and transfer costs, observation range and report expiry, and how to shelter or turn back during a closure. Define what Journal must preserve for replay before changing saves.
