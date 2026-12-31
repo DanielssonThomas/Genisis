@@ -62,6 +62,7 @@ class AGrove : public AActor
     struct GroundCover {
         UInstancedStaticMeshComponent* Plants;
         double Diameter;
+        double FadeEnd=0;
     };
     TArray<GroundCover> Colonies;
     void UpdateGroundCover(FVector eye,FVector aim);
@@ -114,6 +115,11 @@ class AGrove : public AActor
         bool Shrub=false,Hidden=false,Cleared=false;
     };
     TArray<Canopy> Trees;
+    struct Stand {
+        TArray<int> Indices;
+        bool Obstructed=false;
+    };
+    TMap<FIntPoint,Stand> Stands;
     TMap<int,int> StandCanopies;
     FVector PreviousEye=FVector::ZeroVector,PreviousAim=FVector::ZeroVector;
     std::vector<Motion::Performance> Movement;
@@ -144,6 +150,7 @@ public:
     bool SampleSurface(FVector eye,FVector ray,Clearing::Point& spot) const;
     double TerrainHit(FVector eye,FVector ray,Clearing::Point* surfacePoint) const;
     void SurveyLot(Clearing::Point Site,int Sample) const;
+    bool CheckJourney(const Clearing::Storm& S) const;
     void Compose(struct FPostProcessSettings& Post,double Zoom);
     TArray<Picking::Hit> Query(const Clearing::Storm& S,FVector Origin,FVector Ray,double Focal,double Slop,Clearing::Point* SurfacePoint=nullptr) const;
     void Highlight(Picking::Target Hover,Picking::Target Chosen);

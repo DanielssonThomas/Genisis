@@ -1,4 +1,5 @@
 #include "Grove.h"
+#include "Environment/GroundCover.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Release/FieldTrial.h"
 #include "Lakeside/Scenario.h"
@@ -68,6 +69,8 @@ V AGrove::Ground(Point p) const {return WorldPoint(p,Height(p.x,p.y));}
 void AGrove::SurveyGround(){
     // The terrain and river have their own batches outside this registry.
     for(const auto& item:Batches) item.Value->SetVisibility(false);
+    for(auto group:Colonies) group.Plants->SetVisibility(false);
+    Colonies.Reset();
 }
 void AGrove::Landscape(const Storm& S){
     TRACE_CPUPROFILER_EVENT_SCOPE(CampLandscape);
@@ -432,6 +435,12 @@ void AGrove::Landscape(const Storm& S){
         }
     }
     if(Natural) Shore(S);
+    // Keep the original component slots for selection, lot clearing and harvest.
+    // The follow camera only needs to search crowns within its 20 m safety margin.
+    for(int i=0;i<Trees.Num();++i){
+        const auto v=Trees[i].Pose.GetLocation();
+        Stands.FindOrAdd({coverCell(v.X),coverCell(v.Y)}).Indices.Add(i);
+    }
     Shape berries;
     for(int i=0;i<24;i++){
         double t=i*2.4;
@@ -1042,6 +1051,55 @@ void AGrove::SetRange(int metres){
     }
 }
 
+// Offline journey gate. Inspect submitted components and picking slots after
+// switching subjects, including a real restore while the carrier is away.
+bool AGrove::CheckJourney(const Storm& s) const {
+    if(!FitsRoster(s) || Batches[TEXT("Pole")]->GetInstanceCount()!=Targets.poles.Num()) return false;
+    TSet<UPrimitiveComponent*> residents;
+    TMap<UInstancedStaticMeshComponent*,TSet<int>> pieces;
+    int buildings=0,loads=0,eligible=0,total=0;
+    for(int i=0;i<s.size();++i){
+        const auto& p=s.people[i];
+        auto* body=Batches.FindRef(*FString::Printf(TEXT("Body%d"),i));
+        const bool skin=Actors[i] && Actors[i]->IsVisible();
+        if(!p.departed){
+            bool rigid=body && body->IsVisible() && body->GetInstanceCount()==1;
+            if(skin==rigid || p.id!=i+1) return false;
+            residents.Add(skin?static_cast<UPrimitiveComponent*>(Actors[i]):body);
+        }
+        auto* hut=Batches.FindRef(*FString::Printf(TEXT("Hut%d"),i));
+        if(!p.project.claimed() && (p.work || p.wood)){
+            FTransform pose;
+            if(!hut || !hut->IsVisible() || hut->GetInstanceCount()!=1 ||
+               !hut->GetInstanceTransform(0,pose) || !pose.GetLocation().Equals(Ground(p.site),.1)) return false;
+            ++buildings;
+        }
+        if(p.project.claimed() && (hut || Modules[i].IsEmpty())) return false;
+        for(const auto& part:Modules[i]){
+            if(!part.batch || !part.batch->IsVisible() || part.slot<0 || part.slot>=part.batch->GetInstanceCount()) return false;
+            auto& slots=pieces.FindOrAdd(part.batch);
+            if(slots.Contains(part.slot)) return false;
+            slots.Add(part.slot);
+        }
+        buildings+=Modules[i].Num();
+        int carried=0;
+        for(auto key:Targets.poles) if(key.kind==Picking::Subject::Resident && key.index==i) ++carried;
+        if(carried!=int(p.load && (!skin || Movement[i].gripped))) return false;
+        loads+=carried;
+    }
+    for(auto& batch:Parts) if(batch.Value->GetInstanceCount()!=pieces.FindRef(batch.Value).Num()) return false;
+    if(residents.Num()!=s.size()) return false;
+    for(auto group:Colonies){
+        // Compare the same four kinds of plants as the original follow capture.
+        if(group.FadeEnd) continue;
+        total+=group.Plants->GetInstanceCount();
+        if(group.Plants->IsVisible()) eligible+=group.Plants->GetInstanceCount();
+    }
+    UE_LOG(LogTemp,Display,TEXT("Follow t=%d residents=%d buildingPieces=%d loads=%d cover=%d/%d"),
+        s.time,residents.Num(),buildings,loads,eligible,total);
+    return true;
+}
+
 void AGrove::UpdateGroundCover(V eye,V aim){
     if(Colonies.IsEmpty()) return;
     auto* player=GetWorld()->GetFirstPlayerController();
@@ -1051,15 +1109,23 @@ void AGrove::UpdateGroundCover(V eye,V aim){
     if(!width || !height) return;
     const double focal=.5*width/tan(FMath::DegreesToRadians(player->PlayerCameraManager->GetFOVAngle()*.5));
     const V direction=(aim-eye).GetSafeNormal();
+    const V right=V::CrossProduct(V::UpVector,direction).GetSafeNormal();
+    const V up=V::CrossProduct(direction,right);
+    const double horizontal=.5*width/focal,vertical=.5*height/focal;
     for(const auto& group:Colonies){
         auto* plants=group.Plants;
-        // Test the nearest depth of the entire batch. Keep full detail whenever
-        // a plant could cover a few pixels or cast into the shadow cascades.
         const auto& bounds=plants->Bounds;
-        const double nearest=V::DotProduct(bounds.Origin-eye,direction)-V::DotProduct(bounds.BoxExtent,direction.GetAbs());
-        constexpr double minimumPixels=2.25;
-        const bool visible=nearest<=Sun->DynamicShadowDistanceMovableLight ||
-            nearest*minimumPixels<=group.Diameter*focal;
+        const auto relative=bounds.Origin-eye;
+        const double depth=V::DotProduct(relative,direction);
+        const double nearest=depth-V::DotProduct(bounds.BoxExtent,direction.GetAbs());
+        const double distance=FMath::Sqrt(bounds.GetBox().ComputeSquaredDistanceToPoint(eye));
+        const double shadow=Sun->DynamicShadowDistanceMovableLight;
+        bool visible=groundDetail(group.FadeEnd?distance:nearest,group.FadeEnd,shadow,group.Diameter,focal);
+        // Never clip a potential shadow contributor at the frame edge.
+        if(visible && distance>shadow && !right.IsNearlyZero()){
+            visible=withinView(depth,V::DotProduct(relative,right),bounds.SphereRadius,horizontal) &&
+                withinView(depth,V::DotProduct(relative,up),bounds.SphereRadius,vertical);
+        }
         if(plants->IsVisible()!=visible) plants->SetVisibility(visible);
     }
 }
@@ -1083,27 +1149,40 @@ void AGrove::ClearSight(V eye,V aim,bool follow){
     if(!clear && !Concealed) return;
     V body=aim;
     if(clear && follow) body.Z=Height(aim.Y*.01,-aim.X*.01)+85;
-    for(auto& tree:Trees){
-        if(tree.Cleared) continue;
-        V base=tree.Pose.GetLocation();
-        if(!tree.Hidden && (base-(follow?aim:eye)).SizeSquared()>FMath::Square(2000.)) continue;
-        double scale=tree.Pose.GetScale3D().X;
-        V crown=base+V(0,0,(tree.Shrub?32.:350.)*scale);
-        double radius=(tree.Shrub?68.:224.)*scale;
-        double margin=FMath::Clamp(1500.-distance,0.,155.);
-        bool obstructs=clear && FMath::PointDistToSegment(crown,eye,aim)<radius+margin;
-        if(!obstructs && clear && follow && !tree.Shrub && tree.Mesh->GetStaticMesh()){
-            // A willow's curtain hangs far below the old generic crown.
-            const Picking::TreeShape shape(tree.Pose,tree.Mesh->GetStaticMesh()->GetBounds());
-            obstructs=shape.crown.obscures(eye,body,tree.Pose.GetRotation()) ||
-                shape.trunk.obscures(eye,body,FQuat::Identity);
+    const V centre=follow?aim:eye;
+    constexpr double reach=2000.;
+    const FIntPoint low(coverCell(centre.X-reach),coverCell(centre.Y-reach));
+    const FIntPoint high(coverCell(centre.X+reach),coverCell(centre.Y+reach));
+    for(auto& stand:Stands){
+        const auto cell=stand.Key;
+        auto& group=stand.Value;
+        // A camera cut must also restore trees hidden in the previous view.
+        if(!group.Obstructed && (!clear || cell.X<low.X || cell.X>high.X || cell.Y<low.Y || cell.Y>high.Y)) continue;
+        group.Obstructed=false;
+        for(int index:group.Indices){
+            auto& tree=Trees[index];
+            if(tree.Cleared) continue;
+            V base=tree.Pose.GetLocation();
+            if(!tree.Hidden && (base-centre).SizeSquared()>FMath::Square(reach)) continue;
+            double scale=tree.Pose.GetScale3D().X;
+            V crown=base+V(0,0,(tree.Shrub?32.:350.)*scale);
+            double radius=(tree.Shrub?68.:224.)*scale;
+            double margin=FMath::Clamp(1500.-distance,0.,155.);
+            bool obstructs=clear && FMath::PointDistToSegment(crown,eye,aim)<radius+margin;
+            if(!obstructs && clear && follow && !tree.Shrub && tree.Mesh->GetStaticMesh()){
+                // A willow's curtain hangs far below the old generic crown.
+                const Picking::TreeShape shape(tree.Pose,tree.Mesh->GetStaticMesh()->GetBounds());
+                obstructs=shape.crown.obscures(eye,body,tree.Pose.GetRotation()) ||
+                    shape.trunk.obscures(eye,body,FQuat::Identity);
+            }
+            group.Obstructed|=obstructs;
+            if(obstructs==tree.Hidden) continue;
+            Concealed+=obstructs?1:-1;
+            tree.Hidden=obstructs;
+            FTransform pose=tree.Pose;
+            if(obstructs) pose.AddToTranslation(V(0,0,-3000));
+            tree.Mesh->UpdateInstanceTransform(tree.Index,pose,false,true);
         }
-        if(obstructs==tree.Hidden) continue;
-        Concealed+=obstructs?1:-1;
-        tree.Hidden=obstructs;
-        FTransform pose=tree.Pose;
-        if(obstructs) pose.AddToTranslation(V(0,0,-3000));
-        tree.Mesh->UpdateInstanceTransform(tree.Index,pose,false,true);
     }
 }
 
