@@ -9,6 +9,7 @@
 #include <array>
 #include <cstdlib>
 #include <map>
+#include <optional>
 #include <set>
 #include <bitset>
 #include <vector>
@@ -37,11 +38,27 @@ struct Person : Life {
     struct PlacedGoods { Inventory::Batch goods; Point pos; };
     std::vector<PlacedGear> equipment;
     std::vector<PlacedGoods> deposits;
+    int nextDepositExpiry=0;
+    int mealAgreement=0;
+    void scheduleExpiry(int expiry){
+        if(expiry && (!nextDepositExpiry || expiry<nextDepositExpiry)) nextDepositExpiry=expiry;
+    }
+    void expireDeposits(int now){
+        if(!nextDepositExpiry || now<nextDepositExpiry || historicalFood) return;
+        nextDepositExpiry=0;
+        for(auto& d:deposits){
+            wastedFood+=d.goods.discardExpired(now);
+            if(d.goods.units) scheduleExpiry(d.goods.expiry);
+        }
+        std::erase_if(deposits,[](const auto& d){return !d.goods.units;});
+    }
     int gearCount(Gear item) const {
         return int(gear()==item)+int(std::count_if(equipment.begin(),equipment.end(),
             [item](const PlacedGear& placed){return placed.item==item;}));
     }
     Inventory::Stock rack;
+    struct GranaryBin { int owner=-1; Inventory::Batch goods; };
+    std::vector<GranaryBin> granary;
     Construction::Project project;
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
     bool extending() const {return project.extension.building();}
@@ -304,6 +321,7 @@ struct Storm : Watershed, CampCouncil {
     #include "Construction/TitleRecord.inl"
     #include "Community.inl"
     #include "Construction/Hauling.inl"
+    #include "Construction/Transport.inl"
     #include "Choices.inl"
     #include "Exchange.inl"
     #include "SpeechFacts.inl"
@@ -312,6 +330,8 @@ struct Storm : Watershed, CampCouncil {
     #include "Perception.inl"
     #include "Wildlife.inl"
     #include "Environment/ResourceRegions.inl"
+    #include "Environment/GroundSurvey.inl"
+    #include "Environment/Gardens.inl"
     #include "WorldStats.inl"
     #include "Construction/Sites.inl"
     #include "Construction/Inventory.inl"
@@ -592,16 +612,32 @@ struct Storm : Watershed, CampCouncil {
         if(trackSupplies() && time%720==0) closeSupplyDay();
         // Thirty residents can each need one drink per ~90 seconds.
         // Leave headroom for carrying, irrigation and temporary demand spikes.
-        if(trackSupplies() && spring.grow(time,36,10,rain()?9:6)) ++stockRevision;
+        if(trackSupplies() && spring.ready && time>=spring.ready){
+            auto local=climateAt(resources[0]);
+            int refill=fireside?(local.frozen?3:6+int(3*local.rain)):(rain()?9:6);
+            if(spring.grow(time,36,10,refill)) ++stockRevision;
+        }
         if(fireside) for(int i=0;i<size();++i) if(member(i)) inspectStructure(i);
         growPlants();
         for(int i=0;i<size();i++) {
-            if(!member(i)) continue;
+            if(!member(i)){
+                if(!people[i].granary.empty()) ageRack(people[i]);
+                continue;
+            }
+            ageFood(people[i]);
             tendOffer(people[i]);
+            people[i].expireDeposits(time);
+            auto& foodStore=people[i].rack;
+            if(int spoiled=foodStore.spoiledUnits(time)){
+                people[i].wastedFood+=spoiled;
+                foodStore.takeStock(Good::Food,spoiled);
+                if(!foodStore.provisions) foodStore.foodExpiry=0;
+                people[i].remember("Discarded spoiled rack food");
+            }
             bool home=shelter(i).capacity && people[i].pos.distance(people[i].site)<3;
             if(!adult(i)) people[i].tendStores(time,false);
             else if(trackSupplies()) supplyHome(i,home);
-            else people[i].tendStores(time,home);
+            else people[i].tendStores(time,home && (!ecology() || historicalGardens));
             if(!engaged(i)){
                 metabolism(i);
                 if(ecology() && adult(i) && !reserved[i] && !people[i].collapse && time%2==0) gatherNearby(i);
@@ -670,6 +706,7 @@ struct Storm : Watershed, CampCouncil {
                p.forgive>.5) interact(p.guest,i,Sorry);
             if(occupied || mourn(i)) continue;
             if(p.partner>=0 && p.source<0) continue;
+            if(!assigned && gardenRoutine(i) && tendGarden(i)) continue;
             if(p.task==Think && controlled[i] && !waiting[i] && !fallback[i] &&
                (boundary(i) || ((discussion || localTurn) && !urgent(p)))) continue;
             if(p.task==Think && (waiting[i] || awaitingAnswer(i)) && !urgent(p)) continue;
@@ -728,7 +765,7 @@ struct Storm : Watershed, CampCouncil {
                 } else if(arrive(resources[1])){
                     if(ecology()){
                         auto& crop=harvest[Berries];
-                        if(waitForSupply(p,Eat,crop.units) || !crop.take(time,crops[Berries].interval)){
+                        if(waitForSupply(p,Eat,crop.units) || !crop.take(time,productSpec(Berries).interval)){
                             if(p.thirst>.7 && p.known[0] && (replayBeforeMortality || p.hunger<.96 || p.thirst>=p.hunger)){
                                 p.task=Drink;
                                 p.reason="Thirst / waiting for fruit";
@@ -739,11 +776,11 @@ struct Storm : Watershed, CampCouncil {
                         if(trackSupplies()) pickBerries(p,crop);
                         else {
                             int stored=p.provisions;
-                            p.gatherFood(time);
+                            if(crop.units || p.historicalFood) p.gatherFood(time,productSpecies(Berries));
                             p.provisions=stored+std::min(crop.units,p.provisions-stored);
                             crop.units-=p.provisions-stored;
                         }
-                    }else p.gatherFood(time);
+                    }else p.gatherFood(time,productSpecies(Berries));
                     p.hunger=0;
                     p.task=Think;
                     note(i,"ate berries");

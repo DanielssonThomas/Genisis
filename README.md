@@ -16,7 +16,27 @@ Install Unreal Engine 5.9.0 and Visual Studio 2022 with **Game development with 
 
 In **New clearing**, press **2** for eight settlers. Keep **Offline rules** selected and press **Enter**. Press **D** instead for the Classic demo.
 
-In **New clearing**, press **K** to choose two camps. Click a settler and press **F** to follow. Open **Plan** to compare estimated and actual trip times and see how much wood arrived. **Space** pauses or resumes play. Press **.** while paused to advance one step. **K** opens the Chronicle. **F5** saves your camp and **F9** restores a manual checkpoint. Open the Pack page for a selected settler to compare the visible basket or pack with its contents, capacity and fatigue. See the [observer controls](docs/play.md#observer-controls).
+Click berry bushes, reeds, herbs or mushrooms to see the local species, habitat and remaining yield. Settlers and wildlife draw from the same patch. Outside its growing season the patch keeps its remaining stock and pauses regrowth. The closed village retains regional weather, its original water supply and year-round berry renewal for its single staple. Older checkpoints retain generic plant names.
+
+Select a farmer and open **Pack** to see garden work, water, tools and practice. Settlers grow peas with turnips on drained soil or taro with beans on wet ground. Idle farmers at home tend plots between decisions, including when a provider is enabled. Classic worlds keep the home garden harvest without soil plots. Each plot uses a drink at planting. A spare stick makes a digging tool that cuts preparation from seven seconds to three. Farmers can also work by hand. After 180 or 210 seconds of growth, a settler must return to harvest up to five servings. Winter stops planting. Settlers can still gather food without learning Farming.
+
+Press **Backslash** in a settled camp to cycle fertility, moisture, temperature, biome, resources and foundation layers. Press **Esc** to clear the labels. Shift-click a sample to inspect its soil, drainage and construction limits. The resource layer shows surface clues and ore the selected settler knows and can see.
+
+In a settled camp, Shift-click revealed ground to compare air temperature, rain, wind and soil moisture. Each season lasts three days. Summer dries well-drained patches, autumn showers speed reed and mushroom renewal, and winter frost slows the spring’s refill and pauses tender growth. Click a patch to see its current regrowth rate.
+
+In **New clearing**, press **K** to choose two camps. Click a settler and press **F** to follow. Open **Plan** to compare estimated and actual trip times and see how much wood arrived. **Space** pauses or resumes play. Press **.** while paused to advance one step. **K** opens the Chronicle. **F5** saves your camp and **F9** restores a manual checkpoint. Open the Pack page for a selected settler to compare the visible basket or pack with its contents, capacity and fatigue.
+
+### Food and storage
+
+Check the Pack page for available, reserved and placed food. Each harvest keeps its species, remaining seconds and rot and mold damage through gifts, drops and pickups. Heat above 22 C speeds rot. Dampness above 60% speeds mold on exposed ground or racks under wet, leaking roofs. The Pack page shows extra seconds lost to each cause and total servings wasted by that settler. Settlers use the earliest expiry first.
+
+In moist woodland, watch a hungry settler sample a fictional Embercap. The picker and close witnesses learn to refuse it raw. Other patches yield Mossbells for immediate consumption. Check Woodland trial on each settler's Pack page. After learning **Fire** and **Cook**, a hungry settler who recognizes the bitter cap can collect another with one stick in hand. Follow the cook to the shared fire. Nine seconds at the pot produce one Campfire serving in the Pack. A gale interrupts cooking. Interrupting the trip or the fire wastes that portion and its fuel.
+
+A cook with two or more servings can preserve one if the first to expire is fresh, identified fruit. Choose **dry-fruit** for 18 seconds of clear weather at 10 C or warmer, or **smoke-fruit** beside the public fire for 12 seconds and one stick with Fire learned. Drying adds half the time left at completion and smoking doubles the time left. Interrupting work costs the serving and any fuel. Fit masonry and a rack on drained ground for cellar storage with **store:0**. Check **Cellar** in the Pack for cooling. Heat damage slows only while the recess is cooler and the room stays safe and dry.
+
+The settler action menu uses **try-Barrel** for the three-stick, two-fibre recipe. A successful Barrel trial equips a five-serving barrel. A worn basket gives nine litres of carrying space. At a furnished rack choose **store:0** or **withdraw:0** to move one serving. All six slots count food and materials together. **share-meals** opens the food store to a consenting household partner with site use and extraction rights. The partner can choose **store-meal** or **take-meal** nearby. **close-meals** ends sharing. Hungry household members can draw approved meals offline.
+
+A completed shelter with a rack can serve as a granary. Use **grant-use** to let another settler deposit food and **grant-extraction** to let them recover their own servings. Near the rack, choose **deposit-harvest** or **retrieve-harvest** with the builder’s number. Open **Pack** to check free slots, your private lots and withdrawal access. Household sharing applies only to the ordinary rack stock. A council leader who holds title can choose **party-granary** to send willing workers with surplus food to store one serving each. A holder can choose **revoke-extraction** with a settler’s number. The depositor can record the refusal with **dispute-extraction** and recover the food when extraction resumes. See the Chronicle for receipts. Dismantling leaves each owner’s servings at the site or returns them to the owner’s pack if no more placements fit. See the [observer controls](docs/play.md#observer-controls).
 
 ## Gameplay gallery
 
@@ -25,6 +45,8 @@ In **New clearing**, press **K** to choose two camps. Click a settler and press 
 [Follow a settler and inspect the Chronicle](docs/gallery/README.md) · [Capture settings and source revision](docs/gallery/README.md#capture-notes)
 
 ## Build and investigate
+
+Run **ResourceRegionsTest** through [offline checks](docs/validation.md#offline-regressions) to compare walking and horse carts on the same route. The [transport assumptions](docs/decisions.md#2026-12-31--transport-comparison) explain trip seconds and upkeep.
 
 - [Build the editor](docs/validation.md#build-the-editor), [package the game](docs/validation.md#package-the-game) or [run offline checks](docs/validation.md#offline-regressions).
 - [Measure a settlement](docs/validation.md#measuring-a-settlement) and [compare packaged runs](docs/validation.md#packaged-matrix-and-profiles).

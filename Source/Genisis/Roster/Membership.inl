@@ -122,6 +122,7 @@ void retireResident(int i){
     accepted.remove(i);
     workPlan[i]=ballots[i]=0;
     p.job={};
+    if(p.cookingOutside()) p.discardCampInput();
     p.cooking=Inventory::FoodGroup::Unknown;
     withdrawPermission(p.id);
     p.departed=true;

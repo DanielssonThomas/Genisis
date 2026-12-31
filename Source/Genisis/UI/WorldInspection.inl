@@ -46,6 +46,31 @@ void AStormView::PointAtWorld(CampUI::Sheet& ui,bool blocked){
     else if(!cycle) Following=false;
 }
 
+void AStormView::DrawSurvey(CampUI::Sheet& ui){
+    using namespace CampUI;
+    const auto& world=Camp().Sim;
+    auto* player=GetOwningPlayerController();
+    // Sample a fixed screen grid. Deprojection keeps labels legible at any zoom.
+    const float left=Chronicle?340:12,right=ui.w-(Inspect?340:12);
+    const float width=SurveyLayer==Clearing::Storm::GroundLayer::Resources?160:113;
+    const int columns=FMath::Clamp(int((right-left)/width),1,7);
+    const float top=112,bottom=ui.h-80;
+    if(right-left<width || bottom<=top) return;
+    ui.panel((ui.w-264)/2,58,264,28);
+    ui.text((ui.w-264)/2,72,264,str(Clearing::Storm::layerName(SurveyLayer))+TEXT("    ·    Backslash to cycle"),Mint,Body,true,1);
+    for(int row=0;row<5;++row) for(int col=0;col<columns;++col){
+        float cx=left+(right-left)*(col+.5f)/columns,cy=top+(bottom-top)*(row+.5f)/5;
+        FVector origin,ray;
+        if(!player->DeprojectScreenPositionToWorld(cx*ui.scale,cy*ui.scale,origin,ray) || ray.Z>=0) continue;
+        Clearing::Point spot;
+        if(!Grove->SampleSurface(origin,ray,spot)) continue;
+        auto sample=world.surveyGround(spot,Selected);
+        if(!sample) continue;
+        ui.box(cx-width/2+3,cy-11,width-6,22,Ink,Corner);
+        ui.text(cx-width/2+5,cy,width-10,str(sample->label(SurveyLayer)),Paper,Body,true,1);
+    }
+}
+
 void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
     using namespace CampUI;
     using namespace Clearing;
@@ -56,31 +81,44 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
     TArray<Fact,TInlineAllocator<16>> facts;
     auto field=[&](FString label,FString value){facts.Add(Fact{label,value});};
     auto name=[&](int i){return i>=0 && i<s.size()?str(s.people[i].fullName()):FString(TEXT("None"));};
+    auto patchDetails=[&](int kind){
+        auto& type=s.productSpec(kind);
+        title=str(type.name);
+        field(TEXT("Habitat"),str(s.assessGround(s.productSite(kind)).zone()));
+        field(TEXT("Available"),number(s.harvest[kind].units)+TEXT(" / ")+number(type.capacity));
+        if(!s.inSeason(kind)) field(TEXT("Regrowth"),TEXT("Out of season"));
+        else {
+            auto growth=s.regrowth(kind);
+            field(TEXT("Regrowth"),growth.flush?
+                number(growth.flush)+TEXT(" per ")+number(growth.delay)+TEXT(" s"):FString(TEXT("Frozen")));
+        }
+    };
     switch(Inspected){
     case Subject::Ground:{
-        auto g=s.assessGround(ObjectSpot);
+        auto plot=s.surveyGround(ObjectSpot,Selected);
+        if(!plot){Inspect=false;return;}
+        const auto& g=plot->land;
         title=str(g.zone());
+        field(TEXT("Biome"),str(plot->biomeName()));
         field(TEXT("Soil"),str(g.soil()));
         field(TEXT("Elevation"),FString::Printf(TEXT("%.1f m"),g.elevation));
         field(TEXT("Grade"),percent(g.slope));
-        field(TEXT("Moisture"),percent(g.moisture));
+        field(TEXT("Moisture"),percent(plot->water));
         field(TEXT("Drainage"),percent(g.drainage));
         field(TEXT("Fertility"),percent(g.fertility));
         field(TEXT("Planting"),percent(g.planting));
         field(TEXT("Stability"),percent(g.stability));
         field(TEXT("Flood risk"),percent(g.flood));
         field(TEXT("Foundation"),percent(g.suitability));
+        if(g.restriction()) field(TEXT("Blocked"),str(g.restriction()));
         if(g.footing(true)>g.suitability) field(TEXT("After drainage"),percent(g.footing(true)));
         field(TEXT("Preparation"),str(g.prepare()));
         field(TEXT("Surface clues"),str(g.geology()));
-        field(TEXT("Deposits"),TEXT("Unconfirmed"));
+        field(TEXT("Deposits"),plot->ore<0?FString(TEXT("Unconfirmed")):number(plot->ore)+TEXT(" ore"));
         break;
     }
     case Subject::Patch:
-        title=str(crops[id].name);
-        field(TEXT("Use"),str(crops[id].use));
-        field(TEXT("Pick by hand"),number(s.harvest[id].units));
-        field(TEXT("Regrowth"),number(crops[id].interval)+TEXT(" s / unit"));
+        patchDetails(id);
         break;
     case Subject::Wildlife:{
         if(id>=int(s.beasts.size())){Inspect=false;return;}
@@ -120,9 +158,8 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
             field(TEXT("Gather with"),!s.bankStone?TEXT("Depleted"):s.needsPick()?TEXT("Stone tool or axe"):TEXT("By hand"));
         } else if(s.ecology() && (id==1 || id==3)){
             int kind=id==1?Berries:Reeds;
-            field(TEXT("Available"),number(s.harvest[kind].units));
+            patchDetails(kind);
             field(TEXT("Gather with"),id==3?TEXT("Hand / axe"):TEXT("By hand"));
-            field(TEXT("Regrowth"),number(crops[kind].flush)+TEXT(" per ")+number(crops[kind].interval)+TEXT(" s"));
         } else field(TEXT("Supply"),TEXT("Unlimited"));
         int known=0;
         for(auto& p:s.people) known+=int(p.known[id]);
@@ -286,7 +323,13 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         break;
     default:return;
     }
-    if(s.ecology()) field(TEXT("Air"),FString::Printf(TEXT("%.1f °C"),s.ambient(ObjectSpot)));
+    if(s.ecology()){
+        auto local=s.climateAt(ObjectSpot);
+        if(s.fireside) field(TEXT("Season"),str(local.season.name));
+        field(TEXT("Air"),FString::Printf(TEXT("%.1f °C"),local.air));
+        field(TEXT("Rain"),local.frozen?FString(TEXT("Frozen")):percent(local.rain));
+        field(TEXT("Wind"),FString::Printf(TEXT("%.2f x"),local.wind));
+    }
     field(TEXT("Ground"),s.flooded(ObjectSpot)?TEXT("Flooded"):TEXT("Above flood"));
     field(TEXT("Location"),FString::Printf(TEXT("%.1f, %.1f m"),ObjectSpot.x,ObjectSpot.y));
     const int perPage=FMath::Max(3,int((ui.h-y-115)/22));

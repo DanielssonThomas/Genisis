@@ -14,6 +14,7 @@ static void limitedSupplies(){
     p.pos=world.resources[1];
     p.task=Eat;
     p.skills.set(Barrel);
+    p.barrel=true;
     world.harvest[Berries]={3,0};
     world.step();
     assert(!world.harvest[Berries].units && p.provisions==2);
@@ -252,6 +253,108 @@ static void previousRecording(){
     assert(!resumed.restore(migrated.snapshot()) && resumed.snapshot()==before);
 }
 
+static void tendedPlots(){
+    Storm world(731,false,1,Forest);
+    world.settle();
+    world.time=420;
+    world.explored.set();
+    world.end=world.start;
+    auto& p=world.people[0];
+    p.skills.set(Farming);
+    p.skills.set(Barrel);
+    p.barrel=true;
+    p.receiveStock(Inventory::drink(WaterSource::Protected,2));
+    // Two seed-731 plots on the same clear spring afternoon.
+    Point dry{469,391},wet{469,469};
+    assert(world.cropFits(Crop::Peas,dry) && !world.cropFits(Crop::Taro,dry));
+    assert(dry.distance(wet)>0 && world.cropFits(Crop::Peas,dry));
+    assert(!world.cropFits(Crop::Peas,wet) && world.cropFits(Crop::Taro,wet));
+    world.time=Storm::yearSeconds*3/4;
+    assert(!world.cropFits(Crop::Peas,dry) && !world.cropFits(Crop::Taro,wet));
+    world.time=420;
+    p.site={dry.x-2,dry.y};
+    p.pos=p.site;
+    p.wood=6;
+    p.house=Hut;
+    p.work=180;
+    p.skills.set(Bucket);
+    p.known.set();
+    p.skills.reset(Farming);
+    assert(!world.tendGarden(0) && p.water==2);
+    p.skills.set(Farming);
+    // Idle farming is routine home work, including between provider decisions.
+    auto routine=world;
+    routine.controlled[0]=true;
+    routine.people[0].task=Think;
+    routine.turns=0;
+    auto classic=routine;
+    classic.terrainVersion=1;
+    assert(!classic.ecology() && routine.shelter(0).capacity && classic.shelter(0).capacity);
+    auto pending=routine;
+    pending.waiting[0]=true;
+    pending.step();
+    assert(!pending.people[0].garden.labor && pending.people[0].water==2);
+    const bool dispatched=routine.boundary(0);
+    routine.step();
+    classic.step();
+    const bool planted=routine.people[0].garden.labor==1 && routine.people[0].water==1;
+    const bool harvested=classic.people[0].provisions && classic.people[0].water==1;
+    if(!planted || !harvested)
+        std::cerr<<"Provider planted "<<planted<<", classic harvested "<<harvested<<std::endl;
+    assert(planted && harvested);
+    assert(!dispatched);
+    for(int tick=0;tick<7 && !routine.people[0].garden.ripeAt;++tick){
+        assert(!routine.boundary(0) && routine.people[0].garden.labor<7);
+        routine.step();
+    }
+    assert(routine.people[0].garden.ripeAt && routine.boundary(0));
+    routine.time=routine.people[0].garden.ripeAt;
+    assert(!routine.boundary(0));
+    routine.step();
+    assert(routine.people[0].supplies.grown && routine.people[0].water==1);
+    auto alternative=world;
+    auto& grower=alternative.people[0];
+    grower.site=grower.pos={wet.x-2,wet.y};
+    assert(alternative.tendGarden(0) && grower.garden.crop==Crop::Taro);
+    auto denied=world;
+    denied.titles[0].holders.clear();
+    assert(!denied.tendGarden(0) && denied.people[0].water==2);
+    assert(world.tendGarden(0) && p.water==1 && !p.provisions && p.garden.labor==1);
+    const int manual=p.garden.required;
+    p.garden.practice=4;
+    assert(world.chooseGarden(p).required<manual);
+    p.garden={};
+    p.receiveStock(Inventory::drink(WaterSource::Protected));
+    p.sticks=1;
+    p.packWood.add(Oak,1);
+    assert(world.tendGarden(0) && !p.sticks && p.garden.required<manual);
+    while(!p.garden.ripeAt){
+        ++world.time;
+        assert(world.tendGarden(0));
+    }
+    assert(!p.provisions && p.garden.practice && p.supplies.work==p.garden.labor+1);
+    world.time+=50;
+    Storm resumed;
+    assert(resumed.restore(world.snapshot()) && resumed.snapshot()==world.snapshot());
+    Storm migrated;
+    assert(migrated.restore(world.snapshot(54)) && !migrated.people[0].garden.ripeAt);
+    migrated.replayInventory(54);
+    migrated.supplyHome(0,true);
+    assert(migrated.people[0].provisions==5 && !migrated.people[0].garden.ripeAt);
+    auto& copy=resumed.people[0];
+    assert(!resumed.tendGarden(0) && !copy.provisions && copy.water==1);
+    world.time=resumed.time=copy.garden.ripeAt;
+    assert(world.tendGarden(0) && resumed.tendGarden(0));
+    assert(copy.provisions>0 && copy.provisions<=5 && !copy.garden.ripeAt);
+    assert(copy.lots.front().harvested==resumed.time && copy.supplies.grown==copy.provisions);
+    assert(copy.lots.front().plant==PlantSpecies::Pea && copy.lots.back().plant==PlantSpecies::Turnip);
+    assert(migrated.restore(resumed.snapshot()) && migrated.snapshot()==resumed.snapshot());
+    auto saved=resumed.snapshot();
+    assert(saved==world.snapshot() && !resumed.tendGarden(0) && resumed.snapshot()==saved);
+    copy.garden.practice=-1;
+    assert(!world.restore(resumed.snapshot()) && world.snapshot()==saved);
+}
+
 static void offlineSurplus(){
     Storm gathered(731,false,1,Marsh);
     auto& worker=gathered.people[0];
@@ -261,6 +364,7 @@ static void offlineSurplus(){
     worker.house=Hut;
     worker.skills.set(Bucket);
     worker.skills.set(Barrel);
+    worker.barrel=true;
     worker.known.set();
     gathered.turns=0;
     Storm farmed=gathered;
@@ -288,7 +392,55 @@ static void offlineSurplus(){
     assert(!farmed.people[0].collapse && !gathered.people[0].collapse);
 }
 
+static void independentHarvests(){
+    Storm world(731,false,2);
+    auto& owner=world.people[0];
+    auto& receiver=world.people[1];
+    owner.pos=receiver.pos={};
+    const int expiry=world.time+20;
+    owner.receiveStock(Inventory::serving(FoodGroup::Fruit,expiry+300,2));
+    owner.receiveStock(Inventory::serving(FoodGroup::Roots,expiry,2));
+    assert(world.offerStock(1,{2},Good::Food,3) && world.reserveStock(2,1));
+    Storm loaded;
+    assert(loaded.restore(world.snapshot()));
+    assert(loaded.collectStock(2,1));
+    Storm again;
+    assert(again.restore(loaded.snapshot()) && !again.collectStock(2,1));
+    auto& recipient=again.people[1];
+    recipient.receiveStock(again.people[0].takeStock(Good::Food,1));
+    recipient.tendStores(expiry,false);
+    assert(recipient.provisions==2 && recipient.foodExpiry==expiry+300);
+    assert(recipient.food.first()==FoodGroup::Fruit);
+    auto& fruit=world.people[0].offer.goods.lots.back();
+    fruit.plant=world.productSpecies(Berries);
+    fruit.harvested=world.time;
+    fruit.preparation=Preparation::Fresh;
+    assert(fruit.plant!=PlantSpecies::Unknown);
+    assert(loaded.restore(world.snapshot()));
+    assert(loaded.people[0].offer.goods.lots.back().plant==fruit.plant);
+    loaded.time=expiry;
+    loaded.tendOffer(loaded.people[0]);
+    assert(!loaded.people[0].offer.goods.units && loaded.people[0].provisions==2);
+    assert(loaded.people[0].foodExpiry==expiry+300);
+    assert(loaded.people[0].lots.back().plant==fruit.plant);
+    assert(loaded.dropStock(1,Good::Food,2) && loaded.pickUpStock(1,Good::Food,1));
+    assert(loaded.people[0].deposits[0].goods.lots[0].plant==fruit.plant);
+    auto& placed=loaded.people[0].deposits[0].goods.lots[0];
+    assert(placed.harvested==world.time && placed.preparation==Preparation::Fresh);
+    Storm migrated;
+    assert(migrated.restore(world.snapshot(51)));
+    assert(migrated.people[0].provisions==1 && migrated.people[0].offer.goods.units==3);
+    assert(migrated.people[0].offer.goods.expiry==expiry);
+    assert(migrated.people[0].lots.front().harvested==-1);
+    assert(migrated.restore(migrated.snapshot()) && migrated.ownedStock(1,Good::Food)==4);
+    receiver.skills.set(Barrel);
+    receiver.gatherFood(world.time);
+    assert(receiver.provisions==1);
+}
+
 int main(){
+    tendedPlots();
+    independentHarvests();
     limitedSupplies();
     crowdedSpring();
     waterSafety();

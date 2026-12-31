@@ -16,21 +16,25 @@ double gradeCost(Point from,Point to) const {
 struct TimberLeg {
     double metres=0,seconds=0;
     int via=-1;
+    double steepest=0; // Absolute rise in metres per horizontal metre.
 };
 TimberLeg walkingLeg(const Person& p,Point from,Point to,double pace) const {
     const double length=from.distance(to);
     const int steps=std::max(1,int(std::ceil(length/4)));
     double height=relief(from.x,from.y);
     double seconds=0;
+    double steepest=0;
+    const double stepMetres=length/steps;
     for(int k=1;k<=steps;++k){
         double t=double(k)/steps;
         Point sample{from.x+t*(to.x-from.x),from.y+t*(to.y-from.y)};
         if(flooded(sample) || !reachable(sample)) return {length,std::numeric_limits<double>::infinity()};
         double next=relief(sample.x,sample.y);
-        seconds+=(length/steps+slopeCost(next-height))/(walkingSpeed(p,sample)*pace);
+        if(stepMetres>0) steepest=std::max(steepest,std::abs(next-height)*.01/stepMetres);
+        seconds+=(stepMetres+slopeCost(next-height))/(walkingSpeed(p,sample)*pace);
         height=next;
     }
-    return {length,seconds};
+    return {length,seconds,-1,steepest};
 }
 TimberLeg timberLeg(const Person& p,Point from,Point to,double pace) const {
     auto best=walkingLeg(p,from,to,pace);
@@ -44,7 +48,7 @@ TimberLeg timberLeg(const Person& p,Point from,Point to,double pace) const {
         auto first=walkingLeg(p,from,at,pace);
         auto last=walkingLeg(p,at,to,pace);
         if(first.seconds+last.seconds<best.seconds)
-            best={first.metres+last.metres,first.seconds+last.seconds,k};
+            best={first.metres+last.metres,first.seconds+last.seconds,k,std::max(first.steepest,last.steepest)};
     }
     return best;
 }

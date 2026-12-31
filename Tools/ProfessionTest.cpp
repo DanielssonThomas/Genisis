@@ -14,6 +14,8 @@ int main(){
     auto reversed=professionClearing(1);
     for(int tick=0;tick<=axe.seconds;++tick) reversed.step();
     assert(reversed.people[1].tool && reversed.people[0].provisions==1);
+    // Schema 37 did not identify plant species.
+    for(auto& id:s.plantIds) id=PlantSpecies::Unknown;
     Storm migrated;
     assert(migrated.restore(s.snapshot(37)) && migrated.snapshot()==s.snapshot());
     auto declined=[&](auto change){

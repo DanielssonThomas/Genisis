@@ -4,7 +4,7 @@
 namespace Clearing {
 // The first four IDs are part of ecology schema 18. Older carried timber
 // has no recorded species. Never infer one from a nearby stand after load.
-enum Wood : int { Oak, Spruce, Birch, Willow, Unsorted };
+enum Wood : int { Oak=0, Spruce=1, Birch=2, Willow=3, Unsorted=4 };
 
 // The integer inventory owns quantity. These counts describe the known
 // subset of that inventory, with the remainder explicitly unsorted.

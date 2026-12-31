@@ -141,6 +141,8 @@ class AGrove : public AActor
 public:
     AGrove();
     void SurveyGround();
+    bool SampleSurface(FVector eye,FVector ray,Clearing::Point& spot) const;
+    double TerrainHit(FVector eye,FVector ray,Clearing::Point* surfacePoint) const;
     void SurveyLot(Clearing::Point Site,int Sample) const;
     void Compose(struct FPostProcessSettings& Post,double Zoom);
     TArray<Picking::Hit> Query(const Clearing::Storm& S,FVector Origin,FVector Ray,double Focal,double Slop,Clearing::Point* SurfacePoint=nullptr) const;

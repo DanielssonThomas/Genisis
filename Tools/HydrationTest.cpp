@@ -8,6 +8,7 @@ using namespace Clearing;
 static bool reachesWater(int seed,int resident,Task approach,int checkpoint,int deadline){
     Storm camp(seed,false,30);
     camp.replayBeforeEntrances=true;
+    camp.replayInventory(Storm::EntranceSchema-1);
     camp.settle();
     // Reproduce the blocked approach from the version 7 policy, then resume
     // normal play from its checkpoint. Earlier unrelated detours shift the clock.
@@ -15,6 +16,7 @@ static bool reachesWater(int seed,int resident,Task approach,int checkpoint,int 
     for(int call=1;call<=checkpoint;++call) camp.step();
     camp.replayBeforeSupplyDetours=false;
     camp.replayBeforeEntrances=false;
+    camp.replayInventory(Storm::CurrentSchema);
     assert(camp.member(resident-1) && !camp.people[resident-1].collapse);
     Storm replay;
     auto saved=camp.snapshot();

@@ -2,6 +2,35 @@
 double density=1;
 Growth harvest[ProductCount]{};
 Point patches[2]{};
+PlantSpecies plantIds[ProductCount]{};
+PlantSpecies productSpecies(int kind) const {return plantIds[kind];}
+const CropSpec& productSpec(int kind) const {
+    auto id=productSpecies(kind);
+    return id==PlantSpecies::Unknown?crops[kind]:plantSpec(id);
+}
+bool inSeason(int kind) const {
+    // Berries are the primary staple in the closed village.
+    // Keep that supply renewable throughout the year, as before species IDs.
+    if(!fireside && kind==Berries) return true;
+    return growsIn(productSpec(kind).seasonMask,time,yearSeconds);
+}
+PlantSpecies nativePlant(int kind) const {
+    if(kind==Reeds) return PlantSpecies::CommonReed;
+    if(kind==Herbs) return PlantSpecies::Yarrow;
+    if(kind==Fungi){
+        auto site=assessGround(productSite(kind));
+        // The bitter cap grows in moist woodland. Other patches retain
+        // the ready-to-eat foraging outcome used before woodland trials.
+        return site.habitat==Habitat::Woodland && site.moisture>=.5?
+            PlantSpecies::Embercap:PlantSpecies::Mossbell;
+    }
+    auto habitat=assessGround(productSite(kind)).habitat;
+    for(int id=1;id<int(PlantSpecies::Count);++id){
+        auto& type=plantSpec(PlantSpecies(id));
+        if(type.product==kind && type.habitat==habitat) return PlantSpecies(id);
+    }
+    return PlantSpecies::Unknown;
+}
 Point productSite(int kind) const {
     return kind<Herbs?resources[kind==Berries?1:3]:patches[kind-Herbs];
 }
@@ -30,9 +59,7 @@ void seedPlants(){
     bankStone=scree+ShelfUnits*Shelves;
     // Keep near-bank staples in sight of the opening camp.
     if(terrainVersion==2) resources[3]={-16.,8.};
-    for(int k=0;k<ProductCount;++k){
-        harvest[k].units=crops[k].capacity;
-        if(k<Herbs) continue;
+    for(int k=Herbs;k<ProductCount;++k){
         double best=-1;
         std::mt19937 local(seed+3021+k);
         for(int n=0;n<64;++n){
@@ -42,6 +69,10 @@ void seedPlants(){
             double score=k==Fungi?land.canopy+.4*land.moisture:land.planting;
             if(score>best){best=score;patches[k-Herbs]=q;}
         }
+    }
+    for(int k=0;k<ProductCount;++k){
+        plantIds[k]=nativePlant(k);
+        harvest[k].units=productSpec(k).capacity;
     }
     for(int i=0;i<90;++i){
         auto& tree=trees[i];
@@ -68,15 +99,32 @@ void seedPlants(){
         if(tree.stock<type.yield) tree.ready=type.renew/type.yield;
     }
 }
+struct Regrowth {
+    int delay,flush;
+};
+Regrowth regrowth(int kind) const {
+    auto& type=productSpec(kind);
+    // Closed village staple and generic checkpoints retain their original rates.
+    if(!fireside || productSpecies(kind)==PlantSpecies::Unknown){
+        int delay=rain() && (kind==Fungi || kind==Reeds)?type.interval/2:type.interval;
+        return {delay,freeze()?type.flush/2:type.flush};
+    }
+    Point site=productSite(kind);
+    auto local=climateAt(site);
+    double water=local.moisture(assessGround(site));
+    int delay=type.interval;
+    if(local.rain>0 && (kind==Fungi || kind==Reeds)) delay/=2;
+    else if(water<.15) delay*=2;
+    return {delay,local.frozen?type.flush/2:type.flush};
+}
 void growPlants(){
     if(!ecology() || time%5) return;
     // Weathering replenishes hand pickups, never the exposed seams.
     if(time%(rain()?45:90)==0 && scree<Loose){++scree;++bankStone;}
     for(int k=0;k<ProductCount;++k){
-        int delay=crops[k].interval;
-        if(rain() && (k==Fungi || k==Reeds)) delay/=2;
-        int flush=freeze()?crops[k].flush/2:crops[k].flush;
-        if(flush && harvest[k].grow(time,crops[k].capacity,delay,flush)) ++stockRevision;
+        if(!harvest[k].ready || time<harvest[k].ready || !inSeason(k)) continue;
+        auto growth=regrowth(k);
+        if(growth.flush && harvest[k].grow(time,productSpec(k).capacity,growth.delay,growth.flush)) ++stockRevision;
     }
     // The closed-inventory village scenario has no living woodland. Only
     // settled camps generate the surrounding forest and recruit new timber.
@@ -85,6 +133,7 @@ void growPlants(){
         auto& tree=trees[k];
         if(!tree.ready || time<tree.ready) continue;
         auto& type=timber(tree.species);
+        if(!growsIn(type.seasonMask,time,yearSeconds)) continue;
         tree.stock=std::min(type.yield,tree.stock+1);
         tree.ready=tree.stock<type.yield?time+type.renew/type.yield:0;
         ++stockRevision;
@@ -98,12 +147,37 @@ void extract(Tree& tree,int count,Person& worker){
     if(!tree.ready) tree.ready=time+type.renew/type.yield;
     worker.tired=unit(worker.tired+.011*type.effort*count*(worker.tool?.55:1.));
 }
+bool historicalTasting=false;
+void tasteWoodland(int i){
+    auto& p=people[i];
+    p.tired=std::min(1.,p.tired+.06);
+    p.triedWoodland=true;
+    note(i,"bitter woodland sample / still hungry");
+    for(int j=0;j<size();++j){
+        auto& witness=people[j];
+        if(i==j || !member(j) || witness.triedWoodland || witness.collapse || witness.task==Sleep ||
+           witness.pos.distance(p.pos)>3 || !sees(witness,p.pos)) continue;
+        witness.triedWoodland=true;
+        note(j,"saw "+p.name+" reject a bitter woodland sample");
+        signalDecision(j);
+    }
+}
 void gatherNearby(int i){
     auto& p=people[i];
     for(int k=Herbs;k<=Fungi;++k){
         if((k==Herbs?p.tired:p.hunger)<.38 || p.pos.distance(productSite(k))>1.8) continue;
-        if(!harvest[k].take(time,crops[k].interval)) continue;
-        if(k==Herbs) p.tired-=.14;
+        if(k==Fungi && !historicalTasting && productSpecies(k)==PlantSpecies::Embercap){
+            if(p.triedWoodland){
+                if(!historicalCampMeal && startWoodlandMeal(i)) ++stockRevision;
+                continue;
+            }
+            if(!harvest[k].take(time,productSpec(k).interval)) continue;
+            ++stockRevision;
+            tasteWoodland(i);
+            continue;
+        }
+        if(!harvest[k].take(time,productSpec(k).interval)) continue;
+        if(productSpec(k).preparation==Preparation::Restorative) p.tired-=.14;
         else {
             p.hunger-=.33;
             if(trackSupplies()){

@@ -32,7 +32,7 @@ void AGrove::Interior(const Storm& s,bool refresh){
     bool cooking=false;
     if(OpenRoom && !OpenRoom.Bay){
         const auto& cook=s.people[OpenRoom.Owner];
-        cooking=cook.job.type==80 && s.installed(cook,Hearth) && s.atFitting(cook);
+        cooking=cook.job.type==80 && !cook.cookingOutside() && s.installed(cook,Hearth) && s.atFitting(cook);
     }
     if(OpenRoom==PreviousRoom && !refresh && cooking==HearthActive) return;
     HearthActive=cooking;

@@ -66,7 +66,7 @@ Point browse(Beast& b,int index,bool hungry){
 }
 void feedWild(Beast& b){
     for(int k:{int(Berries),int(Herbs),int(Fungi)}){
-        if(b.pos.distance(productSite(k))>=2 || !harvest[k].take(time,crops[k].interval)) continue;
+        if(b.pos.distance(productSite(k))>=2 || !harvest[k].take(time,productSpec(k).interval)) continue;
         ++stockRevision;
         break;
     }

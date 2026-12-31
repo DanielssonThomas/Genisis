@@ -343,6 +343,7 @@ public:
         farmer.house=Hut;
         farmer.skills.set(Bucket);
         farmer.skills.set(Barrel);
+        farmer.barrel=true;
         farmer.skills.set(Farming);
         farmer.known.set();
         rules.turns=0;
@@ -986,10 +987,64 @@ public:
         return TEXT("Camp restored");
     }
 #include "Storage/Migration.inl"
+    // Exercise the same packed slots as normal manual saves. The charged
+    // input and each private deposit must survive a disk reload.
+    static bool foodStoreCheck(){
+        Storm kitchen(473,false,1);
+        kitchen.settle();
+        kitchen.turns=0;
+        kitchen.time=1;
+        auto& cook=kitchen.people[0];
+        cook.pos={};
+        cook.skills.set(Masonry);
+        cook.discover(Fire);
+        cook.discover(Meal);
+        cook.sticks=1;
+        cook.packWood.add(Oak,1);
+        cook.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,110,2,PlantSpecies::Blackberry,1));
+        cook.hunger=cook.thirst=cook.tired=.05;
+        kitchen.step();
+        if(!Storm::preservationJob(cook.job.type) || kitchen.modelDecisions ||
+           cook.sticks || cook.provisions!=1 || save(kitchen)!=TEXT("Camp saved")) return false;
+        Storm restored;
+        if(load(restored)!=TEXT("Camp restored") || restored.snapshot()!=kitchen.snapshot()) return false;
+        for(int tick=0;tick<12 && restored.people[0].job.type>=0;++tick){
+            restored.step();
+            kitchen.step();
+        }
+        auto& result=restored.people[0];
+        if(restored.snapshot()!=kitchen.snapshot() || result.sticks || result.provisions!=2 ||
+           result.lots.size()!=2 || result.lots.back().preparation!=Preparation::Smoked) return false;
+        UE_LOG(LogTemp,Display,TEXT("Food storage: resumed smoking, one fuel paid, fresh and smoked deadlines %d / %d"),
+            result.lots.front().expiry,result.lots.back().expiry);
+
+        Storm store(731,false,3);
+        auto& host=store.people[0];
+        auto& grower=store.people[1];
+        host.work=180;
+        host.wood=6;
+        host.house=Hut;
+        host.furniture.set(Rack);
+        host.pos=grower.pos=host.site;
+        host.task=grower.task=Think;
+        grower.receiveStock(Inventory::serving(Inventory::FoodGroup::Roots,400,1,PlantSpecies::Turnip,0));
+        if(!store.grantSite(0,0,{1},Storm::UseSite|Storm::Extract) ||
+           !store.commit(1,{"deposit-harvest",1},store.options(1)) || grower.provisions ||
+           save(store)!=TEXT("Camp saved")) return false;
+        if(load(restored)!=TEXT("Camp restored") || restored.snapshot()!=store.snapshot()) return false;
+        auto pending=restored.options(1);
+        if(!restored.commit(0,{"revoke-extraction",2},restored.options(0)) ||
+           restored.commit(1,{"retrieve-harvest",1},pending) || restored.people[1].provisions ||
+           !restored.commit(1,{"dispute-extraction",1},restored.options(1)) ||
+           restored.granaryUnits(1,0)!=1 || restored.granaryUnits(2,0)) return false;
+        UE_LOG(LogTemp,Display,TEXT("Food storage: private stock retained after reload and revocation"));
+        return true;
+    }
     static bool storageCheck(){
         if(!FParse::Param(FCommandLine::Get(),TEXT("StorageCheck"))) return false;
         FString historical;
         if(FParse::Value(FCommandLine::Get(),TEXT("LegacyProof="),historical) && !migrationCheck(historical)) return false;
+        if(!foodStoreCheck()) return false;
         auto checkpoint=[](Storm& world,bool automatic=false){
             auto result=save(world,automatic);
             if(result==TEXT("Camp saved")) return true;

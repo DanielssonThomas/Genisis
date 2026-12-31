@@ -27,6 +27,11 @@ bool interact(int i,int j,int kind){
     if(kind==Gift && !giveFood(q,p)) return false;
     if(kind==Invite && !holdsTitle(j,j)) return false;
     if(kind==Chat){
+        if(!historicalTasting && q.triedWoodland && !p.triedWoodland){
+            p.triedWoodland=true;
+            p.remember(q.name+" described a bitter woodland sample");
+            signalDecision(i);
+        }
         if(q.known[0] && !p.known[0]){
             p.known.set(0);
             p.remember("Spring reported by "+q.name+" / unconfirmed");
@@ -166,6 +171,7 @@ void cancelJob(int i){
         p.jobWood={};
     }
     p.job={};
+    if(p.cookingOutside()) p.discardCampInput();
     p.cooking=Inventory::FoodGroup::Unknown;
     p.task=Think;
     p.nextTalk=time+80;
@@ -330,7 +336,11 @@ bool advanceJob(int i){
         return true;
     }
     if(job.type>=100 && (!permits(i,i,Alter) || !p.project.safe())){cancelJob(i);return true;}
-    if(job.type==80){
+    if(auto recipe=preservationJob(job.type)){
+        if(!workAtPreservation(i,*recipe)) return true;
+    }else if(job.type==80 && p.cookingOutside()){
+        if(!workAtCampfire(i)) return true;
+    }else if(job.type==80){
         int site;
         if(!workAtHearth(i,site)) return true;
         if(job.remaining==9) igniteRack(site,Blaze::Cooking,i);
@@ -407,6 +417,10 @@ bool advanceJob(int i){
         }
     } else if(job.type==79){
         return true;
+    } else if(auto recipe=preservationJob(job.type)){
+        finishPreservation(i,*recipe);
+    } else if(job.type==80 && p.cookingOutside()){
+        serveWoodland(i);
     } else if(job.type==80){
         p.consumeFood(p.cooking);
         p.cooking=Inventory::FoodGroup::Unknown;
@@ -452,6 +466,7 @@ void startTrial(Person& p,int k){
     p.job={77,-1,k,recipes[k].seconds};
 }
 bool wantsTrial(const Person& p,int k) const {
+    if(k==Barrel && !p.historicalStores && p.skills[k]) return !p.barrel;
     if(k==Pack && !replayBeforeGear)
         return (p.skills[k] || p.clues[k]) && !p.gearCount(Gear::Pack);
     return !p.skills[k] && p.clues[k];
@@ -476,6 +491,7 @@ bool pursue(int i){
     if(!adult(i)) return false;
     auto& p=people[i];
     if(restrictedWork(i)) return false;
+    if(!controlled[i] && p.hunger<.32 && p.thirst<.45 && p.tired<.65 && planSurplus(i)) return true;
     if(p.work<180 && !(p.wood>=2 && !p.clues[Rope] && p.wood<6)) return false;
     if(p.work==180 && time>=p.nextTalk){
         p.nextTalk=time+40;
@@ -749,9 +765,9 @@ bool live(int i){
             } else if(p.trip==3){
                 int picked=std::min(int(p.spaceLeft()/.6),(biome==Marsh?3:2)+int(p.skills[StoneAxe]));
                 if(ecology()){
-                    picked=std::min(picked,harvest[Reeds].units);
-                    if(!picked){p.task=Think;p.nextStudy=time+crops[Reeds].interval;return true;}
-                    harvest[Reeds].take(time,crops[Reeds].interval,picked);
+                    picked=std::min({picked,harvest[Reeds].units,productSpec(Reeds).yield});
+                    if(!picked){p.task=Think;p.nextStudy=time+productSpec(Reeds).interval;return true;}
+                    harvest[Reeds].take(time,productSpec(Reeds).interval,picked);
                     ++stockRevision;
                 }
                 p.fibre+=picked;

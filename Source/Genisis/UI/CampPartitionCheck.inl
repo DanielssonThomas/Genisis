@@ -198,7 +198,22 @@ void AStormView::CampPartitionCheck(){
             showCircle(camp);
             return;
         }
-        if(frame==19){
+        // Preserve the original council capture before staging a damaged
+        // lot in this paused, disposable observer profile.
+        const bool foodPack=FParse::Param(FCommandLine::Get(),TEXT("FoodPackCheck"));
+        if(frame==19 && foodPack){
+            if(!captured(TEXT("Camp2Pack"))){finish(false,TEXT("stock capture"));return;}
+            auto lot=Clearing::Inventory::serving(Clearing::Inventory::FoodGroup::Fruit,420,2,
+                Clearing::PlantSpecies::Lingonberry,0,Clearing::Preparation::Smoked);
+            lot.lots.front().rot=425;
+            lot.lots.front().mold=150;
+            world.people[Selected].receiveStock(lot);
+            Interface();
+            capture(TEXT("FoodPack"));
+            return;
+        }
+        if(frame==(foodPack?20:19)){
+            if(foodPack && !captured(TEXT("FoodPack"))){finish(false,TEXT("food capture"));return;}
             if(!captured(TEXT("Camp2Pack"))){finish(false,TEXT("stock capture"));return;}
             if(world.modelDecisions){finish(false,TEXT("online council decision"));return;}
             finish(DesktopPassed,TEXT("two councils, isolated stock and disk restore"));

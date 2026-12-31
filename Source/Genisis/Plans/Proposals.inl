@@ -54,6 +54,11 @@ std::vector<Choice> planChoices(int i) const {
         int node=knownNode(i,kind);
         if(node>=0) result.push_back({"party-"+std::string(topicName(kind))+roster,node});
     }
+    if(!historicalGranaries) for(auto& [site,title]:titles){
+        if(!title.holds(i) || !installed(people[site],Rack) || !freeRack(people[site])) continue;
+        if(std::any_of(crew.begin(),crew.end(),[&](int j){return granaryAccess(j,site,UseSite);}))
+            result.push_back({"party-granary"+roster,site+1});
+    }
     return result;
 }
 bool commitPlan(int i,const Choice& choice){
@@ -71,7 +76,11 @@ bool commitPlan(int i,const Choice& choice){
             kind=4;
             node=0;
         }
-        if(kind==4){
+        if(choice.action.starts_with("party-granary-")){
+            int site=node-1;
+            if(!holdsTitle(site,i) || !canMoveHarvest(j,site,true) || people[j].provisions<2) continue;
+            node=granaryWaypoint+site;
+        }else if(kind==4){
             node=(node+int(proposal.members.size()))%8;
             int attempts=0;
             while(attempts<8 && (!reachable(waypoint(j,node)) || flooded(waypoint(j,node)))){
@@ -85,7 +94,7 @@ bool commitPlan(int i,const Choice& choice){
     int goal=proposal.goal;
     if(!proposePlan(i,std::move(proposal))) return false;
     board.nextParty=time+60;
-    logEvent(i,Strategy,"Group plan / "+std::string(duty(goal))+" / "+
+    logEvent(i,Strategy,"Group plan / "+std::string(choice.action.starts_with("party-granary-")?"Store harvest":duty(goal))+" / "+
         std::to_string(board.groupPlan.members.size())+" assignments");
     dispatchCampPlan(campOf(i));
     return true;

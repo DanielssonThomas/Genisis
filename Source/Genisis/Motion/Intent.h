@@ -42,7 +42,7 @@ inline Action work(const Clearing::Storm& s,int i,const Appearance* look=nullptr
     }
     if(p.job.type>=100) return Action::Hammer;
     if(p.job.type==Lesson || p.job.type==Design) return Action::Teach;
-    if(p.job.type==77 || p.job.type==80) return Action::Craft;
+    if(p.job.type==77 || p.job.type==80 || Storm::preservationJob(p.job.type)) return Action::Craft;
     switch(p.task){
     case Build:return Action::Hammer;
     case Sleep:return Action::Sleep;

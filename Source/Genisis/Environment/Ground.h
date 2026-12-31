@@ -7,6 +7,13 @@ struct GroundAssessment {
     double elevation,slope,moisture,drainage,fertility,stability,flood,planting,suitability,preparation;
     double stone,canopy;
     Habitat habitat;
+    double temperature=0; // Celsius in the current local survey
+    enum class SoilType { Loam, SandyLoam, Silt, Gravel };
+    SoilType soilType() const {
+        if(stone>.56) return SoilType::Gravel;
+        if(moisture>.71) return SoilType::Silt;
+        return drainage>.78?SoilType::SandyLoam:SoilType::Loam;
+    }
     double hazard() const {
         return std::clamp(.5*(1-stability)+.35*moisture*(1-drainage)+.4*flood+.25*slope,0.,1.);
     }
@@ -22,9 +29,13 @@ struct GroundAssessment {
         const double drained=flood*(1-std::min(.4,1.6*drainage));
         return std::max(suitability,rating(compact,std::min(1.,4*slope),drained));
     }
-    bool supports(bool prepared) const {
-        return slope<=.46 && flood<=.78 && footing(prepared)>=.34;
+    const char* restriction(bool prepared=true) const {
+        if(slope>.46) return "Slope too steep";
+        if(flood>.78) return "Flood risk too high";
+        if(footing(prepared)<.34) return "Weak footing";
+        return nullptr;
     }
+    bool supports(bool prepared) const {return !restriction(prepared);}
     const char* zone() const {
         switch(habitat){
             case Habitat::Shore:return "Wet shore";
@@ -33,7 +44,14 @@ struct GroundAssessment {
             default:return "Meadow";
         }
     }
-    const char* soil() const {return stone>.56?"Gravel":moisture>.71?"Silt":drainage>.78?"Sandy loam":"Loam";}
+    const char* soil() const {
+        switch(soilType()){
+            case SoilType::Gravel:return "Gravel";
+            case SoilType::Silt:return "Silt";
+            case SoilType::SandyLoam:return "Sandy loam";
+            default:return "Loam";
+        }
+    }
     const char* geology() const {return stone>.72?"Quartz / possible ore":stone>.4?"Fractured granite":flood>.56?"River gravel":"Covered bedrock";}
     const char* prepare() const {return flood>.62?"Raise above flood":stability<.51?"Drain and compact":slope>.12?"Level footing":stone>.6?"Cut rock":"Clear topsoil";}
 };

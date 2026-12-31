@@ -97,6 +97,15 @@ HomeDuty homeDuty(int i,int peer,bool peerRecovering=false) const {
 }
 
 bool supplyHome(Agreement& home,int i,int peer,bool recoveringPeer){
+    auto& resident=people[i];
+    if(freeForHome(i) && !resident.carriedStock(Good::Food) && resident.hunger>=.35){
+        if(canMoveHarvest(i,peer,false) && moveHarvest(i,peer,false)) return true;
+        if(moveMeal(i,i,false)) return true;
+        if(!recoveringPeer && moveMeal(i,peer,false)){
+            ++home.deliveriesMade;
+            return true;
+        }
+    }
     auto dutyNow=homeDuty(i,peer,recoveringPeer);
     if(dutyNow.supplier<0) return false;
     auto& p=people[i];

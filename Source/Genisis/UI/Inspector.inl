@@ -200,16 +200,50 @@ void AStormView::Details(float w,float h){
         supply(TEXT("Stone"),Good::Stone);
         supply(TEXT("Fibre"),Good::Fibre);
         supply(TEXT("Provisions"),Good::Food);
+        if(p.wastedFood) field(TEXT("Food waste"),FString::Printf(TEXT("%lld servings"),p.wastedFood));
+        auto foodRows=[&](const TCHAR* custody,const auto& store){
+            for(auto& lot:store.exposure.view(store.lots)){
+                field(custody,number(lot.units)+TEXT(" x ")+str(lot.name()),Mint);
+                const TCHAR* method=lot.preparation==Preparation::Dried?TEXT("Dried"):
+                    lot.preparation==Preparation::Smoked?TEXT("Smoked"):
+                    lot.preparation==Preparation::FireCooked?TEXT("Campfire"):TEXT("Harvest");
+                field(method,lot.harvested<0?FString(TEXT("Age unknown")):
+                      TEXT("Age ")+number(s.time-lot.harvested)+TEXT(" s"));
+                int left=lot.expiry-s.time;
+                field(lot.expiry && left<=120?TEXT("Stale / left"):TEXT("Spoils in"),
+                      !lot.expiry?FString(TEXT("Unknown")):left<=0?FString(TEXT("Spoiled")):number(left)+TEXT(" s"),
+                      lot.expiry && left<=120?Gold:Paper);
+                note(FString::Printf(TEXT("Rot %.2f s    Mold %.2f s"),lot.rot/100.,lot.mold/100.),Muted);
+            }
+        };
+        foodRows(TEXT("Available"),p);
+        foodRows(TEXT("Reserved"),held);
+        for(auto& d:p.deposits) foodRows(TEXT("Placed"),d.goods);
         if(s.trackSupplies()){
             const auto& today=p.intake;
             using Inventory::FoodGroup;
             field(TEXT("Protein today"),number(today.protein())+TEXT(" g"));
             field(TEXT("Pulses / roots"),FString::Printf(TEXT("%d g / %d g"),today.grams(FoodGroup::Pulses),today.grams(FoodGroup::Roots)));
+            field(TEXT("Woodland trial"),p.triedWoodland?TEXT("Refuses raw"):TEXT("Unknown"));
             field(TEXT("Fruit / fungi"),FString::Printf(TEXT("%d g / %d g"),today.grams(FoodGroup::Fruit),today.grams(FoodGroup::Fungi)));
             field(TEXT("Diet today"),today.varied()?TEXT("Met"):TEXT("Incomplete"));
             field(TEXT("Safe drinks"),number(today.safeDrinks));
             if(p.water) field(TEXT("Boil before use"),number(p.drinks.count[int(Inventory::WaterSource::Contaminated)]));
             field(TEXT("Supply work"),number(p.supplies.work)+TEXT(" s"));
+            if(p.skills[Farming]){
+                const auto& bed=p.garden;
+                field(TEXT("Garden"),str(bed.name()));
+                field(TEXT("Practice"),number(bed.practice)+TEXT(" / 10"));
+                if(bed.crop!=Crop::Empty){
+                    field(TEXT("Plot"),FString::Printf(TEXT("%.1f, %.1f m"),bed.x,bed.y));
+                    field(TEXT("Implement"),bed.tool?TEXT("Digging stick"):TEXT("By hand"));
+                    field(TEXT("Plot work"),number(bed.labor)+TEXT(" / ")+number(bed.required)+TEXT(" s"));
+                    field(TEXT("Irrigation"),TEXT("1 drink used"));
+                    if(bed.ripeAt) field(TEXT("Harvest"),s.time>=bed.ripeAt?FString(TEXT("Ready")):number(bed.ripeAt-s.time)+TEXT(" s"));
+                }else if(p.harvestAt>s.time) field(TEXT("Fallow"),number(p.harvestAt-s.time)+TEXT(" s"));
+                else if(!p.water) field(TEXT("Needs"),TEXT("Water to plant"));
+                else if(!p.provisions && s.chooseGarden(p).crop==Crop::Empty) field(TEXT("Needs"),TEXT("Suitable soil and season"));
+            }
             field(TEXT("Surplus days"),number(p.supplies.surplusDays));
             if(s.time>=720) field(TEXT("Prior coverage"),FString::Printf(TEXT("%d / %d"),s.coverage.covered,s.coverage.eligible));
             if(p.known[0] && s.sees(p,s.resources[0])) field(TEXT("Spring drinks"),number(s.spring.units));
@@ -230,7 +264,40 @@ void AStormView::Details(float w,float h){
         if(p.tool) field(TEXT("Stone axe"),p.skills[StoneAxe]?TEXT("Can make and use"):TEXT("Can use"),Mint);
         field(TEXT("Defence"),(p.skills[StoneAxe] || p.tool)?TEXT("Stone axe"):p.stone?TEXT("Loose stone"):TEXT("Fists"));
         if(p.skills[Bucket] || p.carriedStock(Good::Water)) supply(TEXT("Bucket / drinks"),Good::Water,TEXT(" / 2"));
-        if(p.skills[Barrel]) field(TEXT("Barrel / servings"),number(FMath::Min(p.carriedStock(Good::Food),5))+TEXT(" / 5"));
+        if(p.basket) field(TEXT("Basket free"),decimal(p.spaceLeft())+TEXT(" L"));
+        if(p.hasBarrel()) field(TEXT("Barrel free"),number(p.barrelRoom())+TEXT(" / 5"));
+        else if(p.skills[Barrel]) field(TEXT("Barrel"),TEXT("Recipe known"));
+        auto rackRows=[&](int site){
+            if(!s.mealAccess(Selected,site)) return;
+            auto& owner=s.people[site];
+            field(owner.mealAgreement?TEXT("Shared rack free"):TEXT("Private rack free"),
+                  number(s.freeRack(owner))+TEXT(" / ")+number(s.rackCapacity));
+            if(owner.project.masonry){
+                auto local=s.climateAt(owner.site);
+                double cellar=s.cellarTemperature(owner,local);
+                field(TEXT("Cellar"),cellar<local.air?FString::Printf(TEXT("%.1f C / outside %.1f C"),cellar,local.air):TEXT("No cooling"));
+            }
+            foodRows(TEXT("Stored"),owner.rack);
+        };
+        for(auto& entry:s.titles){
+            int site=entry.first;
+            auto& host=s.people[site];
+            if(!host.furniture[Rack] || !s.atFitting(p,host) ||
+               (!s.siteRights(site,Selected) && !s.granaryUnits(Selected,site))) continue;
+            field(TEXT("Granary #")+number(site+1),number(s.freeRack(host))+TEXT(" / ")+number(s.rackCapacity)+TEXT(" free"));
+            if(site==Selected){
+                field(TEXT("Private servings"),number(s.rackCapacity-s.freeRack(host)-s.rackLoad(host.rack)));
+                continue;
+            }
+            field(TEXT("Deposit"),s.granaryAccess(Selected,site,Clearing::Storm::UseSite)?TEXT("Allowed"):TEXT("Closed"));
+            field(TEXT("Your servings"),number(s.granaryUnits(Selected,site))+
+                  (s.granaryAccess(Selected,site,Clearing::Storm::Extract)?TEXT(" / can retrieve"):TEXT(" / locked")));
+            for(auto& bin:host.granary) if(bin.owner==Selected)
+                foodRows(TEXT("Private lot"),bin.goods);
+        }
+        rackRows(Selected);
+        int pantryPeer=s.mealPeer(Selected);
+        if(pantryPeer>=0) rackRows(pantryPeer);
         field(TEXT("At building site"),number(s.materials(Selected).loose)+TEXT(" timber"));
         if(p.partner>=0) field(TEXT("Haul partner"),resident(p.partner));
         if(p.provisions && p.foodExpiry) field(p.stale(s.time)?TEXT("Stale / spoils in"):TEXT("Spoils in"),number(p.foodExpiry-s.time)+TEXT(" s"));
@@ -493,7 +560,7 @@ void AStormView::Details(float w,float h){
     if(p.job.type==Lesson) action=p.skills[p.job.skill]?TEXT("Teaching"):TEXT("Learning");
     if(p.job.type==Design) action=TEXT("Designing");
     if(p.job.type>=100) action=TEXT("Upgrading home");
-    if(p.job.type==80) action=TEXT("Cooking");
+    if(p.job.type==80) action=p.cookingOutside()?TEXT("Campfire meal"):TEXT("Cooking");
     if(Storm::masonryJob(p.job.type)) action=str(Storm::masonryAction(p.job.type));
     if(Storm::metalJob(p.job.type)) action=str(Storm::metalAction(p.job.type));
     if(s.trips[Selected].guide>=0) action=s.trips[Selected].guide==Selected?TEXT("Leading"):TEXT("Following guide");

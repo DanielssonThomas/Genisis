@@ -366,8 +366,11 @@ int main(){
     first.discover(Timber);
     assert(first.clues[Bucket] && !first.ready(Barrel));
     first.discover(Bucket);
-    first.discover(Barrel);
+    first.completeTrial(Barrel);
     first.gatherFood(10);
+    assert(first.provisions==2 && first.foodExpiry<1810);
+    first.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,1810,4));
+    first.tendStores(610,false);
     assert(first.provisions==5 && first.foodExpiry==1810);
     first.tendStores(1809,false);
     assert(first.provisions==5);
@@ -378,7 +381,8 @@ int main(){
     assert(!first.provisions);
     first.discover(Farming);
     first.water=2;
-    first.tendStores(1811,true);
+    lone.time=1811;
+    first.tendStores(lone.time,true);
     assert(first.provisions==5 && first.water==1 && first.harvestAt==2411);
     Storm pantry;
     assert(pantry.restore(lone.snapshot()));

@@ -1,6 +1,32 @@
 static constexpr int EntranceSchema=49;
 static constexpr int JourneySchema=50;
-static constexpr int CurrentSchema=JourneySchema;
+static constexpr int PlantSchema=51;
+static constexpr int LotSchema=52;
+static constexpr int StoreSchema=53;
+static constexpr int ExposureSchema=54;
+static constexpr int TastingSchema=55;
+static constexpr int CampMealSchema=56;
+static constexpr int GardenSchema=57;
+static constexpr int PreservationSchema=58;
+static constexpr int GranarySchema=59;
+static constexpr int CurrentSchema=GranarySchema;
+#include "Storage/GardenRecord.inl"
+// Replay uses the inventory rules of the recorded schema.
+void replayInventory(int schema){
+    historicalExposure=schema<ExposureSchema;
+    historicalTasting=schema<TastingSchema;
+    historicalCampMeal=schema<CampMealSchema;
+    historicalGardens=schema<GardenSchema;
+    historicalPreservation=schema<PreservationSchema;
+    historicalGranaries=schema<GranarySchema;
+    for(auto& p:people){
+        if(p.historicalStores && schema>=StoreSchema) p.barrel=p.skills[Barrel];
+        p.historicalStores=schema<StoreSchema;
+        p.historicalFood=schema<LotSchema;
+        if(p.historicalFood) p.lots.clear();
+        else if(p.provisions) p.ensureLots();
+    }
+}
 static constexpr int fixtureCount(int schema){
     return schema<40?Privy:schema<EntranceSchema?WovenFlap:ItemCount;
 }
@@ -264,6 +290,54 @@ bool validCouncils() const {
     }
     return true;
 }
+// The preceding aggregate is retained for historical projections. Verify
+// every unit and its nutrition against the lot extension on current reads.
+void archiveLots(Record& r,Inventory::Lots& lots,const Inventory::ExposureLedger& exposure,int units,int expiry,
+                        const Inventory::Portions<Inventory::FoodGroup>& groups,int schema) const {
+    using namespace Inventory;
+    if(!r.data || !units) return;
+    if(schema<LotSchema){
+        if(r.reading && groups.valid(units)) lots=legacyLots(units,expiry,groups);
+        return;
+    }
+    Lots convertedLots;
+    if(!r.reading && lots.empty()) convertedLots=legacyLots(units,expiry,groups);
+    else if(!r.reading && (exposure.rot || exposure.mold)) convertedLots=exposure.view(lots);
+    auto& records=convertedLots.empty()?lots:convertedLots;
+    Portions<FoodGroup> observed;
+    const FoodLot* previous=nullptr;
+    r.list(records,[&](FoodLot& lot){
+        r(lot.units,lot.expiry,lot.group,lot.plant,lot.harvested,lot.preparation);
+        if(schema>=ExposureSchema) r(lot.rot,lot.mold);
+        if(!r.data || lot.rot<0 || lot.mold<0 || lot.rot>100LL*time || lot.mold>100LL*time ||
+           (!lot.expiry && (lot.rot || lot.mold)) || lot.units<=0 || lot.units>units || lot.expiry<0 ||
+           lot.harvested< -1 || lot.harvested>time || (lot.expiry && lot.harvested>=lot.expiry) ||
+           (lot.preparation!=Preparation::Unknown && lot.preparation!=Preparation::Fresh &&
+            lot.preparation!=Preparation::WoodlandFood &&
+            !(schema>=PreservationSchema && preservedFruit(lot)) &&
+            !(schema>=CampMealSchema && lot.preparation==Preparation::FireCooked &&
+              lot.group==woodlandRecipe.output && lot.harvested>=0 &&
+              lot.plant==PlantSpecies::Embercap && lot.plant==productSpecies(woodlandRecipe.input) &&
+              lot.expiry>0 && lot.expiry-lot.harvested<=woodlandRecipe.shelfLife)) ||
+           lot.group<FoodGroup::Fruit || lot.group>FoodGroup::Unknown ||
+           lot.plant<PlantSpecies::Unknown || lot.plant>=PlantSpecies::Count ||
+           (schema<GardenSchema && lot.plant>=PlantSpecies::Pea && lot.plant<=PlantSpecies::Bean) ||
+           (lot.plant!=PlantSpecies::Unknown &&
+            !((lot.group==FoodGroup::Fruit && plantSpec(lot.plant).product==Berries) ||
+              (lot.group==FoodGroup::Fungi && plantSpec(lot.plant).product==Fungi) ||
+              (lot.group==FoodGroup::Pulses && plantSpec(lot.plant).product==CultivatedPulses) ||
+              (lot.group==FoodGroup::Roots && plantSpec(lot.plant).product==CultivatedRoots))) ||
+           (previous?lot.before(*previous):expiry!=lot.expiry)){
+            r.data.setstate(std::ios::failbit);
+            return;
+        }
+        units-=lot.units;
+        observed.add(lot.group,lot.units);
+        previous=&lot;
+    },unsigned(units));
+    if(units || !std::equal(std::begin(groups.count),std::end(groups.count),observed.count))
+        r.data.setstate(std::ios::failbit);
+}
 void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecology,int slotLimit=PublicPopulation){
     r(seed,biome,equal,legacy,regeneration,time,start,end,weather,intensity,mud,pairs,revision,feed,rng,trialsRng);
     // Only catalogue rows are editable. Fixed entrance bills come from defaults().
@@ -288,6 +362,10 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         r(density,scree);
         for(auto& c:harvest) r(c.units,c.ready);
         for(auto& location:patches) r(location.x,location.y);
+        for(auto& id:plantIds){
+            if(schema>=PlantSchema) r(id);
+            else if(r.reading) id=PlantSpecies::Unknown;
+        }
     }
     r.list(trees,[&](Tree& t){
         r(t.pos.x,t.pos.y,t.stock,t.owner);
@@ -397,6 +475,66 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         auto& j=actor.journey;
         r(j.source,j.started,j.finished,j.seconds,j.units,j.delivered,j.metres,j.outbound,j.inbound);
     }
+    for(auto& actor:people){
+        if(!r.data) return;
+        if(schema>=TastingSchema) r(actor.triedWoodland);
+        if(schema>=CampMealSchema){
+            auto& lot=actor.campInput;
+            r(lot.units);
+            if(lot.units){
+                r(lot.expiry,lot.plant,lot.harvested,lot.rot,lot.mold);
+                if(preservationJob(actor.job.type)){
+                    if(schema<PreservationSchema) r.data.setstate(std::ios::failbit);
+                    else r(lot.group,lot.preparation);
+                }else if(r.reading){
+                    lot.group=woodlandRecipe.output;
+                    lot.preparation=productSpec(woodlandRecipe.input).preparation;
+                }
+            }
+        }
+        else if(actor.cookingOutside()) r.data.setstate(std::ios::failbit);
+        if(schema>=GardenSchema) recordGarden(r,actor,time);
+        if(schema>=ExposureSchema){
+            r(actor.wastedFood);
+            if(actor.wastedFood<0 || actor.wastedFood>1LL*time*std::numeric_limits<int>::max()){
+                r.data.setstate(std::ios::failbit);
+                return;
+            }
+        }
+        if(schema>=StoreSchema){
+            auto& rack=actor.rack;
+            r(actor.barrel,actor.mealAgreement,rack.provisions,rack.foodExpiry,rack.food.count);
+            if(!r.data || (actor.barrel && !actor.skills[Barrel]) || actor.mealAgreement<0 ||
+               rack.provisions<0 || rack.provisions>rackCapacity || (!rack.provisions && rack.foodExpiry)){
+                r.data.setstate(std::ios::failbit);
+                return;
+            }
+            if(rack.provisions) archiveLots(r,rack.lots,rack.exposure,rack.provisions,rack.foodExpiry,rack.food,schema);
+        }else if(r.reading) actor.barrel=actor.skills[Barrel];
+        if(schema>=GranarySchema){
+            std::set<int> owners;
+            r.list(actor.granary,[&](Person::GranaryBin& bin){
+                auto& b=bin.goods;
+                r(bin.owner,b.units,b.expiry,b.food.count);
+                if(!r.data || bin.owner<0 || bin.owner>=size() || bin.owner==actor.id-1 ||
+                   !owners.insert(bin.owner).second || b.units<1 || b.units>rackCapacity ||
+                   b.expiry<0 || !b.food.valid(b.units)){
+                    r.data.setstate(std::ios::failbit);
+                    return;
+                }
+                archiveLots(r,b.lots,b.exposure,b.units,b.expiry,b.food,schema);
+            },rackCapacity);
+        }else if(!actor.granary.empty()) r.data.setstate(std::ios::failbit);
+        archiveLots(r,actor.lots,actor.exposure,actor.provisions,actor.foodExpiry,actor.food,schema);
+        auto recordBatch=[&](Inventory::Batch& b){
+            if(b.kind==Good::Food) archiveLots(r,b.lots,b.exposure,b.units,b.expiry,b.food,schema);
+        };
+        recordBatch(actor.offer.goods);
+        for(auto& d:actor.deposits){
+            recordBatch(d.goods);
+            if(r.reading) actor.scheduleExpiry(d.goods.expiry);
+        }
+    }
 }
 std::string snapshot(int schema=CurrentSchema){
     if(schema<46 && campCount()>1) return {};
@@ -454,6 +592,23 @@ bool validWork(int i,int schema) {
         } else if(job.other<0 || a->kind!=job.type ||
                   (a->from==i?a->to:a->from)!=job.other) return false;
     }
+    const auto& input=p.campInput;
+    if(input.units<0 || input.units>1) return false;
+    if(auto recipe=preservationJob(job.type)){
+        return schema>=PreservationSchema && fireside && adult(i) && job.other==-1 && job.skill==Meal &&
+            job.remaining>0 && job.remaining<=recipe->seconds && p.skills[Meal] && (!recipe->fuel || p.skills[Fire]) &&
+            p.task==Think && !p.load && p.source<0 && p.partner<0 && !p.collapse && !p.obligation &&
+            input.units==1 && freshFruit(input) && p.cooking==Inventory::FoodGroup::Unknown && input.expiry>time &&
+            input.harvested<=time && input.rot>=0 && input.mold>=0 &&
+            input.rot<=100LL*time && input.mold<=100LL*time;
+    }
+    if(p.cookingOutside() && (schema<CampMealSchema || !fireside || job.type!=80 ||
+       job.other!=-1 || p.task!=Think || !p.skills[Meal] || !p.skills[Fire] || !p.triedWoodland ||
+       job.remaining>woodlandRecipe.seconds || input.plant!=PlantSpecies::Embercap ||
+       p.cooking!=Inventory::FoodGroup::Fungi || input.expiry<=time || input.harvested<0 ||
+       input.harvested>time || input.rot<0 || input.mold || input.rot>100LL*(time-input.harvested) ||
+       input.plant!=productSpecies(woodlandRecipe.input) ||
+       input.expiry!=1LL*input.harvested+woodlandRecipe.shelfLife-input.rot/100)) return false;
     if(job.type==-1) return job.other==-1 && !job.remaining && job.skill==-1;
     if(job.remaining<=0 || p.partner>=0 || p.source>=0 || p.load || p.collapse || p.task==Study) return false;
     if(job.other>=0){
@@ -537,7 +692,10 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(!(next.density>=.35 && next.density<=1.65)) return false;
         for(int k=0;k<ProductCount;++k){
             auto& crop=next.harvest[k];
-            if(crop.units<0 || crop.units>crops[k].capacity || crop.ready<0) return false;
+            auto id=next.productSpecies(k);
+            if(id<PlantSpecies::Unknown || id>=PlantSpecies::Count) return false;
+            if(id!=PlantSpecies::Unknown && plantSpec(id).product!=k) return false;
+            if(crop.units<0 || crop.units>next.productSpec(k).capacity || crop.ready<0) return false;
         }
         for(auto q:next.patches) if(!next.dryTreeSite(q)) return false;
     }
@@ -723,6 +881,12 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     if(next.tactical() && (!next.adult(next.combatant) || (next.helper>=0 && !next.adult(next.helper)) ||
        (next.rival>=0 && !next.adult(next.rival)))) return false;
     if(!next.validFamilies() || !next.validOffers()) return false;
+    for(int i=0;i<next.size();++i){
+        auto& owner=next.people[i];
+        if(!owner.mealAgreement) continue;
+        auto* home=next.fact(owner.mealAgreement);
+        if(!home || home->kind!=SharedHome || (home->from!=i && home->to!=i)) return false;
+    }
     for(int i=0;i<next.size();i++) if(!next.validWork(i,schema) || !validRack(next.people[i])) return false;
     return true;
 }

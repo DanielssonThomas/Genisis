@@ -91,6 +91,8 @@ void AStormView::Interface(){
         ui.tooltip();
         return;
     }
+    if(s.ecology() && !HelpOpen && key(EKeys::Backslash)) SurveyLayer=Clearing::Storm::nextLayer(SurveyLayer);
+    if(s.ecology() && SurveyLayer!=Clearing::Storm::GroundLayer::Off) DrawSurvey(ui);
     SettlementMark(ui);
     const float x=ui.w-338;
     if(HelpOpen) ui.click=false;
@@ -107,6 +109,7 @@ void AStormView::Interface(){
     if(key(EKeys::F1)) HelpOpen=!HelpOpen;
     if(key(EKeys::Escape)){
         if(HelpOpen) HelpOpen=false;
+        else if(SurveyLayer!=Clearing::Storm::GroundLayer::Off) SurveyLayer=Clearing::Storm::GroundLayer::Off;
         else if(Inspect) Inspect=Following=false;
         else Chronicle=false;
     }
@@ -169,10 +172,10 @@ void AStormView::Interface(){
         if(ui.close(tx+368,ty+16)) HelpOpen=false;
         ui.text(tx+24,ty+34,320,TEXT("Controls"),Paper,18,true);
         const TCHAR* actions[]={TEXT("Pan"),TEXT("Zoom"),TEXT("Rotate / tilt"),TEXT("Pause / step"),TEXT("Speed"),
-            TEXT("Inspect / follow"),TEXT("Switch settler"),TEXT("Village / log"),TEXT("Settings"),TEXT("Debug / hide UI")};
+            TEXT("Inspect / follow"),TEXT("Switch settler"),TEXT("Village / log"),TEXT("Settings"),TEXT("Debug / hide UI"),TEXT("Ground layers")};
         const TCHAR* keys[]={TEXT("Middle drag / arrows"),TEXT("Mouse wheel"),TEXT("Q E  /  PgUp PgDn"),TEXT("Space  /  ."),TEXT("1   2   3"),
-            TEXT("Click, Z cycles  /  F"),TEXT("[   ]"),TEXT("F2  /  K"),TEXT("F8"),TEXT("F3  /  H")};
-        for(int i=0;i<10;i++) ui.pair(tx+24,ty+83+33*i,370,actions[i],keys[i]);
+            TEXT("Click, Z cycles  /  F"),TEXT("[   ]"),TEXT("F2  /  K"),TEXT("F8"),TEXT("F3  /  H"),TEXT("Backslash")};
+        for(int i=0;i<11;i++) ui.pair(tx+24,ty+83+31*i,370,actions[i],keys[i]);
         if(ui.click && !ui.over(tx,ty,418,438) && !onUI) HelpOpen=false;
     }
     if(LastMessage!=state.Message){LastMessage=state.Message;NoticeUntil=UIStamp+4;}

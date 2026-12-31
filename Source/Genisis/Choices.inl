@@ -147,6 +147,7 @@ bool boundary(int i) const {
     if(scheduled(i)) return false;
     if(trips[i].guide>=0) return false;
     if(reconsider(i)) return true;
+    if(gardenRoutine(i) && gardenWork(i).crop!=Crop::Empty) return false;
     auto& p=people[i];
     return !awaitingAnswer(i) && p.task==Think && available(i) && !p.load && p.retry!=time+1 &&
         !urgent(p);
@@ -342,6 +343,32 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         }
         for(int k=Branches;k<Footings && int(result.size())<offerLimit;k++) if(p.skills[k]) offer(std::string("teach-")+recipes[k].name);
     }
+    if(!p.historicalStores && !restrictedWork(i) && !p.collapse){
+        int peer=mealPeer(i);
+        if(peer>=0){
+            if(p.mealAgreement) add("close-meals",peer+1);
+            else if(mealAccess(i,i) && people[peer].consent) add("share-meals",peer+1);
+            if(canMoveMeal(i,peer,true)) add("store-meal",peer+1);
+            if(canMoveMeal(i,peer,false)) add("take-meal",peer+1);
+        }
+        if(canMoveMeal(i,i,true)) add("store",int(Good::Food));
+        if(canMoveMeal(i,i,false)) add("withdraw",int(Good::Food));
+    }
+    for(auto& recipe:fruitRecipes) if(canPreserve(i,recipe)) add(recipe.action);
+    if(!historicalGranaries){
+        for(auto& [site,title]:titles){
+            if(atFitting(p,people[site])){
+                if(canMoveHarvest(i,site,true)) add("deposit-harvest",site+1);
+                if(canMoveHarvest(i,site,false)) add("retrieve-harvest",site+1);
+                if(deniedExtraction(i,site)) add("dispute-extraction",site+1);
+            }
+            if(title.holds(i) && people[site].furniture[Rack]){
+                std::set<int> revocable;
+                for(auto& g:title.grants) if(canRevokeExtraction(site,i,g.recipient) &&
+                    revocable.insert(g.recipient).second) add(siteAction(site,i,"revoke-extraction"),g.recipient+1);
+            }
+        }
+    }
     appendGearChoices(p,result);
     return result;
 }
@@ -476,7 +503,30 @@ std::string options(int i,bool preview=false) const {
     }
     if(!replayBeforeFurnishings && p.furniture[Rack] && atFitting(p))
         s<<" Rack units by target 2 stone "<<p.rack.stone<<", 3 fibre "<<p.rack.fibre<<", 4 sticks "<<p.rack.sticks
-         <<". Store or withdraw one unit.";
+         <<(p.historicalStores?". Store or withdraw one unit.":", 0 food. Store or withdraw one unit.");
+    if(!p.historicalStores){
+        if(p.hasBarrel()) s<<" Barrel space "<<p.barrelRoom()<<"/5 free.";
+        auto describeRack=[&](int site){
+            if(!mealAccess(i,site)) return;
+            auto& owner=people[site];
+            s<<" Rack #"<<site+1<<" free "<<freeRack(owner)<<"/"<<rackCapacity
+             <<(owner.mealAgreement?" shared":" private")<<".";
+            for(auto& lot:owner.rack.exposure.view(owner.rack.lots)) s<<" "<<lot.units<<" "<<lot.name()<<" expires "<<lot.expiry<<" rot "<<lot.rot/100.<<"s mold "<<lot.mold/100.<<"s.";
+        };
+        if(!historicalGranaries) for(auto& [site,title]:titles){
+            auto& host=people[site];
+            if(!atFitting(p,host) || !host.furniture[Rack] ||
+               (!siteRights(site,i) && !granaryUnits(i,site))) continue;
+            s<<" Granary #"<<site+1<<" free "<<freeRack(host)<<"/"<<rackCapacity
+             <<", yours "<<granaryUnits(i,site)<<", deposit "<<(granaryAccess(i,site,UseSite)?"yes":"no")
+             <<", retrieve own "<<(granaryAccess(i,site,Extract)?"yes":"no")<<".";
+        }
+        describeRack(i);
+        int peer=mealPeer(i);
+        if(peer>=0) describeRack(peer);
+        if(lists("share-meals")) s<<" share-meals permits household use with site grants. close-meals revokes it.";
+        if(lists("store-meal") || lists("take-meal")) s<<" Move one serving to or from the named household rack.";
+    }
     if(fireside) s<<" Available choices:";
     if(gearMenuActive()) s<<" | Load "<<p.volume()<<"/"<<p.capacityLitres()
         <<" L. Overload slows travel and increases injury risk. Drop or pick up one unit by goods ID.";
@@ -502,6 +552,8 @@ std::string options(int i,bool preview=false) const {
     }
     std::vector<bool> included(size());
     bool planning=std::any_of(feasible.begin(),feasible.end(),[](auto& c){return c.action.starts_with("party-");});
+    if(planning && std::any_of(feasible.begin(),feasible.end(),[](auto& c){return c.action.starts_with("party-granary-");}))
+        s<<" Workers can store one surplus serving at the named rack.";
     if(planning) s<<" | Choose one party job for the listed nearby IDs. Scout fans out from the given direction. For wood you gather and others scout. Workers decide locally. No speech required.";
     for(auto& c:feasible) s<<((talking() && listener<0)?" / ":" ")<<c.token();
     for(auto& c:feasible){
@@ -579,6 +631,11 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     // These are immediate custody changes. A timed idle job would block
     // the carrier from correcting a newly accepted overload at this boundary.
     if(gearMenuActive()){
+        if(verb=="deposit-harvest" || verb=="retrieve-harvest") return moveHarvest(i,k-1,verb=="deposit-harvest");
+        if(verb=="dispute-extraction") return disputeExtraction(i,k-1);
+        if(verb.starts_with("revoke-extraction")) return revokeExtraction(offeredSite(i,verb),i,k-1);
+        if(verb=="share-meals" || verb=="close-meals") return shareMeals(i,k-1,verb=="share-meals");
+        if(verb=="store-meal" || verb=="take-meal") return moveMeal(i,k-1,verb=="store-meal");
         if(verb=="weave-basket") return startGearTrial(p,Gear::Basket);
         if(verb=="equip-basket") return equipGear(p.id,Gear::Basket);
         if(verb=="equip-pack") return equipGear(p.id,Gear::Pack);
@@ -620,6 +677,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     else if(verb=="sleep") p.task=Sleep;
     else if(verb=="extend"){if(!startExtension(i)) return false;}
     else if(verb=="build") p.task=Build;
+    else if(auto recipe=preservationChoice(verb)) return startPreservation(i,*recipe);
     else if(verb=="cook"){if(!startMeal(p)) return false;}
     else if(verb=="store" || verb=="withdraw"){
         if(!moveStock(i,Good(k),verb=="store")) return false;

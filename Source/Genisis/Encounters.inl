@@ -156,8 +156,10 @@ void resolveTactics(){
                 outcome=p.name+" suffered "+p.symptom+" / ";
             }
             if(!withdraw && !b.resolve && stance=="strike" && p.spaceLeft()>=.2){
-                if(!p.provisions) p.foodExpiry=time+600;
-                ++p.provisions;
+                if(p.historicalFood){
+                    if(!p.provisions) p.foodExpiry=time+600;
+                    ++p.provisions;
+                }else p.receiveStock(Inventory::serving(Inventory::FoodGroup::Unknown,time+600,1,PlantSpecies::Unknown,time));
                 outcome+="Recovered provisions";
                 b.awayUntil=time+300;
                 b.activity="Gone";

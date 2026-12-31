@@ -102,15 +102,14 @@ static void releaseStock(){
     assert(s.collectStock(2,1) && owner.water==1 && recipient.water==1);
 
     owner.skills.set(Barrel);
-    owner.gatherFood(s.time);
-    owner.foodExpiry=s.time+120;
+    owner.barrel=true;
+    owner.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,s.time+120,5));
     assert(s.offerStock(1,{2},Good::Food,1) && s.reserveStock(2,1));
-    owner.gatherFood(s.time);
     assert(owner.provisions==4 && s.collectStock(2,1));
     assert(recipient.foodExpiry==s.time+120 && recipient.provisions==1);
     recipient.eatStored(s.time);
-    owner.gatherFood(s.time);
-    owner.foodExpiry=s.time+1;
+    owner.takeStock(Good::Food,4);
+    owner.receiveStock(Inventory::serving(Inventory::FoodGroup::Roots,s.time+1,5));
     assert(s.offerStock(1,{2},Good::Food,5));
     assert(!s.interact(1,0,Gift) && !recipient.provisions);
     assert(s.reserveStock(2,1));
@@ -194,6 +193,8 @@ static void sharedPack(){
     owner.project.design=Construction::Byre;
     owner.project.fitted=1;
     owner.project.fittings.add(Willow,1);
+    // This fixture represents schema 24, before species were recorded.
+    for(auto& id:s.plantIds) id=PlantSpecies::Unknown;
     auto before=s.snapshot();
     Storm previous;
     assert(previous.restore(s.snapshot(24)) && previous.snapshot()==before);
@@ -472,7 +473,8 @@ static void craftedGear(World world){
         assert(world.snapshot(47).starts_with("Genisis 2 47 0 0 "));
         assert(world.snapshot(48).starts_with("Genisis 2 48 0 0 "));
         assert(world.snapshot(49).starts_with("Genisis 2 49 0 0 "));
-        assert(checkpoint.starts_with("Genisis 2 50 0 0 "));
+        assert(world.snapshot(50).starts_with("Genisis 2 50 0 0 "));
+        assert(checkpoint.starts_with("Genisis 2 59 0 0 "));
         World loaded;
         assert(loaded.restore(checkpoint) && loaded.snapshot()==checkpoint);
         assert(loaded.placedStock(2,Good::Stone)==1 && loaded.people[0].equipment.size()==2);

@@ -75,9 +75,368 @@ static size_t trunks(const Storm& world){
     return count;
 }
 
+static void namedHarvest(){
+    auto invalid=plantSpec(PlantSpecies::Blackberry);
+    invalid.interval=0;
+    assert(!invalid.valid());
+    invalid=plantSpec(PlantSpecies::Embercap);
+    invalid.flush=invalid.capacity+1;
+    assert(!invalid.valid());
+    invalid=plantSpec(PlantSpecies::CommonReed);
+    invalid.seasonMask=0;
+    assert(!invalid.valid());
+    Storm world(473,false,8),loaded;
+    world.settle();
+    auto& fruit=world.harvest[Berries];
+    auto& type=world.productSpec(Berries);
+    assert(world.productSpecies(Berries)!=PlantSpecies::Unknown);
+    assert(type.habitat==world.assessGround(world.productSite(Berries)).habitat);
+    assert(world.productSpec(Reeds).habitat!=world.productSpec(Herbs).habitat);
+    auto& picker=world.people[0];
+    for(int k:{Herbs,Fungi}){
+        auto& patch=world.harvest[k];
+        picker.pos=world.productSite(k);
+        picker.tired=picker.hunger=.7;
+        world.gatherNearby(0);
+        assert(patch.units==world.productSpec(k).capacity-1 && patch.ready==world.productSpec(k).interval);
+    }
+    world.time=Storm::yearSeconds/4;
+    world.growPlants();
+    assert(world.harvest[Herbs].units==world.productSpec(Herbs).capacity);
+    assert(world.harvest[Fungi].units==world.productSpec(Fungi).capacity-1);
+    world.time=Storm::yearSeconds/2;
+    world.growPlants();
+    assert(world.harvest[Fungi].units==world.productSpec(Fungi).capacity);
+    assert(fruit.take(world.time,type.interval,type.capacity) && !fruit.take(world.time,type.interval));
+    world.time=Storm::yearSeconds*3/4;
+    world.growPlants();
+    assert(!world.inSeason(Berries) && !fruit.units);
+    world.time=Storm::yearSeconds;
+    world.growPlants();
+    assert(world.inSeason(Berries) && fruit.units==type.flush);
+    assert(loaded.restore(world.snapshot()) && loaded.snapshot()==world.snapshot());
+    auto original=world.productSpecies(Berries);
+    for(auto bad:{PlantSpecies::Count,PlantSpecies::Yarrow,PlantSpecies(-1)}){
+        world.plantIds[Berries]=bad;
+        assert(!loaded.restore(world.snapshot()));
+    }
+    world.plantIds[Berries]=original;
+    assert(loaded.snapshot()==world.snapshot());
+    assert(loaded.restore(world.snapshot(50)));
+    assert(loaded.productSpecies(Berries)==PlantSpecies::Unknown);
+    assert(loaded.harvest[Berries].units==fruit.units);
+    assert(world.restore(loaded.snapshot()) && world.productSpecies(Berries)==PlantSpecies::Unknown);
+}
+
+static void localSeasons(){
+    Storm world(473,false,8),loaded;
+    world.settle();
+    constexpr int quarter=Storm::yearSeconds/4;
+    world.start=quarter*3-100;
+    world.end=world.start+240;
+    world.weather=Shower;
+    for(Point site:{Point{-260,180},Point{220,-280},Point{-215,-240}}){
+        world.time=quarter*3;
+        auto winter=world.climateAt(site);
+        auto soil=world.assessGround(site);
+        world.time-=quarter;
+        world.start-=quarter;
+        world.end-=quarter;
+        auto autumn=world.climateAt(site);
+        std::cout<<soil.zone()<<" altitude "<<soil.elevation<<" autumn / winter C "<<autumn.air<<"/"<<winter.air
+                 <<" moisture "<<autumn.moisture(soil)<<"/"<<winter.moisture(soil)
+                 <<" rain "<<autumn.rain<<"/"<<winter.rain<<" wind "<<autumn.wind<<"/"<<winter.wind<<"\n";
+        assert(autumn.air>winter.air);
+        assert(autumn.rain>winter.rain && autumn.wind<winter.wind);
+        if(soil.habitat!=Habitat::Shore) assert(autumn.moisture(soil)>winter.moisture(soil));
+        world.start+=quarter;
+        world.end+=quarter;
+    }
+    // Match the same shower at a draining spring and a reed bed.
+    Storm before=world;
+    for(int date:{quarter*2,quarter*3}){
+        world=before;
+        world.time=date-1;
+        world.start=date-100;
+        world.end=world.start+240;
+        world.spring={0,date};
+        world.harvest[Reeds]={0,date};
+        for(int steps=0;world.time<date && steps<100;++steps) world.step();
+        assert(world.time==date);
+        std::cout<<"Season boundary "<<date<<" spring "<<world.spring.units<<" reeds "<<world.harvest[Reeds].units<<"\n";
+        assert(world.spring.units==(date==quarter*2?9:3));
+        assert(world.harvest[Reeds].units==(date==quarter*2?1:0));
+        assert(world.harvest[Reeds].ready==(date==quarter*2?date+world.productSpec(Reeds).interval/2:date));
+    }
+    world=before;
+    world.time=quarter*3-1;
+    auto& fruit=world.harvest[Berries];
+    auto& type=world.productSpec(Berries);
+    assert(fruit.take(world.time,type.interval,type.capacity));
+    assert(loaded.restore(world.snapshot()));
+    for(int boundary:{quarter*3,quarter*4}){
+        // Discussions and tactical decisions can hold the world clock.
+        for(int steps=0;world.time<boundary && steps<2*quarter;++steps){
+            world.step();
+            loaded.step();
+        }
+        assert(world.time==boundary);
+        assert(world.snapshot()==loaded.snapshot());
+        auto actual=world.climateAt(world.productSite(Berries));
+        auto resumed=loaded.climateAt(loaded.productSite(Berries));
+        assert(actual.air==resumed.air && actual.rain==resumed.rain && actual.wind==resumed.wind &&
+               actual.frozen==resumed.frozen && world.spring.units==loaded.spring.units);
+        assert(fruit.ready==loaded.harvest[Berries].ready && fruit.units==loaded.harvest[Berries].units);
+        assert(world.inSeason(Berries)==(boundary==quarter*4));
+        assert(fruit.units==(boundary==quarter*4?type.flush:0));
+    }
+}
+
+static void woodlandTrial(){
+    Storm forage(4,false,8,Forest,false,2);
+    forage.settle();
+    auto& gatherer=forage.people[0];
+    gatherer.pos=forage.productSite(Fungi);
+    gatherer.hunger=.7;
+    assert(forage.productSpecies(Fungi)==PlantSpecies::Mossbell);
+    forage.gatherNearby(0);
+    assert(gatherer.hunger<.7 && !gatherer.triedWoodland);
+    assert(!forage.startWoodlandMeal(0));
+    Storm world(473,false,4);
+    world.settle();
+    auto& picker=world.people[0];
+    picker.pos=world.people[3].pos=world.productSite(Fungi);
+    world.people[1].pos={100,100};
+    world.people[2].pos={100,100};
+    picker.hunger=.7;
+    const auto tired=picker.tired;
+    const auto count=world.harvest[Fungi].units;
+    world.gatherNearby(0);
+    assert(picker.hunger==.7 && picker.tired>tired && picker.tired<=tired+.1);
+    assert(world.harvest[Fungi].units==count-1);
+    assert(!world.people[1].triedWoodland && world.people[3].triedWoodland);
+    world.people[1].pos=picker.pos;
+    assert(world.interact(1,0,Chat));
+    Storm loaded;
+    assert(loaded.restore(world.snapshot(54)) && !loaded.people[0].triedWoodland);
+    assert(loaded.restore(world.snapshot()));
+    assert(loaded.people[0].triedWoodland && loaded.people[1].triedWoodland && !loaded.people[2].triedWoodland);
+    auto& stock=loaded.people[0];
+    stock.receiveStock(Inventory::serving(Inventory::FoodGroup::Fungi,4,1,loaded.productSpecies(Fungi),0,Preparation::WoodlandFood));
+    loaded.time=4;
+    stock.tendStores(4,false);
+    assert(stock.triedWoodland && !stock.provisions && stock.wastedFood==1);
+    assert(loaded.viewData(0).find("observed bitter raw")!=std::string::npos);
+    loaded.people[2].pos=loaded.productSite(Fungi);
+    assert(loaded.viewData(2).find("observed bitter raw")==std::string::npos);
+    for(int actor:{0,1,2}){
+        auto& person=loaded.people[actor];
+        person.pos=loaded.productSite(Fungi);
+        person.hunger=.7;
+        loaded.gatherNearby(actor);
+        assert(loaded.harvest[Fungi].units==count-1-int(actor==2));
+    }
+}
+
+static void woodlandMeal(){
+    Storm world(473,false,1);
+    world.settle();
+    auto& cook=world.people[0];
+    cook.pos=world.productSite(Fungi);
+    cook.hunger=.7;
+    cook.skills.set(Fire);
+    cook.sticks=1;
+    cook.packWood.add(Oak,1);
+    world.gatherNearby(0);
+    assert(cook.job.type<0 && cook.sticks==1);
+    const int available=world.harvest[Fungi].units;
+    world.gatherNearby(0);
+    assert(cook.job.type<0 && cook.sticks==1 && world.harvest[Fungi].units==available);
+    cook.discover(Meal);
+    world.gatherNearby(0);
+    assert(world.harvest[Fungi].units==available-1);
+    assert(cook.job.type==80 && cook.sticks==0 && !cook.provisions);
+    cook.pos={1,0};
+    world.time=10;
+    for(int tick=0;tick<4;++tick) world.advanceJob(0);
+    Storm loaded;
+    assert(world.snapshot(55).empty());
+    const int deadline=cook.campInput.expiry;
+    cook.campInput.expiry++;
+    assert(!loaded.restore(world.snapshot()));
+    cook.campInput.expiry=deadline;
+    assert(loaded.restore(world.snapshot()));
+    auto& saved=loaded.people[0];
+    for(int tick=0;tick<6;++tick) loaded.advanceJob(0);
+    assert(saved.job.type<0 && !saved.sticks && saved.provisions==1 && saved.hunger==.7);
+    assert(saved.lots.size()==1 && saved.lots.front().plant==world.productSpecies(Fungi));
+    assert(saved.lots.front().preparation==Preparation::FireCooked && saved.lots.front().harvested==0);
+    assert(!saved.intake.grams(Inventory::FoodGroup::Fungi));
+    assert(loaded.restore(loaded.snapshot()));
+    loaded.people[0].eatStored(loaded.time);
+    assert(!loaded.people[0].provisions && loaded.people[0].intake.grams(Inventory::FoodGroup::Fungi)==2);
+    assert(loaded.restore(world.snapshot()));
+    loaded.weather=Gale;
+    loaded.start=loaded.time;
+    loaded.end=loaded.time+10;
+    loaded.advanceJob(0);
+    assert(!loaded.people[0].cookingOutside() && !loaded.people[0].sticks);
+    assert(!loaded.people[0].provisions && loaded.people[0].wastedFood==1);
+    assert(loaded.restore(world.snapshot()));
+    loaded.time=loaded.people[0].campInput.expiry;
+    loaded.advanceJob(0);
+    assert(!loaded.people[0].provisions && loaded.people[0].wastedFood==1 && !loaded.people[0].sticks);
+    world.cancelJob(0);
+    assert(loaded.restore(world.snapshot()));
+    assert(!loaded.people[0].sticks && loaded.people[0].job.type<0);
+    assert(loaded.people[0].intake.grams(Inventory::FoodGroup::Fungi)==0);
+}
+
+static void offlineCampfire(){
+    Storm world(473,false,1);
+    world.settle();
+    auto& p=world.people[0];
+    world.turns=0;
+    world.time=1;
+    p.pos=world.productSite(Fungi);
+    p.skills.set(Masonry);
+    p.discover(Fire);
+    p.discover(Meal);
+    p.sticks=1;
+    p.packWood.add(Oak,1);
+    p.hunger=.56;
+    p.thirst=.05;
+    p.tired=.05;
+    world.gatherNearby(0);
+    assert(p.triedWoodland && p.job.type<0 && p.sticks==1);
+    const auto initial=world.harvest[Fungi].units;
+    world.step();
+    assert(p.cookingOutside() && !p.sticks && world.harvest[Fungi].units==initial-1);
+    for(int tick=0;tick<80 && p.job.remaining==9;++tick) world.step();
+    assert(p.cookingOutside() && p.job.remaining==8 && p.pos.distance({})<=1.55);
+    Storm loaded;
+    assert(loaded.restore(world.snapshot()));
+    for(int tick=0;tick<8;++tick){
+        loaded.step();
+        world.step();
+    }
+    assert(world.snapshot()==loaded.snapshot());
+    assert(p.provisions==1 && p.lots.front().preparation==Preparation::FireCooked);
+    assert(p.lots.front().harvested==2 && !p.sticks && !p.cookingOutside());
+    p.tendStores(p.foodExpiry,false);
+    assert(!p.provisions && p.wastedFood==1 && !p.intake.grams(Inventory::FoodGroup::Fungi));
+}
+
+static void surplus(){
+    Storm world(473,false,1);
+    world.settle();
+    auto& p=world.people[0];
+    world.turns=0;
+    world.time=1;
+    p.pos={};
+    p.skills.set(Masonry);
+    p.discover(Fire);
+    p.discover(Meal);
+    p.sticks=1;
+    p.packWood.add(Oak,1);
+    p.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,181,2,PlantSpecies::Blackberry,1));
+    Storm old=world;
+    old.replayInventory(57);
+    assert(!old.planSurplus(0) && old.snapshot(57)==world.snapshot(57));
+    Storm unknown=world;
+    unknown.people[0].skills.reset(Meal);
+    assert(!unknown.startPreservation(0,Storm::fruitRecipes[1]));
+    Storm offline=world;
+    offline.people[0].foodExpiry=offline.people[0].lots.front().expiry=110;
+    offline.people[0].hunger=offline.people[0].thirst=offline.people[0].tired=.05;
+    offline.step();
+    assert(offline.people[0].job.type==Storm::fruitRecipes[1].job && !offline.modelDecisions);
+    Storm resumed;
+    assert(resumed.restore(offline.snapshot()));
+    for(int tick=0;tick<12;++tick){
+        offline.step();
+        resumed.step();
+    }
+    assert(resumed.snapshot()==offline.snapshot() && !offline.modelDecisions);
+    assert(offline.people[0].lots.back().preparation==Preparation::Smoked);
+    auto choices=world.menu(0);
+    assert(std::find(choices.begin(),choices.end(),Storm::Choice{"smoke-fruit"})!=choices.end() &&
+           "A qualified settler needs a smoke recipe for surplus fruit");
+    assert(world.commit(0,{"smoke-fruit"},world.options(0)));
+    assert(!p.sticks && p.provisions==1 && p.job.remaining==12);
+    auto tick=[](Storm& s){
+        ++s.time;
+        s.ageFood(s.people[0]);
+        assert(s.advanceJob(0));
+    };
+    tick(world);
+    Storm loaded;
+    assert(world.snapshot(57).empty());
+    assert(loaded.restore(world.snapshot()) && loaded.snapshot()==world.snapshot());
+    Storm invalid=loaded;
+    invalid.people[0].campInput.preparation=Preparation::Smoked;
+    assert(!loaded.restore(invalid.snapshot()) && loaded.snapshot()==world.snapshot());
+    Storm interrupted=loaded;
+    interrupted.weather=Gale;
+    interrupted.start=1;
+    interrupted.end=160;
+    tick(interrupted);
+    auto& loser=interrupted.people[0];
+    assert(loser.wastedFood==1 && !loser.sticks && loser.provisions==1 && !loser.cookingOutside());
+    assert(loser.cooking==Inventory::FoodGroup::Unknown && loaded.restore(interrupted.snapshot()));
+    assert(loaded.restore(world.snapshot()));
+    for(int t=0;t<11;++t){
+        tick(world);
+        tick(loaded);
+    }
+    assert(world.snapshot()==loaded.snapshot());
+    auto& cook=loaded.people[0];
+    assert(cook.provisions==2 && !cook.sticks && cook.lots.front().expiry==181);
+    assert(cook.lots.back().expiry==349 && cook.lots.back().preparation==Preparation::Smoked);
+    assert(world.restore(loaded.snapshot()));
+    cook.tendStores(181,false);
+    assert(cook.wastedFood==1 && cook.provisions==1 && !loaded.planSurplus(0));
+    cook.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,390,1,PlantSpecies::Blackberry,13));
+    assert(!loaded.startPreservation(0,Storm::fruitRecipes[0]));
+
+    Storm dry(473,false,1);
+    dry.settle();
+    auto& worker=dry.people[0];
+    dry.time=240;
+    dry.turns=0;
+    dry.start=600;
+    dry.end=700;
+    worker.pos={};
+    worker.discover(Meal);
+    auto fruit=Inventory::serving(Inventory::FoodGroup::Fruit,420,2,PlantSpecies::Blackberry,240);
+    fruit.lots.front().mold=27;
+    worker.receiveStock(fruit);
+    assert(dry.commit(0,{"dry-fruit"},dry.options(0)));
+    tick(dry);
+    Storm wet=dry;
+    wet.stormNow();
+    tick(wet);
+    assert(wet.people[0].wastedFood==1 && wet.people[0].provisions==1 && wet.people[0].foodExpiry==420);
+    assert(loaded.restore(dry.snapshot()));
+    for(int t=0;t<17;++t) tick(loaded);
+    auto& result=loaded.people[0];
+    assert(result.provisions==2 && !result.sticks && result.lots.back().expiry==501);
+    assert(result.lots.back().mold==27 && result.lots.back().preparation==Preparation::Dried);
+    assert(dry.restore(loaded.snapshot()));
+    result.tendStores(501,false);
+    assert(result.wastedFood==2 && !result.provisions);
+    std::cout<<"Fruit raw 181 smoked 349 (12s one stick) / raw 420 dried 501 (18s no fuel) / interrupted loss 1\n";
+}
+
 int main(){
+    surplus();
+    offlineCampfire();
+    woodlandMeal();
+    woodlandTrial();
+    localSeasons();
     migration();
     exposure();
+    namedHarvest();
     Storm world(473,false,8);
     world.settle();
     Storm loaded;

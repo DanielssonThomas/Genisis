@@ -132,12 +132,12 @@ std::string siteAction(int site,int actor,std::string action) const {
 }
 int offeredSite(int actor,const std::string& action) const {
     auto separator=action.rfind('-');
-    if(action=="share-title" || action=="transfer-title" ||
+    if(action=="share-title" || action=="transfer-title" || action=="revoke-extraction" ||
        (grantAction(action) && action.find('-',6)==std::string::npos)) return actor;
     if(separator==std::string::npos || separator+1==action.size() ||
        action[separator+1]<'0' || action[separator+1]>'9') return -1;
     auto base=action.substr(0,separator);
-    if(base!="share-title" && base!="transfer-title" && base!="invite" &&
+    if(base!="share-title" && base!="transfer-title" && base!="invite" && base!="revoke-extraction" &&
        (!grantAction(base) || base.find('-',6)!=std::string::npos)) return -1;
     for(auto& [site,t]:titles)
         if(t.holds(actor) && action==siteAction(site,actor,base)) return site;

@@ -68,8 +68,11 @@ int cookingSite(int i) const {
     if(cook.bed>=0 && cook.bed<size() && !titles.count(cook.bed) && canVisit(cook.bed)) return cook.bed;
     return permits(i,i,UseSite) && installed(cook,Hearth) && !flooded(fittingSite(cook))?i:-1;
 }
+#include "Campfire.inl"
+#include "Preservation.inl"
 bool canCook(const Person& p) const {
     if(!p.skills[Meal] || !p.sticks || !p.provisions) return false;
+    if(!historicalTasting && p.spoiledUnits(time)) return false;
     if(replayBeforeFurnishings) return p.work==180 && p.project.safe() && p.furniture[Hearth];
     int site=cookingSite(p.id-1);
     return site>=0 && reachable(fittingSite(people[site]));
@@ -99,25 +102,114 @@ bool workAtHearth(int i,int& site){
     return atFitting(p);
 }
 
+bool historicalExposure=false;
+void ageFood(Person& p){
+    if(historicalExposure) return;
+    if(p.cookingOutside()){
+        Inventory::ExposureLedger heat;
+        heat.rot=Inventory::StorageClimate{climateAt(p.pos).air,0}.rotRate();
+        heat.apply(p.campInput);
+        if(p.campInput.expiry<=time) cancelJob(p.id-1);
+    }
+    if(p.provisions || (p.offer.goods.kind==Good::Food && p.offer.goods.units)){
+        auto local=climateAt(p.pos);
+        Inventory::StorageClimate carried{local.air,0};
+        p.exposure.advance(p.lots,p.foodExpiry,time,carried);
+        auto& held=p.offer.goods;
+        held.exposure.advance(held.lots,held.expiry,time,carried);
+    }
+    for(auto& d:p.deposits) if(d.goods.kind==Good::Food){
+        auto local=climateAt(d.pos);
+        d.goods.exposure.advance(d.goods.lots,d.goods.expiry,time,{local.air,local.rain});
+        p.scheduleExpiry(d.goods.expiry);
+    }
+    ageRack(p);
+}
+void ageRack(Person& p){
+    if(!p.rack.provisions && p.granary.empty()) return;
+    auto local=climateAt(p.site);
+    if(p.project.masonry && p.furniture[Rack]) local.air=cellarTemperature(p,local);
+    auto& shell=p.project;
+    double leak=unit((.9-shell.roof.condition)/.3);
+    double wet=std::max({shell.moisture,shell.walls.moisture,shell.roof.moisture*leak,
+                         local.rain*leak,shell.moldLevel(),double(flooded(p.site))});
+    ageGranary(p,{local.air,wet});
+    p.rack.exposure.advance(p.rack.lots,p.rack.foodExpiry,time,{local.air,wet});
+}
+
 static constexpr int rackCapacity=6;
 static constexpr Good rackGoods[]={Good::Stone,Good::Fibre,Good::Stick};
+static int rackLoad(const Inventory::Stock& rack){
+    return rack.stone+rack.fibre+rack.sticks+rack.provisions;
+}
 static bool validRack(const Person& p){
     auto& rack=p.rack;
     if(rack.stone<0 || rack.stone>rackCapacity || rack.fibre<0 || rack.fibre>rackCapacity ||
        rack.sticks<0 || rack.sticks>rackCapacity || !rack.packWood.valid(rack.sticks)) return false;
-    int units=rack.stone+rack.fibre+rack.sticks;
+    if(rack.provisions<0 || rack.provisions>rackCapacity || !rack.food.valid(rack.provisions) ||
+       rack.foodExpiry<0 || (p.mealAgreement && !p.furniture[Rack])) return false;
+    int units=rackCapacity-freeRack(p);
     return units<=rackCapacity && (!units || (p.work==180 && p.furniture[Rack]));
 }
+#include "Granary.inl"
+
+// An explicit sharing decision names the live household agreement. A bed
+// or a right to use the building never grants custody of private provisions.
+int mealPeer(int site) const {
+    if(site<0 || site>=size()) return -1;
+    auto* home=household(site);
+    return !home?-1:home->from==site?home->to:home->from;
+}
+bool mealAccess(int actor,int site) const {
+    if(actor<0 || site<0 || actor>=size() || site>=size() || !available(actor)) return false;
+    auto& owner=people[site];
+    auto& user=people[actor];
+    if(user.historicalStores || !user.consent || !owner.consent || restrictedWork(actor) || !installed(owner,Rack) ||
+       !atFitting(user,owner) || !permits(site,site,Extract|UseSite)) return false;
+    if(actor==site) return true;
+    return actor==mealPeer(site) && owner.mealAgreement==household(site)->id &&
+           permits(site,actor,Extract|UseSite);
+}
+bool shareMeals(int site,int peer,bool share){
+    if(peer<0 || mealPeer(site)!=peer) return false;
+    auto& owner=people[site];
+    if(share && (!mealAccess(site,site) || !people[peer].consent)) return false;
+    if(share==bool(owner.mealAgreement)) return false;
+    owner.mealAgreement=share?household(site)->id:0;
+    logEvent(site,Cooperation,share?"Shared household food rack":"Closed household food rack",peer);
+    return true;
+}
+bool canMoveMeal(int actor,int site,bool store) const {
+    if(!mealAccess(actor,site)) return false;
+    auto& p=people[actor];
+    auto& rack=people[site].rack;
+    // The free count excludes promised food, which still occupies pack space.
+    if(store) return p.provisions && !p.spoiledUnits(time) && freeRack(people[site])>0;
+    return rack.provisions && !rack.spoiledUnits(time) && p.canStoreFood();
+}
+bool moveMeal(int actor,int site,bool store){
+    if(!canMoveMeal(actor,site,store)) return false;
+    Inventory::Stock& carrier=people[actor];
+    auto& rack=people[site].rack;
+    auto& source=store?carrier:rack;
+    auto& target=store?rack:carrier;
+    target.receiveStock(source.takeStock(Good::Food,1));
+    if(!rack.provisions) rack.foodExpiry=0;
+    logEvent(actor,Cooperation,store?"Stored one serving":"Withdrew one serving",site);
+    return true;
+}
 bool canMoveStock(int i,Good kind,bool store) const {
+    if(kind==Good::Food) return canMoveMeal(i,i,store);
     if(replayBeforeFurnishings || !available(i)) return false;
     if(std::find(std::begin(rackGoods),std::end(rackGoods),kind)==std::end(rackGoods)) return false;
     auto& owner=people[i];
     auto& rack=owner.rack;
     if(!permits(i,i,store?UseSite:Extract) || !installed(owner,Rack) || !atFitting(owner)) return false;
-    if(store) return owner.availableStock(kind)>0 && rack.stone+rack.fibre+rack.sticks<rackCapacity;
+    if(store) return owner.availableStock(kind)>0 && freeRack(owner)>0;
     return rack.availableStock(kind)>0 && owner.canCarry(kind,1);
 }
 bool moveStock(int i,Good kind,bool store){
+    if(kind==Good::Food) return moveMeal(i,i,store);
     if(!canMoveStock(i,kind,store)) return false;
     auto& owner=people[i];
     Inventory::Stock& pack=owner;

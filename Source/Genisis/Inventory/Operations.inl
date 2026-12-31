@@ -134,10 +134,12 @@ void tendOffer(Person& p){
     auto& a=p.offer;
     if(!a.goods.units) return;
     if(a.goods.expiry && a.goods.expiry<=time){
-        // Discard only the held batch. Returning it first could spoil newer food.
+        // An offer is atomic. Release its surviving servings when part spoils.
+        p.wastedFood+=a.goods.discardExpired(time);
         cancelWork(p);
         clearGiftPrompt(p);
-        a={};
+        if(a.goods.units) p.returnOffer();
+        else a={};
         p.remember("Discarded spoiled food");
     }else if(a.deadline<=time || !p.consent || (a.awaitingReply && !matchesGiftPrompt(p))){
         if(a.priced && !a.awaitingReply && a.deadline<=time) disputeCut(p.id-1,a.claimant-1);
