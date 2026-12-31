@@ -79,6 +79,59 @@ static int upkeep(Storm& world){
     return labor;
 }
 
+static void cellar(Storm world){
+    auto& host=world.people[0];
+    host.furniture.set(Rack);
+    assert(host.project.masonry);
+    world.time=world.yearSeconds/4+450;
+    world.end=world.time;
+    // Search the generated terrain, without depending on the house seed's soil.
+    bool found=false;
+    for(int x=-50;x<=50 && !found;++x) for(int y=-50;y<=50;++y){
+        host.site={double(x),double(y)};
+        auto air=world.climateAt(host.site);
+        if(air.air>23 && world.cellarTemperature(host,air)<22){
+            found=true;
+            break;
+        }
+    }
+    assert(found);
+    int deadline=world.time+180;
+    host.rack.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,deadline,1,PlantSpecies::Blackberry,world.time));
+    Storm normal=world;
+    normal.people[0].project.masonry=false;
+    for(int second=0;second<30;++second){
+        ++world.time;
+        ++normal.time;
+        world.ageFood(host);
+        normal.ageFood(normal.people[0]);
+    }
+    assert(host.rack.foodExpiry==deadline && normal.people[0].rack.foodExpiry<deadline);
+    std::cout<<"Cellar air "<<world.climateAt(host.site).air<<" C / bed "
+             <<world.cellarTemperature(host,world.climateAt(host.site))<<" C / heat loss over 30 s "
+             <<deadline-normal.people[0].rack.foodExpiry<<" s vs "<<deadline-host.rack.foodExpiry<<" s\n";
+    auto air=world.climateAt(host.site);
+    host.project.shored=true;
+    assert(world.cellarTemperature(host,air)==air.air);
+    host.project.shored=false;
+    host.project.moisture=.8;
+    assert(world.cellarTemperature(host,air)==air.air);
+    host.project.moisture=0;
+    world.biome=Marsh;
+    world.stormNow();
+    world.intensity=1;
+    for(int x=-50;x<=50 && !world.flooded(host.site);++x)
+        for(int y=-50;y<=50;++y) if(world.flooded({double(x),double(y)})){
+            host.site={double(x),double(y)};
+            break;
+        }
+    assert(world.flooded(host.site) && world.cellarTemperature(host,air)==air.air);
+    assert(host.rack.foodExpiry==deadline);
+    ++world.time;
+    world.ageFood(host);
+    assert(host.rack.foodExpiry<=deadline-1);
+}
+
 int main(){
     Storm checkpoint,copy;
     assert(Construction::masonryOpening(checkpoint));
@@ -88,6 +141,7 @@ int main(){
     assert(copy.snapshot()==checkpoint.snapshot());
     assert(checkpoint.restore(copy.snapshot()) && checkpoint.people[0].project.masonry);
 
+    cellar(checkpoint);
     Storm improved;
     assert(Construction::fullHousehold(improved));
     improved.controlled.fill(true);

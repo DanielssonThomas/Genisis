@@ -318,7 +318,109 @@ static void offlineCampfire(){
     assert(!p.provisions && p.wastedFood==1 && !p.intake.grams(Inventory::FoodGroup::Fungi));
 }
 
+static void surplus(){
+    Storm world(473,false,1);
+    world.settle();
+    auto& p=world.people[0];
+    world.turns=0;
+    world.time=1;
+    p.pos={};
+    p.skills.set(Masonry);
+    p.discover(Fire);
+    p.discover(Meal);
+    p.sticks=1;
+    p.packWood.add(Oak,1);
+    p.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,181,2,PlantSpecies::Blackberry,1));
+    Storm old=world;
+    old.replayInventory(57);
+    assert(!old.planSurplus(0) && old.snapshot(57)==world.snapshot(57));
+    Storm unknown=world;
+    unknown.people[0].skills.reset(Meal);
+    assert(!unknown.startPreservation(0,Storm::fruitRecipes[1]));
+    Storm offline=world;
+    offline.people[0].foodExpiry=offline.people[0].lots.front().expiry=110;
+    offline.people[0].hunger=offline.people[0].thirst=offline.people[0].tired=.05;
+    offline.step();
+    assert(offline.people[0].job.type==Storm::fruitRecipes[1].job && !offline.modelDecisions);
+    Storm resumed;
+    assert(resumed.restore(offline.snapshot()));
+    for(int tick=0;tick<12;++tick){
+        offline.step();
+        resumed.step();
+    }
+    assert(resumed.snapshot()==offline.snapshot() && !offline.modelDecisions);
+    assert(offline.people[0].lots.back().preparation==Preparation::Smoked);
+    auto choices=world.menu(0);
+    assert(std::find(choices.begin(),choices.end(),Storm::Choice{"smoke-fruit"})!=choices.end() &&
+           "A qualified settler needs a smoke recipe for surplus fruit");
+    assert(world.commit(0,{"smoke-fruit"},world.options(0)));
+    assert(!p.sticks && p.provisions==1 && p.job.remaining==12);
+    auto tick=[](Storm& s){
+        ++s.time;
+        s.ageFood(s.people[0]);
+        assert(s.advanceJob(0));
+    };
+    tick(world);
+    Storm loaded;
+    assert(world.snapshot(57).empty());
+    assert(loaded.restore(world.snapshot()) && loaded.snapshot()==world.snapshot());
+    Storm invalid=loaded;
+    invalid.people[0].campInput.preparation=Preparation::Smoked;
+    assert(!loaded.restore(invalid.snapshot()) && loaded.snapshot()==world.snapshot());
+    Storm interrupted=loaded;
+    interrupted.weather=Gale;
+    interrupted.start=1;
+    interrupted.end=160;
+    tick(interrupted);
+    auto& loser=interrupted.people[0];
+    assert(loser.wastedFood==1 && !loser.sticks && loser.provisions==1 && !loser.cookingOutside());
+    assert(loser.cooking==Inventory::FoodGroup::Unknown && loaded.restore(interrupted.snapshot()));
+    assert(loaded.restore(world.snapshot()));
+    for(int t=0;t<11;++t){
+        tick(world);
+        tick(loaded);
+    }
+    assert(world.snapshot()==loaded.snapshot());
+    auto& cook=loaded.people[0];
+    assert(cook.provisions==2 && !cook.sticks && cook.lots.front().expiry==181);
+    assert(cook.lots.back().expiry==349 && cook.lots.back().preparation==Preparation::Smoked);
+    assert(world.restore(loaded.snapshot()));
+    cook.tendStores(181,false);
+    assert(cook.wastedFood==1 && cook.provisions==1 && !loaded.planSurplus(0));
+    cook.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,390,1,PlantSpecies::Blackberry,13));
+    assert(!loaded.startPreservation(0,Storm::fruitRecipes[0]));
+
+    Storm dry(473,false,1);
+    dry.settle();
+    auto& worker=dry.people[0];
+    dry.time=240;
+    dry.turns=0;
+    dry.start=600;
+    dry.end=700;
+    worker.pos={};
+    worker.discover(Meal);
+    auto fruit=Inventory::serving(Inventory::FoodGroup::Fruit,420,2,PlantSpecies::Blackberry,240);
+    fruit.lots.front().mold=27;
+    worker.receiveStock(fruit);
+    assert(dry.commit(0,{"dry-fruit"},dry.options(0)));
+    tick(dry);
+    Storm wet=dry;
+    wet.stormNow();
+    tick(wet);
+    assert(wet.people[0].wastedFood==1 && wet.people[0].provisions==1 && wet.people[0].foodExpiry==420);
+    assert(loaded.restore(dry.snapshot()));
+    for(int t=0;t<17;++t) tick(loaded);
+    auto& result=loaded.people[0];
+    assert(result.provisions==2 && !result.sticks && result.lots.back().expiry==501);
+    assert(result.lots.back().mold==27 && result.lots.back().preparation==Preparation::Dried);
+    assert(dry.restore(loaded.snapshot()));
+    result.tendStores(501,false);
+    assert(result.wastedFood==2 && !result.provisions);
+    std::cout<<"Fruit raw 181 smoked 349 (12s one stick) / raw 420 dried 501 (18s no fuel) / interrupted loss 1\n";
+}
+
 int main(){
+    surplus();
     offlineCampfire();
     woodlandMeal();
     woodlandTrial();

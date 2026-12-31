@@ -353,6 +353,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         if(canMoveMeal(i,i,true)) add("store",int(Good::Food));
         if(canMoveMeal(i,i,false)) add("withdraw",int(Good::Food));
     }
+    for(auto& recipe:fruitRecipes) if(canPreserve(i,recipe)) add(recipe.action);
     appendGearChoices(p,result);
     return result;
 }
@@ -648,6 +649,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     else if(verb=="sleep") p.task=Sleep;
     else if(verb=="extend"){if(!startExtension(i)) return false;}
     else if(verb=="build") p.task=Build;
+    else if(auto recipe=preservationChoice(verb)) return startPreservation(i,*recipe);
     else if(verb=="cook"){if(!startMeal(p)) return false;}
     else if(verb=="store" || verb=="withdraw"){
         if(!moveStock(i,Good(k),verb=="store")) return false;

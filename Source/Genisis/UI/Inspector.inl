@@ -208,6 +208,8 @@ void AStormView::Details(float w,float h){
                     batchCondition=lot.expiry<=s.time?TEXT("Spoiled"):TEXT("Stale / ")+batchCondition;
                 if(lot.harvested>=0) batchCondition+=TEXT(" / age ")+number(s.time-lot.harvested)+TEXT(" s");
                 batchCondition+=FString::Printf(TEXT(" / Rot %.2f s / Mold %.2f s"),lot.rot/100.,lot.mold/100.);
+                if(lot.preparation==Preparation::Dried) batchCondition=TEXT("Dried / ")+batchCondition;
+                if(lot.preparation==Preparation::Smoked) batchCondition=TEXT("Smoked / ")+batchCondition;
                 if(lot.preparation==Preparation::FireCooked) batchCondition=TEXT("Campfire / ")+batchCondition;
                 field(custody,number(lot.units)+TEXT(" x ")+str(lot.name())+TEXT(" / ")+batchCondition);
             }
@@ -268,6 +270,11 @@ void AStormView::Details(float w,float h){
             auto& owner=s.people[site];
             field(owner.mealAgreement?TEXT("Shared rack free"):TEXT("Private rack free"),
                   number(s.rackCapacity-s.rackLoad(owner.rack))+TEXT(" / ")+number(s.rackCapacity));
+            if(owner.project.masonry){
+                auto local=s.climateAt(owner.site);
+                double cellar=s.cellarTemperature(owner,local);
+                field(TEXT("Cellar"),cellar<local.air?FString::Printf(TEXT("%.1f C / outside %.1f C"),cellar,local.air):TEXT("No cooling"));
+            }
             foodRows(TEXT("Stored"),owner.rack);
         };
         rackRows(Selected);

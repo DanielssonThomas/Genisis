@@ -41,7 +41,7 @@ enum class PlantSpecies : int {
     Unknown=0, Blackberry=1, Bilberry=2, Lingonberry=3, Cloudberry=4,
     CommonReed=5, Yarrow=6, Chanterelle=7, Pea=8, Turnip=9, Taro=10, Bean=11, Count
 };
-enum class Preparation { Fresh, Fibre, Restorative, WoodlandFood, Unknown, FireCooked };
+enum class Preparation { Fresh, Fibre, Restorative, WoodlandFood, Unknown, FireCooked, Dried, Smoked };
 struct CropSpec {
     const char *name,*use;
     int capacity,interval,flush=1;

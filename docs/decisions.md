@@ -2,6 +2,12 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2026-12-31 · Fruit preservation and cellar storage
+
+[#120](https://github.com/DanielssonThomas/Genisis/issues/120) uses [one reserved input](../Source/Genisis/Furnishings/Preservation.inl) for both jobs. The cook needs a second serving for immediate use. Offline cooks with low needs consider fruit within 120 s of expiry and try free drying before spending fuel. Both methods keep the original harvest and damage. Age, exposure and work consume time before the single extension. [EcologyTest](../Tools/EcologyTest.cpp) starts with two 180 s servings. Smoking takes one stick and 12 s, leaving 336 s on the smoked serving and 168 s on the raw one. Drying takes 18 s and zero fuel, leaving 243 s and 162 s respectively. Rain during drying or a gale during smoking costs the reserved serving.
+
+The cellar is a recess under the existing rack in a finished masonry home. A tool, two stones, one stick and 12 + 24 work seconds pay for the masonry. The recess shares the rack’s slots and access rules. In this model, drainage of at least 0.5, flood risk below 0.4, site moisture at most 0.6 and a dry safe shell allow the shaded daily mean to limit heat. The normal clock always runs. [MasonryTest](../Tools/MasonryTest.cpp) measures 23.40 C outside and 17.56 C in storage, avoiding six extra seconds of rot over 30 s. Flooding removes cooling and adds damp damage immediately.
+
 ## 2026-12-31 · Transport comparison
 
 [#86](https://github.com/DanielssonThomas/Genisis/issues/86) reuses the [timber journey](#2026-12-30--timber-journeys) estimate in a [read-only comparison](../Source/Genisis/Construction/Transport.inl). Supply a carrier, delivery point, pickup point and number of hand loads. Each trip goes out empty and returns loaded. Each leg uses the fastest known walk, including any bend at a remembered landmark. A sampled slope above 10% in either direction rules out a cart on this route. The comparison holds weather and fatigue constant and rounds each leg up to whole simulation seconds.

@@ -336,7 +336,9 @@ bool advanceJob(int i){
         return true;
     }
     if(job.type>=100 && (!permits(i,i,Alter) || !p.project.safe())){cancelJob(i);return true;}
-    if(job.type==80 && p.cookingOutside()){
+    if(auto recipe=preservationJob(job.type)){
+        if(!workAtPreservation(i,*recipe)) return true;
+    }else if(job.type==80 && p.cookingOutside()){
         if(!workAtCampfire(i)) return true;
     }else if(job.type==80){
         int site;
@@ -415,6 +417,8 @@ bool advanceJob(int i){
         }
     } else if(job.type==79){
         return true;
+    } else if(auto recipe=preservationJob(job.type)){
+        finishPreservation(i,*recipe);
     } else if(job.type==80 && p.cookingOutside()){
         serveWoodland(i);
     } else if(job.type==80){
@@ -487,6 +491,7 @@ bool pursue(int i){
     if(!adult(i)) return false;
     auto& p=people[i];
     if(restrictedWork(i)) return false;
+    if(!controlled[i] && p.hunger<.32 && p.thirst<.45 && p.tired<.65 && planSurplus(i)) return true;
     if(p.work<180 && !(p.wood>=2 && !p.clues[Rope] && p.wood<6)) return false;
     if(p.work==180 && time>=p.nextTalk){
         p.nextTalk=time+40;

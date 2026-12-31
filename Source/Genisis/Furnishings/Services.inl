@@ -69,6 +69,7 @@ int cookingSite(int i) const {
     return permits(i,i,UseSite) && installed(cook,Hearth) && !flooded(fittingSite(cook))?i:-1;
 }
 #include "Campfire.inl"
+#include "Preservation.inl"
 bool canCook(const Person& p) const {
     if(!p.skills[Meal] || !p.sticks || !p.provisions) return false;
     if(!historicalTasting && p.spoiledUnits(time)) return false;
@@ -124,6 +125,7 @@ void ageFood(Person& p){
     }
     if(!p.rack.provisions) return;
     auto local=climateAt(p.site);
+    if(p.project.masonry && p.furniture[Rack]) local.air=cellarTemperature(p,local);
     auto& shell=p.project;
     double leak=unit((.9-shell.roof.condition)/.3);
     double wet=std::max({shell.moisture,shell.walls.moisture,shell.roof.moisture*leak,
