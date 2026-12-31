@@ -15,14 +15,16 @@ TREES = {
 }
 
 
-def foot(mesh, width, bark, cut=False):
+def foot(mesh, width, bark, cut=False, shaft=()):
     """Same heaved roots and bark ridges on both sides of the cutting event."""
     def pigment(p, a, j):
         return linear(bark,.85 + .21*sin(7*a+.021*p.z) + .13*cos(13*a-.015*p.z))
     def ring(row,a):
-        z,r = row
-        return radial(a, width*r*(1+.052*sin(7*a+.021*z)+.045*cos(3*a)), z)
-    mesh.loft([(-64,1.48),(-3,1.43),(8,1.28),(24,1.09),(36,1.01)],24,pigment,ring)
+        p,r = row
+        return p+radial(a, width*r*(1+.052*sin(7*a+.021*p.z)+.045*cos(3*a)))
+    # Keep one smooth surface all the way through the bend at the root collar.
+    base = [(UP*z,r) for z,r in [(-64,1.48),(-3,1.43),(8,1.28),(24,1.09),(36,1.01)]]
+    mesh.loft([*base,*shaft],24,pigment,ring)
     for i in range(7):
         a = i*2.4
         reach = width*(2.5+.45*sin(i*7))
@@ -33,7 +35,7 @@ def foot(mesh, width, bark, cut=False):
         # A bevel with bark chips, then a slope of alternating sap and heart wood.
         def rim(row,a):
             r,h = row
-            return ring((h+r*(2*sin(a)+r**6*sin(8*a)),r),a)
+            return ring((UP*(h+r*(2*sin(a)+r**6*sin(8*a))),r),a)
         def endgrain(p,a,j):
             shade = [bark,bark,'e6b476','f5c382','c98950','dca264','d59a5e','b67543','cf9152'][j]
             return linear(shade,.98+.045*sin(a*3+j))
@@ -91,16 +93,12 @@ def grow(species):
     rng = Random(731+leader)
     plum, mango = species=='Plum', species=='Mango'
     body,crop,stump = Mesh(),Mesh(),Mesh()
-    foot(body,width,bark)
     foot(stump,width,bark,True)
     def center(t):
         return V((width*.68*sin(7*t),-width*.51*sin(9*t),32+(leader-32)*t))
     def grain(p,a,j):
         return linear(bark,.88+.19*sin(7*a+.017*p.z)+.13*cos(11*a-.035*p.z))
-    def shaft(t,a):
-        radius = width*(1.015-.94*t)*(1+.045*cos(3*a)+.048*sin(7*a+.021*center(t).z))
-        return center(t)+radial(a,radius)
-    body.loft([i/32 for i in range(33)],24,grain,shaft)
+    foot(body,width,bark,shaft=[(center(i/32),1.015-.94*i/32) for i in range(1,33)])
     spurs = []
     count = 13 if mango else 11
     for i in range(count):
@@ -123,7 +121,7 @@ def grow(species):
             spray(body,rng,tip,turn,species,palette,round(u*2)+1)
             if i>=count-2 or (k and (i+k)%3==0): continue
             # A downward spur beneath the leaves, long enough to show the crop.
-            peg = tip+radial(turn,rng.uniform(17,30),-rng.uniform(24,38))
+            peg = tip+radial(turn,rng.uniform(17,30)+(9 if mango else 0),-rng.uniform(24,38)-(12 if mango else 0))
             spurs.append((tip,peg,turn,rng.uniform(.87,1.08)))
 
     # Keep fruit clear of neighbouring sprays. Reject crowded spurs before

@@ -39,7 +39,7 @@ def palm():
         a = i*2.4+rng.uniform(-.13,.13)
         length = (315-186*t**3)*rng.uniform(.91,1.04)
         uplift = 196+160*t
-        sag = 308-180*t*t
+        sag = 238-110*t*t
         def spine(u):
             return heart+radial(a+.12*u,length*u,16*t+uplift*u-sag*u*u)
         body.tube([(*spine(j/12),6.2-.46*j) for j in range(13)],
@@ -57,16 +57,16 @@ def palm():
 
     for i in range(3):
         a = i*tau/3+.36
-        base = heart+radial(a,30,-29)
+        base = heart+radial(a,36,-35)
         crop.tube([(*heart,5),(*base,4)],'987127',6,2)
         for k in (-1,0,1):
             angle = a+k*.63
-            p = heart+radial(angle,54,-58-(k==0)*24)
+            p = heart+radial(angle,61,-71-(k==0)*27)
             crop.tube([(*base,3.8),(*p+UP*10,3)],'a97e28',6,2)
             def husk(row,b):
                 z,w = row
-                return p+radial(b,w*(1.09+.08*cos(3*b)),z)+radial(angle,-.23*z)
-            body_color = 'e3a937' if k else 'bb8533'
+                return p+radial(b,w*(1.16+.08*cos(3*b)),z)+radial(angle,-.23*z)
+            body_color = 'f7b347' if k else 'd49336'
             crop.loft([(-19,4),(-15,10),(-5,15),(7,14),(15,8),(18,3)],12,
                       lambda q,b,j: linear(body_color,.61+.12*j+.11*cos(3*b)),husk)
     return body,crop,stump
