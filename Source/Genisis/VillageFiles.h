@@ -431,6 +431,20 @@ public:
             world.history.bronzeAt,world.history.setbacks.front().lostAt,world.time,*path);
         return true;
     }
+    static bool allowanceCheckpoint(){
+        Storm world(731,false,9,Forest,false,Storm::CampTerrain);
+        world.settle(3);
+        world.allowance.limit=3;
+        if(!world.accountRequest(3,true) || !world.accountRequest(7,true) || save(world)!=TEXT("Camp saved")) return false;
+        Storm copy;
+        if(load(copy)!=TEXT("Camp restored") || copy.snapshot()!=world.snapshot() ||
+           copy.allowance.spent(copy.time)!=2 || copy.allowance.last!=7 ||
+           !copy.accountRequest(0,true) || copy.accountRequest(1,true) || !copy.accountRequest(1,false) ||
+           save(copy)!=TEXT("Camp saved") || load(world)!=TEXT("Camp restored") ||
+           world.snapshot()!=copy.snapshot() || !world.allowance.exhausted(world.time)) return false;
+        UE_LOG(LogTemp,Display,TEXT("Daily storage PASS camps=3 remaining=1 then 0 / disk reloads=2"));
+        return true;
+    }
     static bool professionCheckpoint(){
         auto world=professionClearing();
         for(int tick=0;tick<6;++tick) world.step();
@@ -1044,7 +1058,7 @@ public:
         if(!FParse::Param(FCommandLine::Get(),TEXT("StorageCheck"))) return false;
         FString historical;
         if(FParse::Value(FCommandLine::Get(),TEXT("LegacyProof="),historical) && !migrationCheck(historical)) return false;
-        if(!foodStoreCheck()) return false;
+        if(!foodStoreCheck() || !allowanceCheckpoint()) return false;
         auto checkpoint=[](Storm& world,bool automatic=false){
             auto result=save(world,automatic);
             if(result==TEXT("Camp saved")) return true;

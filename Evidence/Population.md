@@ -45,6 +45,21 @@ All six portable replays matched their own recorded outcomes. The two-camp stric
 
 The separate [offline observer check](../docs/validation.md) followed actor 6 in Camp 2 on seed 3 from second 300 to 356. The 54 m route estimate was 52 s. After switching to actor 3 in Camp 1 and restoring the loaded traveller from disk, the same three logs arrived in 56 s. Camp 1 stayed local. The [walking fixture](../Tools/ResourceRegionsTest.cpp) measured 134 s via the known valley (121 m) against 154 s on the direct climb (117.3 m). Two logs required two trips by hand or one with an axe.
 
+### Daily continuous allowance • #78
+
+The owner approved an optional 124 calls per 720 world seconds shared by all camps. The [journey comparison](#one-versus-two-camps-at-30-adults--76) measured 123.55 continuous calls per day at two camps. The setting counts attempts, including retries. It starts off. Strict waits and offline play retain their original policies.
+
+The fresh two-camp reference ran before the scheduler change on `164c44c`. Both runs used seed 731, 30 adults, 1920 × 1080 Medium 1×, a 60-second warmup, a 180-second window and a separate UE 5.9 Development profile. The verified loopback server had cloud disabled. The model was qwen3-vl:4b-instruct Q4_K_M, digest `ee4b975b58c17ce268cd19d40db35d5edc64603035d2ffc1fee1968eb0947f7b`. The host was an i7-14700K with 32,451 MiB RAM and an RTX 4070 SUPER (12,282 MiB, driver 610.88). [The validation guide](../docs/validation.md) includes the stress setting of 12 calls, chosen to reach exhaustion within this short capture.
+
+| Continuous 1× | World seconds | Calls / accepted in sample | Frame p95 / p99 ms | Oldest wait s | Served / eligible | Tape |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| Allowance78B, original | 169 | 20 / 19 | 20.51 / 21.48 | 79.32 | 16 / 28 | MATCH at 387 |
+| Allowance78C, 12 calls | 171 | 2 / 3 | 8.86 / 9.15 | 58.00 | 3 / 30 | MATCH at 392 |
+
+Ten capped calls started before the first sampled frame. One reply crossed the boundary. All twelve charged launches appeared once in the replay. Camp 1 received seven and deferred 118 choices to rules. Camp 2 received five and deferred 110. Both rows missed speed, queue age and participation gates. The baseline also missed frame p95, hitch and graphics reserve gates. The comparison covers one run per setting. The measured rates cannot establish a full-day throughput target or a larger roster.
+
+The offline decision check used nine adults and three camps. With three calls available, seven updates produced one request and five rules deferrals in each camp. The same scheduler and a controlled transport exercised correction launches, pending sightings after reload and the last request in an encounter. Changing the allowance during a day requires a new world. The [portable scheduling check](../Tools/Release/SchedulingTest.cpp) verifies rollover at second 720.
+
 ### Reading the report
 
 - Each cumulative count is the last sample minus the first. Rates divide by the exact sampled wall interval in seconds. Speed divides advancing world seconds by that same interval. A dialogue or a strict wait can hold time. Count decisions even if the clock stalls. Exclude the zero first frame. Frame, game-thread simulation and GPU timings are milliseconds with nearest-rank tails. Hitches exceed 100 ms. Simulation and GPU measurements can overlap.
