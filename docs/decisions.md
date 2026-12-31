@@ -2,6 +2,14 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2026-12-31 · Transport comparison
+
+[#86](https://github.com/DanielssonThomas/Genisis/issues/86) reuses the [timber journey](#2026-12-30--timber-journeys) estimate in a [read-only comparison](../Source/Genisis/Construction/Transport.inl). Supply a carrier, delivery point, pickup point and number of hand loads. Each trip goes out empty and returns loaded. Each leg uses the fastest known walk, including any bend at a remembered landmark. A sampled slope above 10% in either direction rules out a cart on this route. The comparison holds weather and fatigue constant and rounds each leg up to whole simulation seconds.
+
+The following are design assumptions. A walker brings one hand load at the usual solo return pace. A local wheel capability, working cart and domesticated draft horse together allow six loads. Hitching and loading take 180 seconds per trip. Empty and loaded cart speeds relative to free walking are 0.90 and 0.75 on a trail, 1.15 and 1.00 on an existing graded road. Cart maintenance takes two labour-seconds per 100 m of round trip. Maintaining the graded surface adds eight more. Round upkeep up to whole seconds for each trip. Choose the cart only when travel, handling and upkeep together cost less labour than walking.
+
+The [seed 731 comparison](../Tools/ResourceRegionsTest.cpp) measures model estimates for twelve hand loads from (5,163) to (−112,155), 117.3 m each way. Walking takes 12 trips and 3,276 seconds. The horse cart takes two trips and 888 seconds on the trail plus 10 seconds of upkeep. On the graded road it takes 764 seconds plus 48 seconds of upkeep. On the parallel climb 22 m away, a settler can still walk but the cart cannot pass. A single load favours walking. Equipment and road access are local scenario inputs. The comparison grants no technology, constructs no road and writes no save state. Paving awaits a separate review under [#43](https://github.com/DanielssonThomas/Genisis/issues/43).
+
 ## 2026-12-30 · Timber journeys
 
 [e30ec4e](https://github.com/DanielssonThomas/Genisis/commit/e30ec4ec582c471fa971f93e85a3e7ec1b8e3468) ranks timber walks in current clearings by estimated seconds per delivered log. A settler compares the direct walk with a bend at a personally known landmark on each leg. This keeps the search small and lets a longer valley beat a climb. Routes requiring multiple bends can escape the estimate. A remembered stand offers no live information about stock or reservations until the settler sees it again.

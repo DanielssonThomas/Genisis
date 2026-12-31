@@ -32,6 +32,8 @@ In **New clearing**, press **K** to choose two camps. Click a settler and press 
 
 ## Build and investigate
 
+Run **ResourceRegionsTest** through [offline checks](docs/validation.md#offline-regressions) to compare walking and horse carts on the same route. The [transport assumptions](docs/decisions.md#2026-12-31--transport-comparison) explain trip seconds and upkeep.
+
 - [Build the editor](docs/validation.md#build-the-editor), [package the game](docs/validation.md#package-the-game) or [run offline checks](docs/validation.md#offline-regressions).
 - [Measure a settlement](docs/validation.md#measuring-a-settlement) and [compare packaged runs](docs/validation.md#packaged-matrix-and-profiles).
 - [Recover and migrate saves](docs/saves.md), check [replay compatibility](docs/saves.md#replay) or [verify a recording](docs/validation.md#offline-route-and-replay).
