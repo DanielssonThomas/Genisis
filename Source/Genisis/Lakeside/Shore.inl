@@ -147,13 +147,13 @@ void AGrove::Shore(const Storm& s){
             else put(fern,p,rand(.37,1.13));
         }
     }
-    // Keep a coarser grid for flowers than for grass to limit component count.
-    // Share meshes and their fade material. Slots stay with their owning batch
+    // Keep four resource cells per side to limit component count.
+    // Share meshes and their material. Slots stay with their owning batch
     // through lot clearing and restoration, even while the batch is hidden.
     TMap<UInstancedStaticMeshComponent*,TMap<FIntPoint,UInstancedStaticMeshComponent*>> patches;
     auto patchFor=[&](UInstancedStaticMeshComponent* source,Point p){
         if(source==sedge || source==Batches[TEXT("Bush")]) return source;
-        const int span=source==spray?2:4;
+        constexpr int span=4;
         FIntPoint cell(Storm::resourceCell(p.x/span),Storm::resourceCell(p.y/span));
         auto& batch=patches.FindOrAdd(source).FindOrAdd(cell);
         if(!batch){
@@ -166,7 +166,7 @@ void AGrove::Shore(const Storm& s){
             batch->SetCastShadow(source->CastShadow);
             batch->RegisterComponent();
             const auto extent=source->GetStaticMesh()->GetBounds().BoxExtent;
-            Colonies.Add({batch,2.*extent.Size()*1.35,source==spray?double(ClusterEnd):0.});
+            Colonies.Add({batch,2.*extent.Size()*1.35});
         }
         return batch;
     };
@@ -202,15 +202,10 @@ void AGrove::Shore(const Storm& s){
         for(int i=0;i<poses.Num();++i) IndexScatter(mesh,first+i,poses[i]);
     };
     meadow(grass,nearGrass);
-    if(!s.ecology()) meadow(spray,farGrass);
-    else {
-        TMap<UInstancedStaticMeshComponent*,TArray<FTransform>> patchesOfGrass;
-        for(const auto& pose:farGrass){
-            const auto v=pose.GetLocation();
-            patchesOfGrass.FindOrAdd(patchFor(spray,{v.Y*.01,-v.X*.01})).Add(pose);
-        }
-        for(auto& patch:patchesOfGrass) meadow(patch.Key,patch.Value);
-    }
+    // The grass has a shader fade and per-instance distance culling already.
+    // Keep its single draw batch and reject it only beyond the entire fade.
+    meadow(spray,farGrass);
+    if(!farGrass.IsEmpty()) Colonies.Add({spray,0.,double(ClusterEnd)});
     if(!Shoreline && !s.ecology()) return;
     PlantBatch(TEXT("Shelf"),TEXT("Ledge"));
     PlantBatch(TEXT("Loose"),TEXT("Scree"));

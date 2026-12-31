@@ -30,6 +30,26 @@ StormView deprojects the pointer after checking UI bounds. Selection/Query.cpp i
 
 Hover, click, cycle, inspector and camera use the same target. Custom depth and stencil use the original animated components or pooled depth-only copies of individual instances. The material tests visible depth before adding a rim. Camera follow uses the displayed transform to avoid jumping a bound ahead. The controller tour verifies front and back residents, isolated trees, loose resources, a depleted selection, visible boar reordering, a distant resident, the rack, and UI input. One initial failure involved a detached conversation camera hiding an empty building. Cutaways now require an occupant. The rack test views its exposed side. A roof correctly wins from behind it. The proxies approximate silhouettes and are not pixel-perfect ray tracing.
 
+## Following a timber carrier (#79)
+
+The [two-camp journey](../docs/validation.md#offline-regressions) follows a voluntary timber delivery. The observer changes subjects while both camps progress. Grove now groups decorative flowers and ferns in 256 m squares. Each batch keeps its mesh, material, placement and construction slots. The camera checks its projected size and view bounds, retaining nearby shadow casters. Grass keeps its original fade distances. A separate 64 m tree index narrows the search for branches between the camera and its subject. It revisits previously hidden crowns after a camera cut. Stocks, homes, cargo and people retain their ordinary owners.
+
+The [capture procedure](../docs/validation.md) uses the offline seed 3 journey at eight residents in two camps. Each run contains five fixed simulation checkpoints. The camera sweeps through ±30° around the followed resident at 21 m, with a 40° downward pitch. Per view the first 120 frames warm up the scene and 480 supply timings. The visibility count at sample 300 measures instances in enabled Grove batches for bracken and three flower meshes. Unreal can reject more instances downstream. The primitive counter covers the full frame, including other meshes and passes.
+
+The matched runs used UE 5.9.0 Development at 1920 × 1080, High, VSync off, Windows 11, i7-14700K and RTX 4070 SUPER driver 610.88. Three fresh profiles per version produced 7,200 timed frames each. The final implementation ran first, followed by a fresh build of the [instrumented reference](https://github.com/DanielssonThomas/Genisis/commit/d58399c). Counts below follow the sequence outbound, returning, local, reloaded and delivered.
+
+| Metric | Before | After |
+| --- | ---: | ---: |
+| Eligible decorative instances | 7,721 in each shot | 2,637 / 2,637 / 2,677 / 2,637 / 2,677 |
+| Sight check mean / p95, ms | 0.205 / 0.400 | 0.025 / 0.037 |
+| Frame mean / median / p95, ms | 6.153 / 6.227 / 8.649 | 6.189 / 6.255 / 8.591 |
+| GPU mean / p95, ms | 5.420 / 7.301 | 5.564 / 7.438 |
+| Mean primitives drawn per frame | 457,819 | 457,857 |
+
+The sight check saved 0.180 ms on average. Mean frame time rose 0.036 ms and mean GPU time rose 0.144 ms. The raw primitive count rose slightly. The measured saving is on the CPU. These captures leave the overall frame benefit uncertain. In an earlier three-run trial, partitioning grass as well as flowers cost 5.311 ms per frame against 4.758 ms for the original reference. Rebuilding the same reference later gave 6.153 ms. This variation makes comparisons across launch groups unreliable. Read the [paired report](../Tools/Release/Follow.py) with the launch order and retain the slow runs.
+
+Each final capture passed the five scene checks. Eight distinct residents occupied the scene throughout. The picking slots and mesh instances tracked 43, 44, 44, 44 and 47 building pieces and 0, 2, 2, 2 and 1 held loads. Resident 6 of camp 2 departed at second 300, carried three timber units at 324, switched out of view for resident 3 in camp 1, then returned after disk restore and delivered all three at 356. The final snapshot matched uninterrupted offline steps. The ordinary 11-frame journey also passed. This camera study holds simulation time during each sweep. Model throughput, headroom and the 30-adult speed gates remain outside its measurements. The [population limits](Population.md#growth-gates) still apply.
+
 ## Results on this machine
 
 Tools/Check.ps1 and GenisisEditor passed. Source desktop, observer, storage and inspection runs passed. Each preset passed 18 target checks and three clearing clicks with disk equality. Low used the enlarged interface for Targets. The Win64 Development cook completed with zero warnings and errors in the cook summary. Its target tour, clearing, disk reload, inspection and offline storage checks passed. The two 370-frame tracking passes report 6 checks each, including movement, camera position and zero provider calls. No required executed check remained failed on the delivered build. Native Axiom verification was blocked as detailed below.
