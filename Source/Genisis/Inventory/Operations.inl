@@ -135,7 +135,7 @@ void tendOffer(Person& p){
     if(!a.goods.units) return;
     if(a.goods.expiry && a.goods.expiry<=time){
         // An offer is atomic. Release its surviving servings when part spoils.
-        a.goods.discardExpired(time);
+        p.wastedFood+=a.goods.discardExpired(time);
         cancelWork(p);
         clearGiftPrompt(p);
         if(a.goods.units) p.returnOffer();

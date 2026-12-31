@@ -36,7 +36,43 @@ static void offlineHousing(bool historical){
     printf("Household #12 / seed 4 / first handoff 1245 / shared roof %d / resumed offline\n",offline.time);
 }
 
+static void storageExposure(){
+    using namespace Inventory;
+    for(int count:{1,1000000}){
+        auto food=serving(FoodGroup::Fruit,100,count);
+        size_t evaluations=0;
+        int now=0;
+        while(food.expiry>now){
+            ++now;
+            evaluations+=food.exposure.advance(food.lots,food.expiry,now,{26,0});
+        }
+        assert(now==63 && evaluations==1);
+        printf("Storage: servings=%d lots=1 first projections=%d lot settlements=%zu\n",count,now,evaluations);
+    }
+    auto outcome=[](StorageClimate sample){
+        auto food=serving(FoodGroup::Fruit,100);
+        int now=0;
+        while(food.expiry>now){
+            ++now;
+            food.exposure.advance(food.lots,food.expiry,now,sample);
+        }
+        return now;
+    };
+    assert(outcome({18,0})==100 && outcome({26,0})==63 && outcome({18,1})==50);
+    Stock carrier;
+    carrier.receiveStock(serving(FoodGroup::Roots,120,2));
+    carrier.receiveStock(serving(FoodGroup::Fruit,120));
+    auto batch=carrier.takeStock(Good::Food,1);
+    batch.exposure.advance(batch.lots,batch.expiry,1,{25,0});
+    carrier.receiveStock(batch);
+    assert(carrier.lots.front().rot==45 && carrier.lots.front().units==1);
+    carrier.exposure.advance(carrier.lots,carrier.foodExpiry,2,{26,0});
+    assert(carrier.foodExpiry==119);
+    assert(carrier.takeStock(Good::Food,1).lots.front().rot==105 && carrier.foodExpiry==120);
+}
+
 int main(){
+    storageExposure();
     offlineHousing(true);
     offlineHousing(false);
     Storm s;
@@ -85,6 +121,62 @@ int main(){
         Storm next;
         assert(next.restore(pantry.snapshot()) && next.snapshot()==pantry.snapshot());
         assert(next.people[0].barrelRoom()==2 && next.people[0].rack.provisions==2);
+        {
+            Storm leaking=pantry;
+            auto& room=leaking.people[0].project;
+            room.roof.moisture=1;
+            room.roof.mold=1;
+            room.roof.condition=.4;
+            Storm intact=leaking;
+            intact.people[0].project.roof.condition=1;
+            intact.people[0].project.roof.mold=room.roof.mold=0;
+            intact.step();
+            leaking.step();
+            assert(intact.people[0].rack.foodExpiry==expiry);
+            auto wasted=leaking;
+            wasted.time=wasted.people[0].rack.foodExpiry-1;
+            wasted.step();
+            assert(!wasted.people[0].rack.provisions && wasted.people[0].wastedFood==2);
+            Storm ledger;
+            assert(ledger.restore(wasted.snapshot()) && ledger.people[0].wastedFood==2);
+            assert(leaking.people[0].rack.foodExpiry<expiry);
+            assert(leaking.people[0].foodExpiry==expiry);
+            Storm historical=pantry;
+            historical.replayInventory(53);
+            historical.people[0].project.roof=room.roof;
+            historical.step();
+            assert(historical.people[0].rack.foodExpiry==expiry);
+            historical.replayInventory(Storm::CurrentSchema);
+            assert(!historical.historicalExposure);
+        }
+        {
+            Storm moving=pantry;
+            auto& cook=moving.people[0];
+            cook.project.moisture=.75;
+            int start=moving.time;
+            for(int i=1;i<=7;++i){
+                ++moving.time;
+                moving.ageFood(cook);
+            }
+            assert(moving.moveMeal(0,0,false));
+            assert(cook.lots.front().mold==7*38 && cook.lots.front().expiry==expiry-2);
+            Storm loaded;
+            assert(loaded.restore(moving.snapshot()));
+            assert(loaded.snapshot()==moving.snapshot());
+            assert(loaded.people[0].rack.lots.front().mold==7*38);
+            for(int i=8;i<=15;++i){
+                for(auto* world:{&moving,&loaded}){
+                    ++world->time;
+                    world->ageFood(world->people[0]);
+                }
+                assert(loaded.time==start+i && loaded.snapshot()==moving.snapshot());
+                assert(loaded.people[0].rack.foodExpiry==expiry-i*38/100);
+                assert(loaded.people[0].foodExpiry==expiry-2);
+            }
+            auto invalid=loaded;
+            invalid.people[0].lots.front().mold=-1;
+            assert(!loaded.restore(invalid.snapshot()));
+        }
         auto& shelf=next.people[0];
         shelf.rack.stone=4;
         assert(!next.moveMeal(0,0,true) && shelf.provisions==3);

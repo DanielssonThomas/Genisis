@@ -495,7 +495,7 @@ std::string options(int i,bool preview=false) const {
             auto& owner=people[site];
             s<<" Rack #"<<site+1<<" free "<<rackCapacity-rackLoad(owner.rack)<<"/"<<rackCapacity
              <<(owner.mealAgreement?" shared":" private")<<".";
-            for(auto& lot:owner.rack.lots) s<<" "<<lot.units<<" "<<lot.name()<<" expires "<<lot.expiry<<".";
+            for(auto& lot:owner.rack.exposure.view(owner.rack.lots)) s<<" "<<lot.units<<" "<<lot.name()<<" expires "<<lot.expiry<<" rot "<<lot.rot/100.<<"s mold "<<lot.mold/100.<<"s.";
         };
         describeRack(i);
         int peer=mealPeer(i);

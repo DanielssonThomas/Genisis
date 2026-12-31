@@ -141,6 +141,7 @@ struct Identity {
     }
 };
 struct Life : Identity, Inventory::Stock {
+    long long wastedFood=0;
     using Good=Inventory::Good;
     Outfit outfit=Outfit::Summer;
     // Implemented by Person once needs and carried stock are available.
@@ -254,6 +255,7 @@ struct Life : Identity, Inventory::Stock {
     }
     void tendStores(int now,bool home,bool current=false){
         if(int spoiled=spoiledUnits(now)){
+            wastedFood+=spoiled;
             takeStock(Good::Food,spoiled);
             remember("Discarded spoiled food");
         }

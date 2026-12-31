@@ -46,7 +46,7 @@ struct Person : Life {
         if(!nextDepositExpiry || now<nextDepositExpiry || historicalFood) return;
         nextDepositExpiry=0;
         for(auto& d:deposits){
-            d.goods.discardExpired(now);
+            wastedFood+=d.goods.discardExpired(now);
             if(d.goods.units) scheduleExpiry(d.goods.expiry);
         }
         std::erase_if(deposits,[](const auto& d){return !d.goods.units;});
@@ -615,10 +615,12 @@ struct Storm : Watershed, CampCouncil {
         growPlants();
         for(int i=0;i<size();i++) {
             if(!member(i)) continue;
+            ageFood(people[i]);
             tendOffer(people[i]);
             people[i].expireDeposits(time);
             auto& foodStore=people[i].rack;
             if(int spoiled=foodStore.spoiledUnits(time)){
+                people[i].wastedFood+=spoiled;
                 foodStore.takeStock(Good::Food,spoiled);
                 if(!foodStore.provisions) foodStore.foodExpiry=0;
                 people[i].remember("Discarded spoiled rack food");

@@ -53,8 +53,11 @@ struct FoodLot {
     int harvested=-1;
     Preparation preparation=Preparation::Unknown;
 
+    long long rot=0,mold=0;
+    int fraction() const {return int((rot+mold)%100);}
+
     bool before(const FoodLot& other) const {
-        return expiry && (!other.expiry || expiry<other.expiry);
+        return expiry && (!other.expiry || expiry<other.expiry || (expiry==other.expiry && fraction()>other.fraction()));
     }
     const char* name() const {
         if(plant!=PlantSpecies::Unknown) return plantSpec(plant).name;
@@ -63,6 +66,48 @@ struct FoodLot {
     }
 };
 using Lots=std::vector<FoodLot>;
+
+// Accumulate additional shelf life lost in hundredths of a second. Baseline
+// aging is already represented by the absolute deadline. Both histories
+// travel with a split. Drying stops mold growth without reversing damage.
+struct StorageClimate {
+    double air=0,damp=0;
+    int rotRate() const {return int(std::clamp((air-22.)*15.,0.,100.));}
+    int moldRate() const {return int(std::clamp((damp-.6)*250.,0.,100.)+.5);}
+};
+// Identical conditions shift every deadline by the same exact amount.
+// Only the first lot needs projection until a split, merge or deadline.
+struct ExposureLedger {
+    long long rot=0,mold=0;
+    void apply(FoodLot& lot) const {
+        if(!lot.expiry) return;
+        auto loss=(lot.fraction()+rot+mold)/100;
+        lot.rot+=rot;
+        lot.mold+=mold;
+        lot.expiry=int(std::max(1LL+lot.harvested,lot.expiry-loss));
+    }
+    size_t settle(Lots& lots){
+        if(!rot && !mold) return 0;
+        for(auto& lot:lots) apply(lot);
+        *this={};
+        return lots.size();
+    }
+    Lots view(const Lots& lots) const {
+        Lots result=lots;
+        for(auto& lot:result) apply(lot);
+        return result;
+    }
+    size_t advance(Lots& lots,int& earliest,int now,StorageClimate climate){
+        if(lots.empty() || !earliest) return 0;
+        if(earliest<=now) return settle(lots);
+        rot+=climate.rotRate();
+        mold+=climate.moldRate();
+        auto first=lots.front();
+        apply(first);
+        earliest=first.expiry;
+        return earliest<=now?settle(lots):0;
+    }
+};
 
 inline Lots legacyLots(int units,int expiry,Portions<FoodGroup> groups){
     Lots lots;
@@ -101,11 +146,13 @@ struct Batch {
     Portions<FoodGroup> food;
     Portions<WaterSource> drinks;
     Lots lots;
+    ExposureLedger exposure;
 
     Batch split(int count){
         if(count<=0 || count>units) return {};
         Batch part{kind,count,expiry};
         if(kind==Good::Food && !lots.empty()){
+            exposure.settle(lots);
             part.lots=splitLots(lots,count,part.food);
             food={};
             for(auto& lot:lots) food.add(lot.group,lot.units);
@@ -116,8 +163,9 @@ struct Batch {
         units-=count;
         return part;
     }
-    void discardExpired(int now){
-        if(!expiry || expiry>now) return;
+    int discardExpired(int now){
+        if(!expiry || expiry>now) return 0;
+        int original=units;
         if(lots.empty()) units=0;
         else {
             int expired=0;
@@ -127,6 +175,7 @@ struct Batch {
             }
             if(expired) split(expired);
         }
+        return original-units;
     }
 };
 inline Batch serving(FoodGroup group,int expiry,int count=1,PlantSpecies plant=PlantSpecies::Unknown,
@@ -196,6 +245,7 @@ struct Stock {
     Portions<WaterSource> drinks;
     Offer offer;
     Lots lots;
+    ExposureLedger exposure;
     bool historicalFood=false;
 
     void ensureLots(){
@@ -271,6 +321,7 @@ struct Stock {
                 if(historicalFood) batch.food=food.take(units);
                 else {
                     ensureLots();
+                    exposure.settle(lots);
                     batch.lots=splitLots(lots,units,batch.food);
                     for(int i=0;i<int(FoodGroup::Unknown);++i) food.count[i]-=batch.food.count[i];
                     if(!lots.empty()) foodExpiry=lots.front().expiry;
@@ -298,11 +349,15 @@ struct Stock {
                     if(!provisions || (batch.expiry && batch.expiry<foodExpiry)) foodExpiry=batch.expiry;
                 }else {
                     ensureLots();
+                    exposure.settle(lots);
                     auto prior=lots.size();
                     if(batch.lots.empty()){
                         auto old=legacyLots(batch.units,batch.expiry,batch.food);
                         lots.insert(lots.end(),old.begin(),old.end());
-                    }else lots.insert(lots.end(),batch.lots.begin(),batch.lots.end());
+                    }else {
+                        lots.insert(lots.end(),batch.lots.begin(),batch.lots.end());
+                        for(auto it=lots.begin()+prior;it!=lots.end();++it) batch.exposure.apply(*it);
+                    }
                     std::inplace_merge(lots.begin(),lots.begin()+prior,lots.end(),[](const FoodLot& a,const FoodLot& b){return a.before(b);});
                     foodExpiry=lots.front().expiry;
                 }

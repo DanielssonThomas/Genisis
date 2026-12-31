@@ -99,6 +99,30 @@ bool workAtHearth(int i,int& site){
     return atFitting(p);
 }
 
+bool historicalExposure=false;
+void ageFood(Person& p){
+    if(historicalExposure) return;
+    if(p.provisions || (p.offer.goods.kind==Good::Food && p.offer.goods.units)){
+        auto local=climateAt(p.pos);
+        Inventory::StorageClimate carried{local.air,0};
+        p.exposure.advance(p.lots,p.foodExpiry,time,carried);
+        auto& held=p.offer.goods;
+        held.exposure.advance(held.lots,held.expiry,time,carried);
+    }
+    for(auto& d:p.deposits) if(d.goods.kind==Good::Food){
+        auto local=climateAt(d.pos);
+        d.goods.exposure.advance(d.goods.lots,d.goods.expiry,time,{local.air,local.rain});
+        p.scheduleExpiry(d.goods.expiry);
+    }
+    if(!p.rack.provisions) return;
+    auto local=climateAt(p.site);
+    auto& shell=p.project;
+    double leak=unit((.9-shell.roof.condition)/.3);
+    double wet=std::max({shell.moisture,shell.walls.moisture,shell.roof.moisture*leak,
+                         local.rain*leak,shell.moldLevel(),double(flooded(p.site))});
+    p.rack.exposure.advance(p.rack.lots,p.rack.foodExpiry,time,{local.air,wet});
+}
+
 static constexpr int rackCapacity=6;
 static constexpr Good rackGoods[]={Good::Stone,Good::Fibre,Good::Stick};
 static int rackLoad(const Inventory::Stock& rack){

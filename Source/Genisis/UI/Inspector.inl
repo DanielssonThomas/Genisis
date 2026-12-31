@@ -200,18 +200,20 @@ void AStormView::Details(float w,float h){
         supply(TEXT("Stone"),Good::Stone);
         supply(TEXT("Fibre"),Good::Fibre);
         supply(TEXT("Provisions"),Good::Food);
-        auto foodRows=[&](const TCHAR* custody,const Inventory::Lots& lots){
-            for(auto& lot:lots){
+        if(p.wastedFood) field(TEXT("Food waste"),FString::Printf(TEXT("%lld servings"),p.wastedFood));
+        auto foodRows=[&](const TCHAR* custody,const auto& store){
+            for(auto& lot:store.exposure.view(store.lots)){
                 FString batchCondition=lot.expiry?number(lot.expiry-s.time)+TEXT(" s"):TEXT("Unknown age");
                 if(lot.expiry && lot.expiry-s.time<=120)
                     batchCondition=lot.expiry<=s.time?TEXT("Spoiled"):TEXT("Stale / ")+batchCondition;
                 if(lot.harvested>=0) batchCondition+=TEXT(" / age ")+number(s.time-lot.harvested)+TEXT(" s");
+                batchCondition+=FString::Printf(TEXT(" / Rot %.2f s / Mold %.2f s"),lot.rot/100.,lot.mold/100.);
                 field(custody,number(lot.units)+TEXT(" x ")+str(lot.name())+TEXT(" / ")+batchCondition);
             }
         };
-        foodRows(TEXT("Available"),p.lots);
-        foodRows(TEXT("Reserved"),held.lots);
-        for(auto& d:p.deposits) foodRows(TEXT("Placed"),d.goods.lots);
+        foodRows(TEXT("Available"),p);
+        foodRows(TEXT("Reserved"),held);
+        for(auto& d:p.deposits) foodRows(TEXT("Placed"),d.goods);
         if(s.trackSupplies()){
             const auto& today=p.intake;
             using Inventory::FoodGroup;
@@ -250,7 +252,7 @@ void AStormView::Details(float w,float h){
             auto& owner=s.people[site];
             field(owner.mealAgreement?TEXT("Shared rack free"):TEXT("Private rack free"),
                   number(s.rackCapacity-s.rackLoad(owner.rack))+TEXT(" / ")+number(s.rackCapacity));
-            foodRows(TEXT("Stored"),owner.rack.lots);
+            foodRows(TEXT("Stored"),owner.rack);
         };
         rackRows(Selected);
         int pantryPeer=s.mealPeer(Selected);

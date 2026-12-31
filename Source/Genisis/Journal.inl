@@ -3,9 +3,11 @@ static constexpr int JourneySchema=50;
 static constexpr int PlantSchema=51;
 static constexpr int LotSchema=52;
 static constexpr int StoreSchema=53;
-static constexpr int CurrentSchema=StoreSchema;
+static constexpr int ExposureSchema=54;
+static constexpr int CurrentSchema=ExposureSchema;
 // Replay uses the inventory rules of the recorded schema.
 void replayInventory(int schema){
+    historicalExposure=schema<ExposureSchema;
     for(auto& p:people){
         if(p.historicalStores && schema>=StoreSchema) p.barrel=p.skills[Barrel];
         p.historicalStores=schema<StoreSchema;
@@ -279,7 +281,7 @@ bool validCouncils() const {
 }
 // The preceding aggregate is retained for historical projections. Verify
 // every unit and its nutrition against the lot extension on current reads.
-void archiveLots(Record& r,Inventory::Lots& lots,int units,int expiry,
+void archiveLots(Record& r,Inventory::Lots& lots,const Inventory::ExposureLedger& exposure,int units,int expiry,
                         const Inventory::Portions<Inventory::FoodGroup>& groups,int schema) const {
     using namespace Inventory;
     if(!r.data || !units) return;
@@ -289,12 +291,15 @@ void archiveLots(Record& r,Inventory::Lots& lots,int units,int expiry,
     }
     Lots convertedLots;
     if(!r.reading && lots.empty()) convertedLots=legacyLots(units,expiry,groups);
+    else if(!r.reading && (exposure.rot || exposure.mold)) convertedLots=exposure.view(lots);
     auto& records=convertedLots.empty()?lots:convertedLots;
     Portions<FoodGroup> observed;
     const FoodLot* previous=nullptr;
     r.list(records,[&](FoodLot& lot){
         r(lot.units,lot.expiry,lot.group,lot.plant,lot.harvested,lot.preparation);
-        if(!r.data || lot.units<=0 || lot.units>units || lot.expiry<0 ||
+        if(schema>=ExposureSchema) r(lot.rot,lot.mold);
+        if(!r.data || lot.rot<0 || lot.mold<0 || lot.rot>100LL*time || lot.mold>100LL*time ||
+           (!lot.expiry && (lot.rot || lot.mold)) || lot.units<=0 || lot.units>units || lot.expiry<0 ||
            lot.harvested< -1 || lot.harvested>time || (lot.expiry && lot.harvested>=lot.expiry) ||
            (lot.preparation!=Preparation::Unknown && lot.preparation!=Preparation::Fresh &&
             lot.preparation!=Preparation::WoodlandFood) ||
@@ -453,6 +458,13 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     }
     for(auto& actor:people){
         if(!r.data) return;
+        if(schema>=ExposureSchema){
+            r(actor.wastedFood);
+            if(actor.wastedFood<0 || actor.wastedFood>1LL*time*std::numeric_limits<int>::max()){
+                r.data.setstate(std::ios::failbit);
+                return;
+            }
+        }
         if(schema>=StoreSchema){
             auto& rack=actor.rack;
             r(actor.barrel,actor.mealAgreement,rack.provisions,rack.foodExpiry,rack.food.count);
@@ -461,11 +473,11 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
                 r.data.setstate(std::ios::failbit);
                 return;
             }
-            if(rack.provisions) archiveLots(r,rack.lots,rack.provisions,rack.foodExpiry,rack.food,schema);
+            if(rack.provisions) archiveLots(r,rack.lots,rack.exposure,rack.provisions,rack.foodExpiry,rack.food,schema);
         }else if(r.reading) actor.barrel=actor.skills[Barrel];
-        archiveLots(r,actor.lots,actor.provisions,actor.foodExpiry,actor.food,schema);
+        archiveLots(r,actor.lots,actor.exposure,actor.provisions,actor.foodExpiry,actor.food,schema);
         auto recordBatch=[&](Inventory::Batch& b){
-            if(b.kind==Good::Food) archiveLots(r,b.lots,b.units,b.expiry,b.food,schema);
+            if(b.kind==Good::Food) archiveLots(r,b.lots,b.exposure,b.units,b.expiry,b.food,schema);
         };
         recordBatch(actor.offer.goods);
         for(auto& d:actor.deposits){
