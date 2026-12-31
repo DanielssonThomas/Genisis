@@ -73,7 +73,7 @@ inline constexpr CropSpec plantKinds[]={
     {"Cloudberry","Fresh food",36,10,5,Berries,Habitat::Shore,3,Preparation::Fresh,6},
     {"Common reed","Fibre",20,12,1,Reeds,Habitat::Shore,allSeasons,Preparation::Fibre,4},
     {"Yarrow","Restorative greens",3,130,1,Herbs,Habitat::Meadow,7,Preparation::Restorative},
-    {"Chanterelle","Woodland food",4,90,1,Fungi,Habitat::Woodland,5,Preparation::WoodlandFood}
+    {"Embercap","Woodland food",4,90,1,Fungi,Habitat::Woodland,5,Preparation::WoodlandFood}
 };
 constexpr const CropSpec& plantSpec(PlantSpecies id){
     return plantKinds[int(id)-1];

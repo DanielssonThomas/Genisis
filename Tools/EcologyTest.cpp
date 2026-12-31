@@ -192,7 +192,45 @@ static void localSeasons(){
     }
 }
 
+static void woodlandTrial(){
+    Storm world(473,false,4);
+    world.settle();
+    auto& picker=world.people[0];
+    picker.pos=world.people[3].pos=world.productSite(Fungi);
+    world.people[1].pos={100,100};
+    world.people[2].pos={100,100};
+    picker.hunger=.7;
+    const auto tired=picker.tired;
+    const auto count=world.harvest[Fungi].units;
+    world.gatherNearby(0);
+    assert(picker.hunger==.7 && picker.tired>tired && picker.tired<=tired+.1);
+    assert(world.harvest[Fungi].units==count-1);
+    assert(!world.people[1].triedWoodland && world.people[3].triedWoodland);
+    world.people[1].pos=picker.pos;
+    assert(world.interact(1,0,Chat));
+    Storm loaded;
+    assert(loaded.restore(world.snapshot(54)) && !loaded.people[0].triedWoodland);
+    assert(loaded.restore(world.snapshot()));
+    assert(loaded.people[0].triedWoodland && loaded.people[1].triedWoodland && !loaded.people[2].triedWoodland);
+    auto& stock=loaded.people[0];
+    stock.receiveStock(Inventory::serving(Inventory::FoodGroup::Fungi,4,1,loaded.productSpecies(Fungi),0,Preparation::WoodlandFood));
+    loaded.time=4;
+    stock.tendStores(4,false);
+    assert(stock.triedWoodland && !stock.provisions && stock.wastedFood==1);
+    assert(loaded.viewData(0).find("observed bitter raw")!=std::string::npos);
+    loaded.people[2].pos=loaded.productSite(Fungi);
+    assert(loaded.viewData(2).find("observed bitter raw")==std::string::npos);
+    for(int actor:{0,1,2}){
+        auto& person=loaded.people[actor];
+        person.pos=loaded.productSite(Fungi);
+        person.hunger=.7;
+        loaded.gatherNearby(actor);
+        assert(loaded.harvest[Fungi].units==count-1-int(actor==2));
+    }
+}
+
 int main(){
+    woodlandTrial();
     localSeasons();
     migration();
     exposure();

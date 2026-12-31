@@ -70,6 +70,7 @@ int cookingSite(int i) const {
 }
 bool canCook(const Person& p) const {
     if(!p.skills[Meal] || !p.sticks || !p.provisions) return false;
+    if(!historicalTasting && p.spoiledUnits(time)) return false;
     if(replayBeforeFurnishings) return p.work==180 && p.project.safe() && p.furniture[Hearth];
     int site=cookingSite(p.id-1);
     return site>=0 && reachable(fittingSite(people[site]));

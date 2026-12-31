@@ -142,6 +142,8 @@ struct Identity {
 };
 struct Life : Identity, Inventory::Stock {
     long long wastedFood=0;
+    // The woodland patch has a single persistent identity in each world.
+    bool triedWoodland=false;
     using Good=Inventory::Good;
     Outfit outfit=Outfit::Summer;
     // Implemented by Person once needs and carried stock are available.

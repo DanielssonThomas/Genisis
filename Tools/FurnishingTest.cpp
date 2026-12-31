@@ -81,6 +81,10 @@ static void interruptMeal(){
     assert(!camp.canCook(cook));
     cook.furniture.set(Hearth);
     assert(camp.canCook(cook));
+    cook.foodExpiry=camp.time+1;
+    ++camp.time;
+    assert(!camp.startMeal(cook) && cook.sticks==2 && cook.provisions==2);
+    cook.foodExpiry=0;
     cook.pos.x+=14;
     assert(camp.startMeal(cook));
     assert(!camp.startMeal(cook));

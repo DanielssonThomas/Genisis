@@ -219,6 +219,7 @@ void AStormView::Details(float w,float h){
             using Inventory::FoodGroup;
             field(TEXT("Protein today"),number(today.protein())+TEXT(" g"));
             field(TEXT("Pulses / roots"),FString::Printf(TEXT("%d g / %d g"),today.grams(FoodGroup::Pulses),today.grams(FoodGroup::Roots)));
+            field(TEXT("Woodland trial"),p.triedWoodland?TEXT("Refuses raw"):TEXT("Unknown"));
             field(TEXT("Fruit / fungi"),FString::Printf(TEXT("%d g / %d g"),today.grams(FoodGroup::Fruit),today.grams(FoodGroup::Fungi)));
             field(TEXT("Diet today"),today.varied()?TEXT("Met"):TEXT("Incomplete"));
             field(TEXT("Safe drinks"),number(today.safeDrinks));

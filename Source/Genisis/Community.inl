@@ -27,6 +27,11 @@ bool interact(int i,int j,int kind){
     if(kind==Gift && !giveFood(q,p)) return false;
     if(kind==Invite && !holdsTitle(j,j)) return false;
     if(kind==Chat){
+        if(!historicalTasting && q.triedWoodland && !p.triedWoodland){
+            p.triedWoodland=true;
+            p.remember(q.name+" described a bitter woodland sample");
+            signalDecision(i);
+        }
         if(q.known[0] && !p.known[0]){
             p.known.set(0);
             p.remember("Spring reported by "+q.name+" / unconfirmed");

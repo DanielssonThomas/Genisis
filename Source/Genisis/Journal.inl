@@ -4,10 +4,12 @@ static constexpr int PlantSchema=51;
 static constexpr int LotSchema=52;
 static constexpr int StoreSchema=53;
 static constexpr int ExposureSchema=54;
-static constexpr int CurrentSchema=ExposureSchema;
+static constexpr int TastingSchema=55;
+static constexpr int CurrentSchema=TastingSchema;
 // Replay uses the inventory rules of the recorded schema.
 void replayInventory(int schema){
     historicalExposure=schema<ExposureSchema;
+    historicalTasting=schema<TastingSchema;
     for(auto& p:people){
         if(p.historicalStores && schema>=StoreSchema) p.barrel=p.skills[Barrel];
         p.historicalStores=schema<StoreSchema;
@@ -458,6 +460,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     }
     for(auto& actor:people){
         if(!r.data) return;
+        if(schema>=TastingSchema) r(actor.triedWoodland);
         if(schema>=ExposureSchema){
             r(actor.wastedFood);
             if(actor.wastedFood<0 || actor.wastedFood>1LL*time*std::numeric_limits<int>::max()){

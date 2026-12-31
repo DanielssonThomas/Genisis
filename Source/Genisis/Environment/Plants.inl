@@ -140,10 +140,31 @@ void extract(Tree& tree,int count,Person& worker){
     if(!tree.ready) tree.ready=time+type.renew/type.yield;
     worker.tired=unit(worker.tired+.011*type.effort*count*(worker.tool?.55:1.));
 }
+bool historicalTasting=false;
+void tasteWoodland(int i){
+    auto& p=people[i];
+    p.tired=std::min(1.,p.tired+.06);
+    p.triedWoodland=true;
+    note(i,"bitter woodland sample / still hungry");
+    for(int j=0;j<size();++j){
+        auto& witness=people[j];
+        if(i==j || !member(j) || witness.triedWoodland || witness.collapse || witness.task==Sleep ||
+           witness.pos.distance(p.pos)>3 || !sees(witness,p.pos)) continue;
+        witness.triedWoodland=true;
+        note(j,"saw "+p.name+" reject a bitter woodland sample");
+        signalDecision(j);
+    }
+}
 void gatherNearby(int i){
     auto& p=people[i];
     for(int k=Herbs;k<=Fungi;++k){
         if((k==Herbs?p.tired:p.hunger)<.38 || p.pos.distance(productSite(k))>1.8) continue;
+        if(k==Fungi && !historicalTasting && productSpecies(k)!=PlantSpecies::Unknown){
+            if(p.triedWoodland || !harvest[k].take(time,productSpec(k).interval)) continue;
+            ++stockRevision;
+            tasteWoodland(i);
+            continue;
+        }
         if(!harvest[k].take(time,productSpec(k).interval)) continue;
         if(productSpec(k).preparation==Preparation::Restorative) p.tired-=.14;
         else {
