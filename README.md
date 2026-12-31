@@ -30,6 +30,10 @@ In **New clearing**, press **K** to choose two camps. Click a settler and press 
 
 ### Food and storage
 
+In a new continental camp, click a fruit stand to read its species, harvest count and ripening season. Look for plums in spring and summer and apples in autumn near temperate woodland. Tropical sites grow coconut palms all year, bananas from spring through autumn and mangoes in spring and summer. The frozen north has no orchard fruit. When a settler sees ripe fruit, **eat** can take them to the closest stand instead of the berry patch. Walking within 1.8 m with room for food lets a settler pick it automatically. Check the Pack for the named lot. Taking the last timber unit fells the tree permanently. Bananas grow on non-woody stems.
+
+Look for wild boar and copper in tropical forests and hares and tin in the tundra. Mining uses **mine-copper** or **mine-tin** after the individual miner spots a seam. The Pack reports the remaining amount only while that miner can see it.
+
 Check the Pack page for available, reserved and placed food. Each harvest keeps its species, remaining seconds and rot and mold damage through gifts, drops and pickups. Heat above 22 C speeds rot. Dampness above 60% speeds mold on exposed ground or racks under wet, leaking roofs. The Pack page shows extra seconds lost to each cause and total servings wasted by that settler. Settlers use the earliest expiry first.
 
 In moist woodland, watch a hungry settler sample a fictional Embercap. The picker and close witnesses learn to refuse it raw. Other patches yield Mossbells for immediate consumption. Check Woodland trial on each settler's Pack page. After learning **Fire** and **Cook**, a hungry settler who recognizes the bitter cap can collect another with one stick in hand. Follow the cook to the shared fire. Nine seconds at the pot produce one Campfire serving in the Pack. A gale interrupts cooking. Interrupting the trip or the fire wastes that portion and its fuel.

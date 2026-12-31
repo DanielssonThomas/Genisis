@@ -46,7 +46,7 @@ void reviewAge(){
     if(history.bronzeAt<0 && (history.batches.size()<2 || history.bronze.at<0 ||
         coverage.streak<4 || springWaste)) return;
     bool maker=false,axe=false;
-    int copper=deposits[0].units,tin=deposits[1].units;
+    int copper=unmined(Good::Copper),tin=unmined(Good::Tin);
     for(auto& p:people) if(!p.departed){
         maker|=p.metalworking;
         axe|=p.carriedStock(Good::BronzeAxe)>0;

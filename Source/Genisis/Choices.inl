@@ -279,7 +279,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     add("decline");
     add("rest");
     if((!fireside || p.thirst>=.2) && (p.water || (p.known[0] && clearPath(resources[0])))) add("drink");
-    if((!fireside || p.hunger>=.2) && (p.provisions || (p.known[1] && clearPath(resources[1])))) add("eat",1);
+    if((!fireside || p.hunger>=.2) && (p.provisions || (p.known[1] && clearPath(resources[1])) || nearbyFruit(p)>=0)) add("eat",1);
     if(int home=place(i);home>=0 && clearPath(people[home].sleepSite(i))) add("sleep",home+1);
     if(canWork(i,Build) && extensionSide(i)) add("extend");
     if(canWork(i,Build) && canAlterProject(i) && ready(p) && clearPath(p.workSite())) add("build");
@@ -533,7 +533,7 @@ std::string options(int i,bool preview=false) const {
     if(!replayBeforeMasonry && p.skills[Masonry] && p.work==180)
         s<<" | Dressed block "<<p.dressedStone<<", fitted masonry "<<p.project.masonry
          <<". Dress 2 stone with an axe, then fit 1 block and 1 stick to slow wear.";
-    if(!replayBeforeBronze && (p.seams.any() || p.metalworking || p.bronzeAxes))
+    if(!replayBeforeBronze && (p.seams.any() || p.outerSeams.any() || p.metalworking || p.bronzeAxes))
         s<<" | Copper "<<p.copper<<", tin "<<p.tin<<", bronze "<<p.bronze<<", bronze axes "<<p.bronzeAxes
          <<(p.metalworking?". Trained / 9 copper + 1 tin + 1 stick -> 10 bronze. 5 bronze + 1 stick -> axe.":
             ". Try alloy after fire and stone axe with both ores.");

@@ -73,7 +73,9 @@ std::string viewData(int i) const {
         if((k<90 || t.stock) && sees(p,t.pos)){
             data<<(k<90?" tree":" wood");
             if(!talking()) data<<"#"<<k;
-            data<<" stock="<<t.stock;at(t.pos);
+            data<<" stock="<<t.stock;
+            if(t.bearsFruit()) data<<" "<<plantSpec(t.fruit).name<<" harvest="<<(t.ripe(time,yearSeconds)?t.crop.units:0);
+            at(t.pos);
         }
     }
     nearbyTrunks(p.pos,sightRange,[&](Point t){if(sees(p,t)){data<<" trunk";at(t);}});

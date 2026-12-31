@@ -10,7 +10,8 @@ static constexpr int GardenSchema=57;
 static constexpr int PreservationSchema=58;
 static constexpr int GranarySchema=59;
 static constexpr int AllowanceSchema=60;
-static constexpr int CurrentSchema=AllowanceSchema;
+static constexpr int YieldSchema=61;
+static constexpr int CurrentSchema=YieldSchema;
 #include "Storage/GardenRecord.inl"
 // Replay uses the inventory rules of the recorded schema.
 void replayInventory(int schema){
@@ -321,7 +322,7 @@ void archiveLots(Record& r,Inventory::Lots& lots,const Inventory::ExposureLedger
               lot.plant==PlantSpecies::Embercap && lot.plant==productSpecies(woodlandRecipe.input) &&
               lot.expiry>0 && lot.expiry-lot.harvested<=woodlandRecipe.shelfLife)) ||
            lot.group<FoodGroup::Fruit || lot.group>FoodGroup::Unknown ||
-           lot.plant<PlantSpecies::Unknown || lot.plant>=PlantSpecies::Count ||
+           lot.plant<PlantSpecies::Unknown || lot.plant>=PlantSpecies::Count || (schema<YieldSchema && lot.plant>=PlantSpecies::Apple) ||
            (schema<GardenSchema && lot.plant>=PlantSpecies::Pea && lot.plant<=PlantSpecies::Bean) ||
            (lot.plant!=PlantSpecies::Unknown &&
             !((lot.group==FoodGroup::Fruit && plantSpec(lot.plant).product==Berries) ||
@@ -554,9 +555,29 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
             (int(a.camps.size())!=campCount() || !calls || calls>a.limit || (denied && calls<a.limit) || a.last<0)))
             r.data.setstate(std::ios::failbit);
     }
+    if(schema>=YieldSchema && continental()) r(regionalYields);
+    else if(r.reading) regionalYields=false;
+    if(regionalYields){
+        if(trees.size()<90 || (!r.reading && deposits.size()!=4)){r.data.setstate(std::ios::failbit);return;}
+        for(auto& site:orchard){
+            auto& t=trees[site.stand];
+            r(t.fruit,t.crop.units,t.crop.ready);
+            if(t.fruit!=site.fruit){
+                r.data.setstate(std::ios::failbit);
+                return;
+            }
+        }
+        if(r.reading) deposits.resize(4);
+        for(int k=2;k<4;++k){
+            auto& seam=deposits[k];
+            seam.kind=outcrops[k-2].ore;
+            r(seam.pos.x,seam.pos.y,seam.units);
+        }
+        for(auto& p:people) r(p.outerSeams);
+    }
 }
 std::string snapshot(int schema=CurrentSchema){
-    if((continental() && schema<59) || (schema<46 && campCount()>1)) return {};
+    if((regionalYields && schema<YieldSchema) || (continental() && schema<59) || (schema<46 && campCount()>1)) return {};
     Record out;
     out.data<<"Genisis 2 "<<schema<<" 0 0 ";
     archive(out,schema,Layout18::Ecology,RosterReadLimit);
@@ -643,7 +664,9 @@ bool validWork(int i,int schema) {
     if(job.type==79) return job.skill==0 && job.remaining<=4;
     if(masonryJob(job.type)) return p.task==Think && !job.skill && job.remaining<=masonrySeconds(job.type) &&
         adult(i) && !restrictedWork(i) && !p.payer && !p.obligation;
-    if(metalJob(job.type)) return p.task==Think && !job.skill && job.remaining<=metalSeconds(job.type) &&
+    if(metalJob(job.type)) return p.task==Think &&
+        (!job.skill || (regionalYields && job.skill==1 && job.type<=MineTin && p.outerSeams[job.type-MineCopper])) &&
+        job.remaining<=metalSeconds(job.type) &&
         adult(i) && !restrictedWork(i) && !p.payer && !p.obligation;
     if(job.type==MakeAxe) return p.payer && p.task==Think && job.skill==StoneAxe &&
         p.skills[StoneAxe] && job.remaining<=recipes[StoneAxe].seconds;
@@ -712,13 +735,14 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         for(int k=0;k<ProductCount;++k){
             auto& crop=next.harvest[k];
             auto id=next.productSpecies(k);
-            if(id<PlantSpecies::Unknown || id>=PlantSpecies::Count) return false;
+            if(id<PlantSpecies::Unknown || id>=PlantSpecies::Apple) return false;
             if(id!=PlantSpecies::Unknown && plantSpec(id).product!=k) return false;
             if(crop.units<0 || crop.units>next.productSpec(k).capacity || crop.ready<0) return false;
         }
         for(auto q:next.patches) if(!next.dryTreeSite(q)) return false;
     }
     if(next.bankStone < -1 || next.bankStone > Shelves*ShelfUnits+Loose) return false;
+    if(next.regionalYields && !next.validYields()) return false;
     if(!next.validBronze(schema)) return false;
     for(int c=0;c<next.campCount();++c) if(!next.validCurrency(c)) return false;
     if(schema<12 && next.fireside) next.stockWilds();

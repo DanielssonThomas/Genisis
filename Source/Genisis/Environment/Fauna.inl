@@ -25,7 +25,8 @@ void populate(){
     // Independent candidates per animal, including a few at the edge of camp.
     constexpr int population[]={Hare,Deer,Hare,Boar,Fox,Hare,Deer,Bear,Boar,Fox};
     for(int k=0;k<80;k++){
-        int kind=population[k%10];
+        const auto* site=regionalYields && k>=72?&outcrops[k%2]:nullptr;
+        int kind=site?site->animal:population[k%10];
         std::mt19937 local(seed+817+k*619);
         Point best{};
         double score=-1;
@@ -33,6 +34,10 @@ void populate(){
             double angle=local()%6283*.001;
             double radius=k<16?(kind==Fox?14:23)+local()%14:50+local()%440;
             Point spot{radius*cos(angle),radius*sin(angle)};
+            if(site){
+                spot={site->center.x+radius*.5*cos(angle),site->center.y+radius*.5*sin(angle)};
+                if(region(spot)!=site->zone) continue;
+            }
             if(!dryTreeSite(spot) || corridor(spot)) continue;
             if(std::any_of(beasts.begin(),beasts.end(),[&](const Beast& b){return b.pos.distance(spot)<4;})) continue;
             double value=affinity(kind,assessGround(spot));
