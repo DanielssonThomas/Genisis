@@ -48,7 +48,7 @@ ResourceRegion resourceRegion(Point pos) const {
     return resourceRegion(pos,assessGround(pos));
 }
 bool knowsSeam(const Person& actor,int k) const {
-    return !replayBeforeBronze && actor.seams[k] && sees(actor,deposits[k].pos);
+    return !replayBeforeBronze && actor.knowsSeam(k) && sees(actor,deposits[k].pos);
 }
 // Simulation survey only. Never send an entire chunk's inventory to a resident.
 ResourceChunk resourceChunk(int x,int y,const Person* actor=nullptr) const {
@@ -105,6 +105,7 @@ ResourceChunk resourceChunk(int x,int y,const Person* actor=nullptr) const {
     for(int k=0;k<int(trees.size());++k) if(inResourceChunk(trees[k].pos,x,y)){
         result.stands.push_back(k);
         result.timberUnits+=trees[k].stock;
+        if(trees[k].ripe(time,yearSeconds)) result.forage+=trees[k].crop.units;
     }
     for(int k=0;k<int(beasts.size());++k){
         auto& animal=beasts[k];

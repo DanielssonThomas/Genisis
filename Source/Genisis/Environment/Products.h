@@ -39,7 +39,8 @@ inline Wood woodAt(const GroundAssessment& g,double draw){
 enum Product { Berries=0, Reeds=1, Herbs=2, Fungi=3, ProductCount, CultivatedPulses, CultivatedRoots };
 enum class PlantSpecies : int {
     Unknown=0, Blackberry=1, Bilberry=2, Lingonberry=3, Cloudberry=4,
-    CommonReed=5, Yarrow=6, Embercap=7, Pea=8, Turnip=9, Taro=10, Bean=11, Mossbell=12, Count
+    CommonReed=5, Yarrow=6, Embercap=7, Pea=8, Turnip=9, Taro=10, Bean=11, Mossbell=12,
+    Apple=13, Plum=14, Coconut=15, Banana=16, Mango=17, Count
 };
 enum class Preparation { Fresh, Fibre, Restorative, WoodlandFood, Unknown, FireCooked, Dried, Smoked };
 struct CropSpec {
@@ -80,7 +81,12 @@ inline constexpr CropSpec plantKinds[]={
     {"Turnips","Garden roots",2,180,1,CultivatedRoots,Habitat::Meadow,7,Preparation::Fresh,2},
     {"Taro","Garden roots",3,210,1,CultivatedRoots,Habitat::Shore,3,Preparation::Fresh,3},
     {"Beans","Garden pulses",2,210,1,CultivatedPulses,Habitat::Shore,3,Preparation::Fresh,2},
-    {"Mossbell","Woodland food",4,90,1,Fungi,Habitat::Meadow,5,Preparation::WoodlandFood}
+    {"Mossbell","Woodland food",4,90,1,Fungi,Habitat::Meadow,5,Preparation::WoodlandFood},
+    {"Apple","Orchard fruit",8,100,2,Berries,Habitat::Woodland,4,Preparation::Fresh,3},
+    {"Plum","Orchard fruit",6,80,2,Berries,Habitat::Meadow,3,Preparation::Fresh,3},
+    {"Coconut","Palm fruit",5,160,1,Berries,Habitat::Shore,allSeasons,Preparation::Fresh,2},
+    {"Banana","Bunch fruit",12,120,4,Berries,Habitat::Meadow,7,Preparation::Fresh,4},
+    {"Mango","Canopy fruit",9,130,3,Berries,Habitat::Woodland,3,Preparation::Fresh,3}
 };
 constexpr const CropSpec& plantSpec(PlantSpecies id){
     return plantKinds[int(id)-1];

@@ -58,6 +58,7 @@ std::string instinct;
 std::vector<int> wound,herd;
 static constexpr const char* wounds[]={"","Bleeding","Broken ribs","Infection","Concussion"};
 
+#include "Environment/Regional.inl"
 #include "Environment/Fauna.inl"
 void stockWilds(){
     explore({});

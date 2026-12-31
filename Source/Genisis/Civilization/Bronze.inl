@@ -5,7 +5,21 @@ struct Vein {
     int units;
 };
 static constexpr int oreLots=12;
-std::array<Vein,2> deposits{{{Good::Copper,{12,6},9*oreLots},{Good::Tin,{-7,9},oreLots}}};
+std::vector<Vein> deposits{{Good::Copper,{12,6},9*oreLots},{Good::Tin,{-7,9},oreLots}};
+int unmined(Good kind) const {
+    int units=0;
+    for(auto& vein:deposits) if(vein.kind==kind) units+=vein.units;
+    return units;
+}
+int knownSource(const Person& actor,int kind) const {
+    int nearest=-1;
+    for(int k=kind-MineCopper;k<int(deposits.size());k+=2){
+        if(!actor.knowsSeam(k) || !deposits[k].units || flooded(deposits[k].pos)) continue;
+        if(nearest<0 || actor.pos.distance(deposits[k].pos)<actor.pos.distance(deposits[nearest].pos))
+            nearest=k;
+    }
+    return nearest;
+}
 bool replayBeforeBronze=false;
 int freshBatches=0;
 static constexpr int MineCopper=82,MineTin=83,ExperimentBronze=84,SmeltBronze=85,ForgeAxe=86;
@@ -26,10 +40,12 @@ bool metalWorker(int i) const {
         !p.collapse && !p.payer && !p.obligation && !p.offer.goods.units && !p.load &&
         p.task==Think && !scheduled(i) && !urgent(p) && !(talking() && participant(i));
 }
-bool metalInputs(const Person& p,int kind) const {
+bool metalInputs(const Person& p,int kind,int seam=-1) const {
     if(kind==MineCopper || kind==MineTin){
-        auto& vein=deposits[kind-MineCopper];
-        return p.seams[kind-MineCopper] && vein.units>0 && (p.tool || p.bronzeAxes) && p.canCarry(vein.kind,1) &&
+        if(seam<0) seam=knownSource(p,kind);
+        if(seam<0 || seam>=int(deposits.size()) || seam%2!=kind-MineCopper) return false;
+        auto& vein=deposits[seam];
+        return p.knowsSeam(seam) && vein.units>0 && (p.tool || p.bronzeAxes) && p.canCarry(vein.kind,1) &&
             reachable(vein.pos) && !flooded(vein.pos);
     }
     if(kind==ExperimentBronze)
@@ -37,15 +53,17 @@ bool metalInputs(const Person& p,int kind) const {
     if(!p.metalworking || !p.sticks) return false;
     return kind==SmeltBronze?p.copper>=9 && p.tin>=1:p.bronze>=5;
 }
-bool startMetal(int i,int kind){
+bool startMetal(int i,int kind,int seam=-1){
     if(!metalJob(kind) || i<0 || i>=size() || !metalWorker(i) || !available(i) ||
        awaitingAnswer(i) || trips[i].guide>=0) return false;
     auto& p=people[i];
-    if(!metalInputs(p,kind)) return false;
-    p.job={kind,-1,0,metalSeconds(kind)};
+    if(kind<=MineTin && seam<0) seam=knownSource(p,kind);
+    if(!metalInputs(p,kind,seam)) return false;
+    // The existing recipe variant distinguishes local and distant mining jobs.
+    p.job={kind,-1,seam>=2?1:0,metalSeconds(kind)};
     switch(kind){
-        case MineCopper: p.reason="Mine copper at the east seam";break;
-        case MineTin: p.reason="Mine tin at the west seam";break;
+        case MineCopper: p.reason=seam>=2?"Mine tropical copper":"Mine copper at the east seam";break;
+        case MineTin: p.reason=seam>=2?"Mine tundra tin":"Mine tin at the west seam";break;
         case ExperimentBronze: p.reason="Test a copper / tin alloy";break;
         case SmeltBronze: p.reason="Smelt 9 copper + 1 tin with 1 stick";break;
         case ForgeAxe: p.reason="Fit a stick to 5 bronze";break;
@@ -53,7 +71,7 @@ bool startMetal(int i,int kind){
     return true;
 }
 bool mineOre(int i,int seam){
-    return seam>=0 && seam<int(deposits.size()) && startMetal(i,MineCopper+seam);
+    return seam>=0 && seam<int(deposits.size()) && startMetal(i,MineCopper+seam%2,seam);
 }
 bool smeltBronze(int i){return startMetal(i,SmeltBronze);}
 bool forgeAxe(int i){return startMetal(i,ForgeAxe);}
@@ -63,12 +81,13 @@ bool forgeAxe(int i){return startMetal(i,ForgeAxe);}
 bool advanceMetal(int i){
     auto& p=people[i];
     int kind=p.job.type;
-    if(!metalWorker(i) || !metalInputs(p,kind)){
+    int seam=kind-MineCopper+2*p.job.skill;
+    if(!metalWorker(i) || !metalInputs(p,kind,seam)){
         cancelJob(i);
         return true;
     }
     if(kind<=MineTin){
-        auto& vein=deposits[kind-MineCopper];
+        auto& vein=deposits[seam];
         if(p.pos.distance(vein.pos)>1.1){
             navigate(p,vein.pos,1.1);
             return true;
@@ -119,10 +138,10 @@ bool planBronze(int i){
     if(!p.metalworking && !p.metalTrials && !p.copper && !p.tin && p.skill<23) return false;
     bool cast=p.bronze>=5;
     if(!cast){
-        if((p.copper<9 && (!p.seams[0] || !deposits[0].units)) ||
-           (!p.tin && (!p.seams[1] || !deposits[1].units))) return false;
-        if(p.copper<9) return mineOre(i,0);
-        if(!p.tin) return mineOre(i,1);
+        if((p.copper<9 && knownSource(p,MineCopper)<0) ||
+           (!p.tin && knownSource(p,MineTin)<0)) return false;
+        if(p.copper<9) return startMetal(i,MineCopper);
+        if(!p.tin) return startMetal(i,MineTin);
         if(!p.metalworking) return startMetal(i,ExperimentBronze);
     }
     if(!p.sticks){
@@ -133,7 +152,8 @@ bool planBronze(int i){
     return cast?forgeAxe(i):smeltBronze(i);
 }
 bool validBronze(int schema) const {
-    int copperLeft=deposits[0].units,tinLeft=deposits[1].units;
+    for(auto& vein:deposits) if(vein.units<0 || vein.units>oreLots*9) return false;
+    int copperLeft=unmined(Good::Copper),tinLeft=unmined(Good::Tin);
     if(copperLeft<0 || copperLeft>9*oreLots || tinLeft<0 || tinLeft>oreLots ||
        freshBatches<0 || freshBatches>oreLots) return false;
     int made=0,alloy=0,axes=0,cast=0;

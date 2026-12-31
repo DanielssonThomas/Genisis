@@ -91,6 +91,13 @@ struct Tree {
     int stock=6,owner=-1;
     Wood species=Unsorted;
     int ready=0;
+    PlantSpecies fruit=PlantSpecies::Unknown;
+    Growth crop{};
+    bool ripe(int now,int year) const {
+        return crop.units>0 && growsIn(plantSpec(fruit).seasonMask,now,year);
+    }
+    bool bearsFruit() const {return fruit!=PlantSpecies::Unknown;}
+    bool standing() const {return stock>0 || fruit==PlantSpecies::Banana;}
     double maturity() const {return unit(double(stock)/timber(species).yield);}
     double scale() const {return .53+.44*maturity();}
 };
@@ -198,6 +205,7 @@ struct Storm : Watershed, CampCouncil {
     Storm(unsigned key=731,bool demo=true,int count=8,Biome choice=Forest,bool same=false,int generator=-1,double woodlandDensity=1):rng(key){
         terrainVersion=generator<0?(demo?1:2):generator;
         if(continental()) sizeChart();
+        regionalYields=continental();
         if(ecology()) density=std::clamp(woodlandDensity,.35,1.65);
         seed=key;
         trialsRng.seed(seed+1000);
@@ -258,6 +266,10 @@ struct Storm : Watershed, CampCouncil {
         if(ecology()) seedPlants();
         uniqueNames();
         rebuild();
+        if(regionalYields){
+            placeRegionalYields();
+            rebuildIndices();
+        }
     }
     bool pendingName(const Person& p) const {
         return p.nameRecord && std::any_of(nameTalks.begin(),nameTalks.end(),[&](const NameTalk& talk){
@@ -405,7 +417,7 @@ struct Storm : Watershed, CampCouncil {
         auto knownBefore=p.known;
         // Opening surveys in historical worlds carry only the four base landmarks.
         if(time>1 && !replayBeforeBronze) for(int k=0;k<int(deposits.size());++k){
-            if(!p.seams[k] && sees(p,deposits[k].pos)) p.seams.set(k);
+            if(!p.knowsSeam(k) && sees(p,deposits[k].pos)) p.discoverSeam(k);
         }
         constexpr double sight=sightRange;
         for(int k=0;k<4;k++) if(sees(p,resources[k])) p.known.set(k);
@@ -495,7 +507,8 @@ struct Storm : Watershed, CampCouncil {
             if(value>best && canWork(i,task)){best=value;p.task=task;}
         };
         if((!fireside || p.thirst>=.35) && (p.known[0] || p.water)) score(Drink,p.thirst*2-p.pos.distance(resources[0])*.005);
-        if((!fireside || p.hunger>=.35) && (p.known[1] || p.provisions)) score(Eat,p.taste+p.hunger*2-p.pos.distance(resources[1])*.005);
+        if((!fireside || p.hunger>=.35) && (p.known[1] || p.provisions || nearbyFruit(p)>=0))
+            score(Eat,p.taste+p.hunger*2-p.pos.distance(resources[1])*.005);
         score(Rest,p.tired*2);
         const bool housed=place(i)>=0;
         if(housed) score(Sleep,.35+p.wet+p.tired*2+(!legacy?p.comfort*.22+p.joy-p.crowding:0));
@@ -767,6 +780,8 @@ struct Storm : Watershed, CampCouncil {
                     p.eatStored(time);
                     p.task=Think;
                     note(i,p.stale(time)?"ate stale food / half nourishment":"ate stored food");
+                } else if(int stand=nearbyFruit(p);stand>=0){
+                    if(arrive(trees[stand].pos)) gatherNearby(i);
                 } else if(arrive(resources[1])){
                     if(ecology()){
                         auto& crop=harvest[Berries];

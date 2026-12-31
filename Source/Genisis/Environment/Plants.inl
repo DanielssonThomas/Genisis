@@ -25,7 +25,7 @@ PlantSpecies nativePlant(int kind) const {
             PlantSpecies::Embercap:PlantSpecies::Mossbell;
     }
     auto habitat=assessGround(productSite(kind)).habitat;
-    for(int id=1;id<int(PlantSpecies::Count);++id){
+    for(int id=1;id<int(PlantSpecies::Apple);++id){
         auto& type=plantSpec(PlantSpecies(id));
         if(type.product==kind && type.habitat==habitat) return PlantSpecies(id);
     }
@@ -121,6 +121,7 @@ void growPlants(){
     if(!ecology() || time%5) return;
     // Weathering replenishes hand pickups, never the exposed seams.
     if(time%(rain()?45:90)==0 && scree<Loose){++scree;++bankStone;}
+    if(regionalYields && time%(yearSeconds/4)==0) ++stockRevision;
     for(int k=0;k<ProductCount;++k){
         if(!harvest[k].ready || time<harvest[k].ready || !inSeason(k)) continue;
         auto growth=regrowth(k);
@@ -131,6 +132,11 @@ void growPlants(){
     if(!fireside) return;
     for(int k=0;k<90;k++){
         auto& tree=trees[k];
+        if(tree.crop.ready && time>=tree.crop.ready && tree.standing()){
+            auto& crop=plantSpec(tree.fruit);
+            if(growsIn(crop.seasonMask,time,yearSeconds) &&
+               tree.crop.grow(time,crop.capacity,crop.interval,crop.flush)) ++stockRevision;
+        }
         if(!tree.ready || time<tree.ready) continue;
         auto& type=timber(tree.species);
         if(!growsIn(type.seasonMask,time,yearSeconds)) continue;
@@ -144,7 +150,10 @@ void extract(Tree& tree,int count,Person& worker){
     ++stockRevision;
     if(!ecology() || &tree>=trees.data()+90) return;
     auto& type=timber(tree.species);
-    if(!tree.ready) tree.ready=time+type.renew/type.yield;
+    if(!tree.stock && tree.bearsFruit()){
+        tree.crop={};
+        tree.ready=0; // A felled orchard stand cannot renew its yield.
+    }else if(!tree.ready) tree.ready=time+type.renew/type.yield;
     worker.tired=unit(worker.tired+.011*type.effort*count*(worker.tool?.55:1.));
 }
 bool historicalTasting=false;
@@ -162,8 +171,35 @@ void tasteWoodland(int i){
         signalDecision(j);
     }
 }
+int nearbyFruit(const Person& actor) const {
+    if(!regionalYields || actor.provisions || !actor.harvestRoom()) return -1;
+    double best=actor.known[1]?actor.pos.distance(resources[1]):sightRange;
+    int index=-1;
+    for(int k:actor.discovered){
+        auto& tree=trees[k];
+        double d=actor.pos.distance(tree.pos);
+        if(d>best || !sees(actor,tree.pos) || !tree.ripe(time,yearSeconds) || flooded(tree.pos)) continue;
+        best=d;
+        index=k;
+    }
+    return index;
+}
 void gatherNearby(int i){
     auto& p=people[i];
+    if(regionalYields && p.harvestRoom()) for(int k:p.discovered){
+        auto& tree=trees[k];
+        if(!tree.ripe(time,yearSeconds) || p.pos.distance(tree.pos)>1.8 || !sees(p,tree.pos)) continue;
+        auto& type=plantSpec(tree.fruit);
+        int picked=std::min({type.yield,tree.crop.units,p.harvestRoom()});
+        auto lot=Inventory::serving(Inventory::FoodGroup::Fruit,time+(p.hasBarrel()?1800:600),picked,tree.fruit,time);
+        if(p.hasBarrel()){
+            if(!p.fillBarrel(lot)) continue;
+        }else p.receiveStock(lot);
+        tree.crop.take(time,type.interval,picked);
+        ++stockRevision;
+        note(i,std::string("picked ")+type.name);
+        break;
+    }
     for(int k=Herbs;k<=Fungi;++k){
         if((k==Herbs?p.tired:p.hunger)<.38 || p.pos.distance(productSite(k))>1.8) continue;
         if(k==Fungi && !historicalTasting && productSpecies(k)==PlantSpecies::Embercap){

@@ -177,7 +177,9 @@ struct Life : Identity, Inventory::Stock {
     int obligation=0,roomTime=0,riverTrips=0,styleRoof=0,styleWall=0,styleFloor=0,styleTrim=0;
     bool pack=false,tool=false,consent=true,localRain=false;
     bool metalworking=false;
-    std::bitset<2> seams;
+    std::bitset<2> seams,outerSeams;
+    bool knowsSeam(int k) const {return k<2?seams[k]:outerSeams[k-2];}
+    void discoverSeam(int k){if(k<2) seams.set(k);else outerSeams.set(k-2);}
     int metalTrials=0,smelts=0,axesMade=0,bronzeCourses=0;
     double mood=.5,comfort=0,protection=0,crowding=0,joy=0;
     std::bitset<ItemCount> furniture;
