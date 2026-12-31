@@ -362,9 +362,9 @@ std::vector<Choice> menu(int i,bool preview=false) const {
                 if(deniedExtraction(i,site)) add("dispute-extraction",site+1);
             }
             if(title.holds(i) && people[site].furniture[Rack]){
-                std::set<int> recipients;
+                std::set<int> revocable;
                 for(auto& g:title.grants) if(canRevokeExtraction(site,i,g.recipient) &&
-                    recipients.insert(g.recipient).second) add(siteAction(site,i,"revoke-extraction"),g.recipient+1);
+                    revocable.insert(g.recipient).second) add(siteAction(site,i,"revoke-extraction"),g.recipient+1);
             }
         }
     }
