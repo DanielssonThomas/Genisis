@@ -9,7 +9,8 @@ static constexpr int CampMealSchema=56;
 static constexpr int GardenSchema=57;
 static constexpr int PreservationSchema=58;
 static constexpr int GranarySchema=59;
-static constexpr int CurrentSchema=GranarySchema;
+static constexpr int AllowanceSchema=60;
+static constexpr int CurrentSchema=AllowanceSchema;
 #include "Storage/GardenRecord.inl"
 // Replay uses the inventory rules of the recorded schema.
 void replayInventory(int schema){
@@ -534,6 +535,24 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
             recordBatch(d.goods);
             if(r.reading) actor.scheduleExpiry(d.goods.expiry);
         }
+    }
+    if(schema>=AllowanceSchema){
+        auto& a=allowance;
+        r(a.limit,a.day,a.last);
+        long long calls=0,denied=0;
+        r.list(a.camps,[&](Allowance::Counts& row){
+            r(row.calls,row.deferred);
+            if(!r.data || row.calls<0 || row.deferred<0 || row.deferred>=1000000000000000LL){
+                r.data.setstate(std::ios::failbit);
+                return;
+            }
+            calls+=row.calls;
+            denied+=row.deferred;
+        },unsigned(campCount()));
+        if(!r.data || a.limit<0 || a.day< -1 || a.day>time/720 || a.last< -1 || a.last>=size() ||
+           (a.day==-1?(!a.camps.empty() || a.last!=-1):
+            (int(a.camps.size())!=campCount() || !calls || calls>a.limit || (denied && calls<a.limit) || a.last<0)))
+            r.data.setstate(std::ios::failbit);
     }
 }
 std::string snapshot(int schema=CurrentSchema){

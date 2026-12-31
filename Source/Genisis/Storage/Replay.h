@@ -42,6 +42,13 @@ struct Replay {
         input(s,'C');
         out<<i<<' '<<std::quoted(action.action)<<' '<<action.target<<' '<<std::quoted(reason)<<' '<<std::quoted(speech)<<' '<<online<<' '<<vote<<' '<<feeling<<' '<<std::quoted(thought)<<' '<<std::quoted(cause)<<'\n';
     }
+    // Admission is an input even when a transport is orphaned or fails.
+    // A rules deferral carries no prompt or choice.
+    void request(Storm& s,int actor,bool sent){
+        if(!out.is_open()) return;
+        input(s,'D');
+        out<<actor<<' '<<sent<<'\n';
+    }
     void usage(Storm& s,int actor,int tokens,bool online,double price){
         if(!out.is_open()) return;
         input(s,'T');
@@ -146,7 +153,11 @@ struct Replay {
             while(s.phaseIndex<phase) s.sense();
             s.weather=Climate(climate);
             if(!apply(in,s.controlled,s.size())) return false;
-            if(kind=='T'){
+            if(kind=='D'){
+                int actor,sent;
+                if(schema<Storm::AllowanceSchema || !(in>>actor>>sent) || (sent!=0 && sent!=1) ||
+                   !s.accountRequest(actor,sent!=0)) return false;
+            } else if(kind=='T'){
                 int actor,tokens;bool online;double price;
                 if(!(in>>actor>>tokens>>online>>price) || !s.member(actor) || tokens<0 || !std::isfinite(price)) return false;
                 s.usage.add(time/720,actor,tokens,online,price);

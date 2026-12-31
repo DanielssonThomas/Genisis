@@ -5,10 +5,14 @@ param(
     [ValidateSet('offline','continuous','strict')][string[]]$Policy=@('offline','continuous','strict'),
     [ValidateSet(1,5,25)][int]$Speed=1,
     [ValidateSet(1,2)][int]$Camps,
+    [int]$CallsPerDay=0,
     [switch]$MatchWindow,
     [string]$Engine=(& "$PSScriptRoot/Engine.ps1")
 )
 $ErrorActionPreference="Stop"
+if($CallsPerDay -lt 0 -or ($CallsPerDay -gt 0 -and ($Mode -ne "population" -or $Policy.Count -ne 1 -or $Policy[0] -ne "continuous"))){
+    throw 'CallsPerDay requires a positive population run in continuous mode'
+}
 if($MatchWindow -and ($Mode -ne 'population' -or $Speed -ne 1 -or $Policy.Count -ne 1 -or $Policy[0] -ne 'offline')){
     throw 'Matched windows require population -Policy offline -Speed 1'
 }
@@ -91,6 +95,10 @@ switch ($Mode) {
             if($Camps){
                 $flags+=" -RouteCamps=$Camps"
                 $meta.camps=$Camps
+            }
+            if($CallsPerDay){
+                $flags+=" -CallsPerDay=$CallsPerDay"
+                $meta.callsPerDay=$CallsPerDay
             }
             Measure-Clearing $type $Speed $flags
             if($MatchWindow){

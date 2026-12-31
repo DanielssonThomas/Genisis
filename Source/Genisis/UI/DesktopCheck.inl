@@ -612,6 +612,14 @@ void AStormView::InterfaceCheck(){
             owner.Sim.wildlifeStep();break;}
         case 10:
             Panel=SettingsPage=true;DecisionTab=5;
+            if(owner.Minds.OpeningLimit){
+                DecisionTab=2;
+                owner.Sim=Storm(731,false,9,Clearing::Forest,false,Storm::CampTerrain);
+                owner.Sim.settle(3);
+                owner.Sim.allowance.limit=owner.Minds.OpeningLimit;
+                for(int actor=0;actor<owner.Sim.size();++actor)
+                    owner.Sim.accountRequest(actor,!owner.Sim.allowance.exhausted(owner.Sim.time));
+            }
             owner.Minds.Diagnostics.Add(TEXT("t=128  #42  Agnes  /  Test provider  /  12.0s  /  Timeout / rules fallback"));
             break;
         case 11:

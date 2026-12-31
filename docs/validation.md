@@ -162,6 +162,10 @@ For interactive review add one switch below to `& $editor $project -game -NoLive
 | `-ShelterTitleCheck -OfflineLock -UseFixedTimeStep -fps=30` | Require `Shelter title gate: PASS provider calls=0`. Review Home in ShelterTitle20/40/60/80/100.png for the guest, restored joint title and proposed transfer, expired proposal, restored sole holder and ended extraction terms. Compare the logged row widths and full names with the 170-unit value column. Long entries use a hover readout. Two manual checkpoints live under `Saved/Validation/ShelterTitle`. |
 | `-InteriorCheck -UseFixedTimeStep -fps=30` | Require `Interior gate: PASS`, a room reload, roof, mesh, light and tick counts, the Interior screenshots and validation of `Saved/Validation/InteriorReplay.txt`. |
 
+For [daily calls](play.md#daily-calls), append `-CallsPerDay=124` to `-DecisionCheck -OfflineLock`. Require `Daily allowance PASS` and both decision and encounter markers. Check the three `Daily burst` rows for service and deferrals in each camp. The built-in transport resolves real Council queue entries without contacting external services. Inspect Decisions.png for the setup control. Run `-UIReview -CallsPerDay=3 -OfflineLock` with a separate user directory to inspect all three rows in the in-game Activity panel. This tour displays synthetic aggregate counts.
+
+In the storage check, require `Daily storage PASS camps=3 remaining=1 then 0 / disk reloads=2` alongside the existing migration and storage checks. The [scheduling fixture](../Tools/Release/SchedulingTest.cpp) also checks the previous schema, overspending rejection, next-day admission and replay.
+
 For the optional stalled-turn comparison, launch a fresh process with `-DecisionCheck -OfflineLock -EncounterStudy`. At both 1× and 25×, the same three settlers face a bear with one delayed offline guard reply. Compare the ordinary pending-action path from #29 with the trial that holds participant positions for up to eight world seconds. Only the trial uses this cutoff. At every playback speed, encounters in continuous play use the [existing queue and provider deadlines](architecture.md).
 
 Compare the `Encounter study` log lines for wall time, queue age, world seconds per wall second, calls, positions, work progress, eligibility, choices and fallback. Check `world_limit` and `provider_wall_s` separately.
@@ -190,6 +194,8 @@ Use one process at a time on an idle host. Preserve previous outputs before runn
 ```
 
 [Population.ps1](../Tools/Release/Population.ps1) probes public admission, step times and repeatable reload. Add `-Calls 86400` for longer histories. Keep tests past slot 32 separate from the public 1–30 adult range. See [roster transport](../Evidence/Roster.md) and [population gates](../Evidence/Population.md).
+
+Use `./Tools/Route.ps1 population -Label DailyTrial -Camps 2 -Policy continuous -CallsPerDay 12` to force the limit during a short run with cloud disabled and a verified local model. Use a fresh label without the limit for the reference. A CSV counter difference omits warmup charges. Compare launch totals across the `Continuous day=` camp rows and the request tape. Run `./Intermediate/Replay.exe Saved/Routes/DailyTrial/continuous.replay` and require MATCH. Use 124 for the supported opt-in setting. The population release gates remain in force.
 
 Population runs use the editor offscreen at 1920×1080 with 30 adults. For the complete comparison use a fresh label and one process per policy. Omit `-Policy` for offline, continuous and strict in sequence. `-Speed 5` is an accelerated diagnostic. Keep the CSV, profile, log, metadata and private replay together under `Saved/Routes/<label>`.
 

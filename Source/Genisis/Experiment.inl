@@ -138,6 +138,21 @@ void AStormView::Experiment(float w,float h){
         button(x+364,y+134,174,TEXT("6 Terra   6"),EKeys::Six);
         ui.text(x,y+190,width,TEXT("Select an installed model before applying a preset. Presets save the experiment and close settings."),Muted,Body);
     } else if(DecisionTab==2){
+        if(Setup){
+            auto label=m.OpeningLimit?FString::Printf(TEXT("Continuous calls per world day   /   %d"),m.OpeningLimit):
+                FString(TEXT("Continuous calls per world day   /   Unlimited"));
+            if(ui.button(x+34,y+76,530,34,label,false,TEXT("Toggle the shared daily limit for new camps. Strict waits are exempt.")))
+                m.OpeningLimit=m.OpeningLimit?0:Clearing::Storm::Allowance::Suggested;
+        }else if(Sim.allowance.limit){
+            auto& ledger=Sim.allowance;
+            auto label=m.Strict?FString(TEXT("Strict mode   /   Daily limit suspended")):
+                FString::Printf(TEXT("Continuous calls today   /   %d of %d"),ledger.spent(Sim.time),ledger.limit);
+            ui.text(x+34,y+84,530,label,Gold,Body);
+            for(int c=0;c<Sim.campCount();++c){
+                auto row=ledger.on(Sim.time,c);
+                ui.text(x+34,y+107+20*c,530,FString::Printf(TEXT("Camp %d     Calls %d     Deferred to rules %lld"),c+1,row.calls,row.deferred),Muted,Secondary);
+            }
+        }
         if(ui.button(x+34,y+462,530,42,TEXT("View model log   /   ")+number(m.Diagnostics.Num())+TEXT(" recent entries"))){
             DecisionTab=5;DiagnosticOffset=0;return;
         }

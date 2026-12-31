@@ -2,6 +2,10 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2026-12-31 · Continuous calls across camps
+
+[#78](https://github.com/DanielssonThomas/Genisis/issues/78) uses an optional shared allowance of 124 continuous dispatches per 720 simulated seconds. The owner selected the rounded [two-camp journey](../Evidence/Population.md) rate of 123.55. A call pays for one provider attempt irrespective of tokens or transport outcome. One gate in [Council](../Source/Genisis/Council.cpp) serves full steps and local work between steps. Keep strict waits and offline rules. [Daily accounting](../Source/Genisis/WorldStats.inl) follows the camp across saves. See [the burst and local results](../Evidence/Population.md#daily-continuous-allowance--78) for controlled bursts and final-call encounters.
+
 ## 2026-12-31 · Harvests and shared storage
 
 [Food lots](../Source/Genisis/Inventory/Stock.h) retain their original harvest, preparation and exposure through custody changes. A container tracks the accumulated heat and dampness shared by its lots. Only the earliest deadline needs a projection until food moves or expires. The [household check](../Tools/HouseholdTest.cpp) compares single servings with a million servings in one lot.
