@@ -45,6 +45,31 @@ All six portable replays matched their own recorded outcomes. The two-camp stric
 
 The separate [offline observer check](../docs/validation.md) followed actor 6 in Camp 2 on seed 3 from second 300 to 356. The 54 m route estimate was 52 s. After switching to actor 3 in Camp 1 and restoring the loaded traveller from disk, the same three logs arrived in 56 s. Camp 1 stayed local. The [walking fixture](../Tools/ResourceRegionsTest.cpp) measured 134 s via the known valley (121 m) against 154 s on the direct climb (117.3 m). Two logs required two trips by hand or one with an axe.
 
+### Distant work across camps • #80
+
+A temporary instrumented build of `eb59099` timed each `sees` invocation on seed 731 before changing play. For 30 residents across two camps and 1,600 calls, sight tests averaged 213 µs per step out of 927 µs on terrain 3. Travel sweeps took 138 µs. Generation 4 measured 371 µs of 1,789 µs for sight and 120 µs for travel. The nested timers include clock reads and overlap other work. Use these numbers to locate cost. The paired measurements below omit the internal timers.
+
+[Perception](../Source/Genisis/Perception.inl) batches fixed tree checks around each resident, including those in the other camps. Each slot has a five-world-second deadline. Travelling more than six metres on either axis triggers an early survey. During a tick, moving outside that margin forces the full scan immediately. Conversations, encounter turns and pending decisions use current obstructions. Buildings can change during work, so each sight line checks them immediately. The temporary candidates contain trunk locations only. A settler still has to see a tree to learn about it. Save files store the resulting memories and stocks. A cold load starts with empty candidate lists.
+
+Run `./Tools/Release/Population.ps1 -Regions -Calls 1600`. The [population fixture](../Tools/Release/Population.cpp) compares full scans and scheduled checks in the same MSVC x64 process with precise floating point. Each pair starts in generation 3 and alternates which policy steps first. Timers exclude checkpoint comparison and reload. All eight complete windows matched the reference snapshot and restored exactly. Each row covers 1,600 offline calls per policy. The world clock can pause for choices during those calls.
+
+| Adults | Camps | Seed | World s | Full / scheduled CPU wall ms | Full / scheduled p95 µs | Scheduled max µs | Snapshot bytes | Survey bytes |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 8 | 2 | 44 | 1,391 | 145.24 / 139.89 | 238.7 / 229.4 | 1,247.9 | 135,751 | 18,432 |
+| 8 | 2 | 473 | 1,534 | 176.30 / 167.00 | 290.7 / 279.8 | 1,377.1 | 130,033 | 12,416 |
+| 8 | 3 | 44 | 1,368 | 149.53 / 144.29 | 253.1 / 246.6 | 1,530.4 | 139,936 | 18,432 |
+| 8 | 3 | 473 | 1,527 | 165.13 / 159.31 | 254.2 / 247.3 | 1,939.4 | 129,267 | 13,920 |
+| 30 | 2 | 44 | 1,262 | 392.82 / 378.42 | 557.5 / 540.7 | 5,471.9 | 206,462 | 69,120 |
+| 30 | 2 | 473 | 1,373 | 418.47 / 401.22 | 640.0 / 626.7 | 4,609.2 | 200,511 | 55,584 |
+| 30 | 3 | 44 | 1,295 | 382.72 / 369.54 | 529.0 / 521.2 | 6,812.8 | 203,228 | 69,120 |
+| 30 | 3 | 473 | 1,363 | 419.55 / 402.91 | 655.7 / 644.6 | 3,794.1 | 200,350 | 59,344 |
+
+Scheduled steps cost 3.4–5.3% less wall time in this single paired sample. The longest step increased in two pairs. The survey column measures vector capacity at the checkpoint, excluding allocator overhead. Restore took 16.4–19.3 ms. Graphics, peak process memory, graphics reserve and model throughput are unknown for these portable samples. The offline checks used zero provider calls.
+
+**The extended run stopped.** At call 6,555 and world second 6,240, resident 8 starved in both eight-person, two-camp worlds on seed 44. Their complete snapshots still matched. A separate fresh executable compiled from the unmodified parent reproduced the same loss at the same time. The 86,400-call trial ended there under the [growth rules](#growth-gates). The other long combinations remain untested. Keep the 30-adult ceiling and the earlier rendered misses.
+
+[CampPartitionTest](../Tools/CampPartitionTest.cpp) records a full-step control and replays its inputs through scheduled checks on generations 3 and 4 with two and three camps. It switches away and back and reloads with a survey still pending. The threat fixture compares a guard choice with an outstanding turn. The [live journey](../docs/validation.md) checks the camera switch, disk save and receipt against uninterrupted exhaustive stepping. Both the 11-frame and 3,006-frame runs returned actor 6 with three units delivered at world second 356.
+
 ### Daily continuous allowance • #78
 
 The owner approved an optional 124 calls per 720 world seconds shared by all camps. The [journey comparison](#one-versus-two-camps-at-30-adults--76) measured 123.55 continuous calls per day at two camps. The setting counts attempts, including retries. It starts off. Strict waits and offline play retain their original policies.

@@ -1,4 +1,4 @@
-param([ValidateRange(512,1000000)][int]$Calls=9600, [switch]$Quick)
+param([ValidateRange(512,1000000)][int]$Calls=9600, [switch]$Quick, [switch]$Regions)
 $ErrorActionPreference='Stop'
 if($Quick){$Calls=512}
 $root=Split-Path (Split-Path $PSScriptRoot)
@@ -13,6 +13,15 @@ try {
     $report="Intermediate/Population-$Calls.csv"
     cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/Release/Population.cpp /Fo:Intermediate/Population.obj /Fe:Intermediate/Population.exe
     if($LASTEXITCODE){throw 'Population compile failed'}
+    if($Regions){
+        $report="Intermediate/Regions-$Calls.csv"
+        & ./Intermediate/Population.exe $Calls $report regions
+        if($LASTEXITCODE){throw 'Regional comparison failed. Stop growth.'}
+        $miss=Import-Csv $report | Where-Object growth_gate -eq 'hold' | Select-Object -First 1
+        if($miss){Write-Warning "Stop growth at $($miss.residents) residents, $($miss.camps) camps, seed $($miss.seed), call window ending $($miss.calls)."}
+        Write-Output "Paired timings and checkpoint comparisons in $root/$report"
+        return
+    }
     & ./Intermediate/Population.exe $Calls $report
     if($LASTEXITCODE){throw 'Population diagnostic failed'}
     $rows=Import-Csv $report

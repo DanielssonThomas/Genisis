@@ -162,6 +162,7 @@ struct Storm : Watershed, CampCouncil {
         rebuildIndices();
     }
     void rebuildIndices(){
+        surveys.clear();
         scatterTrunks();
         cells.clear();
         for(int k=0;k<int(trees.size());k++) indexStand(k);
@@ -564,7 +565,7 @@ struct Storm : Watershed, CampCouncil {
     }
     // The scheduler supplies only witnesses spared a duplicate call this tick.
     using DeferredWitnesses=DecisionFlags;
-    void step(const DeferredWitnesses& deferred={}){
+    void step(const DeferredWitnesses& deferred={},StandChecks checks=StandChecks::Scheduled){
         // Only a published continuous wait admits a world tick. Strict waits,
         // committed turns, offline rules and old tapes keep atomic resolution.
         const bool localTurn=tactical();
@@ -578,7 +579,10 @@ struct Storm : Watershed, CampCouncil {
             if(rival>=0) reserved[rival]=true;
             if(helper>=0) reserved[helper]=true;
         }
+        surveying=checks==StandChecks::Scheduled && fireside && !localTurn && !talking();
+        if(surveying) refreshSurveys();
         advanceWorld(deferred,reserved);
+        surveying=false;
     }
     void advanceWorld(const DeferredWitnesses& deferred,const DecisionFlags& reserved){
         const bool localTurn=tactical();
