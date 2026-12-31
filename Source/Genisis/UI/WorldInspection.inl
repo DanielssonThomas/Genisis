@@ -33,7 +33,7 @@ void AStormView::PointAtWorld(CampUI::Sheet& ui,bool blocked){
         world.withinMap(ground) && (!world.fireside || world.revealed(ground))){
         auto centimetres=[&world](double coordinate){
             int end=2*world.mapRadius()*100-int(world.continental());
-            return FMath::Min(end,FMath::RoundToInt((coordinate+world.mapRadius())*100));
+            return FMath::Min(end,FMath::RoundToInt32((coordinate+world.mapRadius())*100));
         };
         UnderCursor={Subject::Ground,centimetres(ground.x),centimetres(ground.y)};
         Cycled={};
