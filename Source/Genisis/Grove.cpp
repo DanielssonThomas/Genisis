@@ -379,17 +379,16 @@ void AGrove::Landscape(const Storm& S){
         auto a=S.trees[i].pos;
         auto& tree=S.trees[i];
         if(tree.bearsFruit()){
-            Shape body,produce;
-            Orchard::build(tree.fruit,body,produce);
-            auto* stem=scatter(*FString::Printf(TEXT("Stand%d"),i),body,19500);
-            auto* crop=scatter(*FString::Printf(TEXT("Crop%d"),i),produce,19500);
-            const FTransform pose=At(Ground(a),random.FRand()*360,tree.standing()?1.:.09);
+            auto* stem=PlantBatch(*FString::Printf(TEXT("Stand%d"),i),
+                *Orchard::path(tree.fruit,tree.standing()?TEXT(""):TEXT("Stump")));
+            auto* crop=PlantBatch(*FString::Printf(TEXT("Crop%d"),i),*Orchard::path(tree.fruit,TEXT("Fruit")));
+            const FTransform pose=At(Ground(a),random.FRand()*360,1.);
             const int32 slot=stem->AddInstance(pose);
             stem->ComponentTags.Add(TEXT("Landmark"));
             crop->ComponentTags.Add(TEXT("Landmark"));
             if(tree.ripe(S.time,Storm::yearSeconds)) crop->AddInstance(pose);
             Targets.trunks.Add({Picking::Subject::Timber,i},{stem,slot});
-            StandCanopies.Add(i,Trees.Add({stem,slot,pose}));
+            StandCanopies.Add(i,Trees.Add({stem,slot,pose,false,false,!tree.standing()}));
         }else if(S.ecology() && Natural) place(model(tree.species,i),a,tree.scale());
         else place(forest[i%6],a,.92);
     }
@@ -1257,9 +1256,16 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 auto& tree=S.trees[site.stand];
                 if(!tree.bearsFruit()) continue;
                 auto& crown=Trees[StandCanopies[site.stand]];
-                if(!tree.standing() && crown.Pose.GetScale3D().X>.1){
-                    crown.Pose.SetScale3D(V(.09));
-                    if(!crown.Hidden) crown.Mesh->UpdateInstanceTransform(crown.Index,crown.Pose,false,true);
+                if(!tree.standing() && !crown.Cleared){
+                    // A cut stand no longer obstructs the camera. Restore its
+                    // ground pose even when the crown was hidden behind us.
+                    crown.Cleared=true;
+                    crown.Mesh->SetStaticMesh(LoadObject<UStaticMesh>(nullptr,*Orchard::path(tree.fruit,TEXT("Stump"))));
+                    if(crown.Hidden){
+                        --Concealed;
+                        crown.Hidden=false;
+                        crown.Mesh->UpdateInstanceTransform(crown.Index,crown.Pose,false,true);
+                    }
                 }
                 auto* cluster=Batches.FindRef(*FString::Printf(TEXT("Crop%d"),site.stand));
                 if(!tree.ripe(S.time,Storm::yearSeconds)) cluster->ClearInstances();
@@ -1281,7 +1287,9 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             }
             for(auto& tree:S.trees){
                 int first=stock.Num();
-                if(!Shoreline || &tree>=&S.trees[2]) for(int j=0;j<tree.stock;j++)
+                // Orchard timber is still on the tree. Reserve its empty
+                // picking range so dropped logs retain their own indices.
+                if(!tree.bearsFruit() && (!Shoreline || &tree>=&S.trees[2])) for(int j=0;j<tree.stock;j++)
                     stock.Add(At(Ground(tree.pos)+V((j%3)*(Natural?20:16),0,(Natural?0:10)+j/3*(Natural?17:14)),j*5,.75));
                 Targets.stocks.Add({first,stock.Num()});
             }
