@@ -1,15 +1,43 @@
+// Eight cells per 64 m resource chunk. Legacy charts retain their original
+// origin, centres, reveal radius and serialized bit order.
 static constexpr int chartWidth=100;
-std::bitset<chartWidth*chartWidth> explored;
-static int chartCell(double v){return std::clamp(int((v+500)/10),0,chartWidth-1);}
-static Point centreOfCell(int x,int y){return {10.*x-495,10.*y-495};}
+static constexpr int continentWidth=Terrain::halfExtent*2/8;
+int chartSize() const {return continental()?continentWidth:chartWidth;}
+int chartScale() const {return continental()?8:10;}
+struct ChartMask {
+    std::vector<bool> bits=std::vector<bool>(chartWidth*chartWidth);
+    void reset(){std::fill(bits.begin(),bits.end(),false);}
+    void set(){std::fill(bits.begin(),bits.end(),true);}
+    void set(int index){bits[index]=true;}
+    bool operator[](int index) const {return bits[index];}
+    bool operator==(const ChartMask&) const =default;
+};
+ChartMask explored;
+void sizeChart(){
+    const int side=chartSize();
+    explored.bits.assign(side*side,false);
+}
+int chartCell(double v) const {
+    // Offset after flooring so nextafter(2048,0) stays in column 511.
+    if(!continental()) return std::clamp(int((v+500)/10),0,chartWidth-1);
+    return std::clamp(int(std::floor(v/chartScale()))+chartSize()/2,0,chartSize()-1);
+}
+Point centreOfCell(int x,int y) const {
+    double span=chartScale();
+    return {span*(x+.5)-mapRadius(),span*(y+.5)-mapRadius()};
+}
 bool revealed(Point spot) const {
-    return explored[chartCell(spot.x)+chartWidth*chartCell(spot.y)];
+    if(continental() && !withinMap(spot)) return false;
+    return explored[chartCell(spot.x)+chartSize()*chartCell(spot.y)];
 }
 void explore(Point spot){
+    if(continental() && !withinMap(spot)) return;
     int cx=chartCell(spot.x),cy=chartCell(spot.y);
-    for(int y=std::max(0,cy-2);y<=std::min(chartWidth-1,cy+2);++y)
-        for(int x=std::max(0,cx-2);x<=std::min(chartWidth-1,cx+2);++x)
-            if(spot.distance(centreOfCell(x,y))<=19) explored.set(x+y*chartWidth);
+    int radius=continental()?3:2;
+    int width=chartSize();
+    for(int y=std::max(0,cy-radius);y<=std::min(width-1,cy+radius);++y)
+        for(int x=std::max(0,cx-radius);x<=std::min(width-1,cx+radius);++x)
+            if(spot.distance(centreOfCell(x,y))<=19) explored.set(x+y*width);
 }
 
 enum Species { Hare, Boar, Bear, Deer, Fox };
@@ -52,7 +80,39 @@ int turnActor() const {
     return -1;
 }
 void wildRecord(Record& r,int schema,int width){
-    r(explored,encounterAt,combatant,instinct);
+    if(r.reading) sizeChart();
+    if(continental()){
+        // One fixed-width hex digit per four discoveries. Reject truncation
+        // before consuming any of the following encounter fields.
+        std::string mask;
+        if(!r.reading){
+            mask.reserve(continentWidth*continentWidth/4);
+            for(int i=0;i<continentWidth*continentWidth;i+=4){
+                unsigned digit=0;
+                for(int bit=0;bit<4;++bit) if(explored[i+bit]) digit|=1u<<bit;
+                mask.push_back("0123456789abcdef"[digit]);
+            }
+        }
+        r(mask);
+        if(r.reading){
+            if(mask.size()!=continentWidth*continentWidth/4){
+                r.data.setstate(std::ios::failbit);
+                return;
+            }
+            int i=0;
+            for(char c:mask){
+                int digit=c>='0' && c<='9'?c-'0':c>='a' && c<='f'?10+c-'a':-1;
+                if(digit<0){r.data.setstate(std::ios::failbit);return;}
+                for(int bit=0;bit<4;++bit) explored.bits[i++]=(digit&(1<<bit))!=0;
+            }
+        }
+    } else {
+        std::bitset<chartWidth*chartWidth> old;
+        if(!r.reading) for(int i=0;i<int(old.size());++i) old[i]=explored[i];
+        r(old);
+        if(r.reading) for(int i=0;i<int(old.size());++i) explored.bits[i]=old[i];
+    }
+    r(encounterAt,combatant,instinct);
     r.slots(wound,width);
     r.slots(herd,width);
     r.list(beasts,[&](Beast& b){r(b.pos.x,b.pos.y,b.kind,b.awayUntil,b.opponent,b.resolve,b.keeper);});

@@ -5,7 +5,8 @@ void AGrove::PrepareVista(const Storm& world){
     auto* material=LoadObject<UMaterialInterface>(nullptr,TEXT("/Game/Art/Environment/Vista.Vista"));
     if(!ensure(material)) return;
     Vista=UMaterialInstanceDynamic::Create(material,this);
-    constexpr int width=224;
+    const int width=world.continental()?512:224;
+    Vista->SetScalarParameterValue(TEXT("WorldMetres"),2.f*world.mapRadius());
     auto* field=UTexture2D::CreateTransient(width,width,PF_B8G8R8A8);
     field->SRGB=true;
     field->AddressX=field->AddressY=TA_Clamp;
@@ -14,12 +15,13 @@ void AGrove::PrepareVista(const Storm& world){
     auto* pixels=static_cast<FColor*>(data.Lock(LOCK_READ_WRITE));
     const auto terrain=world.terrain();
     for(int col=0;col<width;col++){
-        double x=(col+.5)*1000./width-500;
+        double x=(col+.5)*2.*world.mapRadius()/width-world.mapRadius();
         double channel=world.channel(x);
         for(int row=0;row<width;row++){
-            double y=(row+.5)*1000./width-500;
+            double y=(row+.5)*2.*world.mapRadius()/width-world.mapRadius();
             const auto v=world.terrainVersion?terrain.sample(x,y):Terrain::Sample{world.relief(x,y),0,0,0};
-            const double flow=1.-FMath::SmoothStep(3.,7.,fabs(y-channel));
+            double flow=1.-FMath::SmoothStep(3.,7.,world.continental()?terrain.riverDistance(x,y):fabs(y-channel));
+            if(terrain.ocean(x,y)) flow=1;
             auto c=FLinearColor((v.elevation+500.)/2800.,v.stone,v.canopy,FMath::Max(.63*v.wet,flow));
             pixels[row*width+col]=c.ToFColorSRGB();
         }

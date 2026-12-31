@@ -246,6 +246,15 @@ int main(int argc,char** argv){
     compatibility(nullptr);
     rejectTerrain(45,-1);
     rejectTerrain(45,4);
+    rejectTerrain(58,4);
+    rejectTerrain(59,5);
+    Storm legacyEdge(44,false,8,Forest,false,Storm::CampTerrain);
+    legacyEdge.settle();
+    legacyEdge.explore({500,-500});
+    Storm migrated;
+    auto oldChart=legacyEdge.snapshot(59);
+    assert(migrated.restore(oldChart) && migrated.snapshot(59)==oldChart);
+    assert(migrated.revealed({500,-500}) && !migrated.withinMap({501,-500}));
     for(int schema=18;schema<45;++schema) rejectTerrain(schema,3);
     Storm fresh(44,false,8,Forest,false,3);
     checkpoint(fresh);

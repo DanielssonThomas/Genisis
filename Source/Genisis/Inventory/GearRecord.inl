@@ -1,9 +1,9 @@
 // Appended by the gear schema only. The base person record already owns
 // worn Pack and the active job. Load this into the journal's candidate world.
 void recordGear(Record& r){
-    auto validPoint=[](Point point){
+    auto validPoint=[this](Point point){
         return std::isfinite(point.x) && std::isfinite(point.y) &&
-               std::abs(point.x)<=600 && std::abs(point.y)<=600;
+               validPlacement(point);
     };
     int residents=size();
     r(residents);

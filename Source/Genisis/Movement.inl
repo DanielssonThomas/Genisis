@@ -91,6 +91,7 @@ void resolveStockStrain(){
 }
 bool travelRoute(Person& p,Point goal,double speed){
     const double loadFactor=!replayBeforeGear && p.overloaded()?.48:1.;
+    if(continental() && !validPlacement(goal)) return false;
     if(!fireside) return p.pos.walk(goal,speed*loadFactor);
     int index=p.id-1;
     facing[index]=atan2(goal.y-p.pos.y,goal.x-p.pos.x);

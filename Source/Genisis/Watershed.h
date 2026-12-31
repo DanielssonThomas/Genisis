@@ -17,9 +17,11 @@ struct Point {
 struct Watershed {
     unsigned seed=731;
     int terrainVersion=1;
-    Terrain terrain() const {return {seed};}
+    static constexpr int ContinentalTerrain=4;
+    bool continental() const {return terrainVersion==ContinentalTerrain;}
+    Terrain terrain() const {return {seed,continental()};}
     static constexpr int CampTerrain=3;
-    bool ecology() const {return terrainVersion==2 || terrainVersion==CampTerrain;}
+    bool ecology() const {return terrainVersion>=2 && terrainVersion<=ContinentalTerrain;}
     GroundAssessment assessGround(Point q) const {
         if(terrainVersion) return ground(terrain(),q.x,q.y,lakeBank(q));
         // Generation zero predates the terrain sampler. Use its saved landscape
@@ -43,6 +45,14 @@ struct Watershed {
     }
     bool ford(double x) const {return terrainVersion?fabs(x-terrain().crossing(x))<4:fabs(std::remainder(x,48.))<4;}
     Biome region(Point a) const {
+        if(continental()){
+            auto t=terrain();
+            if(t.ocean(a.x,a.y)) return Ocean;
+            if(t.inland(a.x,a.y)<24) return Coast;
+            if(t.polar(a.x,a.y)>.62) return Tundra;
+            if(t.torrid(a.x,a.y)>.62) return Desert;
+            if(t.tropical(a.x,a.y)>.62) return Tropical;
+        }
         if(terrainVersion){
             double radius=a.distance({});
             if(radius<32) return biome;
@@ -64,21 +74,31 @@ struct Watershed {
         double high=std::max(0.,sin(x*.018+phase())+.64*cos(y*.023+phase())-.56);
         return base+blend*(high*1680+sin(y*.05+phase())*235);
     }
-    static bool withinMap(Point a){return fabs(a.x)<=500 && fabs(a.y)<=500;}
+    int mapRadius() const {return continental()?Terrain::halfExtent:500;}
+    bool withinMap(Point a) const {
+        if(!continental()) return fabs(a.x)<=500 && fabs(a.y)<=500;
+        const int half=mapRadius();
+        return a.x>=-half && a.x<half && a.y>=-half && a.y<half;
+    }
+    bool validPlacement(Point p) const {
+        if(continental()) return withinMap(p) && !terrain().ocean(p.x,p.y);
+        return fabs(p.x)<=600 && fabs(p.y)<=600;
+    }
     bool reachable(Point a) const {
-        return withinMap(a) &&
-               (fabs(a.y-channel(a.x))>2.8 || ford(a.x));
+        if(!withinMap(a)) return false;
+        if(!continental()) return fabs(a.y-channel(a.x))>2.8 || ford(a.x);
+        return !terrain().ocean(a.x,a.y) && (terrain().riverDistance(a.x,a.y)>2.8 || ford(a.x));
     }
     double waterWidth(double y) const {
         double taper=std::min({1.,(y+9)*.35,(7-y)*.34});
         return std::max(0.,taper*(2.25+.29*sin(y*1.6)+.19*cos(y*2.9)));
     }
     Point lakeCenter() const {
-        if(terrainVersion!=CampTerrain) return {-21,4};
+        if(terrainVersion<CampTerrain) return {-21,4};
         return {-21+1.5*terrain().corner(0,0,94),5*terrain().corner(0,0,95)};
     }
     double lakeRadius(double t) const {
-        if(terrainVersion!=CampTerrain) return 4.5+.46*sin(3*t)+.22*cos(7*t);
+        if(terrainVersion<CampTerrain) return 4.5+.46*sin(3*t)+.22*cos(7*t);
         double phaseShift=3.14*terrain().corner(0,0,96);
         return 4.5+.46*sin(3*t+phaseShift)+.22*cos(7*t-phaseShift);
     }
@@ -88,7 +108,7 @@ struct Watershed {
         return {center.x+cos(t)*radius/.82,center.y+sin(t)*radius};
     }
     double lakeBank(Point a) const {
-        if(terrainVersion!=CampTerrain){
+        if(terrainVersion<CampTerrain){
             double t=atan2(a.y-4,a.x+21);
             return std::hypot((a.x+21)*.82,a.y-4)-4.5-.46*sin(3*t)-.22*cos(7*t);
         }

@@ -56,6 +56,7 @@ ResourceChunk resourceChunk(int x,int y,const Person* actor=nullptr) const {
     // Check the nearest corner before evaluating the unbounded river function.
     Point corner{(x+(x<0?1.:0.))*chunkMetres,(y+(y<0?1.:0.))*chunkMetres};
     if(!withinMap(corner)) return result;
+    if(continental() && (x< -mapRadius()/chunkMetres || y< -mapRadius()/chunkMetres)) return result;
     if(actor && replayBeforeBronze) return result;
     for(int k=0;k<int(deposits.size());++k) if(inResourceChunk(deposits[k].pos,x,y)){
         if(actor && !knowsSeam(*actor,k)) continue;
@@ -70,7 +71,10 @@ ResourceChunk resourceChunk(int x,int y,const Person* actor=nullptr) const {
     for(int dx=4;dx<chunkMetres;dx+=8){
         double east=double(x)*chunkMetres+dx;
         Point bank{east,channel(east)};
-        if(withinMap(bank) && inResourceChunk(bank,x,y)) ++result.riverBanks;
+        if(withinMap(bank) && inResourceChunk(bank,x,y) &&
+           (!continental() || (east>=Terrain::source && east<Terrain::mouth))) ++result.riverBanks;
+        if(continental() && east>=Terrain::source && east<Terrain::confluence &&
+           inResourceChunk({east,terrain().tributary(east)},x,y)) ++result.riverBanks;
         for(int dy=4;dy<chunkMetres;dy+=8){
             Point sample{east,double(y)*chunkMetres+dy};
             if(!reachable(sample)) continue;

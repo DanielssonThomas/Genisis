@@ -1,7 +1,7 @@
 // Timber work uses personally observed landmarks. Local collision checks still
 // own every stride. Historical tapes preserve the original straight-line policy.
 bool replayBeforeJourneys=false;
-bool routeTimber() const {return terrainVersion==CampTerrain && !replayBeforeJourneys;}
+bool routeTimber() const {return terrainVersion>=CampTerrain && !replayBeforeJourneys;}
 double walkingSpeed(const Person& p,Point pos) const {
     return 1.3*(legacy?1.:.77+p.stamina*.004-p.tired*.15)/(1+mud*(pos.y>0?.7:.15)+p.cold*.4);
 }

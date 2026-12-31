@@ -20,6 +20,14 @@ struct GroundSurvey {
     Biome biome;
     int ore=-1;
     const char* biomeName() const {
+        switch(biome){
+            case Ocean:return "Ocean";
+            case Coast:return "Coast";
+            case Desert:return "Desert";
+            case Tropical:return "Tropical";
+            case Tundra:return "Tundra";
+            default:break;
+        }
         return biome==Forest?"Forest":biome==Ridge?"Ridge":"Marsh";
     }
     std::string label(GroundLayer layer) const {

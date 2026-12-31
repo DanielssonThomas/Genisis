@@ -218,7 +218,7 @@ bool AStormView::OpeningWalkReview(){
     const int actor=walk.Founder-1;
     auto expected=[&](){
         return s.seed==unsigned(walk.Seed) && !s.legacy &&
-            s.terrainVersion==Storm::CampTerrain && s.biome==Forest && s.size()==8 &&
+            s.terrainVersion==Storm::ContinentalTerrain && s.biome==Forest && s.size()==8 &&
             !s.equal && s.density==1 && s.weather==Shower && s.intensity==1;
     };
     switch(walk.Phase){

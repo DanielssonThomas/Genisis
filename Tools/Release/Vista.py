@@ -31,6 +31,8 @@ sources = {
     'BackRay': expression(u.MaterialExpressionCameraVectorWS, -920, 155),
     'Relief': expression(u.MaterialExpressionTextureObjectParameter, -920, 320,
                          parameter_name='Relief',texture=u.load_asset('/Engine/EngineResources/WhiteSquareTexture')),
+    'WorldMetres': expression(u.MaterialExpressionScalarParameter, -920, 820,
+                              parameter_name='WorldMetres',default_value=1000.),
     'Season': expression(u.MaterialExpressionVectorParameter, -920, 620,
                          parameter_name='Season',default_value=u.LinearColor(0,1,0,1)),
 }

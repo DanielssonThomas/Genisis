@@ -18,7 +18,7 @@ for name in sources:
     pin = u.CustomInput()
     pin.set_editor_property("input_name", name)
     pins.append(pin)
-for name in ("Chart","Position","Enabled"):
+for name in ("Chart","Position","Enabled","WorldMetres"):
     pin = u.CustomInput()
     pin.set_editor_property("input_name", name)
     pins.append(pin)
@@ -29,6 +29,10 @@ texture.set_editor_property("texture",u.load_asset("/Engine/EngineResources/Whit
 position = graph.create_material_expression(material,u.MaterialExpressionWorldPosition,-900,1100)
 enabled = graph.create_material_expression(material,u.MaterialExpressionScalarParameter,-900,1300)
 enabled.set_editor_property("parameter_name","Highlight")
+side = graph.create_material_expression(material,u.MaterialExpressionScalarParameter,-900,1500)
+side.set_editor_property("parameter_name","WorldMetres")
+side.set_editor_property("default_value",1000.)
+assert graph.connect_material_expressions(side,"",edge,"WorldMetres")
 assert graph.connect_material_expressions(texture,"",edge,"Chart")
 assert graph.connect_material_expressions(position,"",edge,"Position")
 assert graph.connect_material_expressions(enabled,"",edge,"Enabled")
@@ -37,8 +41,8 @@ for i, (name, source) in enumerate(sources.items()):
     sample.set_editor_property("scene_texture_id", getattr(u.SceneTextureId, source))
     assert graph.connect_material_expressions(sample, "Color", edge, name)
 edge.set_editor_property("code", """
-// One texel per 10 m discovery cell. Only shade pixels inside the playable valley.
-float2 mapUV = float2(Position.y,-Position.x)/100000.+.5;
+// One texel per discovery cell. Only shade pixels inside the playable valley.
+float2 mapUV = float2(Position.y,-Position.x)/(100.*WorldMetres)+.5;
 float3 scene = Frame.rgb;
 if(all(mapUV>=0) && all(mapUV<=1)){
     float unknown=1-Texture2DSampleLevel(Chart,ChartSampler,mapUV,0).r;

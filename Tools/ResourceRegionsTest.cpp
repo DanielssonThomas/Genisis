@@ -442,4 +442,99 @@ int main(){
     groundLayers(loaded);
     checkPrivateMining();
     for(unsigned seed:{44u,473u,731u}) checkOpeningRegions(seed);
+    for(unsigned seed:{44u,473u,731u}){
+        Storm continent(seed,false,30,Forest,false,Storm::ContinentalTerrain);
+        continent.settle();
+        if(!continent.withinMap({-2048,0}) || !continent.withinMap({0,2047.99})){
+            std::fputs("Continental world ends before the outer 64 m chunks\n",stderr);
+            return 1;
+        }
+        assert(!continent.withinMap({2048,0}) && !continent.withinMap({0,-2048.01}));
+        for(double edge:{-2048.,2047.99}){
+            for(double axis:{-1900.,-512.,0.,512.,1900.}){
+                assert(!continent.reachable({edge,axis}));
+                assert(!continent.reachable({axis,edge}));
+            }
+        }
+        // A sampler is disposable, and surveying the map cannot grant sight.
+        auto& vein=continent.deposits[0];
+        continent.people[0].pos=vein.pos;
+        continent.time=2;
+        continent.observe(continent.people[0]);
+        for(auto& actor:continent.people){
+            int units=std::min(vein.units,4);
+            actor.receiveStock({vein.kind,units});
+            vein.units-=units;
+        }
+        assert(!vein.units && continent.people[0].seams[0]);
+        continent.people[1].seams.reset();
+        auto original=continent.snapshot();
+        std::map<int,Storm::ResourceChunk> strip;
+        for(int x=-32;x<32;++x) strip[x]=continent.resourceChunk(x,-8);
+        for(int x=31;x>=-32;--x) assert(strip[x]==continent.resourceChunk(x,-8));
+        assert(continent.snapshot()==original);
+        // Follow both springs to their common outlet. Re-enter each reach
+        // from the opposite direction and check continuity at chunk edges.
+        auto land=continent.terrain();
+        for(bool feeder:{false,true}){
+            const int last=feeder?Terrain::confluence:Terrain::mouth;
+            auto sample=[&](double x){
+                double y=feeder?land.tributary(x):land.channel(x);
+                assert(land.riverDistance(x,y)<1.e-8);
+                return continent.relief(x,y);
+            };
+            for(int x=Terrain::source;x<last;++x){
+                assert(sample(x)>sample(x+1));
+                if(x%Storm::chunkMetres==0){
+                    double south=feeder?land.tributary(x):land.channel(x);
+                    assert(fabs(continent.relief(x-.0001,south)-continent.relief(x+.0001,south))<.1);
+                }
+            }
+            for(int x=last;x>Terrain::source;--x) assert(sample(x)<sample(x-1));
+        }
+        assert(land.tributary(Terrain::confluence)==land.channel(Terrain::confluence));
+        assert(land.ocean(Terrain::mouth,land.channel(Terrain::mouth)));
+        for(int degree=0;degree<360;++degree){
+            double angle=degree*3.14159265359/180;
+            bool sea=false;
+            for(int d=0;d<=2048;d+=8){
+                Point spot{d*cos(angle),d*sin(angle)};
+                bool wet=land.ocean(spot.x,spot.y);
+                assert(!sea || wet);
+                if(wet) assert(!continent.reachable(spot));
+                sea=wet;
+            }
+            assert(sea);
+        }
+        assert(continent.region({-900,1200})==Tropical);
+        assert(continent.region({0,-1400})==Tundra);
+        assert(continent.region({0,1400})==Desert);
+        assert(continent.region({0,2040})==Ocean);
+        assert(continent.region({1780,0})==Coast);
+        assert(continent.region({0,0})==Forest);
+        assert(continent.ambient({0,-1400})<continent.ambient({0,1400}));
+        auto& walker=continent.people[0];
+        auto camp=walker.site;
+        walker.pos={1024,-512};
+        assert(continent.reachable(walker.pos));
+        continent.explore(walker.pos);
+        assert(continent.revealed(walker.pos) && !continent.revealed({499,-499}));
+        assert(!continent.revealed({-1024,-512}) && !continent.revealed({2048,-512}));
+        assert(continent.surveyGround(walker.pos,0) && !continent.surveyGround({-1024,-512},0));
+        Storm restored;
+        assert(restored.restore(continent.snapshot()));
+        assert(restored.people[0].site.distance(camp)==0 && restored.revealed(walker.pos));
+        assert(restored.resourceChunk(0,0).minerals==0);
+        assert(restored.knownDeposits(0,0,0).empty() && restored.knownDeposits(1,0,0).empty());
+        auto remote=restored.people[0].pos;
+        restored.people[0].pos=restored.deposits[0].pos;
+        auto known=restored.knownDeposits(0,0,0);
+        assert(known.size()==1 && !known[0].units && restored.people[1].seams.none());
+        restored.people[0].pos=remote;
+        for(int i=0;i<20;++i){
+            continent.step();
+            restored.step();
+        }
+        assert(restored.snapshot()==continent.snapshot());
+    }
 }

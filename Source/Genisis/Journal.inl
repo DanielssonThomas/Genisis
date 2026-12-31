@@ -351,7 +351,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=16) r(bankStone);
     if(schema>=17) r(terrainVersion);
     else if(r.reading) terrainVersion=0;
-    const int maxTerrain=schema>=45?CampTerrain:(schema>=18?2:1);
+    const int maxTerrain=schema>=59?ContinentalTerrain:schema>=45?CampTerrain:(schema>=18?2:1);
     if(!r.data || (schema<17 && terrainVersion==CampTerrain) ||
        (schema>=17 && (terrainVersion<0 || terrainVersion>maxTerrain)) ||
        (schema==18 && layout==Layout18::Construction && ecology())){
@@ -537,7 +537,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     }
 }
 std::string snapshot(int schema=CurrentSchema){
-    if(schema<46 && campCount()>1) return {};
+    if((continental() && schema<59) || (schema<46 && campCount()>1)) return {};
     Record out;
     out.data<<"Genisis 2 "<<schema<<" 0 0 ";
     archive(out,schema,Layout18::Ecology,RosterReadLimit);
@@ -747,7 +747,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         }
         if(line.replyTo<0 || line.replyTo>n || (line.replyTo && next.transcript[line.replyTo-1].session!=line.session)) return false;
     }
-    for(auto point:next.destination) if(!std::isfinite(point.x)||!std::isfinite(point.y)||std::abs(point.x)>500||std::abs(point.y)>500) return false;
+    for(auto point:next.destination) if(!std::isfinite(point.x)||!std::isfinite(point.y)||!next.withinMap(point)) return false;
     if(next.exchange<FreeChat || next.exchange>EscortOffer || next.subject<0 || next.subject>4 ||
        (next.exchange && (!next.turns || next.listener<0 || next.subject<1 || next.transcript.empty() ||
         (next.subject==4 && next.exchange!=Order)))) return false;
@@ -849,7 +849,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
             if((link.breach && !next.fact(link.breach)) || (link.apology && !next.fact(link.apology)) || link.evidence.size()>4) return false;
             for(int id:link.evidence) if(!next.fact(id)) return false;
         }
-        if(!std::isfinite(p.pos.x) || !std::isfinite(p.pos.y) || std::abs(p.pos.x)>600 || std::abs(p.pos.y)>600) return false;
+        if(!std::isfinite(p.pos.x) || !std::isfinite(p.pos.y) || !next.validPlacement(p.pos)) return false;
         if(p.trip<0||p.trip>4 || (p.trip==4 && p.task==Study && p.source<0)) return false;
         if(p.job.other>=0 && (p.obligation<=0 || next.people[p.job.other].job.other!=i)) return false;
         if(p.job.type==MakeAxe && (schema<38 || !p.ready(StoneAxe))) return false;
@@ -869,7 +869,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         for(int k:p.discovered) if(k<0 || k>=int(next.trees.size())) return false;
     }
     for(auto& t:next.trees) if(!valid(t.owner) || t.stock<0 || t.stock>9 || !std::isfinite(t.pos.x) ||
-        !std::isfinite(t.pos.y) || std::abs(t.pos.x)>600 || std::abs(t.pos.y)>600) return false;
+        !std::isfinite(t.pos.y) || !next.validPlacement(t.pos)) return false;
     for(int k=0;k<int(next.trees.size());k++){
         auto& t=next.trees[k];
         if(t.species<Oak || t.species>Unsorted || t.ready<0 ||

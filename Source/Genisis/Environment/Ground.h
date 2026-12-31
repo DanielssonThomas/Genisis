@@ -59,6 +59,7 @@ inline double unit(double v){return std::clamp(v,0.,1.);}
 inline GroundAssessment ground(Terrain t,double x,double y,double bank){
     auto land=t.sample(x,y);
     double z=land.elevation;
+    if(t.ocean(x,y)) return {z*.01,0,1,0,0,0,1,0,0,1,0,0,Habitat::Shore};
     double slope=unit(hypot(t.sample(x+3,y).elevation-z,t.sample(x,y+3).elevation-z)/300.);
     double grade=unit(slope*4);
     double rock=unit(land.stone+.24*grade);

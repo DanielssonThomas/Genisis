@@ -9,14 +9,14 @@ float amount = Season.r;
 float day = Season.g;
 float rain = Season.b;
 float2 p = metres;
-bool land = max(abs(actual.x),abs(actual.y)) < 501 && abs(Position.z)<34000;
+bool land = max(abs(actual.x),abs(actual.y)) < WorldMetres*.5+1 && abs(Position.z)<34000;
 float3 result = scene;
 if(land){
     // Relief data is sampled from the world's existing terrain. It contains
     // neither discovery flags nor the positions of buildings or supplies.
-    float2 uv = saturate(actual*.001+.5);
+    float2 uv = saturate(actual/WorldMetres+.5);
     float4 field = Texture2DSampleLevel(Relief,ReliefSampler,uv,0);
-    float2 dx = float2(.006,0);
+    float2 dx = float2(6./WorldMetres,0);
     float2 dy = dx.yx;
     float east = Texture2DSampleLevel(Relief,ReliefSampler,saturate(uv+dx),0).r;
     float west = Texture2DSampleLevel(Relief,ReliefSampler,saturate(uv-dx),0).r;
@@ -57,7 +57,7 @@ struct MistShape {
     }
 };
 MistShape mist;
-float2 q = abs(p)-340.;
+float2 q = abs(p)-(WorldMetres*.5-160.);
 float edge = length(max(q,0.))+min(max(q.x,q.y),0.)-122.;
 if(!land || edge>-145.){
     float2 c = mul(float2x2(.86,.5,-.5,.86),p);
