@@ -65,6 +65,9 @@ if(frame==8){
         receipt.started,receipt.finished,receipt.delivered);
 }
 if(frame==10){
+    if(study && !FFileHelper::SaveStringToFile(JourneyFrames,*(folder/TEXT("Follow.csv")),FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM)){
+        finish(false,TEXT("follow report write"));return;
+    }
     finish(captured(TEXT("Delivered")) && !world.modelDecisions,TEXT("offline journey follow and delivery"));
     return;
 }
@@ -79,14 +82,25 @@ Grove->Sync(world,UIDelta,target,0);
 FollowSubject(.15);
 const FVector shown=Grove->Character(Selected);
 if(Focus.distance({shown.Y*.01,-shown.X*.01})>.01){finish(false,TEXT("camera follow"));return;}
-const FRotator view(-40,0,0);
+const FRotator view(-40,study?30.*sin(2*PI*sample/600.):0.,0);
 Eye->SetActorLocationAndRotation(target-view.Vector()*2100,view);
+const double sightStart=FPlatformTime::Seconds();
 Grove->ClearSight(Eye->GetActorLocation(),target,true);
+if(study){
+    const double now=FPlatformTime::Seconds();
+    if(!frame) JourneyFrames=TEXT("leg,sample,person,time,frame_ms,sight_ms,gpu_ms,primitives\n");
+    if(sample>120) JourneyFrames.Appendf(TEXT("%d,%d,%d,%d,%.5f,%.5f,%.5f,%d\n"),
+        frame/2,sample,Selected+1,world.time,(now-LastFrame)*1000,(now-sightStart)*1000,
+        FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles()),GNumPrimitivesDrawnRHI[0]);
+    LastFrame=now;
+    if(sample==300 && !Grove->CheckJourney(world)){finish(false,TEXT("journey scene mismatch"));return;}
+}
 Interface();
 if(LastPerson!=Selected || LastPage!=0 || JourneyPanelFrame!=CheckFrame){
     finish(false,TEXT("missing visible journey details"));
     return;
 }
+if(sample!=span-1) return;
 if(frame==1) capture(TEXT("Outbound"));
 if(frame==3) capture(TEXT("Returning"));
 if(frame==5) capture(TEXT("Local"));
