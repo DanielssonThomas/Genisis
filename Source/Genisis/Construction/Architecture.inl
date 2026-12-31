@@ -12,10 +12,13 @@ void AGrove::SurveyLot(Point site,int sample) const {
         ++supplies;
         signature=HashCombine(signature,GetTypeHash(pose.GetLocation()));
     }
+    TSet<UInstancedStaticMeshComponent*> batches;
+    for(const auto& colony:Colonies) batches.Add(colony.Plants);
     for(auto name:{TEXT("Bush"),TEXT("Bracken"),TEXT("Flowers"),TEXT("Fern"),TEXT("Cream"),
         TEXT("Pink"),TEXT("Gold"),TEXT("Blade"),TEXT("Cluster"),TEXT("Grass"),TEXT("Shore"),TEXT("Reeds")}){
-        auto* mesh=Batches.FindRef(name);
-        if(!mesh) continue;
+        if(auto* batch=Batches.FindRef(name)) batches.Add(batch);
+    }
+    for(auto* mesh:batches){
         for(int i=0;i<mesh->GetInstanceCount();i++){
             FTransform pose;
             if(!mesh->GetInstanceTransform(i,pose)) continue;

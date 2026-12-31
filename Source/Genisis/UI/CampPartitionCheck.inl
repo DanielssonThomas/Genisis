@@ -1,6 +1,7 @@
 #include "CampCouncilCheck.inl"
 #include "CampMarketCheck.inl"
 #include "JourneyReview.h"
+#include "RHIStats.h"
 
 // Opt-in offscreen check. Drive the same setup controls as DesktopCheck using
 // in-process key events only. Stop the realtime clock while cycling disk saves.
@@ -26,7 +27,12 @@ void AStormView::CampPartitionCheck(){
     if(markets && councils){finish(false,TEXT("choose one focused check"));return;}
     const bool journeys=FParse::Param(args,TEXT("JourneyCheck"));
     const int run=(markets || journeys)?1:(councils?5:CheckFrame/20);
-    const int frame=(markets || councils || journeys)?CheckFrame:CheckFrame%20;
+    // The optional follow capture holds each journey checkpoint for a
+    // repeatable camera sweep. The simulation still advances at the same gates.
+    const bool study=journeys && FParse::Param(args,TEXT("FollowScenery"));
+    const int span=study?601:2;
+    const int sample=CheckFrame%span;
+    const int frame=journeys?2*(CheckFrame/span)+int(sample!=0):(markets || councils)?CheckFrame:CheckFrame%20;
     const int camps=1+run%3,roster=run<3?8:30;
     ++CheckFrame;
     const FString folder=FPaths::ConvertRelativePathToFull(FPaths::GetPath(VillageFiles::worldPath(TEXT("capture"))));

@@ -147,6 +147,29 @@ void AGrove::Shore(const Storm& s){
             else put(fern,p,rand(.37,1.13));
         }
     }
+    // Keep four resource cells per side to limit component count.
+    // Share meshes and their material. Slots stay with their owning batch
+    // through lot clearing and restoration, even while the batch is hidden.
+    TMap<UInstancedStaticMeshComponent*,TMap<FIntPoint,UInstancedStaticMeshComponent*>> patches;
+    auto patchFor=[&](UInstancedStaticMeshComponent* source,Point p){
+        if(source==sedge || source==Batches[TEXT("Bush")]) return source;
+        constexpr int span=4;
+        FIntPoint cell(Storm::resourceCell(p.x/span),Storm::resourceCell(p.y/span));
+        auto& batch=patches.FindOrAdd(source).FindOrAdd(cell);
+        if(!batch){
+            batch=NewObject<UInstancedStaticMeshComponent>(this);
+            batch->SetupAttachment(GetRootComponent());
+            batch->SetStaticMesh(source->GetStaticMesh());
+            batch->SetMaterial(0,source->GetMaterial(0));
+            batch->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+            batch->ComponentTags=source->ComponentTags;
+            batch->SetCastShadow(source->CastShadow);
+            batch->RegisterComponent();
+            const auto extent=source->GetStaticMesh()->GetBounds().BoxExtent;
+            Colonies.Add({batch,2.*extent.Size()*1.35});
+        }
+        return batch;
+    };
     // Continue in colonies outside camp. This stream never moves a landmark.
     if(s.ecology()){
         // Only decorative colonies share this visibility rule. Record the largest
@@ -168,7 +191,7 @@ void AGrove::Shore(const Storm& s){
                 double a=k*2.4+j;
                 Point q{p.x+.66*k*cos(a),p.y+.66*k*sin(a)};
                 if(!s.reachable(q)) continue;
-                if(k<2) put(form,q,rand(.65,1.35));
+                if(k<2) put(patchFor(form,q),q,rand(.65,1.35));
                 else if(Effects&Undergrowth) farGrass.Add(At(Ground(q),a*57,rand(.75,1.44)));
             }
         }
@@ -179,7 +202,10 @@ void AGrove::Shore(const Storm& s){
         for(int i=0;i<poses.Num();++i) IndexScatter(mesh,first+i,poses[i]);
     };
     meadow(grass,nearGrass);
+    // The grass has a shader fade and per-instance distance culling already.
+    // Keep its single draw batch and reject it only beyond the entire fade.
     meadow(spray,farGrass);
+    if(!farGrass.IsEmpty()) Colonies.Add({spray,0.,double(ClusterEnd)});
     if(!Shoreline && !s.ecology()) return;
     PlantBatch(TEXT("Shelf"),TEXT("Ledge"));
     PlantBatch(TEXT("Loose"),TEXT("Scree"));

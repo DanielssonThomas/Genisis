@@ -26,7 +26,7 @@ Press **Backslash** in a settled camp to cycle fertility, moisture, temperature,
 
 In a settled camp, Shift-click revealed ground to compare air temperature, rain, wind and soil moisture. Each season lasts three days. Summer dries well-drained patches, autumn showers speed reed and mushroom renewal, and winter frost slows the spring’s refill and pauses tender growth. Click a patch to see its current regrowth rate.
 
-In **New clearing**, press **K** to choose two camps. Click a settler and press **F** to follow. Open **Plan** to compare estimated and actual trip times and see how much wood arrived. **Space** pauses or resumes play. Press **.** while paused to advance one step. **K** opens the Chronicle. **F5** saves your camp and **F9** restores a manual checkpoint. Open the Pack page for a selected settler to compare the visible basket or pack with its contents, capacity and fatigue.
+In **New clearing**, press **K** to choose two camps. Click a settler and press **F** to follow. Switch to a local builder while the traveller is away, then follow the traveller again. Distant plants drop out of view while both camps keep working. Open **Plan** to compare estimated and actual trip times and see how much wood arrived. **Space** pauses or resumes play. Press **.** while paused to advance one step. **K** opens the Chronicle. **F5** saves your camp and **F9** restores a manual checkpoint. Open the Pack page for a selected settler to compare the visible basket or pack with its contents, capacity and fatigue.
 
 ### Food and storage
 
