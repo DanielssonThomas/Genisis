@@ -18,6 +18,8 @@ In **New clearing**, press **2** for eight settlers. Keep **Offline rules** sele
 
 Click berry bushes, reeds, herbs or mushrooms to see the local species, habitat and remaining yield. Settlers and wildlife draw from the same patch. Outside its growing season the patch keeps its remaining stock and pauses regrowth. The closed village retains regional weather, its original water supply and year-round berry renewal for its single staple. Older checkpoints retain generic plant names.
 
+Select a farmer and open **Pack** to see garden work, water, tools and practice. Settlers grow peas with turnips on drained soil or taro with beans on wet ground. Each plot uses a drink at planting. A spare stick makes a digging tool that cuts preparation from seven seconds to three. Farmers can also work by hand. After 180 or 210 seconds of growth, a settler must return to harvest up to five servings. Winter stops planting. Settlers can still gather food without learning Farming.
+
 Press **Backslash** in a settled camp to cycle fertility, moisture, temperature, biome, resources and foundation layers. Press **Esc** to clear the labels. Shift-click a sample to inspect its soil, drainage and construction limits. The resource layer shows surface clues and ore the selected settler knows and can see.
 
 In a settled camp, Shift-click revealed ground to compare air temperature, rain, wind and soil moisture. Each season lasts three days. Summer dries well-drained patches, autumn showers speed reed and mushroom renewal, and winter frost slows the spring’s refill and pauses tender growth. Click a patch to see its current regrowth rate.

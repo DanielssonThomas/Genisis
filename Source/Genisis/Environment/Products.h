@@ -35,10 +35,11 @@ inline Wood woodAt(const GroundAssessment& g,double draw){
 }
 // Product indexes the four persistent sites. Species IDs travel with a
 // harvest and never encode a settler's experience or assessment of safety.
-enum Product { Berries=0, Reeds=1, Herbs=2, Fungi=3, ProductCount };
+// Only wild products index site arrays. Garden crops grow on tended plots.
+enum Product { Berries=0, Reeds=1, Herbs=2, Fungi=3, ProductCount, CultivatedPulses, CultivatedRoots };
 enum class PlantSpecies : int {
     Unknown=0, Blackberry=1, Bilberry=2, Lingonberry=3, Cloudberry=4,
-    CommonReed=5, Yarrow=6, Chanterelle=7, Count
+    CommonReed=5, Yarrow=6, Chanterelle=7, Pea=8, Turnip=9, Taro=10, Bean=11, Count
 };
 enum class Preparation { Fresh, Fibre, Restorative, WoodlandFood, Unknown, FireCooked };
 struct CropSpec {
@@ -56,7 +57,8 @@ struct CropSpec {
                ((product==Berries && preparation==Preparation::Fresh) ||
                 (product==Reeds && preparation==Preparation::Fibre) ||
                 (product==Herbs && preparation==Preparation::Restorative) ||
-                (product==Fungi && preparation==Preparation::WoodlandFood));
+                (product==Fungi && preparation==Preparation::WoodlandFood) ||
+                ((product==CultivatedPulses || product==CultivatedRoots) && preparation==Preparation::Fresh));
     }
 };
 // Historical sites retain their original stock and renewal rules.
@@ -73,7 +75,11 @@ inline constexpr CropSpec plantKinds[]={
     {"Cloudberry","Fresh food",36,10,5,Berries,Habitat::Shore,3,Preparation::Fresh,6},
     {"Common reed","Fibre",20,12,1,Reeds,Habitat::Shore,allSeasons,Preparation::Fibre,4},
     {"Yarrow","Restorative greens",3,130,1,Herbs,Habitat::Meadow,7,Preparation::Restorative},
-    {"Embercap","Woodland food",4,90,1,Fungi,Habitat::Woodland,5,Preparation::WoodlandFood}
+    {"Embercap","Woodland food",4,90,1,Fungi,Habitat::Woodland,5,Preparation::WoodlandFood},
+    {"Peas","Garden pulses",3,180,1,CultivatedPulses,Habitat::Meadow,7,Preparation::Fresh,3},
+    {"Turnips","Garden roots",2,180,1,CultivatedRoots,Habitat::Meadow,7,Preparation::Fresh,2},
+    {"Taro","Garden roots",3,210,1,CultivatedRoots,Habitat::Shore,3,Preparation::Fresh,3},
+    {"Beans","Garden pulses",2,210,1,CultivatedPulses,Habitat::Shore,3,Preparation::Fresh,2}
 };
 constexpr const CropSpec& plantSpec(PlantSpecies id){
     return plantKinds[int(id)-1];

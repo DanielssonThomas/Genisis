@@ -122,6 +122,7 @@ void die(int i,int cause){
         subject=0;
     }
     p.deathCause=cause;
+    p.garden.clear();
     p.diedAt=time;
     p.collapse=p.careSeconds=p.rescue=p.carer=wound[i]=0;
     p.dressed=p.pauseDue=false;

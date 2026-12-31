@@ -253,6 +253,78 @@ static void previousRecording(){
     assert(!resumed.restore(migrated.snapshot()) && resumed.snapshot()==before);
 }
 
+static void tendedPlots(){
+    Storm world(731,false,1,Forest);
+    world.settle();
+    world.time=420;
+    world.explored.set();
+    world.end=world.start;
+    auto& p=world.people[0];
+    p.skills.set(Farming);
+    p.skills.set(Barrel);
+    p.barrel=true;
+    p.receiveStock(Inventory::drink(WaterSource::Protected,2));
+    // Two seed-731 plots on the same clear spring afternoon.
+    Point dry{469,391},wet{469,469};
+    assert(world.cropFits(Crop::Peas,dry) && !world.cropFits(Crop::Taro,dry));
+    assert(dry.distance(wet)>0 && world.cropFits(Crop::Peas,dry));
+    assert(!world.cropFits(Crop::Peas,wet) && world.cropFits(Crop::Taro,wet));
+    world.time=Storm::yearSeconds*3/4;
+    assert(!world.cropFits(Crop::Peas,dry) && !world.cropFits(Crop::Taro,wet));
+    world.time=420;
+    p.site={dry.x-2,dry.y};
+    p.pos=p.site;
+    p.wood=6;
+    p.house=Hut;
+    p.work=180;
+    p.skills.set(Bucket);
+    p.known.set();
+    p.skills.reset(Farming);
+    assert(!world.tendGarden(0) && p.water==2);
+    p.skills.set(Farming);
+    auto alternative=world;
+    auto& grower=alternative.people[0];
+    grower.site=grower.pos={wet.x-2,wet.y};
+    assert(alternative.tendGarden(0) && grower.garden.crop==Crop::Taro);
+    auto denied=world;
+    denied.titles[0].holders.clear();
+    assert(!denied.tendGarden(0) && denied.people[0].water==2);
+    assert(world.tendGarden(0) && p.water==1 && !p.provisions && p.garden.labor==1);
+    const int manual=p.garden.required;
+    p.garden.practice=4;
+    assert(world.chooseGarden(p).required<manual);
+    p.garden={};
+    p.receiveStock(Inventory::drink(WaterSource::Protected));
+    p.sticks=1;
+    p.packWood.add(Oak,1);
+    assert(world.tendGarden(0) && !p.sticks && p.garden.required<manual);
+    while(!p.garden.ripeAt){
+        ++world.time;
+        assert(world.tendGarden(0));
+    }
+    assert(!p.provisions && p.garden.practice && p.supplies.work==p.garden.labor+1);
+    world.time+=50;
+    Storm resumed;
+    assert(resumed.restore(world.snapshot()) && resumed.snapshot()==world.snapshot());
+    Storm migrated;
+    assert(migrated.restore(world.snapshot(54)) && !migrated.people[0].garden.ripeAt);
+    migrated.replayInventory(54);
+    migrated.supplyHome(0,true);
+    assert(migrated.people[0].provisions==5 && !migrated.people[0].garden.ripeAt);
+    auto& copy=resumed.people[0];
+    assert(!resumed.tendGarden(0) && !copy.provisions && copy.water==1);
+    world.time=resumed.time=copy.garden.ripeAt;
+    assert(world.tendGarden(0) && resumed.tendGarden(0));
+    assert(copy.provisions>0 && copy.provisions<=5 && !copy.garden.ripeAt);
+    assert(copy.lots.front().harvested==resumed.time && copy.supplies.grown==copy.provisions);
+    assert(copy.lots.front().plant==PlantSpecies::Pea && copy.lots.back().plant==PlantSpecies::Turnip);
+    assert(migrated.restore(resumed.snapshot()) && migrated.snapshot()==resumed.snapshot());
+    auto saved=resumed.snapshot();
+    assert(saved==world.snapshot() && !resumed.tendGarden(0) && resumed.snapshot()==saved);
+    copy.garden.practice=-1;
+    assert(!world.restore(resumed.snapshot()) && world.snapshot()==saved);
+}
+
 static void offlineSurplus(){
     Storm gathered(731,false,1,Marsh);
     auto& worker=gathered.people[0];
@@ -337,6 +409,7 @@ static void independentHarvests(){
 }
 
 int main(){
+    tendedPlots();
     independentHarvests();
     limitedSupplies();
     crowdedSpring();

@@ -66,7 +66,7 @@ void supplyHome(int i,bool home){
         ++p.supplies.work;
     }
     if(home && p.drinks.count[int(Inventory::WaterSource::Contaminated)]) treatWater(i);
-    p.tendStores(time,home,true);
+    p.tendStores(time,historicalGardens && home,true);
 }
 
 // Share each new batch by current need among those actually at the source.

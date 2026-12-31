@@ -1,5 +1,6 @@
 #pragma once
 #include "Inventory/Stock.h"
+#include "Environment/Garden.h"
 #include <bitset>
 #include <array>
 #include <vector>
@@ -59,7 +60,7 @@ inline constexpr Recipe recipes[]={
     {"Stone axe",Masonry,1,1,1,22,"Cut two logs or up to three sticks","Stone"},
     {"Bucket",Timber,2,0,1,18,"Carry two extra drinks","Wood"},
     {"Barrel",Bucket,3,0,2,30,"Keep five servings for 1800 seconds","Wood"},
-    {"Farming",Barrel,1,0,1,25,"Water a home garden for roots","Food"},
+    {"Farming",Barrel,1,0,1,25,"Tend peas or taro near home","Food"},
     {"Snares",Rope,1,0,2,18,"A loop tightens on a trail","Hunting"},
     {"Defence",StoneAxe,1,0,0,24,"A sharp edge wards off predators","Hunting"},
     {"Raised design",-1,0,0,0,40,"Stone would lift a frame","Housing"}
@@ -197,6 +198,7 @@ struct Life : Identity, Inventory::Stock {
     Inventory::Supplies supplies;
     Inventory::FoodGroup cooking=Inventory::FoodGroup::Unknown;
     int harvestAt=0;
+    Garden garden;
     void consumeFood(Inventory::FoodGroup group){
         intake.eat(group);
         ++supplies.eaten;

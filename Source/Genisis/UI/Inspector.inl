@@ -226,6 +226,20 @@ void AStormView::Details(float w,float h){
             field(TEXT("Safe drinks"),number(today.safeDrinks));
             if(p.water) field(TEXT("Boil before use"),number(p.drinks.count[int(Inventory::WaterSource::Contaminated)]));
             field(TEXT("Supply work"),number(p.supplies.work)+TEXT(" s"));
+            if(p.skills[Farming]){
+                const auto& bed=p.garden;
+                field(TEXT("Garden"),str(bed.name()));
+                field(TEXT("Practice"),number(bed.practice)+TEXT(" / 10"));
+                if(bed.crop!=Crop::Empty){
+                    field(TEXT("Plot"),FString::Printf(TEXT("%.1f, %.1f m"),bed.x,bed.y));
+                    field(TEXT("Implement"),bed.tool?TEXT("Digging stick"):TEXT("By hand"));
+                    field(TEXT("Plot work"),number(bed.labor)+TEXT(" / ")+number(bed.required)+TEXT(" s"));
+                    field(TEXT("Irrigation"),TEXT("1 drink used"));
+                    if(bed.ripeAt) field(TEXT("Harvest"),s.time>=bed.ripeAt?FString(TEXT("Ready")):number(bed.ripeAt-s.time)+TEXT(" s"));
+                }else if(p.harvestAt>s.time) field(TEXT("Fallow"),number(p.harvestAt-s.time)+TEXT(" s"));
+                else if(!p.water) field(TEXT("Needs"),TEXT("Water to plant"));
+                else if(!p.provisions && s.chooseGarden(p).crop==Crop::Empty) field(TEXT("Needs"),TEXT("Suitable soil and season"));
+            }
             field(TEXT("Surplus days"),number(p.supplies.surplusDays));
             if(s.time>=720) field(TEXT("Prior coverage"),FString::Printf(TEXT("%d / %d"),s.coverage.covered,s.coverage.eligible));
             if(p.known[0] && s.sees(p,s.resources[0])) field(TEXT("Spring drinks"),number(s.spring.units));

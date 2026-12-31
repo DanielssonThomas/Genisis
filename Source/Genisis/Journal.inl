@@ -6,12 +6,15 @@ static constexpr int StoreSchema=53;
 static constexpr int ExposureSchema=54;
 static constexpr int TastingSchema=55;
 static constexpr int CampMealSchema=56;
-static constexpr int CurrentSchema=CampMealSchema;
+static constexpr int GardenSchema=57;
+static constexpr int CurrentSchema=GardenSchema;
+#include "Storage/GardenRecord.inl"
 // Replay uses the inventory rules of the recorded schema.
 void replayInventory(int schema){
     historicalExposure=schema<ExposureSchema;
     historicalTasting=schema<TastingSchema;
     historicalCampMeal=schema<CampMealSchema;
+    historicalGardens=schema<GardenSchema;
     for(auto& p:people){
         if(p.historicalStores && schema>=StoreSchema) p.barrel=p.skills[Barrel];
         p.historicalStores=schema<StoreSchema;
@@ -313,9 +316,12 @@ void archiveLots(Record& r,Inventory::Lots& lots,const Inventory::ExposureLedger
               lot.expiry>0 && lot.expiry-lot.harvested<=woodlandRecipe.shelfLife)) ||
            lot.group<FoodGroup::Fruit || lot.group>FoodGroup::Unknown ||
            lot.plant<PlantSpecies::Unknown || lot.plant>=PlantSpecies::Count ||
+           (schema<GardenSchema && lot.plant>=PlantSpecies::Pea) ||
            (lot.plant!=PlantSpecies::Unknown &&
             !((lot.group==FoodGroup::Fruit && plantSpec(lot.plant).product==Berries) ||
-              (lot.group==FoodGroup::Fungi && plantSpec(lot.plant).product==Fungi))) ||
+              (lot.group==FoodGroup::Fungi && plantSpec(lot.plant).product==Fungi) ||
+              (lot.group==FoodGroup::Pulses && plantSpec(lot.plant).product==CultivatedPulses) ||
+              (lot.group==FoodGroup::Roots && plantSpec(lot.plant).product==CultivatedRoots))) ||
            (previous?lot.before(*previous):expiry!=lot.expiry)){
             r.data.setstate(std::ios::failbit);
             return;
@@ -479,6 +485,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
             }
         }
         else if(actor.cookingOutside()) r.data.setstate(std::ios::failbit);
+        if(schema>=GardenSchema) recordGarden(r,actor,time);
         if(schema>=ExposureSchema){
             r(actor.wastedFood);
             if(actor.wastedFood<0 || actor.wastedFood>1LL*time*std::numeric_limits<int>::max()){
