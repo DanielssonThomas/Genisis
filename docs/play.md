@@ -35,6 +35,33 @@ Run commands from the repository root. Both Windows launchers use Windows PowerS
 
 To make a package after a successful editor build, run `.\Tools\Package.ps1` from a clean checkout in PowerShell. Use `-Archive MyBuild` for a new folder under `Saved`. The launcher looks in the default `Package` folder. See the [package procedure](../Evidence/Integration.md#reproduce).
 
+## Settlement charters
+
+Select an adult, open **Plan** and scroll to **Shared duties**. Accepting tasks or following a guide, keeping agreements, contributing to a household or completing group jobs counts toward the two duties needed in that camp, at least 60 seconds apart. The opening title only coordinates voluntary plans.
+
+Use **G** to cycle questions, **J** to choose council majority or unanimity and whether challenges pause the disputed power or let it continue, and **V** to put the question. Wait for conversation and combat to finish. Try an assembly, elected council, nominated leader or crown. The last tally shows support among all local adults. Consent, trust and willingness to share affect each ballot. Ties fail. Settlers can continue without a charter.
+
+An assembly votes directly. For other forms, select each candidate with **[** or **]** and request **Confirm office**. A council has up to three seats. A leader or crown needs a new majority for every replacement. Request **Grant work** and **Grant stock** separately. Any member can challenge a grant or request recall. Select the challenger and press **J** on **Recall officer** to choose the officer. Use **Resolve challenge** to ask the adult majority to revoke it. **K** shows the result.
+
+## Trail surveys
+
+The work and stock grants last one camp day (720 simulation seconds). The Plan page shows how long each has left. The assembly can authorize an adult planner directly. For a council, nominated leader or crown, confirm the planner in office first.
+
+1. For a marked survey, choose a consenting neighbour with at least two sticks and a willingness to share. Select **Pledge marker** with **G**, select the authorized planner with **J**, then press **V**. The donor sets aside one stick for 60 seconds. Asking again withdraws it before installation. Other gifts, barter and private packs stay outside the allocation.
+2. Select the planner near other idle adults. Ask **Survey trails** with **V** after choosing a cap of two to five people with **J**. Wait until conversation, urgent needs and the previous party have cleared. Nearby workers choose to accept, delay or refuse. One group plan schedules the volunteers for separate scouting routes.
+3. Check both tallies on **Plan**. Work and markers need separate support. An elected council uses the routine threshold in its charter. The assembly uses an adult majority. A single confirmed officer can decide within the grants. Routine approval keeps its original denominator if an officer departs. A new officer cannot stand in for a missing yes vote. Stock approval covers at most one marker. The crew can leave without it.
+4. Work starts after five seconds. Keep the donor close to the planner for handover. During the 30-second approval window, a paused challenge to stock can hold the marker while the crew walks. A paused work challenge stops scouting. Request **Resolve challenge** to settle it. Check the volunteer count, remaining seconds and **Markers used** before and after **F5** and **F9**. The owner recovers any unspent reservation when the plan ends. A contributor outside the crew may leave for other work before handover. **All markers** includes earlier surveys, even after a recall or a failed vote.
+
+## Dissent and game reports
+
+A resident treating a collapsed patient can turn down an invitation to survey. Read the resident's explanation on **Plan** or in their recent memories. A worker who distrusts the planner may also refuse.
+
+Check **K** when an officer or grant is challenged. The first entry describes the temporary effect on scouting or a marker. **Resolve challenge** records the final count. Look at nearby listeners' memories and trust in the planner or recalled officer. Someone outside hearing range can keep a different opinion even after the survey closes.
+
+* On **Plan**, use **G** to select **Report scarce hares** and **V** to ask an adult to speak. Until #112 supplies field reports, this tests a local sample of at most one visible wild hare within 12 metres. Nearby campmates remember the warning for 120 simulation seconds. They may leave a hare alone even without a charter.
+* Choose a coordinator who heard the report and has work authority. Select **Rest hare snares**. **J** switches between 120 and 60 seconds. **V** asks the usual authorized voters. A hungry councillor may turn down a long rest and accept a shorter one. Check **Snare support** and propose a revision after a rejection.
+* Watch a settler with Snaring, a stick and fibre meet a hare. A hungry hunter who heard the result may still snare it and explain why. Someone who missed the vote can follow a private warning. **Challenge work** applies the charter's interim rule. Revocation or loss of the voting mandate ends the limit. The limit also expires at the end of the grant.
+
 ## Observer controls
 
 Close menus with **Esc** before using world shortcuts. During setup **1**, **2** and **3** select 1, 8 and 30 settlers. **B** cycles landscapes. Click the seed, type a number and press **Enter** to finish editing it.

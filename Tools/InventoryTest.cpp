@@ -474,7 +474,10 @@ static void craftedGear(World world){
         assert(world.snapshot(48).starts_with("Genisis 2 48 0 0 "));
         assert(world.snapshot(49).starts_with("Genisis 2 49 0 0 "));
         assert(world.snapshot(50).starts_with("Genisis 2 50 0 0 "));
-        assert(checkpoint.starts_with("Genisis 2 68 0 0 "));
+        assert(world.snapshot(68).starts_with("Genisis 2 68 0 0 "));
+        assert(world.snapshot(69).starts_with("Genisis 2 69 0 0 "));
+        assert(world.snapshot(70).starts_with("Genisis 2 70 0 0 "));
+        assert(checkpoint.starts_with("Genisis 2 71 0 0 "));
         World loaded;
         assert(loaded.restore(checkpoint) && loaded.snapshot()==checkpoint);
         assert(loaded.placedStock(2,Good::Stone)==1 && loaded.people[0].equipment.size()==2);

@@ -18,7 +18,10 @@ static constexpr int FishingSchema=65;
 static constexpr int KeeperSchema=66;
 static constexpr int KitchenSchema=67;
 static constexpr int CoastSchema=68;
-static constexpr int CurrentSchema=CoastSchema;
+static constexpr int CharterSchema=69;
+static constexpr int SurveySchema=70;
+static constexpr int DissentSchema=71;
+static constexpr int CurrentSchema=DissentSchema;
 static int fishWidth(int schema){return schema<CoastSchema?coastBank:fishCount;}
 // Historical count vectors end just before the old Unknown sentinel.
 static int foodWidth(int schema){
@@ -268,6 +271,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         if(batch.units){
             if(schema>=30){foodCounts(r,batch.food,schema);r(batch.drinks.count);}
             r(batch.kind,batch.expiry,batch.species.count,a.claimant,a.deadline,a.awaitingReply);
+            if(schema>=SurveySchema) r(a.marker);
             r.list(a.permitted,[&](int& actor){r(actor);},r.reading?unsigned(r.actorSlots):RosterReadLimit);
         }
     }
@@ -285,6 +289,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         r(f.at,f.peer,f.roll,f.odds,f.femaleAtAttempt,f.started,f.pending,f.lost,f.shelter,f.helper,f.review);
     }
     if(schema>=43) r(p.gestation.delivered,p.nameRecord);
+    if(schema>=DissentSchema) r(p.gameReport);
     for(auto& link:p.ties) r(link.trust,link.thanks,link.anger,link.breach,link.apology,link.evidence);
 }
 void archiveParty(Record& r,CampCouncil& board){
@@ -328,6 +333,7 @@ void archiveCamps(Record& r,int schema){
 bool validCouncils() const {
     for(int c=0;c<campCount();++c){
         auto& board=council(c);
+        if(!validCharter(c) || !validSurvey(c) || !validLimit(c)) return false;
         if(board.leader< -1 || (board.leader>=0 && (!adult(board.leader) || campOf(board.leader)!=c)) ||
            board.nextParty<0 || (board.nextParty>time && board.nextParty-time>60) ||
            !validPlan(board.groupPlan,c)) return false;
@@ -689,9 +695,38 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         }
         for(auto& p:people) r(p.outerSeams);
     }
+    if(schema>=CharterSchema) for(int c=0;c<campCount();++c){
+        auto& law=council(c).charter;
+        r(law.duties,law.firstDuty,law.form,law.yes,law.enrolled,law.question,law.unanimous,law.pause,law.work,law.stock);
+        r.list(law.officers,[&](int& slot){r(slot);},3);
+        r(law.dispute,law.target);
+        if(schema>=DissentSchema){
+            auto& limit=council(c).gameLimit;
+            r(limit.yes,limit.voters,limit.until,limit.workVotes,limit.witnesses,limit.duration);
+        }
+        if(schema>=SurveySchema){
+            r(law.workUntil,law.stockUntil);
+            auto& board=council(c);
+            auto& book=board.trailSurvey;
+            r(board.groupPlan.civic,book.yes,book.voters,book.limit,book.until,book.stockYes,book.allowance,
+              book.reserved,book.used,book.markers.count,book.installed,book.workVotes,book.stockVotes);
+        }else if(r.reading && (law.work || law.stock)){
+            if(time>std::numeric_limits<int>::max()-Charter::term){r.data.setstate(std::ios::failbit);return;}
+            if(law.work) law.workUntil=time+Charter::term;
+            if(law.stock) law.stockUntil=time+Charter::term;
+        }
+    }
 }
 std::string snapshot(int schema=CurrentSchema){
     if((regionalYields && schema<YieldSchema) || (continental() && schema<59) || (schema<46 && campCount()>1)) return {};
+    if(schema<DissentSchema){
+        for(auto& p:people) if(p.gameReport>=0) return {};
+        for(int c=0;c<campCount();++c) if(council(c).gameLimit.voters) return {};
+    }
+    if(schema<SurveySchema){
+        for(int c=0;c<campCount();++c) if(council(c).groupPlan.civic) return {};
+        for(auto& actor:people) if(actor.offer.marker) return {};
+    }
     Record out;
     out.data<<"Genisis 2 "<<schema<<" 0 0 ";
     archive(out,schema,Layout18::Ecology,RosterReadLimit);
@@ -885,6 +920,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         for(int i=0;i<next.size();++i)
             if(next.finishedSpeaking.contains(i) && next.campOf(i)!=next.meetingCamp) return false;
     }
+    for(auto& p:next.people) if(p.gameReport< -1 || p.gameReport>next.time) return false;
     if(!next.validCouncils() || next.extraReplies<0 || next.extraReplies>2) return false;
     for(int k=0;k<next.size();k++) if((next.workPlan[k] && !next.adult(k)) || next.workPlan[k]<0 || next.workPlan[k]>4 ||
         next.ballots[k]<0 || next.ballots[k]>3*next.size() ||
