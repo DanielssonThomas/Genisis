@@ -66,6 +66,12 @@ The [Plan panel](play.md#watch-a-timber-journey) reads the most recent trip. [Sc
 
 If Genisis ever replaces permanent slots, retain this entry and append “Superseded by” with a link to the new dated heading. Link back from the replacement.
 
+## Hare keeping (#115)
+
+A live snare places the same animal in the keeper's care. A feeding uses the first fresh fruit or root at the front of the pack, one drink and a work tick at a safe household roof. Existing home duties protect personal reserves. Hunger, thirst and exposure advance on the wildlife review clock. The keeper can catch up between reviews. When the keeper leaves, a willing adult in the same household can inherit the animal and its feeding record. Otherwise the hare returns to the local wild population.
+
+Harvest uses the hunting ledger and ends the animal's life. A keeper with supplies can choose another feeding and delay slaughter. Identity and needs stay on the animal so a transfer never restarts its production clock. See the [matched fixture](validation.md#hare-care) and [save format](saves.md#camp-compatibility).
+
 ## Release review
 
 At each release, the release maintainer follows guidance links, checks heading targets and the Axiom pin, and reruns documented commands from the release checkout. Send stale references or failed instructions to the feature maintainer for correction. The reviewer rechecks the corrected path or command before release. Keep only verified, reusable lessons. For recurring failures, prefer a focused fixture or hook.

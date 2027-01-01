@@ -92,6 +92,7 @@ void transferAnimal(Beast& b,int keeper){
         b.mate=b.due=0;
         b.dispersing=false;
     }
+    if(b.keeper<0 || keeper<0) b.fedAt=0;
     b.keeper=keeper;
     if(!historicalWildlife || keeper>=0) b.activity=keeper<0?"Roaming":"Tamed";
 }
@@ -101,6 +102,7 @@ void loseAnimal(Beast& b,AnimalLoss why){
     if(why==AnimalLoss::Harvest) ++area.harvested;
     else ++area.natural;
     if(b.keeper>=0){--herd[b.keeper];--area.captive;b.keeper=-1;}
+    b.fedAt=0;
     b.loss=why;
     b.awayUntil=goneForever;
     b.mate=b.due=0;

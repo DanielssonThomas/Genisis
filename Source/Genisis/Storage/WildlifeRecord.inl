@@ -12,6 +12,7 @@ bool validAnimalFamilies() const {
         if(!b.living() && (b.opponent>=0 || b.keeper>=0 || b.due || b.dispersing)) return false;
         if(b.legacyAway<0 || (b.legacyAway && b.loss!=AnimalLoss::Harvest)) return false;
         if(b.dispersing && (!reachable(b.rangeGoal) || animalStage(b)!=AnimalStage::Adult)) return false;
+        if(b.fedAt<0 || b.fedAt>time) return false;
         if(b.keeper>=0){
             if(!member(b.keeper) || b.kind!=Hare || b.due || b.dispersing) return false;
             ++kept[b.keeper];

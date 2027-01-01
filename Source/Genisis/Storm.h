@@ -703,7 +703,7 @@ struct Storm : Watershed, CampCouncil {
             for(auto& talk:nameTalks) if(talk.child) discussNames(*fact(talk.home),talk.child);
         }
         if(fireside && !discussion){
-            wildlifeStep();
+            wildlifeStep(&recovering);
             if(!localTurn && tactical()){
                 resolveStockStrain();
                 return;

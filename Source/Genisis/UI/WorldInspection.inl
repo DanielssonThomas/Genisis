@@ -140,6 +140,10 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         field(TEXT("Threat"),b.keeper>=0?FString(TEXT("Tame")):s.nursing(b)?FString(TEXT("Young")):str(b.threat()));
         field(TEXT("Potential yield"),str(b.yieldName()));
         field(TEXT("Keeper"),b.keeper<0?FString(TEXT("Wild")):name(b.keeper));
+        if(b.keeper>=0 && b.fedAt){
+            const int careLeft=FMath::Max(0,Storm::animalReviewSeconds-(s.time-b.fedAt));
+            field(TEXT("Care"),careLeft?FString::Printf(TEXT("Fed / %d s to harvest"),careLeft):FString(TEXT("Ready for harvest")));
+        }
         field(TEXT("Hunger"),percent(b.hunger));
         field(TEXT("Thirst"),percent(b.thirst));
         field(TEXT("Fatigue"),percent(b.fatigue));

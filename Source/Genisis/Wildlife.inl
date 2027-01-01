@@ -53,6 +53,7 @@ struct Beast {
     int id=0,born=0,dam=0,sire=0,mate=0,due=0;
     bool female=false,dispersing=false;
     AnimalLoss loss=AnimalLoss::None;
+    int fedAt=0;
     int legacyAway=0; // Preserved only for exact projection onto an earlier schema.
     bool living() const {return loss==AnimalLoss::None;}
     bool prey() const {return kind==Hare || kind==Deer || kind==Fox;}
@@ -145,6 +146,7 @@ void wildRecord(Record& r,int schema,int width){
     }
     if(schema>=18 && ecology()) for(auto& b:beasts) r(b.rangeGoal.x,b.rangeGoal.y);
     if(schema>=HuntingSchema) r(quarryId);
+    if(schema>=KeeperSchema) for(auto& b:beasts) if(b.keeper>=0) r(b.fedAt);
     if(!r.reading) return;
     auto validIndex=[&](int i){return i>=-1 && i<size();};
     bool ok=validIndex(combatant) && beasts.size()<=limit && validIndex(rival) && validIndex(helper) &&
@@ -200,6 +202,7 @@ void aidWounded(int i){
     }
 }
 #include "Environment/Hunting.inl"
+#include "Environment/Keeping.inl"
 #include "Encounters.inl"
 
 void animalMove(Beast& b,Point goal,double speed){
@@ -273,7 +276,7 @@ void forageWild(Beast& b,int index){
     }
     animalMove(b,goal,ecology()?niche.pace*activity:b.kind==Hare?.65:b.kind==Boar?.38:.5);
 }
-void wildlifeStep(){
+void wildlifeStep(DecisionFlags* busy=nullptr){
     reviewWildlife();
     for(int i=0;i<size();++i){
         if(!adult(i) || committedToTurn(i)) continue;
@@ -301,6 +304,10 @@ void wildlifeStep(){
             b.awayUntil=0;
         }
         if(b.keeper>=0){
+            if(!historicalKeepers && !historicalWildlife){
+                reviewKeeper(b,busy);
+                continue;
+            }
             if(committedToTurn(b.keeper)) continue;
             auto& farmer=people[b.keeper];
             if(time%120==0 && farmer.pos.distance(b.pos)<4 && farmer.hunger>.25 && b.hunger<.5){

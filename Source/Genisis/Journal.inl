@@ -15,7 +15,8 @@ static constexpr int MealSchema=62;
 static constexpr int WildlifeSchema=63;
 static constexpr int HuntingSchema=64;
 static constexpr int FishingSchema=65;
-static constexpr int CurrentSchema=FishingSchema;
+static constexpr int KeeperSchema=66;
+static constexpr int CurrentSchema=KeeperSchema;
 // Historical count vectors end just before the old Unknown sentinel.
 static int foodWidth(int schema){
     if(schema<HuntingSchema) return int(Inventory::FoodGroup::Meat);
@@ -36,6 +37,7 @@ static void foodKind(Record& r,Inventory::FoodGroup& group,int schema){
 #include "Storage/WildlifeRecord.inl"
 // Replay uses the inventory rules of the recorded schema.
 void replayInventory(int schema){
+    historicalKeepers=schema<KeeperSchema;
     historicalFishing=schema<FishingSchema;
     historicalHunting=schema<HuntingSchema;
     historicalExposure=schema<ExposureSchema;
@@ -792,6 +794,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     }else if(!first) return false;
     // Tape playback needs the original 24-tick counter until its final frame.
     if(schema<28 && !tape) next.migrateRepairs();
+    next.historicalKeepers=tape && schema<KeeperSchema;
     next.historicalFishing=tape && schema<FishingSchema;
     next.historicalHunting=tape && schema<HuntingSchema;
     if(schema<WildlifeSchema){

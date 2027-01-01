@@ -3,6 +3,7 @@
 #include "../Source/Genisis/Storage/Replay.h"
 #include "../Source/Genisis/Decision/Scheduling.h"
 #include "../Source/Genisis/Environment/HuntingReview.h"
+#include "../Source/Genisis/Environment/KeeperReview.h"
 #include <cassert>
 #include <iostream>
 using namespace Clearing;
@@ -530,6 +531,78 @@ static void declineSnare(){
     assert(!world.tactical() && p.sticks && p.fibre && world.beasts[0].living() && !world.herd[0]);
 }
 
+static void keeperCare(){
+    Storm camp;
+    assert(KeeperReview::cycle(camp));
+    assert(KeeperReview::opening(camp));
+    auto chosen=camp;
+    chosen.controlled[0]=true;
+    chosen.step();
+    assert(chosen.herd[0] && chosen.people[0].water && chosen.people[0].provisions);
+    assert(chosen.commit(0,{"feed-hare",1},chosen.options(0)) && !chosen.people[0].water &&
+           !chosen.people[0].provisions && chosen.beasts[0].fedAt==360);
+    assert(!chosen.commit(0,{"harvest-hare",1},chosen.options(0)));
+    replaySteps(camp,1);
+    assert(camp.beasts[0].fedAt && !camp.people[0].provisions);
+    auto continuous=camp;
+    continuous.controlled.fill(true);
+    for(int tick=0;tick<59;++tick) continuous.step();
+    assert(continuous.time==419 && continuous.herd[0] && continuous.beasts[0].fedAt==360 && !continuous.modelDecisions);
+    continuous.controlled.fill(false);
+    continuous.people[0].thirst=.1;
+    continuous.people[0].hunger=.55;
+    continuous.step();
+    assert(!continuous.herd[0] && continuous.people[0].hides==1);
+    auto ongoing=camp;
+    auto& keeper=ongoing.people[0];
+    keeper.receiveStock(Inventory::serving(Inventory::FoodGroup::Fruit,960,1,PlantSpecies::Apple,360));
+    keeper.receiveStock(Inventory::drink(Inventory::WaterSource::Rain));
+    ongoing.time=419;
+    ongoing.step();
+    assert(ongoing.herd[0] && ongoing.beasts[0].fedAt==420 && !keeper.provisions && !keeper.water && !keeper.hides);
+    ongoing.controlled[0]=true;
+    ongoing.time=480;
+    ongoing.wildlifeStep();
+    assert(ongoing.herd[0] && !keeper.hides && ongoing.commit(0,{"harvest-hare",1},ongoing.options(0)));
+    assert(!ongoing.herd[0] && keeper.hides==1 && !ongoing.commit(0,{"harvest-hare",1},ongoing.options(0)));
+    camp.people[0].hunger=.55;
+    camp.time=419;
+    replaySteps(camp,1);
+    assert(!camp.herd[0]);
+
+    assert(KeeperReview::opening(camp));
+    Storm migrated;
+    assert(migrated.restore(camp.snapshot(65)) && !migrated.beasts.front().fedAt);
+    auto legacy=camp;
+    legacy.historicalKeepers=true;
+    replaySteps(legacy,1,65);
+    assert(!legacy.beasts[0].fedAt && legacy.people[0].water);
+    auto dry=camp;
+    dry.people[0].takeStock(Storm::Good::Water,1);
+    auto polluted=dry;
+    polluted.people[0].receiveStock(Inventory::drink(Inventory::WaterSource::Contaminated));
+    auto hungry=camp;
+    hungry.people[0].takeStock(Storm::Good::Food,1);
+    auto exposed=camp;
+    exposed.people[0].work=0;
+    for(auto* world:{&dry,&polluted,&hungry,&exposed}){
+        world->time=360;
+        world->people[0].hunger=.7;
+        world->wildlifeStep();
+        assert(world->people[0].hunger==.7 && !world->beasts[0].fedAt && !world->people[0].hides);
+    }
+    assert(polluted.people[0].provisions && polluted.people[0].water);
+    assert(dry.people[0].provisions && hungry.people[0].water && exposed.beasts[0].fatigue>0);
+    for(int t=420;t<=600;t+=60){
+        dry.time=t;
+        dry.wildlifeStep();
+    }
+    assert(dry.beasts[0].loss==Storm::AnimalLoss::Scarcity && dry.validAnimalFamilies() && !dry.herd[0]);
+    auto refused=camp;
+    assert(refused.leave(0) && refused.beasts[0].keeper<0 && refused.validAnimalFamilies());
+    std::cout<<"Hare #1 / roots 1 water 1 / meat 1 hide 1 bone 1 / neglected yield 0 / successor #3\n";
+}
+
 int main(){
     declineSnare();
     compareHareRanges();
@@ -623,6 +696,7 @@ int main(){
     world.beasts={{hunter.pos,Storm::Hare}};
     world.wildlifeStep();
     assert(world.herd[0]==1 && !hunter.fibre && !hunter.sticks);
+    world.historicalKeepers=true; // Legacy tapes retain the original herd meal.
     hunter.hunger=.7;
     world.time=120;
     world.wildlifeStep();
@@ -670,5 +744,6 @@ int main(){
     conflict.beasts={{Point{100,10},Storm::Hare},{Point{101,10},Storm::Bear}};
     conflict.wildlifeStep();
     assert(conflict.beasts[0].activity=="Fleeing" && conflict.beasts[0].pos.x<100);
+    keeperCare();
     std::cout<<"Exploration, flight, combat, recovery, trapping and herd food passed\n";
 }

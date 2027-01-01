@@ -276,6 +276,12 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         for(int k=0;k<4;k++) if(p.known[k] || sees(p,resources[k])) add("visit",k);
         for(int j=0;j<size();j++) if(adult(j) && i!=j && sees(p,people[j].pos)) add("meet",j+1);
     }
+    if(!historicalKeepers && controlled[i] && herd[i] && readyForHome(i)){
+        for(auto& b:beasts) if(herdVisit(i,b)){
+            if(mayFeedHerd(i,b)) add("feed-hare",b.id);
+            if(readyForHerd(b) && canHunt(p,b)) add("harvest-hare",b.id);
+        }
+    }
     add("decline");
     add("rest");
     if((!fireside || p.thirst>=.2) && (p.water || (p.known[0] && clearPath(resources[0])))) add("drink");
@@ -539,6 +545,8 @@ std::string options(int i,bool preview=false) const {
          <<(p.metalworking?". Trained / 9 copper + 1 tin + 1 stick -> 10 bronze. 5 bronze + 1 stick -> axe.":
             ". Try alloy after fire and stone axe with both ores.");
     if(!replayBeforeBarter){
+        if(lists("feed-hare")) s<<" | feed-hare: spend one fresh fruit or root and one water for the named hare";
+        if(lists("harvest-hare")) s<<" | harvest-hare: slaughter the named hare for meat, hide and bone";
         if(lists("season")) s<<" | season: use one yarrow for flavor in your next cooked meal instead of rest.";
         if(lists("barter-timber")) s<<" | barter-timber: pay 1 food for 1 carried stick";
         if(lists("repay-stick")) s<<" | repay-stick: give 1 carried stick to settle your late delivery";
@@ -651,6 +659,15 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
             people[workerIndex(k)].offer.claimant=0;
             return true;
         }
+    }
+    if(verb=="feed-hare" || verb=="harvest-hare"){
+        // The freshly validated menu names the stable animal, never a roster index.
+        for(auto& b:beasts) if(b.id==k){
+            tendHerd(b,verb=="harvest-hare");
+            p.retry=time+1;
+            return true;
+        }
+        return false;
     }
     if(verb=="first-aid"){
         if(mayOfferCare(i,k-1)) startCare(i,k-1);

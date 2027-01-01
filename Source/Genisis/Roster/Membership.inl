@@ -103,7 +103,17 @@ void retireResident(int i){
         if(people[j].proposal==i || j==i) people[j].proposal=-1;
         if(people[j].host==i) people[j].host=-1;
     }
-    for(auto& b:beasts) if(b.keeper==i) transferAnimal(b,-1);
+    int successor=-1;
+    if(herd[i] && !historicalKeepers && !historicalWildlife){
+        if(auto* home=household(i)){
+            int peer=home->from==i?home->to:home->from;
+            if(adult(peer) && people[peer].consent) successor=peer;
+        }
+    }
+    for(auto& b:beasts) if(b.keeper==i){
+        transferAnimal(b,successor);
+        if(successor>=0) note(successor,"Took over care of "+std::string(b.species())+" #"+std::to_string(b.id));
+    }
     herd[i]=0;
     for(int& vote:ballots) if(vote && (vote-1)%size()==i) vote=0;
     auto& board=councilFor(i);

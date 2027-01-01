@@ -2,6 +2,7 @@
 #include "Grove.h"
 #include "Construction/ExtensionReview.h"
 #include "Environment/HuntingReview.h"
+#include "Environment/KeeperReview.h"
 #include "Environment/FishingReview.h"
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
@@ -424,6 +425,16 @@ void AStormView::DrawHUD(){
             bool passed=VillageFiles::libraryCheck();
             AcceptanceReceipt(TEXT("WorldLibrary"),passed && !Minds.Calls);
             UE_LOG(LogTemp,Display,TEXT("Library gate: %s"),passed?TEXT("PASS"):TEXT("FAIL"));
+            UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+        }
+        return;
+    }
+    if(FParse::Param(FCommandLine::Get(),TEXT("KeeperCheck"))){
+        if(!CheckFrame++){
+            Clearing::Storm camp;
+            const bool passed=Clearing::KeeperReview::cycle(camp) && !Minds.Calls;
+            AcceptanceReceipt(TEXT("Keeper"),passed);
+            UE_LOG(LogTemp,Display,TEXT("Keeper gate: %s provider calls=%d"),passed?TEXT("PASS"):TEXT("FAIL"),Minds.Calls);
             UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
         }
         return;
