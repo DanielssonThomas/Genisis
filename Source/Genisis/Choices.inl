@@ -298,6 +298,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         for(int k=Hut;k<ItemCount;k++) if(canUpgrade(i,k)) add("make-"+kit[k].id,k);
     if(p.bed>=0 && p.pos.distance(people[p.bed].pos)<=(fireside?3:12) && p.bed!=i && hosts(p.bed,i)) add("leave",p.bed+1);
     if(canCook(p)) add("cook");
+    if(canSeason(i)) add("season");
     for(int kind:{DressStone,FitMasonry})
         if(canMason(i,kind)) add(masonryAction(kind),kind);
     if(!replayBeforeBronze && metalWorker(i)){
@@ -538,6 +539,7 @@ std::string options(int i,bool preview=false) const {
          <<(p.metalworking?". Trained / 9 copper + 1 tin + 1 stick -> 10 bronze. 5 bronze + 1 stick -> axe.":
             ". Try alloy after fire and stone axe with both ores.");
     if(!replayBeforeBarter){
+        if(lists("season")) s<<" | season: use one yarrow for flavor in your next cooked meal instead of rest.";
         if(lists("barter-timber")) s<<" | barter-timber: pay 1 food for 1 carried stick";
         if(lists("repay-stick")) s<<" | repay-stick: give 1 carried stick to settle your late delivery";
         if(lists("hire-wood")) s<<" | hire-wood: pay 1 food on delivery of 1 freshly cut stick";
@@ -678,6 +680,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     else if(verb=="extend"){if(!startExtension(i)) return false;}
     else if(verb=="build") p.task=Build;
     else if(auto recipe=preservationChoice(verb)) return startPreservation(i,*recipe);
+    else if(verb=="season") return gatherSeasoning(i);
     else if(verb=="cook"){if(!startMeal(p)) return false;}
     else if(verb=="store" || verb=="withdraw"){
         if(!moveStock(i,Good(k),verb=="store")) return false;

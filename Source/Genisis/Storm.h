@@ -783,9 +783,10 @@ struct Storm : Watershed, CampCouncil {
             case Eat:
                 if(trackSupplies()) ++p.supplies.work;
                 if(p.provisions){
+                    bool old=p.stale(time);
                     p.eatStored(time);
                     p.task=Think;
-                    note(i,p.stale(time)?"ate stale food / half nourishment":"ate stored food");
+                    note(i,(p.historicalMeals?p.stale(time):old)?"ate stale food / half nourishment":"ate stored food");
                 } else if(int stand=nearbyFruit(p);stand>=0){
                     if(arrive(trees[stand].pos)) gatherNearby(i);
                 } else if(arrive(resources[1])){
@@ -807,7 +808,7 @@ struct Storm : Watershed, CampCouncil {
                             crop.units-=p.provisions-stored;
                         }
                     }else p.gatherFood(time,productSpecies(Berries));
-                    p.hunger=0;
+                    if(!trackSupplies() || p.historicalMeals) p.hunger=0;
                     p.task=Think;
                     note(i,"ate berries");
                 }

@@ -201,9 +201,24 @@ struct Life : Identity, Inventory::Stock {
     Inventory::FoodGroup cooking=Inventory::FoodGroup::Unknown;
     int harvestAt=0;
     Garden garden;
-    void consumeFood(Inventory::FoodGroup group){
-        intake.eat(group);
+    bool historicalMeals=false,seasoning=false,cookingStale=false;
+    Preparation cookingMethod=Preparation::Unknown;
+    void consumeFood(Inventory::FoodGroup group,Preparation method=Preparation::Fresh,bool staleServing=false,bool hot=false){
         ++supplies.eaten;
+        if(historicalMeals){
+            intake.eat(group);
+            hunger=staleServing?hunger*.5:0;
+            if(hot) mood=std::min(1.,mood+.12);
+            return;
+        }
+        bool seasoned=seasoning && (hot || method==Preparation::FireCooked);
+        if(seasoned) seasoning=false;
+        const double priorMorale=intake.morale();
+        Inventory::MealRecord serving{group,method,staleServing,seasoned,hot};
+        intake.record(serving);
+        if(group==Inventory::FoodGroup::Unknown) hunger=staleServing?hunger*.5:0;
+        else hunger=std::max(staleServing?hunger*.5:0.,hunger-serving.relief());
+        mood=std::clamp(mood-priorMorale+intake.morale(),0.,1.);
     }
     void consumeWater(Inventory::WaterSource source){
         intake.drink(source);
@@ -261,9 +276,14 @@ struct Life : Identity, Inventory::Stock {
     bool canStoreFood() const {return canCarry(Good::Food,1);}
     bool stale(int now) const {return foodExpiry>0 && foodExpiry-now<=120;}
     void eatStored(int now){
-        bool old=stale(now);
-        consumeFood(takeStock(Good::Food,1).food.first());
-        hunger=old?hunger*.5:0;
+        eatFrom(*this,now);
+    }
+    void eatFrom(Life& donor,int now){
+        bool old=donor.stale(now);
+        auto batch=donor.takeStock(Good::Food,1);
+        if(!batch.units) return;
+        auto method=batch.lots.empty()?Preparation::Unknown:batch.lots.front().preparation;
+        consumeFood(batch.food.first(),method,old);
     }
     void tendStores(int now,bool home,bool current=false){
         if(int spoiled=spoiledUnits(now)){

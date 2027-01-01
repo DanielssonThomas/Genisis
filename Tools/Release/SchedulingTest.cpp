@@ -495,10 +495,14 @@ static void savedAllowance(){
     assert(loaded.restore(limited) && "the final daily dispatch and urgent tie order must survive reload");
     // Schema 61 adds regional records only to continental worlds. This
     // generation-three save still has the exact allowance payload from 60.
-    auto current=limited;
-    current.replace(std::string("Genisis 2 ").size(),2,"61");
+    auto regional=limited;
+    regional.replace(std::string("Genisis 2 ").size(),2,"61");
+    const auto current=loaded.snapshot();
+    Storm resumed;
+    assert(current.starts_with("Genisis 2 62 0 0 ") && resumed.restore(current) && resumed.snapshot()==current);
     auto unchanged=[&](){
-        return loaded.snapshot()==current && loaded.snapshot(60)==limited && loaded.snapshot(59)==legacy;
+        return loaded.snapshot()==current && loaded.snapshot(61)==regional &&
+            loaded.snapshot(60)==limited && loaded.snapshot(59)==legacy;
     };
     assert(unchanged());
     auto overspent=limited;

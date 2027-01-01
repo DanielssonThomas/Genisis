@@ -79,7 +79,14 @@ bool canCook(const Person& p) const {
 }
 bool startMeal(Person& p){
     if(p.job.type>=0 || !canCook(p)) return false;
-    p.cooking=p.takeStock(Good::Food,1).food.first();
+    p.cookingStale=!p.historicalMeals && p.stale(time);
+    auto ingredient=p.takeStock(Good::Food,1);
+    p.cooking=ingredient.food.first();
+    if(!p.historicalMeals){
+        p.cookingMethod=ingredient.lots.empty()?Preparation::Unknown:ingredient.lots.front().preparation;
+        if(p.cookingMethod!=Preparation::Dried && p.cookingMethod!=Preparation::Smoked)
+            p.cookingMethod=Preparation::FireCooked;
+    }
     p.spendSticks(1);
     p.job={80,-1,Meal,9};
     return true;

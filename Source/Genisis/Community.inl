@@ -173,6 +173,8 @@ void cancelJob(int i){
     p.job={};
     if(p.cookingOutside()) p.discardCampInput();
     p.cooking=Inventory::FoodGroup::Unknown;
+    p.cookingMethod=Preparation::Unknown;
+    p.cookingStale=false;
     p.task=Think;
     p.nextTalk=time+80;
     p.retry=time+1;
@@ -310,7 +312,7 @@ void scoreRoom(int i,int owner){
     if(!ecology()) p.cold=std::max(0.,p.cold-warmth*.005);
     p.crowding=std::max(0.,double(cover.occupants)/std::max(1,cover.capacity)-.5)*.24;
     p.joy=p.beauty(room);
-    p.mood=std::clamp(.42+p.comfort*.35+p.joy-p.crowding-p.cold*.35-p.hunger*.15,0.,1.);
+    p.mood=std::clamp(.42+p.comfort*.35+p.joy-p.crowding-p.cold*.35-p.hunger*.15+p.intake.morale(),0.,1.);
     ++p.roomTime;
 }
 bool advanceJob(int i){
@@ -422,9 +424,11 @@ bool advanceJob(int i){
     } else if(job.type==80 && p.cookingOutside()){
         serveWoodland(i);
     } else if(job.type==80){
-        p.consumeFood(p.cooking);
+        p.consumeFood(p.cooking,p.cookingMethod,p.cookingStale,true);
         p.cooking=Inventory::FoodGroup::Unknown;
-        p.hunger=0;p.mealAt=time;p.mood=std::min(1.,p.mood+.12);
+        p.cookingMethod=Preparation::Unknown;
+        p.cookingStale=false;
+        p.mealAt=time;
         p.tired=std::max(0.,p.tired-.08);
         note(i,"ate hot meal");
     } else {
@@ -637,7 +641,7 @@ void finishMetabolism(int i,Person& p,bool dry){
     p.thirst+=.004;
     p.hunger+=p.familyDemand*(!legacy && time-p.mealAt<120 && p.mealAt>0?.002:.003);
     if(!dry){
-        p.mood=std::clamp(.48-p.wet*.2-p.cold*.25-p.tired*.2,0.,1.);
+        p.mood=std::clamp(.48-p.wet*.2-p.cold*.25-p.tired*.2+p.intake.morale(),0.,1.);
     }
     p.symptom=p.cold>.7?"Shivering":p.tired>.8?"Heavy limbs":p.thirst>.72?"Dry mouth":p.hunger>.7?"Empty stomach":p.injury?"Sore shoulder":"Steady";
     if(wound[i] && p.collapse) p.symptom=wounds[wound[i]];

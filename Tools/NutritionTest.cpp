@@ -135,6 +135,69 @@ static void diet(){
     assert(!old.hunger && !old.intake.protein() && !old.intake.varied());
 }
 
+static void equalPortions(){
+    Person fruit,pulses;
+    fruit.hunger=pulses.hunger=1.35;
+    fruit.receiveStock(Inventory::serving(FoodGroup::Fruit,600));
+    pulses.receiveStock(Inventory::serving(FoodGroup::Pulses,600));
+    fruit.eatStored(1);
+    pulses.eatStored(1);
+    assert(fruit.hunger>pulses.hunger);
+    assert(fruit.intake.kcal==27 && pulses.intake.kcal==170);
+    Person dried;
+    dried.hunger=1.35;
+    dried.receiveStock(Inventory::serving(FoodGroup::Fruit,600,1,PlantSpecies::Blackberry,0,Preparation::Dried));
+    dried.eatStored(1);
+    assert(dried.intake.kcal==24 && dried.intake.protein()==1 && dried.hunger>fruit.hunger);
+    Person guest;
+    guest.hunger=1.35;
+    guest.eatFrom(dried,1);
+    assert(guest.intake.recent.empty() && guest.hunger==1.35);
+    assert(fruit.intake.protein()==1 && pulses.intake.protein()==13);
+}
+
+static void seasoning(){
+    Storm world(731,false,1);
+    world.settle();
+    auto& p=world.people[0];
+    p.discover(Meal);
+    p.pos=world.productSite(Herbs);
+    p.task=Think;
+    world.harvest[Herbs]={1,0};
+    auto plain=world;
+    auto tired=p.tired;
+    assert(world.commit(0,{"season"},world.options(0)));
+    assert(p.seasoning && !world.harvest[Herbs].units && !world.canSeason(0));
+    assert(tired==p.tired && p.intake.recent.empty() && !p.intake.kcal);
+    Storm loaded;
+    assert(loaded.restore(world.snapshot()));
+    auto& seasoned=loaded.people[0];
+    auto& control=plain.people[0];
+    for(auto* eater:{&seasoned,&control}){
+        eater->mood=.3;
+        eater->hunger=1.1;
+        eater->consumeFood(FoodGroup::Fungi,Preparation::FireCooked);
+    }
+    assert(!seasoned.seasoning && seasoned.intake.recent.back().seasoned);
+    assert(seasoned.mood>control.mood && seasoned.intake.morale()>control.intake.morale());
+    assert(seasoned.intake.kcal==control.intake.kcal && seasoned.intake.protein()==control.intake.protein());
+    assert(seasoned.hunger==control.hunger && seasoned.supplies.eaten==1);
+    for(int i=0;i<4;++i) seasoned.consumeFood(FoodGroup::Fungi,Preparation::FireCooked);
+    assert(!seasoned.intake.varied() && seasoned.intake.protein()==10 && seasoned.intake.recent.size()==4);
+    for(auto& meal:seasoned.intake.recent) assert(!meal.seasoned);
+    seasoned.consumeFood(FoodGroup::Fruit);
+    assert(seasoned.intake.varied());
+    Storm copy;
+    assert(copy.restore(loaded.snapshot()) && copy.snapshot()==loaded.snapshot());
+    assert(copy.people[0].intake.varied() && copy.people[0].intake.kcal==82);
+    auto before=copy.snapshot();
+    loaded.people[0].intake.recent.back().seasoned=true;
+    assert(!copy.restore(loaded.snapshot()) && copy.snapshot()==before);
+    copy.time=720;
+    copy.closeSupplyDay();
+    assert(!copy.people[0].intake.kcal && copy.people[0].intake.recent.empty());
+}
+
 static void sharedMeal(){
     Storm camp(731,false,2);
     auto& donor=camp.people[0];
@@ -164,6 +227,8 @@ static void sharedMeal(){
     for(int t=0;t<10;++t) resumed.advanceJob(1);
     assert(resumed.people[1].intake.grams(FoodGroup::Pulses)==13);
     assert(!resumed.people[0].intake.protein());
+    assert(resumed.people[1].intake.kcal==162 && resumed.people[1].supplies.eaten==1);
+    assert(resumed.people[1].intake.recent.back().hot);
     auto& interrupted=copy.people[1];
     copy.cancelJob(1);
     assert(!interrupted.intake.protein() && interrupted.cooking==FoodGroup::Unknown);
@@ -438,13 +503,45 @@ static void independentHarvests(){
     assert(receiver.provisions==1);
 }
 
+static void earlierMealReplay(){
+    Storm world(731,false,1);
+    world.turns=0;
+    auto& p=world.people[0];
+    p.hunger=1.09;
+    p.thirst=p.tired=.1;
+    p.task=Eat;
+    p.receiveStock(Inventory::serving(FoodGroup::Fruit,600));
+    std::stringstream tape;
+    tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(world.snapshot(61))<<"\n";
+    auto frame=[&](char verb){
+        tape<<verb<<" "<<world.time<<" "<<world.start<<" "<<world.end<<" "<<int(world.weather)
+            <<" "<<world.intensity<<" "<<world.phaseIndex<<" 0 ";
+    };
+    frame('S');
+    tape<<"0 0 0\n";
+    world.replayInventory(61);
+    world.step();
+    assert(!p.hunger && p.intake.protein()==1 && !p.intake.kcal);
+    frame('E');
+    tape<<std::quoted(world.snapshot(61));
+    Storm resumed;
+    assert(Replay::play(tape,resumed) && !resumed.people[0].historicalMeals);
+    auto& migrated=resumed.people[0];
+    assert(migrated.intake.protein()==1 && migrated.intake.recent.empty());
+    migrated.consumeFood(FoodGroup::Pulses);
+    assert(migrated.intake.varied() && migrated.intake.kcal==170);
+}
+
 int main(){
+    earlierMealReplay();
     tendedPlots();
     independentHarvests();
     limitedSupplies();
     crowdedSpring();
     waterSafety();
     diet();
+    equalPortions();
+    seasoning();
     sharedMeal();
     coverage();
     previousRecording();

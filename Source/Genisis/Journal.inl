@@ -11,7 +11,8 @@ static constexpr int PreservationSchema=58;
 static constexpr int GranarySchema=59;
 static constexpr int AllowanceSchema=60;
 static constexpr int YieldSchema=61;
-static constexpr int CurrentSchema=YieldSchema;
+static constexpr int MealSchema=62;
+static constexpr int CurrentSchema=MealSchema;
 #include "Storage/GardenRecord.inl"
 // Replay uses the inventory rules of the recorded schema.
 void replayInventory(int schema){
@@ -23,6 +24,7 @@ void replayInventory(int schema){
     historicalGranaries=schema<GranarySchema;
     for(auto& p:people){
         if(p.historicalStores && schema>=StoreSchema) p.barrel=p.skills[Barrel];
+        p.historicalMeals=schema<MealSchema;
         p.historicalStores=schema<StoreSchema;
         p.historicalFood=schema<LotSchema;
         if(p.historicalFood) p.lots.clear();
@@ -479,6 +481,21 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     }
     for(auto& actor:people){
         if(!r.data) return;
+        if(schema>=MealSchema){
+            auto& today=actor.intake;
+            r(actor.seasoning,actor.cookingMethod,actor.cookingStale,today.kcal);
+            r.list(today.recent,[&](Inventory::MealRecord& meal){
+                r(meal.group,meal.preparation,meal.stale,meal.seasoned,meal.hot);
+            },Inventory::Intake::historySize);
+            if(!r.data) return;
+            Inventory::MealRecord pending{actor.cooking,actor.cookingMethod,false,false,true};
+            if((actor.cookingMethod!=Preparation::Unknown || actor.cookingStale) &&
+               (actor.job.type!=80 || actor.cookingOutside() || !pending.valid())){
+                r.data.setstate(std::ios::failbit);
+                return;
+            }
+            if(!today.validMeals()) r.data.setstate(std::ios::failbit);
+        }
         if(schema>=TastingSchema) r(actor.triedWoodland);
         if(schema>=CampMealSchema){
             auto& lot=actor.campInput;

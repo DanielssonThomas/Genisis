@@ -59,6 +59,7 @@ int appendResident(bool surveyNow){
     resizeRoster(i+1);
     auto& p=people[i];
     p.randomize(seed,i,equal);
+    p.historicalMeals=i>0 && people[0].historicalMeals;
     p.intake.firstDay=time/720+(time%720!=0);
     // Keep the historical sex bit and mix slot. Reserve a new voice key
     // even if a migrated or re-rolled resident already used this mix.
@@ -124,6 +125,8 @@ void retireResident(int i){
     p.job={};
     if(p.cookingOutside()) p.discardCampInput();
     p.cooking=Inventory::FoodGroup::Unknown;
+    p.cookingMethod=Preparation::Unknown;
+    p.cookingStale=false;
     withdrawPermission(p.id);
     p.departed=true;
     if(p.deathCause){

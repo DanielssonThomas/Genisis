@@ -117,9 +117,7 @@ void careVisit(int volunteer,int child,const Support& needs){
     p.lastCare=time;
     p.lastHelper=q.id;
     if(needs.needsFood && canFeed(volunteer,child)){
-        const bool stale=q.stale(time);
-        p.consumeFood(q.takeStock(Good::Food,1).food.first());
-        p.hunger=stale?p.hunger*.5:0;
+        p.eatFrom(q,time);
         ++stockRevision;
     }
     if(needs.needsWater && hasSurplus(volunteer,Good::Water)){

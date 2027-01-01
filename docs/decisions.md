@@ -2,6 +2,10 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2027-01-01 · Servings and seasoning
+
+[#106](https://github.com/DanielssonThomas/Genisis/issues/106) extends [daily intake](../Source/Genisis/Inventory/Stock.h) at the point of eating. The [protein and variety rule](../Evidence/Capabilities.md#food-portions) counts each group once toward diversity. Processing changes energy and fullness once. Cooks can spend one local yarrow harvest on enjoyment. The [Pack](../Source/Genisis/UI/Inspector.inl) reads the selected resident’s latest four servings. Keeping daily totals separately lets earlier portions contribute after their rows leave the inspector. [NutritionTest](../Tools/NutritionTest.cpp) compares equal servings, reload and historical replay.
+
 ## 2026-12-31 · Regional yields
 
 [New continental openings](https://github.com/DanielssonThomas/Genisis/commit/49fe643083c3c3b2ffd3ac9842d8676fd5a62720) place five fruit plants in ordinary stand slots. Each has a separate seasonal crop. Picking preserves the stand. Taking its last timber unit leaves a stump. The banana has no timber. Regional boars and hares use the existing wildlife roster. Tropical copper and tundra tin divide the original ore supply so the number of possible bronze batches stays fixed. [Schema 61](saves.md#camp-compatibility) preserves existing camps without moving their resources.

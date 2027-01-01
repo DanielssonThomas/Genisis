@@ -225,7 +225,18 @@ void AStormView::Details(float w,float h){
         if(s.trackSupplies()){
             const auto& today=p.intake;
             using Inventory::FoodGroup;
+            field(TEXT("Energy today"),number(today.kcal)+TEXT(" kcal"));
             field(TEXT("Protein today"),number(today.protein())+TEXT(" g"));
+            if(p.seasoning) field(TEXT("Yarrow"),TEXT("Next cooked meal"));
+            for(auto entry=today.recent.rbegin();entry!=today.recent.rend();++entry){
+                const auto& serving=*entry;
+                FString label=str(Inventory::portions[int(serving.group)].name);
+                field(entry==today.recent.rbegin()?TEXT("Last serving"):TEXT("Earlier"),label);
+                note(FString::Printf(TEXT("%s%s%s   %d kcal   %d g protein"),
+                    *str(serving.method()),serving.seasoned?TEXT(" + yarrow"):TEXT(""),
+                    serving.stale?TEXT(" / stale"):TEXT(""),serving.energy(),Inventory::portions[int(serving.group)].protein),Muted);
+                note(FString::Printf(TEXT("Fullness %.2f    Enjoyment %+d"),serving.relief(),serving.enjoyment()),Muted);
+            }
             field(TEXT("Pulses / roots"),FString::Printf(TEXT("%d g / %d g"),today.grams(FoodGroup::Pulses),today.grams(FoodGroup::Roots)));
             field(TEXT("Woodland trial"),p.triedWoodland?TEXT("Refuses raw"):TEXT("Unknown"));
             field(TEXT("Fruit / fungi"),FString::Printf(TEXT("%d g / %d g"),today.grams(FoodGroup::Fruit),today.grams(FoodGroup::Fungi)));

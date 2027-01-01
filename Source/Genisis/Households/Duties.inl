@@ -213,9 +213,7 @@ bool provideCare(int caregiver,int patient,DecisionFlags& recovering){
             ++stockRevision;
             logEvent(caregiver,Cooperation,"Brought a drink during collapse",patient);
         }else if(p.hunger>1.18 && canFeed(caregiver,patient)){
-            bool stale=q.stale(time);
-            p.consumeFood(q.takeStock(Good::Food,1).food.first());
-            p.hunger=stale?p.hunger*.5:0;
+            p.eatFrom(q,time);
             ++stockRevision;
             logEvent(caregiver,Cooperation,"Brought a meal during collapse",patient);
         }else if(wound[patient] && !p.dressed){
