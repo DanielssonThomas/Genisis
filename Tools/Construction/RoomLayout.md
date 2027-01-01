@@ -142,6 +142,59 @@ envelope before any placement. Keep existing sites, stock and occupants
 intact wherever those checks fail. Moving stock between owners and
 adding capacity require separate decisions.
 
+## New-build anchors
+
+The [portable layout](../../Source/Genisis/Interiors/Layout.h) gives both
+the site check and the cutaway the following positions in centimetres.
+Measure from the centre of the board surface, with X inward and Y across
+the entrance. A stop is the centre of a 100 × 100 cm standing space.
+The path starts at the centre of the inside landing, follows the aisle,
+then turns sideways. These are individual approaches. The bench has two
+places and one shared approach. The shelf and basket are reservations
+for #225. Goods remain on the existing ledger and the rack stays outside.
+
+| Destination | Centre (X, Y) | Approach stop (X, Y) |
+| --- | --- | --- |
+| Owner bed | 50, −150 | 40, −50 |
+| Guest bed | 50, 150 | 40, 50 |
+| Sleeping bay bed | 70, 0 | −40, 0 |
+| Hearth | −110, −100 | −100, −10 |
+| Bench | −120, 108 | −85, 10 |
+| Work position | −85, 0 | −85, 0 |
+| Basket | −75, 127 | −3, 50 |
+| Shelf | 135, 0 | 70, 0 |
+| Outdoor rack | 205, 0 | 280, 0 |
+
+The front approach spans 120 cm between the jambs. Keep 120 cm clear
+inside and outside the wall, plus 26 cm of tread on the ground or 104 cm
+on stilts. The main and bay require separate landing checks. A later
+upgrade to stilts must still leave the extra treads clear. If a basket
+blocks the work after it starts, cancel and return the reserved materials.
+
+### Constrained lots
+
+The [construction fixture](../ConstructionTest.cpp) starts four residents
+on the same terrain with an existing Lodge or a fresh survey. Coordinates
+are simulation metres. The builder keeps the original doorway and pile.
+
+| Forest seed | Main site | Bay outcome |
+| --- | --- | --- |
+| 166, original Lodge | −5.580, 9.303 | The existing site stays fixed. A new bay on side −1 finished at second 1,158 with 6 delivered timber and 3 dropped. |
+| 166, new Lodge | −6.598, 5.732 | Neither side was visible from the entrance at commitment. The extension was declined. The snapshot before and after the attempt matched. |
+| 47, new Lodge | −1.954, −4.175 | A new bay on side −1 finished at second 1,062 with 6 delivered timber and 2 dropped. |
+
+On seed 166 a tin deposit at (−7, 9) lies inside the proposed new main
+footprint at the historical site. Keep the existing Lodge there. Do not
+replace its walls or move the deposit to fit an enlargement.
+
+Both completed bays reached 180 work and three places in all. Each test
+reloads while carrying timber and reconciles every drop. The starting
+Lodge is furnished in the fixture. The times measure the offline bay
+run from the handoff at second 314. They do not measure first-roof time.
+Do not treat the second row as permission to move the first household
+or to clear a neighbouring lot. A forced move would require a separate
+owner decision.
+
 ## Reproduce the room checks
 
 Use the [single machine lock](Dwelling.md) from a fresh worktree. Run
@@ -150,6 +203,8 @@ Use a unique label on each attempt. The original survey remains available
 without `-Spacious`.
 
     ./Tools/Construction/Exclusive.ps1 Rooms220 {
+        & "$engine/Binaries/ThirdParty/Python3/3.13/Win64/python.exe" -B Tools/Construction/DwellingTest.py
+        if($LASTEXITCODE){throw 'Survey calibration failed'}
         ./Tools/Construction/Rooms.ps1
         Build-Editor
         foreach($tier in 0..3){
@@ -159,7 +214,11 @@ without `-Spacious`.
 
 [RoomCheck.py](RoomCheck.py) compares submitted decks and both sides of
 the entrance with the clearances above, matches visible boards to portable
-anchors and checks the selected sleeper after reload. Inspect the captured
+anchors and checks the selected sleeper after reload. Each new survey
+also records the aisle and turn for every approach in `routes.csv`.
+The check clips submitted triangles against those volumes with the
+optional fittings installed. The woven mat is a walkable surface.
+Inspect the captured
 follow and cutaway views alongside the [survey](Dwelling.md) surface
 witnesses. The portable approach uses a 100 cm square body at service
 stops. It cannot certify moving loads, two-person turns or evacuation.
