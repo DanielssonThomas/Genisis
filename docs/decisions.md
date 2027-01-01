@@ -2,6 +2,12 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2027-01-01 · Room dimensions on new claims
+
+For [#220](https://github.com/DanielssonThomas/Genisis/issues/220) the owner approved a clear 4 × 3 m two-place main room and a clear 2.4 × 2.4 m sleeping bay on sites that can accommodate them. The [comparison](../Tools/Construction/RoomLayout.md) records why the smaller plans fail and why some sites must be declined. Each project keeps the existing six timber, 180 work units and kit rules. Larger family layouts remain proposals.
+
+[Layout.h](../Source/Genisis/Interiors/Layout.h) gives placement and the cutaway the same floor, entrance, bed and fitting positions. The [site check](../Source/Genisis/Construction/Sites.inl) tests the new footprint before commitment. [Schema 74](saves.md#camp-compatibility) preserves the two choices independently so a new bay can stand beside an older house. The bigger footprint can leave fewer sites near other buildings.
+
 ## 2027-01-01 · Coastal food and demand
 
 [#127](https://github.com/DanielssonThomas/Genisis/issues/127) adds one finite shoal beside the eastern shelf on continental maps. Sea bass use the existing seasonal check, rod practice and food lot rules. Local sight and stock determine whether a hungry settler can fish. One bank per species bounds the renewal scan to three sites every five simulation seconds. The cost is limited coverage along a long coast. [Schema 68](saves.md#camp-compatibility) preserves depletion and species identity.

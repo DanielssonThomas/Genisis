@@ -1,9 +1,40 @@
 """Verify submitted #220 decks, bed boards and door clearances in the #217 room frame."""
 import csv
 import sys
+from collections import Counter
 from pathlib import Path
 
-from Dwelling import Box, bounds, pieces, pose_rows, read_mesh, witness
+from Dwelling import Box, bounds, divide, pieces, pose_rows, read_mesh, witness
+
+
+def check_paths(path, shell, inside, bay):
+    seen = Counter()
+    fittings = divide({"inside": inside}, spacious=True)
+    if not bay:
+        for role in ("bench.", "hearth."):
+            assert any(k.startswith(role) for k in fittings), (path, "missing", role)
+    # Keep the walkable woven mat at floor level. No wall, roof or other
+    # fitting may intrude into the approach, including the final turn.
+    solids = dict(shell)
+    for key, group in fittings.items():
+        box = bounds(p for tri in group for p in tri)
+        if (box.hi[2] <= 8.01 and box.lo[2] >= -.01 and box.lo[0] >= -12 and
+                box.hi[0] <= 52 and box.lo[1] >= -22 and box.hi[1] <= 22):
+            continue
+        solids[key] = group
+    with (path / "routes.csv").open(encoding="utf-8-sig") as file:
+        for service, *values in csv.reader(file):
+            x, y, dx, dy = map(float, values)
+            assert min(dx, dy) >= 50, (path, service, dx, dy)
+            swept = Box((x-dx, y-dy, .1), (x+dx, y+dy, 210))
+            for name, triangles in solids.items():
+                hit = witness(swept, triangles)
+                assert hit is None, (path, "blocked service", service, name, hit)
+            seen[service] += 1
+    expected = Counter(bed=2, talk=6)
+    if not bay:
+        expected.update(guest=2, bench=2, hearth=2, work=2, basket=2, shelf=2)
+    assert seen == expected, (path, seen)
 
 
 def verify(path):
@@ -30,6 +61,7 @@ def verify(path):
     for name, triangles in list(shell.items()) + [("cutaway", inside)]:
         hit = witness(entrance, triangles)
         assert hit is None, (path, "blocked entrance", name, hit)
+    check_paths(path, shell, inside, bay)
     boards = []
     for group in pieces(inside):
         box = bounds(p for tri in group for p in tri)
@@ -46,9 +78,8 @@ def verify(path):
     x, y, z = trace["location"]
     assert trace["assigned"] == [0, selected] and abs(z-20) < .1, (path, trace)
     assert any(b.lo[0] < x < b.hi[0] and b.lo[1] < y < b.hi[1] for b in boards), (path, trace)
-    assert frames[186][selected] == frames[165][selected] or (
-        trace["location"] == frames[186][selected][0]["location"] and
-        frames[165][selected][1] == frames[186][selected][1]), (path, "reload")
+    after, body = frames[186][selected]
+    assert trace["location"] == after["location"] and frames[165][selected][1] == body, (path, "reload")
     print(path.name, "clear cm", width, depth, "deck", expected, "places", len(boards), "sleep", x, y, z)
 
 

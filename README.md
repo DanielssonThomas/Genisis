@@ -34,6 +34,12 @@ In **New clearing**, press **K** to choose two camps. Click a settler and press 
 
 Switching camps leaves each settler’s decisions and discoveries private. [The return journey](Evidence/Population.md#distant-work-across-camps--80) checks that the same timber reaches the same camp after you look away and reload.
 
+### Inside a home
+
+Select a finished home and press **Enter** to lift its roof. Choose **Bay** to inspect a completed sleeping bay. Select a resident and press **F** to follow them to bed. **Space** pauses play and **.** advances one step.
+
+Newly claimed homes have [4 × 3 m of clear floor](Tools/Construction/RoomLayout.md), two beds along the sides and a central entrance. A new Lodge sleeping bay has one bed across the back of a 2.4 × 2.4 m room. Each build takes six delivered timbers and 180 units of work. The existing kit and furnishing costs still apply. A cramped site can rule out a plan. Homes and projects already in your save keep their original layout.
+
 ### Food and storage
 
 In a new continental camp, click a fruit stand to read its species, harvest count and ripening season. Look for plums in spring and summer and apples in autumn near temperate woodland. Tropical sites grow coconut palms all year, bananas from spring through autumn and mangoes in spring and summer. The frozen north has no orchard fruit. When a settler sees ripe fruit, **eat** can take them to the closest stand instead of the berry patch. Walking within 1.8 m with room for food lets a settler pick it automatically. Check the Pack for the named lot. Taking the last timber unit fells the tree permanently. Bananas grow on non-woody stems.

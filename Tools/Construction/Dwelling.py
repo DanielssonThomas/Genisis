@@ -120,7 +120,7 @@ def pieces(triangles):
     return groups.values()
 
 
-def divide(scene):
+def divide(scene, spacious=False):
     result = {}
     for label, triangles in scene.items():
         for number, group in enumerate(pieces(triangles)):
@@ -130,7 +130,15 @@ def divide(scene):
             name = label
             # Identify the procedural boards by measured extent and location.
             if label == "inside":
-                if abs(width-134) < .1 and abs(z-14) < .1:
+                if spacious and abs(max(width, depth)-200) < .1 and abs(z-14) < .1:
+                    name = "bed"
+                elif spacious and abs(x+110) < 35 and abs(y+100) < 35 and z < 22:
+                    name = "hearth"
+                elif spacious and abs(x+120) < .1 and abs(y-108) < .1 and abs(z-39) < .1:
+                    name = "bench"
+                elif spacious:
+                    name = "pillow" if 25 < z < 37 and max(width, depth) > 85 else "cutaway"
+                elif abs(width-134) < .1 and abs(z-14) < .1:
                     name = "bed"
                 elif x < -50 and z < 40 and height < 42:
                     name = "pillow"
@@ -158,6 +166,11 @@ def read_mesh(path):
 def measure(path):
     shell = read_mesh(path / "shell.csv")
     inside = read_mesh(path / "inside.csv")
+    prefix = "RoomBay" if path.name.endswith("-bay") else "Room"
+    spacious = prefix + "Boards" in shell
+    if spacious:
+        # Compare like roles in the two kits. Keep original identifiers in shell.csv.
+        shell = {k.removeprefix(prefix): v for k, v in shell.items()}
     if "Boards" not in shell or ("rack" not in shell and path.name.endswith("-main")) or "inside" not in inside:
         raise ValueError(f"Incomplete submissions in {path}")
     structural = [tri for key, group in shell.items()
@@ -165,7 +178,7 @@ def measure(path):
     if not all(any(k.endswith(end) for k in shell) for end in ("Roof", "Frame", "Wall")):
         raise ValueError(f"Incomplete shell in {path}")
     closed = divide(shell)
-    opened = divide({"inside": inside["inside"]})
+    opened = divide({"inside": inside["inside"]}, spacious)
     surfaces = {**closed, **opened}
     extents = {k: bounds(p for tri in group for p in tri) for k, group in surfaces.items()}
     floor = bounds(p for tri in shell["Boards"] for p in tri)
@@ -410,7 +423,7 @@ def compare(path):
     report["findings"] = findings
     report["turn_diameter_cm"] = max((x*x+y*y)**.5 for _, box in occupied for x, y, _ in [box.span()])
     report["rack_measured"] = any(k.startswith("rack.") for k in limits)
-    report["bench"] = "no dedicated mesh observed in this fixture"
+    report["bench"] = [k for k in limits if k.startswith("bench.")] or "no dedicated mesh observed in this fixture"
     report["clearances"] = {}
     for key, box in limits.items():
         name = key.partition(".")[0]

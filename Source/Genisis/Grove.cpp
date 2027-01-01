@@ -997,9 +997,14 @@ void AGrove::Shelter(int i,int phase,V origin,const Person& p){
             stall.Beam({-174,6,z},{-114,6,z},11,0x925c37);
         }
         stall.Crown({-145,-30,20},{25,27,19},0x817469);
-        stall.Board({-183,-75,156},{-183,15,143},81,7,0x67452e);
+        const auto stallAt=Interiors::Layout::privy;
+        const bool roomy=p.project.spacious;
+        if(roomy) stall.Board({-144,-80,156},{-144,20,143},45,7,0x67452e);
+        else stall.Board({-183,-75,156},{-183,15,143},81,7,0x67452e);
         auto* mesh=stall.Bake(this,0,Surface());
-        mesh->AddInstance(At(origin,p.project.claimed()?90.*p.project.orientation:(i%3-1)*11.+(i<4?18:158)));
+        const double yaw=p.project.claimed()?90.*p.project.orientation:(i%3-1)*11.+(i<4?18:158);
+        const V shift=roomy?FRotator(0,yaw,0).RotateVector(V(stallAt.x+144,stallAt.y+30,0)):V::ZeroVector;
+        mesh->AddInstance(At(origin+shift,yaw));
         Batches.Add(privyKey,mesh);
     }
     FName hazard=*FString::Printf(TEXT("HouseFire%d"),i);
@@ -1015,16 +1020,21 @@ void AGrove::Shelter(int i,int phase,V origin,const Person& p){
         auto addFire=[&](Point point,double height){
             blaze->AddInstance(At(Ground(point)+V(0,0,height),90.*p.project.orientation));
         };
-        addFire(p.project.local(p.site,1.55),35);
+        if(p.project.spacious){
+            const auto shelfAt=Interiors::Layout::rack;
+            addFire(p.project.local(p.site,-shelfAt.x*.01,shelfAt.y*.01),35);
+        }else addFire(p.project.local(p.site,1.55),35);
         if(incident.phase>=Construction::HearthFire::RoofFlame) addFire(p.site,215);
         if(incident.phase==Construction::HearthFire::BayFlame) addFire(p.project.bay(p.site),120);
         Batches.Add(hazard,blaze);
     }
     Shape rack;
     if(p.furniture[Rack]){
-        for(double y:{-90.,90.}) rack.Beam({155,y,-7},{155,y,119},7,0x73432a);
-        for(int j=0;j<3;j++) if(Detail>=2) rack.Board({155,-95,20.+j*36},{155,95,20.+j*36},18,4,p.styleWall%2?0x996244:0xb28050);
-        else rack.Beam({155,-95,20.+j*36},{155,95,20.+j*36},11,p.styleWall%2?0x996244:0xb28050);
+        const auto shelfAt=p.project.spacious?Interiors::Layout::rack:Interiors::Point2{155,0};
+        const V base(shelfAt.x,shelfAt.y,0);
+        for(double y:{-90.,90.}) rack.Beam(base+V(0,y,-7),base+V(0,y,119),7,0x73432a);
+        for(int j=0;j<3;j++) if(Detail>=2) rack.Board(base+V(0,-95,20.+j*36),base+V(0,95,20.+j*36),18,4,p.styleWall%2?0x996244:0xb28050);
+        else rack.Beam(base+V(0,-95,20.+j*36),base+V(0,95,20.+j*36),11,p.styleWall%2?0x996244:0xb28050);
         auto* mesh=rack.Bake(this,0,Surface());
         mesh->AddInstance(At(origin,p.project.claimed()?90.*p.project.orientation:(i%3-1)*11.+(i<4?18:158)));
         Batches.Add(shelf,mesh);
@@ -1426,7 +1436,10 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
     auto dialogueSpot=[&](int resident){
         const auto& host=S.people[OpenRoom.Owner];
         const double side=resident==S.initiator?-56.:resident==S.listener?56.:0.;
-        const V spot(resident==S.third?12.:66.,side,OpenRoom.deck(host));
+        const auto position=OpenRoom.spacious(host)?
+            OpenRoom.layout().talk(resident==S.initiator?0:resident==S.listener?1:2):
+            Interiors::Point2{resident==S.third?12.:66.,side};
+        const V spot(position.x,position.y,OpenRoom.deck(host));
         return Ground(OpenRoom.center(S))+FRotator(0,OpenRoom.yaw(host),0).RotateVector(spot);
     };
     const double characters=costs?FPlatformTime::Seconds():0;
@@ -1488,8 +1501,11 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             const auto& host=S.people[bed.Owner];
             bedYaw=bed.yaw(host);
             int slot=!bed.Bay && i!=bed.Owner && S.plannedBeds(bed.Owner)>1?1:0;
-            const V anchor(-30,bed.bedSide(S,slot),bed.deck(host)+20.);
+            auto place=bed.layout().bed(slot);
+            const auto root=bed.spacious(host)?place.root:Interiors::Point2{-30,bed.bedSide(S,slot)};
+            const V anchor(root.x,root.y,bed.deck(host)+20.);
             pos=Ground(bed.center(S))+FRotator(0,bedYaw,0).RotateVector(anchor);
+            if(bed.spacious(host)) bedYaw+=place.yaw;
         }else if(atHearth){
             pos=dialogueSpot(i);
         }

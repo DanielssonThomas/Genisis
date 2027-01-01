@@ -85,7 +85,9 @@ static FString captureInstances(AGrove& grove,const Site& site,bool portable){
         else if(!portable && furnishings) label=TEXT("inside");
         else if(!shell && asset->GetOuter()==mesh){
             // See Grove::Shelter, Grove::Create. Reject unfamiliar shapes.
-            if(!portable && box.GetCenter().Equals(FVector(155,0,56),1.)) label=TEXT("rack");
+            const auto shelf=Interiors::Layout::rack;
+            if(!portable && (box.GetCenter().Equals(FVector(155,0,56),1.) ||
+                box.GetCenter().Equals(FVector(shelf.x,shelf.y,56),1.))) label=TEXT("rack");
             if(portable && box.GetSize().Y>=200 && box.GetSize().Y<=204 &&
                box.GetSize().X<35 && box.GetSize().Z<35) label=TEXT("pole");
             if(portable && FMath::IsNearlyEqual(box.Min.Z,-13.,.01) &&
@@ -169,6 +171,7 @@ struct Session {
     bool extra=false;
     bool overhead=false;
     bool reverse=false;
+    bool spacious=false;
     FTransform approach;
     FString path;
     TWeakObjectPtr<ACameraActor> exterior;
@@ -189,12 +192,15 @@ struct Session {
         host.work=180;
         host.wood=6;
         host.project.design=design;
+        host.project.spacious=spacious;
         host.project.orientation=design;
         host.house=host.project.plan().room;
         host.furniture[Roll]=host.furniture[Hearth]=host.furniture[Rack]=true;
+        if(spacious) for(auto item:{Screen,Post,Mat,Pot,Hanging}) host.furniture[item]=true;
         auto& bay=host.project.extension;
         if(design>=Construction::Lodge){
             bay.side=1;
+            bay.spacious=spacious;
             bay.work=180;
             bay.wood=6;
             bay.guest=1;
@@ -233,6 +239,17 @@ struct Session {
                 anchors+=FString::Printf(TEXT("%.4f\n"),site.room.bedSide(s,slot));
             if(!write(path/TEXT("anchors.csv"),anchors) ||
                !write(path/TEXT("shell.csv"),captureInstances(grove,site,false))) return false;
+            if(spacious){
+                FString routes;
+                auto layout=site.room.layout();
+                layout.paths([&](const char* name,Interiors::Point2 stop){
+                    const auto route=layout.path(stop);
+                    for(auto box:{route.aisle,route.turn})
+                        routes+=FString::Printf(TEXT("%s,%.4f,%.4f,%.4f,%.4f\n"),UTF8_TO_TCHAR(name),
+                            box.center.x,box.center.y,box.halfX,box.halfY);
+                });
+                if(!write(path/TEXT("routes.csv"),routes)) return false;
+            }
         }
         if(frame==165 && !write(path/TEXT("inside.csv"),captureInstances(grove,site,false))) return false;
         const bool capture=(frame>=12 && frame<=228 && frame%4==0) ||
@@ -426,6 +443,7 @@ static void begin(UWorld* world){
     run->directory=directory;
     run->overhead=FParse::Param(args,TEXT("DwellingOverhead"));
     run->reverse=FParse::Param(args,TEXT("DwellingReverse"));
+    run->spacious=FParse::Param(args,TEXT("SpaciousRooms"));
     if(run->reverse && run->overhead) return;
     FTimerHandle timer;
     world->GetTimerManager().SetTimer(timer,FTimerDelegate::CreateWeakLambda(world,[world,run](){

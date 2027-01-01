@@ -1,13 +1,13 @@
-# Room sizes for owner review · #220
+# Room dimensions and clearance · #220
 
-A **4 × 3 m clear room** can keep both current sleeping places and leave a
-2 m turning space between them. Test it first if approved. Each existing
-sleeping bay merits a separate 2.4 × 2.4 m study. Both changes need new
-shells and site checks. This comparison leaves the live game unchanged.
+The [owner decision](../../docs/decisions.md#2027-01-01--room-dimensions-on-new-claims)
+applies to **new builds only**, subject to clearance and site checks. It
+keeps both main sleeping places and the existing price. Stored buildings
+and ongoing projects retain their original dimensions.
 
-## Footprints and prices for owner review
+## Footprints and prices
 
-**Decision requested.** Test a two-place 4 × 3 m room on new sites and a separate 2.4 × 2.4 m sleeping bay. Keep the current shell bill for each. Treat the two larger rooms as later expansion options under [#221](https://github.com/DanielssonThomas/Genisis/issues/221). Approving a drawing for testing would leave live construction, bed counts and old saves alone.
+Only the first two rows are approved. The larger rooms remain alternatives for [#221](https://github.com/DanielssonThomas/Genisis/issues/221).
 
 | Option | Clear floor, frontage × depth | Trial outside walls¹ | Delivered timber | Base work units | What the household gets |
 | --- | --- | --- | ---: | ---: | --- |
@@ -16,7 +16,7 @@ shells and site checks. This comparison leaves the live game unchanged.
 | Small family | 4 × 5 m | 4.5 × 5.5 m | 12 total | 360 total | Add 2 m of depth on a clear side for a third sleeping space and shared work area. |
 | Extended household | 5 × 6 m | 5.5 × 6.5 m | 18 total | 540 total | Add a fourth sleeping space and a wider middle for care and passing. |
 
-¹ Allow 25 cm per side for posts and walls in the first site comparison. Verify the actual structure, roof overhang, drainage, platform, woodpile, approach and rescue route separately. The outside rectangle alone cannot reserve a lot. All four plans are proposals. The extra spaces in the last two rows belong in controlled fixtures until separately approved.
+¹ Allow 25 cm per side for posts and walls. Verify the actual structure, roof overhang, drainage, platform, woodpile, approach and rescue route separately. The outside rectangle alone cannot reserve a lot. The extra spaces in the last two rows belong in controlled fixtures until separately approved.
 
 **Why these prices.** Preserve the opening six-timber haul and the existing sleeping-bay price. Charge another six timber and 180 base work units for each enlargement, including the roof and wall work. A household with a 4 × 3 m room could pay the same for a separate guest bay or a deeper shared room. The bay needs free land beside the house. The shared room needs an uninterrupted building site and somewhere safe for current sleepers during work. The prices are game balance proposals. A larger first shell at the old price buys more floor space per timber. It also needs more clear land and could delay the first roof on crowded or wet maps. Compare time to shelter, failed claims and hauling trips before adopting it.
 
@@ -37,7 +37,7 @@ The last two totals assume the household starts with the proposed main room and 
 
 Current rules are in [the construction sequence](../../Source/Genisis/Construction/Blueprints.h), [site checks](../../Source/Genisis/Construction/Sites.inl), [material ledger](../../Source/Genisis/Construction/Inventory.inl), [work progression](../../Source/Genisis/Construction/Work.inl), [furnishing bills](../../Config/Shelters.txt) and [save validation](../../Source/Genisis/Journal.inl).
 
-## Measure the present kit
+## Measured baseline before the change
 
 At `865d596`, repeat the [#217 survey](Dwelling.md) with a fresh label
 (`Rooms220Base` here). Read each room in `rooms.json` alongside its
@@ -124,7 +124,7 @@ turn diameter.
 | 2.4 × 2.4 Lodge bay | Single transverse rear bed, shared services in main | 240 × 140 | 140 | Retain for sleeping only. Fits approach and delivery turns, below 221 transition. |
 | 2.4 × 2.4 Stilt bay | Same bed on raised floor | 240 × 140 | 140 | Same turning limit. Require a clear raised landing and separate stair check. |
 
-## Constraints before a live change
+## Site constraints
 
 [Occupancy](../../Source/Genisis/Construction/Integrity.inl) derives two
 main places from [Shelters.txt](../../Config/Shelters.txt) even with just
@@ -139,11 +139,28 @@ room already overlaps that rack. Keep the separate exterior pile at
 Even at 300, only 94 separate it from the proposed inner front face.
 Check the full approach, neighbours, water, resources, bay and new outer
 envelope before any placement. Keep existing sites, stock and occupants
-intact wherever those checks fail. Footprints, costs, stock relocation
-and additional capacity require separate decisions.
+intact wherever those checks fail. Moving stock between owners and
+adding capacity require separate decisions.
 
-The study measures existing geometry. Proposed layouts still need
-portable route and rejection tests, fresh asset and follow checks,
-occupied turns, seated reach, carried tools, fire clearance, passing,
-offline play and legacy reload before adoption. No changes to saves,
-simulation or rendering are made here. Scale limits remain unmeasured.
+## Reproduce the room checks
+
+Use the [single machine lock](Dwelling.md) from a fresh worktree. Run
+`Tools/Check.ps1` for the portable site, replay and migration fixtures.
+Use a unique label on each attempt. The original survey remains available
+without `-Spacious`.
+
+    ./Tools/Construction/Exclusive.ps1 Rooms220 {
+        ./Tools/Construction/Rooms.ps1
+        Build-Editor
+        foreach($tier in 0..3){
+            ./Tools/Construction/Dwelling.ps1 -Spacious -Fidelity $tier -Label "Rooms220Tier$tier"
+        }
+    }
+
+[RoomCheck.py](RoomCheck.py) compares submitted decks and both sides of
+the entrance with the clearances above, matches visible boards to portable
+anchors and checks the selected sleeper after reload. Inspect the captured
+follow and cutaway views alongside the [survey](Dwelling.md) surface
+witnesses. The portable approach uses a 100 cm square body at service
+stops. It cannot certify moving loads, two-person turns or evacuation.
+Keep the original adverse controls for the occupied trials in #224.
