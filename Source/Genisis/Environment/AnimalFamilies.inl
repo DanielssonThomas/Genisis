@@ -74,10 +74,10 @@ void moveAnimal(Beast& b,Point next){
     auto from=animalRange(b.kind,b.pos),to=animalRange(b.kind,next);
     if(!historicalWildlife && b.id && from!=to){
         auto& origin=ranges[from];
-        auto& destination=ranges[to];
+        auto& arrivalRange=ranges[to];
         ++origin.departures;
-        ++destination.arrivals;
-        if(b.keeper>=0){--origin.captive;++destination.captive;}
+        ++arrivalRange.arrivals;
+        if(b.keeper>=0){--origin.captive;++arrivalRange.captive;}
     }
     b.pos=next;
 }
