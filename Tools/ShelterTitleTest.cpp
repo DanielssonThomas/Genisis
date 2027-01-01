@@ -84,6 +84,11 @@ static void transferDuringWork(){
 }
 
 static void titleReplay(Storm world,int schema){
+    // The title tapes also contain a construction step. Replay their actual
+    // opening geometry and survey rules when generating the end checkpoint.
+    auto controls=world.controlled;
+    assert(world.loadRoster(world.snapshot(schema),nullptr,PublicPopulation,true));
+    world.controlled=controls;
     std::stringstream tape;
     tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(world.snapshot(schema))<<'\n';
     auto input=[&](char verb){

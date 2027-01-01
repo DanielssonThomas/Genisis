@@ -82,8 +82,15 @@ static void constructionUse(){
         auto& builder=s.people[2];
         auto& owner=s.people[0];
         Point lot{-2,22};
+        // The larger room cannot use this parcel. Keep the original incident
+        // and both grants on the existing reservation in the same region.
+        auto saved=s.snapshot();
+        assert(!s.survey(2,false,&lot).project.claimed() && s.snapshot()==saved);
+        s.historicalRooms=true;
         auto plan=s.survey(2,false,&lot);
         assert(plan.project.claimed() && s.claim(2,plan));
+        s.historicalRooms=false;
+        assert(!builder.project.spacious && builder.site.distance(lot)==0);
         builder.wood=1;
         builder.deliveries[0]=Oak;
         builder.task=Build;

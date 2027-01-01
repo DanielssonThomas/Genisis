@@ -57,7 +57,8 @@ static void crossBoundary(Storm& world){
 }
 
 static void noInitiation(){
-    auto camp=opening();
+    Storm camp;
+    assert(Households::familyOpening(camp,true) && !camp.people[0].project.extension.spacious);
     const int residents=camp.size();
     Storm migrated;
     assert(migrated.restore(camp.snapshot(35)));

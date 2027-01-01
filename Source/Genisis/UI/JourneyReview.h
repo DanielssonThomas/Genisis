@@ -5,7 +5,9 @@ namespace CampUI {
 // Both checks watch the same untouched opening. An earlier distant departure
 // disqualifies a camp even if a newer receipt has replaced that journey.
 struct JourneyReview {
-    static constexpr int seed=3;
+    // On seed 3 with larger sites the second camp also travels for timber
+    // before the carrier returns. Retain the original journey in the disk test.
+    static constexpr int seed=1, originalSeed=3;
     int traveller=-1,local=-1;
 
     bool observe(Clearing::Storm& world,Clearing::Storm::StandChecks checks=Clearing::Storm::StandChecks::Scheduled){
