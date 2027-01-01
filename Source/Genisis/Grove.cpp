@@ -1300,8 +1300,10 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 int first=stock.Num();
                 // Orchard timber is still on the tree. Reserve its empty
                 // picking range so dropped logs retain their own indices.
-                if(!tree.bearsFruit() && (!Shoreline || &tree>=&S.trees[2])) for(int j=0;j<tree.stock;j++)
-                    stock.Add(At(Ground(tree.pos)+V((j%3)*(Natural?20:16),0,(Natural?0:10)+j/3*(Natural?17:14)),j*5,.75));
+                if(!tree.bearsFruit() && (!Shoreline || &tree>=&S.trees[2])) for(int j=0;j<tree.stock;j++){
+                    Construction::DroppedLog piece{j};
+                    stock.Add(At(Ground(tree.pos)+V(piece.offset(Natural),0,piece.height(Natural)),piece.yaw(),piece.scale));
+                }
                 Targets.stocks.Add({first,stock.Num()});
             }
             auto* logs=Batches[TEXT("Stocks")];

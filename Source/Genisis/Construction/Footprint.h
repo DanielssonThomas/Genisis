@@ -1,4 +1,29 @@
 // Included inside Clearing::Construction after Project. Dimensions are in metres.
+struct DroppedLog {
+    // Cover both Grove meshes, including Woodland's 1.25 cm end grain
+    // and Lakeside's branch stub. The long mesh axis is simulation X.
+    static constexpr double halfLength=1.0125,radius=.17,scale=.75;
+    static constexpr double reach=.40+(halfLength+radius)*scale;
+    int index;
+    double yaw() const {return index*5.;}
+    double offset(bool natural) const {return (index%3)*(natural?20:16);}
+    double height(bool natural) const {return (natural?0:10)+index/3*(natural?17:14);}
+
+    // Separating axes of the cardinal reservation and the rotated log.
+    bool overlaps(Point delta,Point extent) const {
+        // Stacks hold up to nine logs, so all yaw angles lie in [0,40].
+        double angle=yaw()*3.141592653589793/180.;
+        double c=cos(angle),s=sin(angle);
+        for(bool natural:{true,false}){
+            double x=delta.x,y=delta.y-offset(natural)*.01;
+            if(fabs(x)<=extent.x+scale*(halfLength*c+radius*s) &&
+               fabs(y)<=extent.y+scale*(halfLength*s+radius*c) &&
+               fabs(x*c+y*s)<=scale*halfLength+extent.x*c+extent.y*s &&
+               fabs(y*c-x*s)<=scale*radius+extent.x*s+extent.y*c) return true;
+        }
+        return false;
+    }
+};
 struct Footprint {
     Point site;
     const Project& project;

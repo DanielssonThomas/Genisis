@@ -31,12 +31,33 @@ bool accessClear(Point pos,double radius) const {
     nearbyTrunks(pos,radius+trunk,[&](Point t){if(t.distance(pos)<radius+trunk) free=false;});
     return free;
 }
+bool timberClear(Point center,const Construction::Project& lot,double depth,double width) const {
+    if(historicalRooms) return true;
+    using Construction::DroppedLog;
+    Point extent=lot.out().x?Point{depth,width}:Point{width,depth};
+    double dx=extent.x+DroppedLog::reach,dy=extent.y+DroppedLog::reach;
+    for(int x=cell(center.x-dx);x<=cell(center.x+dx);++x){
+        for(int y=cell(center.y-dy);y<=cell(center.y+dy);++y){
+            auto bucket=cells.find({x,y});
+            if(bucket==cells.end()) continue;
+            for(int id:bucket->second){
+                const auto& stand=trees[id];
+                if(id<90 || stand.stock<=0 || stand.bearsFruit()) continue;
+                Point delta{stand.pos.x-center.x,stand.pos.y-center.y};
+                if(fabs(delta.x)>dx || fabs(delta.y)>dy) continue;
+                for(int j=0;j<stand.stock;++j)
+                    if(DroppedLog{j}.overlaps(delta,extent)) return false;
+            }
+        }
+    }
+    return true;
+}
 bool landingClear(Point at,const Construction::Project& lot,bool bay=false) const {
     Construction::Footprint room{at,lot,bay};
     using Plan=Interiors::Layout;
     double length=(Plan::landing+Plan::stairRun(lot.design==Construction::Stilt))*.01;
     auto center=lot.local(at,room.front+length*.5);
-    return accessClear(center,std::hypot(length*.5,.64)+.01);
+    return accessClear(center,std::hypot(length*.5,.64)+.01) && timberClear(center,lot,length*.5,.64);
 }
 bool roomClear(int i,Point at,const Construction::Project& lot,bool bay) const {
     using namespace Construction;
@@ -53,7 +74,7 @@ bool roomClear(int i,Point at,const Construction::Project& lot,bool bay) const {
            !accessClear(quarter,quarterRadius+.01)) return false;
     }
     // Cover the full width and length, from the sill to the bottom step.
-    if(!landingClear(at,lot,bay)) return false;
+    if(!timberClear(at,lot,room.front,room.side) || !landingClear(at,lot,bay)) return false;
     if(!bay){
         if(!accessClear(lot.local(at,-plan.rack.x*.01),1.) ||
            !accessClear(lot.local(at,-plan.rackStop.x*.01),1.) ||
