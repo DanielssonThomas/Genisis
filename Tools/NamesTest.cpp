@@ -150,6 +150,7 @@ static void personalEdits(){
 
 static void playOffline(Storm& s,int schema=Storm::CurrentSchema){
     s.replayBeforeNames=schema<32;
+    s.replayInventory(schema);
     std::stringstream tape;
     tape<<std::setprecision(17)<<"ClearingReplay 7 "<<std::quoted(s.snapshot(schema))<<'\n';
     auto input=[&](char verb){
@@ -165,7 +166,8 @@ static void playOffline(Storm& s,int schema=Storm::CurrentSchema){
     tape<<std::quoted(s.snapshot(schema));
     Storm copy;
     assert(Replay::play(tape,copy) && copy.snapshot(schema)==s.snapshot(schema));
-    assert(!copy.replayBeforeNames);
+    assert(!copy.replayBeforeNames && !copy.historicalRooms);
+    s.replayInventory(Storm::CurrentSchema);
     s.replayBeforeNames=false;
 }
 

@@ -212,7 +212,12 @@ Intermediate\VillageTest.exe
 
 StormTest covers First Storm. CampTrial compares one, eight and thirty people with a mid-run checkpoint. DecisionTest covers personal context, stale choices and refusals. Use the full suite for construction, household, cohort, gestation, loss, pack ownership, disputes and currency cases. Use seed 97 for copper, tin and bronze. Check remaining work and materials through reload, then compare votes, metal backing, refusals and paid timber in Events and Payments.
 
-The [offline household fixture](../Source/Genisis/Households/CareReview.h) starts eight adults on forest terrain generation 2 with seed 2864. At simulation second 766 the second and third residents form household #2 after food gift #1. Check the first delivery at 920, reload and verify that they share the second resident’s roof at 953. [HouseholdTest](../Tools/HouseholdTest.cpp) also exercises seed 4 in historical playback. That household depended on harvested bears returning.
+The [offline household fixtures](../Source/Genisis/Households/CareReview.h) start eight adults on forest terrain generation 2. Run both through the disk check and [HouseholdTest](../Tools/HouseholdTest.cpp).
+
+- Seed 2864 replays the schema 73 opening through second 30. All eight claims precede the larger floor plans. After a normal restore, the second and third residents form household #2 at second 766 after food gift #1. Check the first delivery at 920, reload and verify that they share the second resident’s roof at 953.
+- Seed 3879 starts on current rules with no pre-existing claims. The first and seventh residents form a household at second 1,781. Save after their first delivery at 1,782, when they have separate homes. After reload they share the first resident’s new home at 1,783.
+
+HouseholdTest also exercises seed 4 in historical playback. That household depended on harvested bears returning.
 
 [WildlifeTest](../Tools/WildlifeTest.cpp) checks how removing both local boars keeps a range empty through the next litter while an unharvested pair breeds. Follow the first arrivals into the depleted range and compare the next birth with the control. The fixture also runs each birth checkpoint through two offline replay readers and checks keeper ownership, visible young, food scarcity and caregiver loss.
 

@@ -2,7 +2,7 @@
 using Blaze=Construction::HearthFire;
 bool replayBeforeFire=false;
 bool hearthHazard(const Person& p) const {
-    // At 63 cm the hearth's outer stones end 67 cm short of the exterior rack.
+    // Both shell sizes retain the same paid hearth and exterior rack hazard.
     auto& a=p.project;
     return !replayBeforeFire && a.claimed() && !a.fire.mainDamage && !a.fire.bayDamage && installed(p,Hearth) &&
         installed(p,Rack) && p.rack.sticks>0 && a.walls.condition<Construction::Project::braceAt &&

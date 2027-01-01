@@ -634,6 +634,7 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
     Last.resize(S.size());
     From.resize(S.size());
     IndoorSpeakers.resize(S.size());
+    Passages.resize(S.size());
     Wardrobe.resize(S.size());
     Actors.resize(S.size());
     Cords.resize(S.size());
@@ -844,6 +845,9 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
     else timber.Beam({0,-100,0},{0,100,0},8,0x925439,7);
     if(Natural) PlantBatch(TEXT("Stocks"),TEXT("Log"));
     else Batches.Add(TEXT("Stocks"),timber.Bake(this,10000,Surface()));
+#if WITH_EDITOR
+    if(auto* batch=Batches.FindRef(TEXT("Stocks"))) batch->ComponentTags.Add(TEXT("SurveyTimber"));
+#endif
     for(auto key:{"Stocks","Boots","Axe","Pole","Fauna0","Fauna1","Fauna2"})
         if(auto* batch=Batches.FindRef(FName(key))) batch->ComponentTags.Add(TEXT("Landmark"));
     FRandomStream showers(S.seed);
@@ -997,9 +1001,14 @@ void AGrove::Shelter(int i,int phase,V origin,const Person& p){
             stall.Beam({-174,6,z},{-114,6,z},11,0x925c37);
         }
         stall.Crown({-145,-30,20},{25,27,19},0x817469);
-        stall.Board({-183,-75,156},{-183,15,143},81,7,0x67452e);
+        const auto stallAt=Interiors::Layout::privy;
+        const bool roomy=p.project.spacious;
+        if(roomy) stall.Board({-144,-80,156},{-144,20,143},45,7,0x67452e);
+        else stall.Board({-183,-75,156},{-183,15,143},81,7,0x67452e);
         auto* mesh=stall.Bake(this,0,Surface());
-        mesh->AddInstance(At(origin,p.project.claimed()?90.*p.project.orientation:(i%3-1)*11.+(i<4?18:158)));
+        const double yaw=p.project.claimed()?90.*p.project.orientation:(i%3-1)*11.+(i<4?18:158);
+        const V shift=roomy?FRotator(0,yaw,0).RotateVector(V(stallAt.x+144,stallAt.y+30,0)):V::ZeroVector;
+        mesh->AddInstance(At(origin+shift,yaw));
         Batches.Add(privyKey,mesh);
     }
     FName hazard=*FString::Printf(TEXT("HouseFire%d"),i);
@@ -1015,16 +1024,21 @@ void AGrove::Shelter(int i,int phase,V origin,const Person& p){
         auto addFire=[&](Point point,double height){
             blaze->AddInstance(At(Ground(point)+V(0,0,height),90.*p.project.orientation));
         };
-        addFire(p.project.local(p.site,1.55),35);
+        if(p.project.spacious){
+            const auto shelfAt=Interiors::Layout::rack;
+            addFire(p.project.local(p.site,-shelfAt.x*.01,shelfAt.y*.01),35);
+        }else addFire(p.project.local(p.site,1.55),35);
         if(incident.phase>=Construction::HearthFire::RoofFlame) addFire(p.site,215);
         if(incident.phase==Construction::HearthFire::BayFlame) addFire(p.project.bay(p.site),120);
         Batches.Add(hazard,blaze);
     }
     Shape rack;
     if(p.furniture[Rack]){
-        for(double y:{-90.,90.}) rack.Beam({155,y,-7},{155,y,119},7,0x73432a);
-        for(int j=0;j<3;j++) if(Detail>=2) rack.Board({155,-95,20.+j*36},{155,95,20.+j*36},18,4,p.styleWall%2?0x996244:0xb28050);
-        else rack.Beam({155,-95,20.+j*36},{155,95,20.+j*36},11,p.styleWall%2?0x996244:0xb28050);
+        const auto shelfAt=p.project.spacious?Interiors::Layout::rack:Interiors::Point2{155,0};
+        const V base(shelfAt.x,shelfAt.y,0);
+        for(double y:{-90.,90.}) rack.Beam(base+V(0,y,-7),base+V(0,y,119),7,0x73432a);
+        for(int j=0;j<3;j++) if(Detail>=2) rack.Board(base+V(0,-95,20.+j*36),base+V(0,95,20.+j*36),18,4,p.styleWall%2?0x996244:0xb28050);
+        else rack.Beam(base+V(0,-95,20.+j*36),base+V(0,95,20.+j*36),11,p.styleWall%2?0x996244:0xb28050);
         auto* mesh=rack.Bake(this,0,Surface());
         mesh->AddInstance(At(origin,p.project.claimed()?90.*p.project.orientation:(i%3-1)*11.+(i<4?18:158)));
         Batches.Add(shelf,mesh);
@@ -1289,8 +1303,10 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 int first=stock.Num();
                 // Orchard timber is still on the tree. Reserve its empty
                 // picking range so dropped logs retain their own indices.
-                if(!tree.bearsFruit() && (!Shoreline || &tree>=&S.trees[2])) for(int j=0;j<tree.stock;j++)
-                    stock.Add(At(Ground(tree.pos)+V((j%3)*(Natural?20:16),0,(Natural?0:10)+j/3*(Natural?17:14)),j*5,.75));
+                if(!tree.bearsFruit() && (!Shoreline || &tree>=&S.trees[2])) for(int j=0;j<tree.stock;j++){
+                    Construction::DroppedLog piece{j};
+                    stock.Add(At(Ground(tree.pos)+V(piece.offset(Natural),0,piece.height(Natural)),piece.yaw(),piece.scale));
+                }
                 Targets.stocks.Add({first,stock.Num()});
             }
             auto* logs=Batches[TEXT("Stocks")];
@@ -1426,7 +1442,10 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
     auto dialogueSpot=[&](int resident){
         const auto& host=S.people[OpenRoom.Owner];
         const double side=resident==S.initiator?-56.:resident==S.listener?56.:0.;
-        const V spot(resident==S.third?12.:66.,side,OpenRoom.deck(host));
+        const auto position=OpenRoom.spacious(host)?
+            OpenRoom.layout().talk(resident==S.initiator?0:resident==S.listener?1:2):
+            Interiors::Point2{resident==S.third?12.:66.,side};
+        const V spot(position.x,position.y,OpenRoom.deck(host));
         return Ground(OpenRoom.center(S))+FRotator(0,OpenRoom.yaw(host),0).RotateVector(spot);
     };
     const double characters=costs?FPlatformTime::Seconds():0;
@@ -1484,12 +1503,20 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         auto bed=FHomeRoom::sleeping(S,i);
         const bool atHearth=!bed && indoorTalk && S.participant(i);
         double bedYaw=0;
+        auto& passage=Passages[i];
+        if(atHearth || !passage.Room.complete(S)) passage={};
         if(bed){
             const auto& host=S.people[bed.Owner];
             bedYaw=bed.yaw(host);
             int slot=!bed.Bay && i!=bed.Owner && S.plannedBeds(bed.Owner)>1?1:0;
-            const V anchor(-30,bed.bedSide(S,slot),bed.deck(host)+20.);
+            auto place=bed.layout().bed(slot);
+            const auto root=bed.spacious(host)?place.root:Interiors::Point2{-30,bed.bedSide(S,slot)};
+            const V anchor(root.x,root.y,bed.deck(host)+20.);
             pos=Ground(bed.center(S))+FRotator(0,bedYaw,0).RotateVector(anchor);
+            if(bed.spacious(host)){
+                bedYaw+=place.yaw;
+                passage={bed,slot};
+            }else passage={};
         }else if(atHearth){
             pos=dialogueSpot(i);
         }
@@ -1529,7 +1556,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         // A cutaway switches between two staging positions, even mid-step
         // while paused. Rebase only the speakers crossing that boundary.
         const bool changedStage=IndoorSpeakers[i]!=atHearth;
-        if(changedStage || Last[i].IsZero() || (Last[i]-pos).Size()>450)
+        if(changedStage || Last[i].IsZero() || (!passage.Room && (Last[i]-pos).Size()>450))
             From[i]=Last[i]=pos;
         IndoorSpeakers[i]=atHearth;
         V offset=pos-From[i];
@@ -1574,6 +1601,9 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         if(!bed && OpenRoom && OpenRoom.encloses(S,{Last[i].Y*.01,-Last[i].X*.01}))
             Last[i].Z=Ground(OpenRoom.center(S)).Z+OpenRoom.deck(S.people[OpenRoom.Owner]);
         else if(!bed && walking && Actors[i]) Last[i].Z=Height(Last[i].Y*.01,-Last[i].X*.01);
+        if((passage.Room || (!bed && p.task==Sleep)) && WalkToBed(S,i,pos,u,bool(bed)) &&
+           walking && !previous.Equals(Last[i],.01))
+            Heading[i]=(Last[i]-previous).Rotation().Yaw;
         if(MeadowFloor && i<2) MeadowFloor->SetVectorParameterValue(i?TEXT("ResidentB"):TEXT("ResidentA"),
             FLinearColor(Last[i].X,Last[i].Y,0,1));
         bool speaking=S.hold && S.transcript.back().actor==i;

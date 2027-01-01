@@ -14,10 +14,14 @@ static Storm opening(){
     assert(world.snapshot(48).starts_with("Genisis 2 48 0 0 "));
     assert(world.snapshot(49).starts_with("Genisis 2 49 0 0 "));
     assert(world.snapshot(50).starts_with("Genisis 2 50 0 0 "));
-    assert(world.snapshot().starts_with("Genisis 2 77 0 0 "));
-    Storm migrated;
-    assert(migrated.restore(world.snapshot(35)));
-    for(auto& id:world.plantIds) id=PlantSpecies::Unknown;
+    assert(world.snapshot(73).starts_with("Genisis 2 73 0 0 "));
+    assert(world.snapshot().starts_with("Genisis 2 78 0 0 "));
+    Storm original,migrated;
+    assert(Households::familyOpening(original,true));
+    assert(migrated.restore(original.snapshot(35)));
+    for(auto& id:original.plantIds) id=PlantSpecies::Unknown;
+    assert(migrated.snapshot()==original.snapshot() && !migrated.people[0].project.extension.spacious);
+    assert(world.people[0].project.extension.spacious && migrated.restore(world.snapshot()));
     assert(migrated.snapshot()==world.snapshot());
     return world;
 }

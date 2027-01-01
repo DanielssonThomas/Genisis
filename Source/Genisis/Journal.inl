@@ -27,7 +27,8 @@ static constexpr int ContactSchema=74;
 static constexpr int ResidenceSchema=75;
 static constexpr int TreatySchema=76;
 static constexpr int AssociationSchema=77;
-static constexpr int CurrentSchema=AssociationSchema;
+static constexpr int RoomSchema=78;
+static constexpr int CurrentSchema=RoomSchema;
 #include "Storage/AssociationRecord.inl"
 #include "Storage/TreatyRecord.inl"
 #include "Plans/ResidenceRecord.inl"
@@ -67,6 +68,7 @@ void replayInventory(int schema){
     historicalResidences=schema<ResidenceSchema;
     historicalTreaties=schema<TreatySchema;
     historicalIncidents=schema<IncidentSchema;
+    historicalRooms=schema<RoomSchema;
     historicalTerritory=schema<TerritorySchema;
     historicalCoast=schema<CoastSchema;
     historicalHunting=schema<HuntingSchema;
@@ -738,6 +740,10 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=ResidenceSchema && r.data) archiveResidences(r);
     if(schema>=TreatySchema && r.data) archiveTreaties(r);
     if(schema>=AssociationSchema && r.data) archiveAssociations(r);
+    if(schema>=RoomSchema && r.data) for(auto& actor:people){
+        auto& project=actor.project;
+        r(project.spacious,project.extension.spacious);
+    }
 }
 std::string snapshot(int schema=CurrentSchema){
     if(schema<AssociationSchema && (!associations.empty() ||
@@ -900,6 +906,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     next.historicalResidences=tape && schema<ResidenceSchema;
     next.historicalTreaties=tape && schema<TreatySchema;
     next.historicalIncidents=tape && schema<IncidentSchema;
+    next.historicalRooms=tape && schema<RoomSchema;
     next.historicalTerritory=tape && schema<TerritorySchema;
     next.historicalCoast=tape && schema<CoastSchema;
     next.historicalHunting=tape && schema<HuntingSchema;
@@ -1043,6 +1050,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(!next.validJourney(p)) return false;
         auto& a=p.project;
         auto& bay=a.extension;
+        if((a.spacious && !a.claimed()) || (bay.spacious && !bay.side)) return false;
         if(!valid(bay.guest) || bay.side< -1 || bay.side>1 || bay.work<0 || bay.work>180 ||
            bay.wood<0 || bay.wood>6) return false;
         if(schema>=28 && !a.validRepair(p.work)) return false;

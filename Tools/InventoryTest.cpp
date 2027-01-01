@@ -185,7 +185,11 @@ static void sharedPack(){
     owner.pos=stand.pos;
     s.observe(owner);
     assert(s.study(0,4,0));
+    // This step can also reserve a lot. Schema 24 predates the new rooms.
+    s.historicalRooms=true;
     s.step();
+    s.historicalRooms=false;
+    for(auto& actor:s.people) assert(!actor.project.spacious);
     assert(owner.sticks==1 && stand.stock==5 && owner.packWood.count[Oak]==1);
     for(auto& p:s.people) p.pos={};
     owner.wood=1;
@@ -479,7 +483,8 @@ static void craftedGear(World world){
         assert(world.snapshot(70).starts_with("Genisis 2 70 0 0 "));
         assert(world.snapshot(71).starts_with("Genisis 2 71 0 0 "));
         assert(world.snapshot(72).starts_with("Genisis 2 72 0 0 "));
-        assert(checkpoint.starts_with("Genisis 2 77 0 0 "));
+        assert(world.snapshot(73).starts_with("Genisis 2 73 0 0 "));
+        assert(checkpoint.starts_with("Genisis 2 78 0 0 "));
         World loaded;
         assert(loaded.restore(checkpoint) && loaded.snapshot()==checkpoint);
         assert(loaded.placedStock(2,Good::Stone)==1 && loaded.people[0].equipment.size()==2);

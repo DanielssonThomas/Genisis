@@ -508,9 +508,7 @@ static void extensionWear(){
     assert(worker.task==Build && start.distance(worker.pos)>0);
     assert(world.restore(restored.snapshot()));
 }
-static void offlineExtension(){
-    Storm world;
-    assert(Construction::fullHousehold(world));
+static void finishOfflineBay(Storm& world){
     int carried=0,stacked=0,dropped=0;
     for(int tick=0;tick<1300;++tick){
         auto& p=world.people[0];
@@ -537,6 +535,29 @@ static void offlineExtension(){
         assert(world.shelter(0).capacity<=world.plannedBeds(0));
     }
     assert(false && "offline sleeping bay stalled");
+}
+static void offlineExtension(){
+    Storm world;
+    assert(Construction::fullHousehold(world));
+    auto& host=world.people[0];
+    assert(!world.historicalRooms && !host.project.spacious && host.project.orientation==2);
+    assert(host.site.distance({-5.57998,9.3029})<.001);
+    assert(host.project.extension.spacious && host.project.extension.side==-1);
+    finishOfflineBay(world);
+
+    Storm constrained;
+    assert(Construction::furnishedLodge(constrained,166,false));
+    assert(constrained.people[0].project.spacious);
+    auto before=constrained.snapshot();
+    assert(!constrained.commit(0,{"extend"},constrained.options(0)) && constrained.snapshot()==before);
+
+    Storm current;
+    assert(Construction::furnishedLodge(current,47,false));
+    assert(current.commit(0,{"extend"},current.options(0)));
+    assert(current.people[0].project.spacious && current.people[0].project.extension.spacious);
+    current.controlled.fill(false);
+    current.time=314;
+    finishOfflineBay(current);
 }
 static void extension(){
     auto s=cleared(4);
@@ -664,6 +685,24 @@ static void extension(){
     assert(s.executeOffer(0,2,"invite") && !s.executeOffer(0,3,"invite"));
     Storm saved;
     assert(saved.restore(s.snapshot()) && saved.place(2)==0 && saved.shelter(0).occupants==3);
+    assert(!saved.people[0].project.spacious && saved.people[0].project.extension.spacious);
+    // Both rooms in an occupied pre-change save must keep their sites and stock,
+    // even if the new foundation would now fail a clearance check.
+    {
+        Storm original=s;
+        auto& owner=original.people[0];
+        owner.project.extension.spacious=false;
+        owner.furniture[Rack]=true;
+        owner.rack.sticks=2;
+        owner.rack.packWood.add(Oak,2);
+        owner.rack.fibre=owner.rack.stone=2;
+        original.trees[1].pos=owner.project.local(owner.site,-1.95,2.50);
+        auto legacy=original.snapshot(73);
+        Storm migrated;
+        assert(migrated.restore(legacy) && migrated.snapshot(73)==legacy);
+        assert(migrated.snapshot()==original.snapshot() && migrated.place(1)==0 && migrated.place(2)==0);
+        assert(migrated.shelter(0).occupants==3 && !migrated.historicalRooms);
+    }
     saved.people[2].pos=saved.people[0].project.entry(saved.people[0].sleepSite(2));
     assert(saved.covered(2));
     saved.leaveBed(1);
@@ -764,7 +803,11 @@ static void blockedEntrance(){
     std::exit(1);
 }
 
+#include "Construction/RoomSiteTest.h"
+#include "Construction/RoomLayoutTest.h"
 int main(){
+    roomSites();
+    checkRoomLayout();
     restoration();
     sectionWeather();
     sleepingPlaces();

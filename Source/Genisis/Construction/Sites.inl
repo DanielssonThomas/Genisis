@@ -1,3 +1,4 @@
+bool historicalRooms=false;
 struct Lot {
     Point location{};
     Construction::Project project{};
@@ -7,6 +8,13 @@ bool accessClear(Point pos,double radius) const {
     if(!reachable(pos) || flooded(pos) || lakeBank(pos)<radius ||
         fabs(pos.y-channel(pos.x))<2.8+radius || pos.distance({})<1.3+radius) return false;
     for(auto node:resources) if(pos.distance(node)<radius+1.15) return false;
+    if(!historicalRooms){
+        for(auto& seam:deposits) if(seam.units>0 && pos.distance(seam.pos)<radius) return false;
+        for(auto& person:people){
+            for(auto& drop:person.deposits) if(drop.goods.units && pos.distance(drop.pos)<radius) return false;
+            for(auto& item:person.equipment) if(pos.distance(item.pos)<radius) return false;
+        }
+    }
     for(int k=0;k<90;k++) if(pos.distance(trees[k].pos)<radius+trunk) return false;
     // Recoverable drops share the stand index. A solid lot would block pickup.
     for(int x=cell(pos.x-radius);x<=cell(pos.x+radius);++x){
@@ -23,7 +31,102 @@ bool accessClear(Point pos,double radius) const {
     nearbyTrunks(pos,radius+trunk,[&](Point t){if(t.distance(pos)<radius+trunk) free=false;});
     return free;
 }
-bool fits(int i,Point at,const Construction::Project& lot) const {
+bool timberClear(Point center,const Construction::Project& lot,double depth,double width) const {
+    if(historicalRooms) return true;
+    using Construction::DroppedLog;
+    Point extent=lot.out().x?Point{depth,width}:Point{width,depth};
+    double dx=extent.x+DroppedLog::reach,dy=extent.y+DroppedLog::reach;
+    for(int x=cell(center.x-dx);x<=cell(center.x+dx);++x){
+        for(int y=cell(center.y-dy);y<=cell(center.y+dy);++y){
+            auto bucket=cells.find({x,y});
+            if(bucket==cells.end()) continue;
+            for(int id:bucket->second){
+                const auto& stand=trees[id];
+                // Grove draws timber at original stands as well as drops.
+                if(stand.stock<=0 || stand.bearsFruit()) continue;
+                Point delta{stand.pos.x-center.x,stand.pos.y-center.y};
+                if(fabs(delta.x)>dx || fabs(delta.y)>dy) continue;
+                for(int j=0;j<stand.stock;++j)
+                    if(DroppedLog{j}.overlaps(delta,extent)) return false;
+            }
+        }
+    }
+    return true;
+}
+bool landingClear(Point at,const Construction::Project& lot,bool bay=false) const {
+    Construction::Footprint room{at,lot,bay};
+    using Plan=Interiors::Layout;
+    double length=(Plan::landing+Plan::stairRun(lot.design==Construction::Stilt))*.01;
+    auto center=lot.local(at,room.front+length*.5);
+    return accessClear(center,std::hypot(length*.5,.64)+.01) && timberClear(center,lot,length*.5,.64);
+}
+// The recorded site, orientation and terrain determine the labour on reload.
+// Each pass spans the same 18 units of preparation before the first footing.
+int drainagePasses(Point at,const Construction::Project& lot,bool bay) const {
+    if(bay || !lot.spacious || !lot.prepare) return 1;
+    Construction::Footprint room{at,lot,false};
+    for(int f:{-1,1}) for(int r:{-1,1})
+        if(assessGround(lot.local(at,f*room.front,r*room.side)).marginalCorner()) return 2;
+    return 1;
+}
+bool roomClear(int i,Point at,const Construction::Project& lot,bool bay) const {
+    using namespace Construction;
+    Interiors::Layout plan{bay};
+    if(!plan.valid()) return false;
+    Footprint room{at,lot,bay};
+    // Test the corners against the terrain and cover the entire foundation
+    // with overlapping clearances, including the space between the posts.
+    double quarterRadius=std::hypot(room.front,room.side)*.5;
+    for(int forward:{-1,1}) for(int right:{-1,1}){
+        auto corner=lot.local(at,forward*room.front,right*room.side);
+        auto quarter=lot.local(at,forward*room.front*.5,right*room.side*.5);
+        auto ground=assessGround(corner);
+        if(!ground.supports(lot.prepare) && (bay || !lot.prepare || !ground.marginalCorner())) return false;
+        if(!accessClear(corner,.4) ||
+           !accessClear(quarter,quarterRadius+.01)) return false;
+    }
+    // Cover the full width and length, from the sill to the bottom step.
+    if(!timberClear(at,lot,room.front,room.side) || !landingClear(at,lot,bay)) return false;
+    if(!bay){
+        if(!accessClear(lot.local(at,-plan.rack.x*.01),1.) ||
+           !accessClear(lot.local(at,-plan.rackStop.x*.01),1.) ||
+           !accessClear(lot.local(at,-plan.privy.x*.01,plan.privy.y*.01),.9)) return false;
+    }
+    for(int j=0;j<size();++j){
+        auto& neighbour=people[j];
+        // The builder can claim at their own feet and walk out of the survey.
+        if(member(j) && (j!=i || bay) && room.contains(neighbour.pos,.08)) return false;
+        if(j==i || (!neighbour.project.claimed() && !neighbour.work && !neighbour.wood)) continue;
+        auto blocked=[&](Point site,bool extra){
+            // Legacy sites and bays retain their historical working circle.
+            if(room.distance(site)<houseRadius+1) return true;
+            if(!neighbour.project.claimed()) return false;
+            auto& other=neighbour.project;
+            auto stops=[](Point center,const Project& project,bool services){
+                std::vector<Point> result{project.entry(center),project.pile(center),project.local(center,3.8)};
+                if(services){
+                    auto rack=Interiors::Layout::rackStop,privy=Interiors::Layout::privy;
+                    result.push_back(project.local(center,-rack.x*.01,rack.y*.01));
+                    result.push_back(project.local(center,-privy.x*.01,privy.y*.01));
+                }
+                return result;
+            };
+            const auto theirs=stops(site,other,!extra && other.spacious);
+            const bool enlarged=extra?other.extension.spacious:other.spacious;
+            Footprint adjacent{site,other,extra};
+            for(auto target:theirs) if(room.distance(target)<1.05) return true;
+            for(auto target:stops(at,lot,!bay)){
+                if(site.distance(target)<houseRadius+1 || (enlarged && adjacent.distance(target)<1.05)) return true;
+                for(auto existing:theirs) if(target.distance(existing)<2.1) return true;
+            }
+            return false;
+        };
+        if(blocked(neighbour.site,false) ||
+           (neighbour.project.extension.side && blocked(neighbour.project.bay(neighbour.site),true))) return false;
+    }
+    return true;
+}
+bool fits(int i,Point at,const Construction::Project& lot,bool bay=false) const {
     if(!lot.claimed() || lot.design>=Construction::Designs || lot.orientation<0 || lot.orientation>3) return false;
     auto door=lot.entry(at),pile=lot.pile(at),approach=lot.local(at,3.8);
     if(!accessClear(at,std::max(2.,kit[lot.plan().room].footprint*.5)) ||
@@ -45,7 +148,7 @@ bool fits(int i,Point at,const Construction::Project& lot) const {
         };
         if(overlaps(q.site) || (q.project.extension.side && overlaps(q.project.bay(q.site)))) return false;
     }
-    return true;
+    return historicalRooms || roomClear(i,at,lot,bay);
 }
 int extensionSide(int i) const {
     auto& p=people[i];
@@ -72,7 +175,7 @@ int extensionSide(int i) const {
         if(!sees(p,site) || site.distance(p.site)<2*houseRadius || site.distance(a.pile(p.site))<houseRadius+1 ||
            a.entry(site).distance(a.pile(p.site))<2.1 ||
            !accessClear(a.local(site,3.8,-side*Construction::Extension::offset/2),.78)) continue;
-        if(ground.supports(a.prepare) && fits(i,site,a)) return side;
+        if(ground.supports(a.prepare) && fits(i,site,a,true)) return side;
     }
     return 0;
 }
@@ -82,6 +185,7 @@ bool startExtension(int i){
     if(!side) return false;
     auto& a=p.project;
     a.extension.side=side;
+    a.extension.spacious=!historicalRooms;
     a.lastChange=time;
     if(replayBeforeSections) a.risk=std::max(a.risk,assessGround(a.bay(p.site)).hazard());
     explore(a.bay(p.site));
@@ -102,7 +206,7 @@ int preferred(int i,double risk) const {
 }
 Lot survey(int i,bool preview=false,const Point* exact=nullptr,bool leaving=false) const {
     auto& p=people[i];
-    Lot best;
+    Lot best,foundation;
     // An opening marker is a visible clearing to investigate, never a reservation.
     double outlook=-1;
     int stand=nearestWood(i);
@@ -115,7 +219,13 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr,bool leaving=fals
             visibleNeighbours.push_back(j);
     }
     // Sample the observer's local disk only. Test the expensive approaches on contenders.
-    for(int n=0;n<(exact?1:preview?512:144);++n){
+    // Leaving a host requires a viable destination before releasing the bed.
+    constexpr int surveySize=144;
+    const int initial=exact?1:preview?512:leaving && !historicalRooms?2*surveySize:surveySize;
+    // Before paying for extra drainage, search the same disk more densely.
+    const int samples=exact || preview || historicalRooms?initial:4*surveySize;
+    for(int n=0;n<samples;++n){
+        if(n==initial && (best.project.claimed() || !foundation.project.claimed())) break;
         double angle=n*2.39996323+p.id*.37;
         double radius=4.5+(preview?20.:17.5)*(n%43)/42.;
         Point at=exact?*exact:Point{p.pos.x+radius*cos(angle),p.pos.y+radius*sin(angle)};
@@ -147,6 +257,7 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr,bool leaving=fals
             -haul*(.66-.01*p.strength)-.13*water-.23*path+(1-2*p.social)*nearest+friends;
         if(score+2<=best.score) continue;
         Construction::Project lot;
+        lot.spacious=!historicalRooms;
         lot.design=preferred(i,risk);
         lot.risk=risk;
         lot.prepare=lot.design==Construction::Stilt || (risk>.26 && (p.skills[Masonry] || p.cold<.5));
@@ -155,13 +266,16 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr,bool leaving=fals
             lot.orientation=d;
             double value=score+2-.08*lot.entry(at).distance({});
             if(value<=best.score || (!preview && !fits(i,at,lot))) continue;
+            // Spend the second drainage pass only if no ordinary site fits.
+            auto& candidate=drainagePasses(at,lot,false)>1?foundation:best;
+            if(value<=candidate.score) continue;
             lot.choice=neighbour>=0 && (p.social>.56 || friends>0)?"Near "+people[neighbour].name:
                 p.social<.38?"Quiet edge":haul<10?"Short timber haul":water>0 && water<11?"Near water":"Easy access";
             lot.choice+=risk>.26?(lot.prepare?" / drain":" / soft"):haul>14?" / long haul":" / firm";
-            best={at,lot,value};
+            candidate={at,lot,value};
         }
     }
-    return best;
+    return !best.project.claimed() && foundation.project.claimed()?foundation:best;
 }
 bool claim(int i,const Lot& lot,bool leaving=false){
     auto& p=people[i];
@@ -172,6 +286,7 @@ bool claim(int i,const Lot& lot,bool leaving=false){
         lot.project.design!=preferred(i,ground.hazard())) return false;
     if(p.bed>=0) leaveBed(i);
     auto next=lot.project;
+    next.spacious=!historicalRooms;
     next.risk=ground.hazard();
     next.practice=p.project.practice;
     next.trips=p.project.trips;

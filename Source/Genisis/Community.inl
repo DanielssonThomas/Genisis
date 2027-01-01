@@ -288,12 +288,22 @@ bool navigate(Person& p,Point goal,double speed){
     }
     return travel(p,goal,speed);
 }
+bool raisedStepsClear(const Person& owner) const {
+    // Both rooms follow the upgraded design. The old kit keeps its saved
+    // footprint, including on a mixed lot with a newly constructed bay.
+    const auto& home=owner.project;
+    if(!home.spacious && !home.extension.spacious) return true;
+    auto raised=home;
+    raised.design=Construction::Stilt;
+    return (!home.spacious || landingClear(owner.site,raised)) &&
+        (!home.extension.spacious || landingClear(home.bay(owner.site),raised,true));
+}
 bool canUpgrade(int i,int item) const {
     auto& p=people[i];
     if(!permits(i,i,Alter)||!canWork(i,Build)||!available(i)||!p.project.safe()||!shelter(i).capacity||item<=Lean||item>=ItemCount||p.furniture[item]) return false;
     if(item<=Cabin && p.extending()) return false;
     if(item<=Cabin && item<=p.house) return false;
-    if(item==Cabin && !p.skills[Footings]) return false;
+    if(item==Cabin && (!p.skills[Footings] || !raisedStepsClear(p))) return false;
     if(entranceItem(item) && !entranceReady(i,item)) return false;
     if(item==Privy && !privySiteReady(p)) return false;
     if(item==Hearth && !p.skills[Fire]) return false;
@@ -348,6 +358,7 @@ bool advanceJob(int i){
         q.job.remaining--;
     }
     if((job.type==100+Privy && !privySiteReady(p)) ||
+       (job.type==100+Cabin && !raisedStepsClear(p)) ||
        (hasEntranceWork(p) && !entranceReady(i,job.type-100))){
         cancelJob(i);
         return true;

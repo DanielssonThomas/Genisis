@@ -1,5 +1,6 @@
 #pragma once
 #include "../Watershed.h"
+#include "../Interiors/Layout.h"
 
 namespace Clearing::Construction {
 enum DesignId { Bough, Byre, Lodge, Stilt, Designs };
@@ -87,6 +88,7 @@ struct RoomStructure : Section {
 struct Extension : RoomStructure {
     // A single sleeping bay shares the host's kit, repairs and stockpile.
     static constexpr double offset=5;
+    bool spacious=false;
     int side=0, work=0, wood=0, guest=-1, defects=0;
     Wood deliveries[6]={Unsorted,Unsorted,Unsorted,Unsorted,Unsorted,Unsorted};
     bool building() const {return side && work<180;}
@@ -105,6 +107,8 @@ struct HearthFire {
 struct Project : RoomStructure {
     HearthFire fire;
     Extension extension;
+    // Chosen separately at each reservation. A new bay can join an old home.
+    bool spacious=false;
     // Metres from the Survey module origin, in its door frame.
     static constexpr double stakeForward=1.17,stakeSide=1.50,cordHeight=.34;
     int design=-1, orientation=0, revisit=0, lastChange=0;
@@ -164,9 +168,15 @@ struct Project : RoomStructure {
         return {site.x+d.x*forward+d.y*right,site.y+d.y*forward-d.x*right};
     }
     Point bay(Point site) const {return local(site,0,Extension::offset*extension.side);}
+    Point stake(bool extra) const {
+        if(!(extra?extension.spacious:spacious)) return {stakeForward,stakeSide};
+        Interiors::Layout layout{extra};
+        return {(layout.depth()/2+layout.stakeInset)*.01,(layout.width()/2+layout.stakeInset)*.01};
+    }
     Point entry(Point site) const {return local(site,plan().door);}
     Point pile(Point site) const {return local(site,plan().staging,plan().side);}
 };
+#include "Footprint.h"
 struct Shelter {
     double enclosure=0,roof=0,protection=0,insulation=0,condition=0;
     int occupants=0,capacity=0;

@@ -37,6 +37,7 @@ static std::vector<int> openingGroup(const Storm& world){
 
 // Exercise the transport at a decision boundary and through offline transitions.
 static void replayOffline(Storm world,int schema,int carrier=-1){
+    world.replayInventory(schema);
     std::stringstream tape;
     tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(world.snapshot(schema))<<'\n';
     auto frame=[&](char action){
@@ -388,11 +389,19 @@ static void independentCharter(){
     assert(!loaded.restore(world.snapshot()) && loaded.snapshot()==saved);
 }
 
-static void independentJourneys(){
-    Storm world(CampUI::JourneyReview::seed,false,8,Forest,false,Storm::CampTerrain);
+static void independentJourneys(bool original){
+    int seed=original?CampUI::JourneyReview::originalSeed:CampUI::JourneyReview::seed;
+    Storm world(seed,false,8,Forest,false,Storm::CampTerrain);
+    world.historicalRooms=original;
     world.settle(2);
     CampUI::JourneyReview review;
     assert(review.observe(world) && !world.modelDecisions);
+    if(original){
+        // Check the original two-camp opening through the loaded return.
+        // Continue from the migrated snapshot with ordinary current rules.
+        auto prior=world.snapshot(73);
+        assert(world.restore(prior) && world.snapshot(73)==prior && !world.historicalRooms);
+    }
     const int traveller=review.traveller,local=review.local;
     const auto& carrier=world.people[traveller];
     const int actor=carrier.id,units=carrier.load,started=carrier.journey.started;
@@ -423,7 +432,7 @@ static void independentJourneys(){
     assert(receipt.started==started && receipt.finished>started && receipt.delivered==units);
     assert(resumed.people[selected].id==actor && resumed.snapshot()==world.snapshot());
     std::fprintf(stderr,"Journey seed=%d actor=%d camp=%d local=%d camp=%d start=%d return=%d delivered=%d replay=PASS\n",
-        CampUI::JourneyReview::seed,actor,world.campOf(selected)+1,world.people[local].id,world.campOf(local)+1,
+        seed,actor,world.campOf(selected)+1,world.people[local].id,world.campOf(local)+1,
         started,receipt.finished,receipt.delivered);
 }
 
@@ -607,7 +616,8 @@ int main(){
         }
     }
     independentCharter();
-    independentJourneys();
+    independentJourneys(true);
+    independentJourneys(false);
     followCover();
     surveyBoundary();
     regionalInterruption();

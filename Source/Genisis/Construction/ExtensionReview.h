@@ -30,13 +30,16 @@ inline bool completedHut(Storm& s,int builder,Point centre){
 
 // Opening state for the offline acceptance run. The hut and its bedding
 // already exist. All stands, weather, routes and extension supplies are live.
-inline bool fullHousehold(Storm& s,Point centre={}){
+inline bool furnishedLodge(Storm& s,int seed,bool existing,Point centre={}){
     auto kit=s.kit;
-    s=Storm(166,false,4);
+    s=Storm(seed,false,4);
     s.kit=kit;
     s.settle();
     s.turns=0;
-    if(!completedHut(s,0,centre)) return false;
+    s.historicalRooms=existing;
+    bool built=completedHut(s,0,centre);
+    s.historicalRooms=false;
+    if(!built) return false;
     auto& p=s.people[0];
     // Both residents agree to the original invitation before offline handoff.
     s.controlled.fill(true);
@@ -48,6 +51,10 @@ inline bool fullHousehold(Storm& s,Point centre={}){
     }
     if(!s.executeOffer(0,1,"invite")) return false;
     s.observe(p);
+    return true;
+}
+inline bool fullHousehold(Storm& s,Point centre={}){
+    if(!furnishedLodge(s,166,true,centre)) return false;
     if(!s.commit(0,{"extend"},s.options(0))) return false;
     s.controlled.fill(false);
     s.time=314;

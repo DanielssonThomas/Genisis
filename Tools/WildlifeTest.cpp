@@ -97,6 +97,8 @@ static void shore(){
 // Record ordinary offline steps and verify two independent readers, including
 // private perception, keeper ownership, lineage and every area balance.
 static void replaySteps(Storm& s,int steps,int schema=Storm::CurrentSchema,const std::string& tactic={}){
+    // The writer must use the same site rules as the historical reader.
+    s.replayInventory(schema);
     std::stringstream tape;
     tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(s.snapshot(schema))<<"\n";
     auto frame=[&](char verb){
@@ -124,7 +126,7 @@ static void replaySteps(Storm& s,int steps,int schema=Storm::CurrentSchema,const
         assert(Replay::play(input,replayed));
         if(tactic.empty()) assert(!replayed.historicalWildlife && !replayed.modelDecisions);
         else assert(!replayed.historicalWildlife && replayed.modelDecisions==1);
-        assert(!replayed.historicalHunting);
+        assert(!replayed.historicalHunting && !replayed.historicalRooms);
         if(schema==Storm::CurrentSchema) assert(s.snapshot()==replayed.snapshot());
     }
 }

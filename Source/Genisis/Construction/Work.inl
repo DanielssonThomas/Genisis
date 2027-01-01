@@ -35,6 +35,13 @@ Construction::Anchor constructionAnchor(int i) const {
     // A raised lodge has a taller post, the builder still stands on the ground.
     const bool bough=a.design==Bough;
     Point joint=a.local(p.workSite(),bough?1.09:1.07,bough?1.26:.54);
+    bool extra=p.workSite().distance(p.site)>1.;
+    bool spacious=extra?a.extension.spacious:a.spacious;
+    auto stake=a.stake(extra);
+    // The front jamb is within the working reach of the entrance.
+    Interiors::Layout layout{extra};
+    double jamb=layout.jamb*.01;
+    if(spacious) joint=a.local(p.workSite(),(layout.postX()+8)*.01,jamb);
     if(upgrade){
         const auto& item=kit[p.job.type-100];
         double effort=item.fittingSeconds();
@@ -47,11 +54,12 @@ Construction::Anchor constructionAnchor(int i) const {
     }
     double done=(work-begin+a.fraction)/(c.end-begin);
     // Stakes and cord mark the low work before the upright is present.
-    if(k<Frame) joint=a.local(p.workSite(),a.stakeForward,a.stakeSide);
-    if(k==Frame) joint=a.local(p.workSite(),1.10,.54);
+    if(k<Frame) joint=a.local(p.workSite(),stake.x,spacious?jamb:stake.y);
+    if(k==Frame && !spacious) joint=a.local(p.workSite(),1.10,.54);
     auto tool=c.tool;
     if(tool==Tool::Axe && !p.bronzeAxes && !p.tool && !p.skills[StoneAxe]) tool=Tool::Hands;
-    return {true,joint,a.out(),c.height,done,(c.end-begin)*a.plan().effort,k,c.name,tool};
+    int passes=k==Drain?drainagePasses(p.workSite(),a,extra):1;
+    return {true,joint,a.out(),c.height,done,(c.end-begin)*passes*a.plan().effort,k,c.name,tool};
 }
 void advanceBuild(int i){
     using namespace Construction;
@@ -76,6 +84,7 @@ void advanceBuild(int i){
         bool bronze=course.tool==Tool::Axe && p.bronzeAxes>0;
         if(bronze) speed*=1.5;
         if(k==Drain) speed*=a.prepare?.68/(1+assessGround(p.workSite()).preparation):2.4;
+        if(k==Drain && a.prepare) speed/=drainagePasses(p.workSite(),a,p.extending());
         a.fraction+=speed;
         int progress=int(a.fraction);
         a.fraction-=progress;

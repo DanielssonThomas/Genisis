@@ -105,6 +105,7 @@ bool travelRoute(Person& p,Point goal,double speed){
     // A short recovery window only relaxes person-to-person sweeps.
     bool passing=crowd.pass>0;
     std::vector<std::pair<Point,double>> obstacles;
+    std::vector<Construction::Footprint> walls;
     auto progress=[&](){
         double remaining=p.pos.distance(goal);
         if(remaining<=reach){crowd={};return true;}
@@ -128,6 +129,7 @@ bool travelRoute(Person& p,Point goal,double speed){
     speed*=loadFactor;
     auto collectObstacles=[&](double range){
         obstacles.clear();
+        walls.clear();
         auto obstacle=[&](Point center,double radius){
             if(center.distance(p.pos)<range+radius+.01) obstacles.emplace_back(center,radius);
         };
@@ -142,6 +144,12 @@ bool travelRoute(Person& p,Point goal,double speed){
             if(q.site.distance(goal)<.01) reach=houseRadius+.16;
             if(q.project.claimed() || q.work || q.wood || q.site.distance(goal)<.01) obstacle(q.site,houseRadius);
             if(q.project.extension.side) obstacle(q.project.bay(q.site),houseRadius);
+            // Preserve the working ring for sleep, rescue and repairs. New
+            // wall corners project beyond it, even on a diagonal stride.
+            if(q.project.spacious && q.site.distance(p.pos)<range+3)
+                walls.emplace_back(q.site,q.project,false);
+            if(q.project.extension.spacious && q.project.bay(q.site).distance(p.pos)<range+3)
+                walls.emplace_back(q.project.bay(q.site),q.project,true);
         }
     };
     // A reclaimed pole has no standing trunk. Its two carriers need the
@@ -161,6 +169,7 @@ bool travelRoute(Person& p,Point goal,double speed){
         }
         if(!reachable(endpoint) || (flooded(endpoint) && !flooded(p.pos))) return false;
         for(auto& [center,r]:obstacles) if(!misses(p.pos,endpoint,center,r)) return false;
+        for(auto& wall:walls) if(!wall.clears(p.pos,endpoint)) return false;
         for(int j=0;j<size();j++){
             if(j==index || !member(j)) continue;
             Point from=tickStart[j],to=people[j].pos;
@@ -209,6 +218,7 @@ bool travelRoute(Person& p,Point goal,double speed){
                     if(!reachable(at) || flooded(at)) continue;
                     bool open=true;
                     for(auto& [center,r]:obstacles) if(!misses(origin,at,center,r)){open=false;break;}
+                    for(auto& wall:walls) if(!wall.clears(origin,at)){open=false;break;}
                     if(!open) continue;
                 }
                 first[next]=node==middle?next+1:first[node];
@@ -223,6 +233,19 @@ bool travelRoute(Person& p,Point goal,double speed){
         return false;
     };
     const bool rescueTrip=supplyTrip && urgent(p);
+    // Near a corner a blocked approach can alternate up and down the same wall.
+    // Within one stride of the end of the facade, favour rounding that corner.
+    if(supplyTrip && !replayBeforeSupplyDetours && !walls.empty() && survivalTrip(p)!=Think){
+        Point direct=p.pos;
+        direct.walk(goal,speed);
+        for(auto& wall:walls) if(!wall.clears(p.pos,direct)){
+            double cross=(goal.x-p.pos.x)*(wall.site.y-p.pos.y)-(goal.y-p.pos.y)*(wall.site.x-p.pos.x);
+            side=cross>0?-1:1;
+            auto local=wall.relative(p.pos);
+            if(fabs(local.x)>wall.front && fabs(local.y)>wall.side-speed) angle+=side*(4*.245);
+            break;
+        }
+    }
     if((crowd.blocked==3 || (rescueTrip && crowd.best+.15<distance)) && !passing &&
        !obstacles.empty() && detour()) return progress();
     for(double fraction:{1.,.52,.24}){
