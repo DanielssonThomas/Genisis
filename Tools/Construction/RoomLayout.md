@@ -237,3 +237,27 @@ follow and cutaway views alongside the [survey](Dwelling.md) surface
 witnesses. The portable approach uses a 100 cm square body at service
 stops. It cannot certify moving loads, two-person turns or evacuation.
 Keep the original adverse controls for the occupied trials in #224.
+
+### Observations from the admitted plots
+
+`Rooms220D` used the room and survey code at `cc925fb`. The six seed 47
+scenes on each of tiers 0–3 passed the entrance and fitting sweeps.
+All 24 matched the selected sleeper's assigned room, board position and
+paused body bounds across restore. The furnished approach measured
+120 × 213.1 cm or more. No nearby stock overlapped the reserved floor or
+steps. The same check found ten overlapping pieces in the fixed Lodge
+bay on seed 731. This counts pieces, not separate piles.
+
+| Survey | Entry, frame 84 | Sleep, 165 | Exit, 208 | Passing, 251 | Carry, 309 | Staged axe, 337 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original rooms, seed 731, tier 3 | 22 | 28 | 0 | 0 | 0 | 38 |
+| New kit on fixed plots, seed 731, tier 3 | 0 | 7 | 0 | 0 | 0 | 50 |
+| Checked plots, seed 47, each of tiers 0 and 1 | 0 | 8 | 0 | 0 | 0 | 52 |
+| Checked plots, seed 47, each of tiers 2 and 3 | 0 | 8 | 0 | 0 | 0 | 51 |
+
+These are strict surface witnesses across six rooms at each sampled
+frame. The sleeping contacts include pillows and bed boards. The axe
+trial places a guest at a fixed offset with no assigned construction
+project. It still intersects walls, fittings and another resident.
+These observations leave continuous movement and tool clearance open
+for [#224](https://github.com/DanielssonThomas/Genisis/issues/224).
