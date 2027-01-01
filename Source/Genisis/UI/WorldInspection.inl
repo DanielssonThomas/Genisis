@@ -147,7 +147,7 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         field(TEXT("Surface clues"),str(g.geology()));
         field(TEXT("Deposits"),plot->ore<0?FString(TEXT("Unconfirmed")):number(plot->ore)+TEXT(" ore"));
         if(!s.historicalTreaties && s.member(Selected) && s.silverSite().distance(ObjectSpot)<=2 &&
-           s.knowsSeam(s.people[Selected],s.silverSeam())) field(TEXT("Silver ore"),number(s.silverLeft),Mint);
+           s.knowsSeam(s.people[Selected],s.silverSeam())) field(TEXT("Silver ore"),number(s.silverLeft));
         break;
     }
     case Subject::Patch:

@@ -85,8 +85,8 @@ void reviewShifts(){
         signalDecision(host);
     }
 }
-bool signTreaty(int host,int guest,bool mining,bool accepted){
-    if(!treatyOffer(host,guest,mining) || (!accepted && !acceptsTerms(guest,host))) return false;
+bool signTreaty(int host,int guest,bool mining,bool offerAccepted){
+    if(!treatyOffer(host,guest,mining) || (!offerAccepted && !acceptsTerms(guest,host))) return false;
     if(mining){
         for(auto& row:treaties) if(row.guest.delegate==guest && row.host.delegate==host && time<row.until){
             row.mining=promise(guest,host,SilverShift);
@@ -105,10 +105,10 @@ bool signTreaty(int host,int guest,bool mining,bool accepted){
     return true;
 }
 int silverShiftsPaid(int actor) const {
-    int receipts=0;
+    int paidShifts=0;
     for(auto& row:treaties)
-        if(row.host.delegate==actor || row.guest.delegate==actor) receipts+=row.delivered;
-    return receipts;
+        if(row.host.delegate==actor || row.guest.delegate==actor) paidShifts+=row.delivered;
+    return paidShifts;
 }
 std::string treatyText(int actor) const {
     std::string result;
