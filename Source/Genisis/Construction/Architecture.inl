@@ -56,8 +56,14 @@ void AGrove::ClearLots(const Storm& s,const TSet<FIntPoint>& cells){
             bool remove=false;
             for(int i=0;i<s.size();++i){
                 Point at{v.Y*.01,-v.X*.01};
-                if((Prepared[i] && LotOrigin[i].distance(at)<2.6) ||
-                   (BayPrepared[i] && BayOrigin[i].distance(at)<2.6)){remove=true;break;}
+                const auto& project=s.people[i].project;
+                auto covers=[&](Point site,bool bay){
+                    if(!(bay?project.extension.spacious:project.spacious)) return site.distance(at)<2.6;
+                    Clearing::Construction::Footprint lot{site,project,bay};
+                    return lot.contains(at,.25) || lot.onLanding(at,.1);
+                };
+                if((Prepared[i] && covers(LotOrigin[i],false)) ||
+                   (BayPrepared[i] && covers(BayOrigin[i],true))){remove=true;break;}
             }
             if(remove==item.Cleared) continue;
             item.Cleared=remove;
@@ -108,9 +114,15 @@ void AGrove::Architecture(const Storm& s){
             changed=true;
         }
         if(bay.side) key+=2097152*(1+int(stage(bay.work))+16*(bay.side>0)+32*roomState(bay));
+        // The two high bits distinguish independently versioned main and bay
+        // geometry. A restored lot can change kits without moving its centre.
+        const uint32 flags=(uint32(a.spacious)<<30)|(uint32(bay.spacious)<<31);
+        const uint32 changedKit=flags^(uint32(LotState[i])&0xc0000000u);
+        if(changedKit && cleared) touch(origin);
+        key=int(uint32(key)|flags);
         bool moved=LotOrigin[i].distance(p.site)>.01;
         bool prepared=a.claimed() && stage(p.work)>=Drain;
-        if(moved || prepared!=Prepared[i]){
+        if(moved || changedKit || prepared!=Prepared[i]){
             if(Prepared[i]) touch(LotOrigin[i]);
             if(prepared) touch(p.site);
             Prepared[i]=prepared;
@@ -157,23 +169,31 @@ void AGrove::Architecture(const Storm& s){
             int damage=roomState(room)&3;
             V base=Ground(site);
             auto k=stage(work);
-            FString family(UTF8_TO_TCHAR(a.plan().module));
+            const bool spacious=extension?a.extension.spacious:a.spacious;
+            const Clearing::Interiors::Layout layout{extension};
+            const FString prefix=spacious?(extension?TEXT("RoomBay"):TEXT("Room")):TEXT("");
+            FString family=prefix+UTF8_TO_TCHAR(a.plan().module);
             bool raised=a.design==Stilt;
-            V floor=base+V(0,0,raised?46:0);
-            if(k<Frame) add(TEXT("Survey"),base);
-            if(k>=Drain) add(TEXT("Bed"),base);
-            if(k>=Deck) add(raised?TEXT("Piles"):TEXT("Sill"),base);
-            if(k>=Frame) add(TEXT("Boards"),floor);
+            V floor=base+V(0,0,raised?layout.raised:0);
+            if(k<Frame) add(prefix+TEXT("Survey"),base);
+            if(k>=Drain) add(prefix+TEXT("Bed"),base);
+            if(k>=Deck) add(prefix+(raised?TEXT("Piles"):TEXT("Sill")),base);
+            if(k>=Frame) add(prefix+TEXT("Boards"),floor);
+            const int postX=spacious?layout.postX():98;
+            const int postY=spacious?layout.postY():128;
             if(k>=Deck && a.reinforced && !raised) for(int x:{-1,1}) for(int y:{-1,1})
-                add(TEXT("Rock"),base+FRotator(0,yaw,0).RotateVector(V(98*x,128*y,4)));
+                add(TEXT("Rock"),base+FRotator(0,yaw,0).RotateVector(V(postX*x,postY*y,4)));
             const bool revealed=OpenRoom==FHomeRoom{i,extension};
             if(k>=Walls && !revealed) add(family+TEXT("Frame"),floor);
             if(k>=Roof && !revealed) add(family+TEXT("Wall"),floor);
             if(k>=Inspect && !revealed && damage<2) add(family+TEXT("Roof"),floor);
-            if(damage) add(TEXT("Damage"),floor);
-            if(!extension && a.masonry) for(int x:{-1,1}) for(int y:{-1,0,1})
-                add(TEXT("Rock"),floor+FRotator(0,yaw,0).RotateVector(V(116*x,84*y,10)));
-            if(room.braces) add(revealed?TEXT("BraceCut"):TEXT("Brace"),floor);
+            if(damage) add(prefix+TEXT("Damage"),floor);
+            if(!extension && a.masonry) for(int side:{-1,1}) for(int j:{-1,0,1}){
+                // Support the side sills instead of blocking the threshold.
+                auto rock=spacious?V(j*(postX-52),side*postY,4):V(116*side,84*j,10);
+                add(TEXT("Rock"),floor+FRotator(0,yaw,0).RotateVector(rock));
+            }
+            if(room.braces) add(prefix+(revealed?TEXT("BraceCut"):TEXT("Brace")),floor);
         };
         assemble(p.site,p.work,a,false);
         if(a.extension.side) assemble(a.bay(p.site),a.extension.work,a.extension,true);
