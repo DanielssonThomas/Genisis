@@ -87,7 +87,7 @@ void assignOrder(int i){
     auto& p=people[i];
     int source=subject==1?nearestWood(i):-1;
     switchTask(i,subject==1?Gather:subject==2?Drink:subject==3?Eat:Walk,
-        "Order from "+people[initiator].name+" / "+duty(subject));
+        "Order from "+knownAs(i,initiator)+" / "+duty(subject));
     if(subject==1 && !reserveDelivery(i,source)) p.task=Think;
     if(subject==4) for(int n=0;n<8;n++){
         auto point=waypoint(i,(i+n)%8);
@@ -100,7 +100,7 @@ void startTrip(int guide,const ActorSet& group){
     auto goal=nodePosition(subject,guideNode);
     int deadline=time+60+int(people[guide].pos.distance(goal)*4);
     for(int k=0;k<size();k++) if(adult(k) && (k==guide || group.contains(k))){
-        std::string job=k==guide?"Leading to ":("Following "+people[guide].name+" to ");
+        std::string job=k==guide?"Leading to ":("Following "+knownAs(k,guide)+" to ");
         switchTask(k,Walk,job+topicName(subject));
         trips[k]={guide,subject,guideNode,deadline};
         destination[k]=k==guide?goal:people[guide].pos;
@@ -181,7 +181,7 @@ void openExchange(int i,const Choice& c,const std::string* spoken=nullptr){
     for(int k=1;k<=4;k++) if(c.action.ends_with(topicName(k))) subject=k;
     guideNode=exchange==Invitation?knownNode(i,subject):-1;
     bool group=c.action.starts_with("together-group-");
-    std::string words=group?"Everyone, ":"@"+people[other].name+", ";
+    std::string words=group?"Everyone, ":knownAs(i,other)=="stranger"?"Excuse me, ":"@"+knownAs(i,other)+", ";
     if(exchange==Query) words+="do you know where to find "+std::string(topicName(subject))+"? Can you show me?";
     else if(exchange==Invitation) words+="I know where to find "+std::string(topicName(subject))+". Coming with me?";
     else {
@@ -213,7 +213,7 @@ void resolveExchange(int i,const Choice& c,const std::string* spoken=nullptr){
             words=std::string("I found ")+topicName(subject)+(origin.distance(goal)<2?" right here.":
                 " about "+std::to_string(int(origin.distance(goal)+.5))+" metres "+compass[direction]+" of you.");
             learnNode(initiator,subject,guideNode);
-            people[initiator].remember(people[i].name+" told me about "+topicName(subject));
+            people[initiator].remember(knownAs(initiator,i)+" told me about "+topicName(subject));
         }
     } else if(verb=="unknown") words="I haven't found any "+std::string(topicName(subject))+" yet.";
     else if(verb=="accept-order"){

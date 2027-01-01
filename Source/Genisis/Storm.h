@@ -341,6 +341,7 @@ struct Storm : Watershed, CampCouncil {
     #include "Community.inl"
     #include "Construction/Hauling.inl"
     #include "Construction/Transport.inl"
+    #include "Civilization/Contact.inl"
     #include "Choices.inl"
     #include "Exchange.inl"
     #include "SpeechFacts.inl"
@@ -500,7 +501,7 @@ struct Storm : Watershed, CampCouncil {
         if(p.load){p.task=Deliver;return;}
         if(p.offer.priced && !p.offer.awaitingReply && p.offer.claimant && !urgent(p) &&
            people[p.offer.claimant-1].job.type==MakeAxe) return;
-        if(tryOfflineUse(i) || tryOfflineRepayment(i) || tryUnitTrade(i) || tryAxeOrder(i) || tryOfflineTrade(i)) return;
+        if(tryOfflineContact(i) || tryOfflineUse(i) || tryOfflineRepayment(i) || tryUnitTrade(i) || tryAxeOrder(i) || tryOfflineTrade(i)) return;
         if(seekCover(i)) return;
         if(canWork(i,Build) && fireside && p.work<180 && place(i)<0 && !urgent(p)) chooseSite(i);
         if(canWork(i,Build) && canAlterProject(i) && p.patching() && !urgent(p)){

@@ -442,6 +442,8 @@ void AStormView::Details(float w,float h){
             }
         }
     } else if(Page==4){
+        for(auto& row:s.introductions) if(row.observer==Selected)
+            note(str(s.accountText(row)),row.verified()?Mint:Gold);
         for(auto& memory:p.landmarks) note(str(memory),Mint);
         for(auto it=p.story.rbegin();it!=p.story.rend();it++) note(str(*it));
         if(rows.IsEmpty()) note(TEXT("No memories yet."),Muted);

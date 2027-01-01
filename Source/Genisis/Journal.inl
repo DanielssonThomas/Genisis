@@ -23,7 +23,8 @@ static constexpr int SurveySchema=70;
 static constexpr int DissentSchema=71;
 static constexpr int TerritorySchema=72;
 static constexpr int IncidentSchema=73;
-static constexpr int CurrentSchema=IncidentSchema;
+static constexpr int ContactSchema=74;
+static constexpr int CurrentSchema=ContactSchema;
 static int fishWidth(int schema){return schema<CoastSchema?coastBank:fishCount;}
 // Historical count vectors end just before the old Unknown sentinel.
 static int foodWidth(int schema){
@@ -48,6 +49,7 @@ static void foodKind(Record& r,Inventory::FoodGroup& group,int schema){
     if(value<0 || value>sentinel) r.data.setstate(std::ios::failbit);
     else if(r.reading) group=value==sentinel?FoodGroup::Unknown:FoodGroup(value);
 }
+#include "Storage/ContactRecord.inl"
 #include "Storage/GardenRecord.inl"
 #include "Storage/WildlifeRecord.inl"
 // Replay uses the inventory rules of the recorded schema.
@@ -55,6 +57,7 @@ void replayInventory(int schema){
     historicalKitchens=schema<KitchenSchema;
     historicalKeepers=schema<KeeperSchema;
     historicalFishing=schema<FishingSchema;
+    historicalContact=schema<ContactSchema;
     historicalIncidents=schema<IncidentSchema;
     historicalTerritory=schema<TerritorySchema;
     historicalCoast=schema<CoastSchema;
@@ -722,8 +725,10 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     }
     if(schema>=TerritorySchema && r.data) archiveTerritory(r);
     if(schema>=IncidentSchema && r.data) archiveIncidents(r);
+    if(schema>=ContactSchema && r.data) archiveContacts(r);
 }
 std::string snapshot(int schema=CurrentSchema){
+    if(schema<ContactSchema && !introductions.empty()) return {};
     if((regionalYields && schema<YieldSchema) || (continental() && schema<59) || (schema<46 && campCount()>1)) return {};
     if(schema<DissentSchema){
         for(auto& p:people) if(p.gameReport>=0) return {};
@@ -865,6 +870,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     next.historicalKitchens=tape && schema<KitchenSchema;
     next.historicalKeepers=tape && schema<KeeperSchema;
     next.historicalFishing=tape && schema<FishingSchema;
+    next.historicalContact=tape && schema<ContactSchema;
     next.historicalIncidents=tape && schema<IncidentSchema;
     next.historicalTerritory=tape && schema<TerritorySchema;
     next.historicalCoast=tape && schema<CoastSchema;

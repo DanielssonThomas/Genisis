@@ -232,6 +232,7 @@ void speak(int i,const Choice& c,std::string words,int proposal=0){
     auto text=people[i].name+" ("+c.action+"): "+words;
     if(listener<0 && ballots[i]) text+=" / "+endorsement(ballots[i]);
     for(int k=0;k<size();k++) if(heard.contains(k)){
+        if(k!=i && listener>=0) introduce(k,i);
         people[k].remember(text);
         if(k!=i){
             auto& tie=people[k].ties[i];

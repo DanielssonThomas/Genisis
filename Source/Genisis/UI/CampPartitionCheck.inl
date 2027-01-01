@@ -29,10 +29,11 @@ void AStormView::CampPartitionCheck(){
     const bool councils=FParse::Param(args,TEXT("CampCouncilCheck"));
     const bool markets=FParse::Param(args,TEXT("CampMarketCheck"));
     if(markets && councils){finish(false,TEXT("choose one focused check"));return;}
+    const bool firstContact=FParse::Param(args,TEXT("FirstContactCheck"));
     const bool journeys=FParse::Param(args,TEXT("JourneyCheck"));
     const bool orchard=FParse::Param(args,TEXT("OrchardPairs"));
     const bool regional=orchard || FParse::Param(args,TEXT("RegionalYieldCheck"));
-    const int run=regional?0:(markets || journeys)?1:(councils?5:CheckFrame/20);
+    const int run=regional?0:(markets || journeys || firstContact)?1:(councils?5:CheckFrame/20);
     // The optional follow capture holds each journey checkpoint for a
     // repeatable camera sweep. The simulation still advances at the same gates.
     const bool study=journeys && FParse::Param(args,TEXT("FollowScenery"));
@@ -70,6 +71,10 @@ void AStormView::CampPartitionCheck(){
         Grove->ClearSight(Eye->GetActorLocation(),target,true);
         Grove->Sync(world,UIDelta,target,0);
     };
+    if(firstContact){
+        #include "FirstContactCheck.inl"
+        return;
+    }
     if(orchard){
         #include "OrchardReview.inl"
         return;

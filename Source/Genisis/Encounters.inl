@@ -135,15 +135,15 @@ std::string tacticalPrompt(int i) const {
         for(auto& c:tacticalMenu(i)) data<<" "<<c.token();
         return data.str();
     }
-    data<<"You are "<<p.name<<" (#"<<i+1<<"). Round "<<turnRound<<". "<<threatName()<<" threatens "
-        <<people[combatant].name<<". "<<instinct<<". You have "
+    data<<"You are "<<p.name<<" (#"<<personNumber(i,i)<<"). Round "<<turnRound<<". "<<(rival>=0?knownAs(i,rival):threatName())<<" threatens "
+        <<knownAs(i,combatant)<<". "<<(localContacts()?std::string{}:instinct)<<". You have "
         <<(p.skills[StoneAxe]?"a stone axe":p.tool?"a tool":p.stone?"a rock":"only fists")
         <<(p.skills[Defence]?" and defence training.":".");
     if(adversary>=0){
         data<<" Resistance "<<beasts[adversary].resolve<<".";
         if(accompanied(p,beasts[adversary])) data<<" Young are following it.";
     }
-    if(!stance.empty()) data<<" "<<people[combatant].name<<" chose "<<stance<<".";
+    if(!stance.empty()) data<<" "<<knownAs(i,combatant)<<" chose "<<stance<<".";
     data<<" Available choices:";
     for(auto& c:tacticalMenu(i)) data<<" "<<c.token();
     return data.str();

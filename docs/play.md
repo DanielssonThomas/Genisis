@@ -35,6 +35,14 @@ Run commands from the repository root. Both Windows launchers use Windows PowerS
 
 To make a package after a successful editor build, run `.\Tools\Package.ps1` from a clean checkout in PowerShell. Use `-Archive MyBuild` for a new folder under `Saved`. The launcher looks in the default `Package` folder. See the [package procedure](../Evidence/Integration.md#reproduce).
 
+## Meeting visitors
+
+Start two or three camps. Click a settler, press **F** to follow and open **Memory**. Two residents who pass the same stranger can give different answers about them. Check the visitor’s name, claimed camp, response, confirmation and any promise the resident saw kept or broken. Switch to a campmate who stayed behind to compare accounts.
+
+Under offline rules, an outgoing host may welcome a traveller. Others ask questions. Hosts with a charter ask for confirmation before offering a welcome. A first conversation establishes a name and a claim. A visitor can falsely claim to belong to the host’s camp with **claim-local**. No greeting or claim changes membership, title or grants.
+
+**check-membership** requires the visitor and a second willing member of the visitor’s camp whom the host has met. Watch for all three within speaking range. The host can then correct a mistaken claim. **report-visitor** passes one account to a nearby campmate. The listener remembers the source. A correction reaches that person only at another meeting. Settlers can do this offline. **F5** and **F9** preserve the different versions.
+
 ## Settlement charters
 
 Select an adult, open **Plan** and scroll to **Shared duties**. Accepting tasks or following a guide, keeping agreements, contributing to a household or completing group jobs counts toward the two duties needed in that camp, at least 60 seconds apart. The opening title only coordinates voluntary plans.

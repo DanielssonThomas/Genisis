@@ -34,6 +34,8 @@ In **New clearing**, press **K** to choose two camps. Click a settler and press 
 
 Switching camps leaves each settler’s decisions and discoveries private. [The return journey](Evidence/Population.md#distant-work-across-camps--80) checks that the same timber reaches the same camp after you look away and reload.
 
+Open **Memory** on a selected settler after a [first encounter](docs/play.md#meeting-visitors). Check the visitor’s own account against what a companion confirmed. Switch to a neighbour to see whether the news has reached them.
+
 ### Food and storage
 
 In a new continental camp, click a fruit stand to read its species, harvest count and ripening season. Look for plums in spring and summer and apples in autumn near temperate woodland. Tropical sites grow coconut palms all year, bananas from spring through autumn and mangoes in spring and summer. The frozen north has no orchard fruit. When a settler sees ripe fruit, **eat** can take them to the closest stand instead of the berry patch. Walking within 1.8 m with room for food lets a settler pick it automatically. Check the Pack for the named lot. Taking the last timber unit fells the tree permanently. Bananas grow on non-woody stems.

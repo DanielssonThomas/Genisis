@@ -175,6 +175,10 @@ try {
     if($LASTEXITCODE){throw 'TerritoryTest compile failed'}
     & ./Intermediate/TerritoryTest.exe
     if($LASTEXITCODE){throw 'TerritoryTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/FirstContactTest.cpp /Fo:Intermediate/FirstContactTest.obj /Fe:Intermediate/FirstContactTest.exe
+    if($LASTEXITCODE){throw 'FirstContactTest compile failed'}
+    & ./Intermediate/FirstContactTest.exe
+    if($LASTEXITCODE){throw 'FirstContactTest failed'}
 } finally {
     Pop-Location
 }
