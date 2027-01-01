@@ -204,6 +204,11 @@ the current 18-unit preparation stage. The ordinary main room and
 sleeping bay each stay at 6 timber and 180 base work units. No new
 resource, skill, bed, privilege or weather protection is included.
 
+Builders prefer ordinary foundations. If only a marginal plot fits,
+they sample the same visible area more densely before committing the
+extra labour. A resident looking to leave a host starts with twice
+the usual samples and keeps their bed until a destination passes.
+
 The [wet basin test](../Integration/Marsh.cpp) starts eight residents
 on forest seed 731. A 10 cm grid in the square extending 36 m either
 side of the origin found 1,310 position and orientation combinations

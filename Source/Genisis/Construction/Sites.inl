@@ -206,7 +206,7 @@ int preferred(int i,double risk) const {
 }
 Lot survey(int i,bool preview=false,const Point* exact=nullptr,bool leaving=false) const {
     auto& p=people[i];
-    Lot best;
+    Lot best,foundation;
     // An opening marker is a visible clearing to investigate, never a reservation.
     double outlook=-1;
     int stand=nearestWood(i);
@@ -219,7 +219,13 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr,bool leaving=fals
             visibleNeighbours.push_back(j);
     }
     // Sample the observer's local disk only. Test the expensive approaches on contenders.
-    for(int n=0;n<(exact?1:preview?512:144);++n){
+    // Leaving a host requires a viable destination before releasing the bed.
+    constexpr int surveySize=144;
+    const int initial=exact?1:preview?512:leaving && !historicalRooms?2*surveySize:surveySize;
+    // Before paying for extra drainage, search the same disk more densely.
+    const int samples=exact || preview || historicalRooms?initial:4*surveySize;
+    for(int n=0;n<samples;++n){
+        if(n==initial && (best.project.claimed() || !foundation.project.claimed())) break;
         double angle=n*2.39996323+p.id*.37;
         double radius=4.5+(preview?20.:17.5)*(n%43)/42.;
         Point at=exact?*exact:Point{p.pos.x+radius*cos(angle),p.pos.y+radius*sin(angle)};
@@ -260,13 +266,16 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr,bool leaving=fals
             lot.orientation=d;
             double value=score+2-.08*lot.entry(at).distance({});
             if(value<=best.score || (!preview && !fits(i,at,lot))) continue;
+            // Spend the second drainage pass only if no ordinary site fits.
+            auto& candidate=drainagePasses(at,lot,false)>1?foundation:best;
+            if(value<=candidate.score) continue;
             lot.choice=neighbour>=0 && (p.social>.56 || friends>0)?"Near "+people[neighbour].name:
                 p.social<.38?"Quiet edge":haul<10?"Short timber haul":water>0 && water<11?"Near water":"Easy access";
             lot.choice+=risk>.26?(lot.prepare?" / drain":" / soft"):haul>14?" / long haul":" / firm";
-            best={at,lot,value};
+            candidate={at,lot,value};
         }
     }
-    return best;
+    return !best.project.claimed() && foundation.project.claimed()?foundation:best;
 }
 bool claim(int i,const Lot& lot,bool leaving=false){
     auto& p=people[i];
