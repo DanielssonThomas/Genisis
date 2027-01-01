@@ -182,6 +182,7 @@ void cancelJob(int i){
     if(p.cookingOutside()) p.discardCampInput();
     p.cooking=Inventory::FoodGroup::Unknown;
     p.cookingMethod=Preparation::Unknown;
+    p.simmering=false;
     p.cookingStale=false;
     p.task=Think;
     p.nextTalk=time+80;
@@ -353,7 +354,7 @@ bool advanceJob(int i){
     }else if(job.type==80){
         int site;
         if(!workAtHearth(i,site)) return true;
-        if(job.remaining==9) igniteRack(site,Blaze::Cooking,i);
+        if(job.remaining==hearthSeconds) igniteRack(site,Blaze::Cooking,i);
         if(people[site].project.fire.active()){cancelJob(i);return true;}
     }
     if(job.type>=100 && !navigate(p,fittingSite(p),1.1)) return true;
@@ -432,13 +433,16 @@ bool advanceJob(int i){
     } else if(job.type==80 && p.cookingOutside()){
         serveWoodland(i);
     } else if(job.type==80){
+        bool stew=p.simmering;
+        if(stew) finishStew(p);
         p.consumeFood(p.cooking,p.cookingMethod,p.cookingStale,true);
         p.cooking=Inventory::FoodGroup::Unknown;
         p.cookingMethod=Preparation::Unknown;
+        p.simmering=false;
         p.cookingStale=false;
         p.mealAt=time;
         p.tired=std::max(0.,p.tired-.08);
-        note(i,"ate hot meal");
+        note(i,stew?"root and pulse stew / ate one, packed one":"ate hot meal");
     } else {
         int k=job.skill;
         if(p.trials[k]==1 && int(trialsRng()%100)>=trialOdds(p)){
@@ -524,7 +528,7 @@ bool pursue(int i){
     if(p.work==180){
         if(canCook(p) && p.hunger>.32 && (p.mealAt==0||time-p.mealAt>380)){
             startMeal(p);
-            p.reason="Cook gathered roots";
+            if(!p.simmering) p.reason="Cook gathered roots";
             return true;
         }
         for(int item:fixtureOrder){

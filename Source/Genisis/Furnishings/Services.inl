@@ -77,18 +77,69 @@ bool canCook(const Person& p) const {
     int site=cookingSite(p.id-1);
     return site>=0 && reachable(fittingSite(people[site]));
 }
+// Keep ingredients in the pack until completion so they age normally.
+// A cancelled job leaves both lots available to their owner.
+static constexpr int potBronze=1;
+static constexpr int hearthSeconds=9;
+bool historicalKitchens=false;
+bool kitchenReady(const Person& p) const {
+    if(historicalKitchens || !p.skills[Meal] || !p.metalworking || !p.sticks || p.lots.size()<2 ||
+       (!p.bronzePot && p.bronze<potBronze) ||
+       !installed(p,Hearth) || !permits(p.id-1,p.id-1,UseSite) || !atFitting(p)) return false;
+    const auto& first=p.lots[0];
+    const auto& second=p.lots[1];
+    return first.harvested>=0 && second.harvested>=0 && first.expiry>time && second.expiry>time &&
+        first.preparation==Preparation::Fresh && second.preparation==Preparation::Fresh &&
+        Inventory::stewIngredient(first.group) && Inventory::stewIngredient(second.group) &&
+        first.group!=second.group;
+}
+void finishStew(Person& p){
+    if(!p.bronzePot){
+        p.takeStock(Good::Bronze,potBronze);
+        p.bronzePot=true;
+    }
+    p.spendSticks(1);
+    p.cookingMethod=Preparation::Stewed;
+    p.cookingStale=p.stale(time);
+    // Combine one unit from each lot. Leave untouched units in expiry
+    // order and carry the shorter deadline and worst exposure into the pot.
+    p.exposure.settle(p.lots);
+    auto& first=p.lots[0];
+    auto& second=p.lots[1];
+    auto packed=Inventory::serving(Inventory::FoodGroup::Stew,first.expiry,1,PlantSpecies::Unknown,
+        std::min(first.harvested,second.harvested),Preparation::Stewed);
+    auto& serving=packed.lots.front();
+    serving.rot=std::max(first.rot,second.rot);
+    serving.mold=std::max(first.mold,second.mold);
+    --p.food.count[int(first.group)];
+    --p.food.count[int(second.group)];
+    p.provisions-=2;
+    --first.units;
+    --second.units;
+    if(!second.units) p.lots.erase(p.lots.begin()+1);
+    if(!p.lots.front().units) p.lots.erase(p.lots.begin());
+    p.cooking=serving.group;
+    p.receiveStock(packed);
+}
 bool startMeal(Person& p){
     if(p.job.type>=0 || !canCook(p)) return false;
+    if(kitchenReady(p) && cookingSite(p.id-1)==p.id-1){
+        p.simmering=true;
+        p.job={80,-1,Meal,hearthSeconds};
+        p.reason="Simmer roots and pulses";
+        return true;
+    }
     p.cookingStale=!p.historicalMeals && p.stale(time);
     auto ingredient=p.takeStock(Good::Food,1);
     p.cooking=ingredient.food.first();
     if(!p.historicalMeals){
         p.cookingMethod=ingredient.lots.empty()?Preparation::Unknown:ingredient.lots.front().preparation;
-        if(p.cookingMethod!=Preparation::Dried && p.cookingMethod!=Preparation::Smoked)
+        if(p.cookingMethod!=Preparation::Dried && p.cookingMethod!=Preparation::Smoked &&
+           p.cookingMethod!=Preparation::Stewed)
             p.cookingMethod=Preparation::FireCooked;
     }
     p.spendSticks(1);
-    p.job={80,-1,Meal,9};
+    p.job={80,-1,Meal,hearthSeconds};
     return true;
 }
 
@@ -98,6 +149,13 @@ bool workAtHearth(int i,int& site){
     if(replayBeforeFurnishings){
         if(!p.project.safe()) cancelJob(i);
         return p.project.safe();
+    }
+    if(p.simmering){
+        if(!kitchenReady(p)){
+            cancelJob(i);
+            return false;
+        }
+        return true;
     }
     site=cookingSite(i);
     if(site<0){

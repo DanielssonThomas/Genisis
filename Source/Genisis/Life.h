@@ -176,7 +176,7 @@ struct Life : Identity, Inventory::Stock {
     int house=Lean,host=-1,proposal=-1,trip=0,nextTalk=0,finishedMeal=0;
     int obligation=0,roomTime=0,riverTrips=0,styleRoof=0,styleWall=0,styleFloor=0,styleTrim=0;
     bool pack=false,tool=false,consent=true,localRain=false;
-    bool metalworking=false;
+    bool metalworking=false,bronzePot=false;
     std::bitset<2> seams,outerSeams;
     bool knowsSeam(int k) const {return k<2?seams[k]:outerSeams[k-2];}
     void discoverSeam(int k){if(k<2) seams.set(k);else outerSeams.set(k-2);}
@@ -203,6 +203,7 @@ struct Life : Identity, Inventory::Stock {
     Garden garden;
     bool historicalMeals=false,seasoning=false,cookingStale=false;
     Preparation cookingMethod=Preparation::Unknown;
+    bool simmering=false;
     void consumeFood(Inventory::FoodGroup group,Preparation method=Preparation::Fresh,bool staleServing=false,bool hot=false){
         ++supplies.eaten;
         if(historicalMeals){

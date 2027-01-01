@@ -214,6 +214,7 @@ void AStormView::Details(float w,float h){
             for(auto& lot:store.exposure.view(store.lots)){
                 field(custody,number(lot.units)+TEXT(" x ")+str(lot.name()),Mint);
                 const TCHAR* method=lot.preparation==Preparation::Dried?TEXT("Dried"):
+                    lot.preparation==Preparation::Stewed?TEXT("Root and pulse stew"):
                     lot.preparation==Preparation::Smoked?TEXT("Smoked"):
                     lot.preparation==Preparation::FireCooked?TEXT("Campfire"):TEXT("Harvest");
                 field(method,lot.harvested<0?FString(TEXT("Age unknown")):
@@ -225,6 +226,7 @@ void AStormView::Details(float w,float h){
                 note(FString::Printf(TEXT("Rot %.2f s    Mold %.2f s"),lot.rot/100.,lot.mold/100.),Muted);
             }
         };
+        if(p.bronzePot) field(TEXT("Cookware"),TEXT("Bronze pot"),Mint);
         foodRows(TEXT("Available"),p);
         foodRows(TEXT("Reserved"),held);
         for(auto& d:p.deposits) foodRows(TEXT("Placed"),d.goods);
@@ -232,20 +234,20 @@ void AStormView::Details(float w,float h){
             const auto& today=p.intake;
             using Inventory::FoodGroup;
             field(TEXT("Energy today"),number(today.kcal)+TEXT(" kcal"));
-            field(TEXT("Protein today"),number(today.protein())+TEXT(" g"));
+            field(TEXT("Protein today"),FString::Printf(TEXT("%.1f g"),today.protein()));
             if(p.seasoning) field(TEXT("Yarrow"),TEXT("Next cooked meal"));
             for(auto entry=today.recent.rbegin();entry!=today.recent.rend();++entry){
                 const auto& serving=*entry;
                 FString label=str(Inventory::portions[int(serving.group)].name);
                 field(entry==today.recent.rbegin()?TEXT("Last serving"):TEXT("Earlier"),label);
-                note(FString::Printf(TEXT("%s%s%s   %d kcal   %d g protein"),
+                note(FString::Printf(TEXT("%s%s%s   %d kcal   %.1f g protein"),
                     *str(serving.method()),serving.seasoned?TEXT(" + yarrow"):TEXT(""),
                     serving.stale?TEXT(" / stale"):TEXT(""),serving.energy(),Inventory::portions[int(serving.group)].protein),Muted);
                 note(FString::Printf(TEXT("Fullness %.2f    Enjoyment %+d"),serving.relief(),serving.enjoyment()),Muted);
             }
-            field(TEXT("Pulses / roots"),FString::Printf(TEXT("%d g / %d g"),today.grams(FoodGroup::Pulses),today.grams(FoodGroup::Roots)));
+            field(TEXT("Pulses / roots"),FString::Printf(TEXT("%.1f g / %.1f g"),today.grams(FoodGroup::Pulses),today.grams(FoodGroup::Roots)));
             field(TEXT("Woodland trial"),p.triedWoodland?TEXT("Refuses raw"):TEXT("Unknown"));
-            field(TEXT("Fruit / fungi"),FString::Printf(TEXT("%d g / %d g"),today.grams(FoodGroup::Fruit),today.grams(FoodGroup::Fungi)));
+            field(TEXT("Fruit / fungi"),FString::Printf(TEXT("%.1f g / %.1f g"),today.grams(FoodGroup::Fruit),today.grams(FoodGroup::Fungi)));
             field(TEXT("Diet today"),today.varied()?TEXT("Met"):TEXT("Incomplete"));
             field(TEXT("Safe drinks"),number(today.safeDrinks));
             if(p.water) field(TEXT("Boil before use"),number(p.drinks.count[int(Inventory::WaterSource::Contaminated)]));
@@ -580,7 +582,7 @@ void AStormView::Details(float w,float h){
     if(p.job.type==Lesson) action=p.skills[p.job.skill]?TEXT("Teaching"):TEXT("Learning");
     if(p.job.type==Design) action=TEXT("Designing");
     if(p.job.type>=100) action=TEXT("Upgrading home");
-    if(p.job.type==80) action=p.cookingOutside()?TEXT("Campfire meal"):TEXT("Cooking");
+    if(p.job.type==80) action=p.simmering?TEXT("Root and pulse stew"):p.cookingOutside()?TEXT("Campfire meal"):TEXT("Cooking");
     if(Storm::masonryJob(p.job.type)) action=str(Storm::masonryAction(p.job.type));
     if(Storm::metalJob(p.job.type)) action=str(Storm::metalAction(p.job.type));
     if(s.trips[Selected].guide>=0) action=s.trips[Selected].guide==Selected?TEXT("Leading"):TEXT("Following guide");

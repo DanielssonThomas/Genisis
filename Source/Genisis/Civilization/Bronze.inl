@@ -176,7 +176,7 @@ bool validBronze(int schema) const {
         cast+=p.axesMade;
         copperLeft+=p.carriedStock(Good::Copper);
         tinLeft+=p.carriedStock(Good::Tin);
-        alloy+=p.carriedStock(Good::Bronze);
+        alloy+=p.carriedStock(Good::Bronze)+(p.bronzePot?potBronze:0);
         axes+=p.carriedStock(Good::BronzeAxe);
     }
     return made==freshBatches && copperLeft+made*9==9*oreLots && tinLeft+made==oreLots &&

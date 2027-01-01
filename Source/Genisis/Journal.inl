@@ -16,18 +16,26 @@ static constexpr int WildlifeSchema=63;
 static constexpr int HuntingSchema=64;
 static constexpr int FishingSchema=65;
 static constexpr int KeeperSchema=66;
-static constexpr int CurrentSchema=KeeperSchema;
+static constexpr int KitchenSchema=67;
+static constexpr int CurrentSchema=KitchenSchema;
 // Historical count vectors end just before the old Unknown sentinel.
 static int foodWidth(int schema){
     if(schema<HuntingSchema) return int(Inventory::FoodGroup::Meat);
-    return schema<FishingSchema?int(Inventory::FoodGroup::Fish):int(Inventory::FoodGroup::Unknown);
+    if(schema<FishingSchema) return int(Inventory::FoodGroup::Fish);
+    return schema<KitchenSchema?int(Inventory::FoodGroup::Stew):int(Inventory::FoodGroup::Unknown);
 }
 static void foodCounts(Record& r,Inventory::Portions<Inventory::FoodGroup>& groups,int schema){
+    if(schema<KitchenSchema && groups.count[int(Inventory::FoodGroup::Stew)])
+        r.data.setstate(std::ios::failbit);
     for(int k=0;k<foodWidth(schema);++k) r(groups.count[k]);
 }
 static void foodKind(Record& r,Inventory::FoodGroup& group,int schema){
     using Inventory::FoodGroup;
     const int sentinel=foodWidth(schema);
+    if(!r.reading && group==FoodGroup::Stew && schema<KitchenSchema){
+        r.data.setstate(std::ios::failbit);
+        return;
+    }
     int value=group==FoodGroup::Unknown?sentinel:int(group);
     r(value);
     if(value<0 || value>sentinel) r.data.setstate(std::ios::failbit);
@@ -37,6 +45,7 @@ static void foodKind(Record& r,Inventory::FoodGroup& group,int schema){
 #include "Storage/WildlifeRecord.inl"
 // Replay uses the inventory rules of the recorded schema.
 void replayInventory(int schema){
+    historicalKitchens=schema<KitchenSchema;
     historicalKeepers=schema<KeeperSchema;
     historicalFishing=schema<FishingSchema;
     historicalHunting=schema<HuntingSchema;
@@ -360,11 +369,15 @@ void archiveLots(Record& r,Inventory::Lots& lots,const Inventory::ExposureLedger
            lot.harvested< -1 || lot.harvested>time || (lot.expiry && lot.harvested>=lot.expiry) ||
            (lot.preparation!=Preparation::Unknown && lot.preparation!=Preparation::Fresh &&
             lot.preparation!=Preparation::WoodlandFood &&
+            !(schema>=KitchenSchema && lot.preparation==Preparation::Stewed &&
+              lot.group==FoodGroup::Stew && lot.plant==PlantSpecies::Unknown &&
+              lot.expiry>0 && lot.harvested>=0) &&
             !(schema>=PreservationSchema && preservedFruit(lot)) &&
             !(schema>=CampMealSchema && lot.preparation==Preparation::FireCooked &&
               lot.group==woodlandRecipe.output && lot.harvested>=0 &&
               lot.plant==PlantSpecies::Embercap && lot.plant==productSpecies(woodlandRecipe.input) &&
               lot.expiry>0 && lot.expiry-lot.harvested<=woodlandRecipe.shelfLife)) ||
+           (lot.group==FoodGroup::Stew && lot.preparation!=Preparation::Stewed) ||
            lot.group<FoodGroup::Fruit || lot.group>FoodGroup::Unknown ||
            lot.plant<PlantSpecies::Unknown || lot.plant>=PlantSpecies::Count || (schema<YieldSchema && lot.plant>=PlantSpecies::Apple) ||
            (schema<GardenSchema && lot.plant>=PlantSpecies::Pea && lot.plant<=PlantSpecies::Bean) ||
@@ -535,6 +548,10 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     }
     for(auto& actor:people){
         if(!r.data) return;
+        if(schema>=KitchenSchema){
+            r(actor.bronzePot,actor.simmering);
+            if(actor.bronzePot && !actor.metalworking) r.data.setstate(std::ios::failbit);
+        }else if(actor.bronzePot || actor.simmering) r.data.setstate(std::ios::failbit);
         if(schema>=FishingSchema){
             r(actor.rod,actor.casts);
             if(actor.casts<0 || actor.casts>castingLimit || (!actor.rod && actor.casts))
@@ -554,6 +571,8 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
             r.list(today.recent,[&](Inventory::MealRecord& meal){
                 foodKind(r,meal.group,schema);
                 r(meal.preparation,meal.stale,meal.seasoned,meal.hot);
+                if(schema<KitchenSchema && meal.preparation==Preparation::Stewed)
+                    r.data.setstate(std::ios::failbit);
             },Inventory::Intake::historySize);
             if(!r.data) return;
             Inventory::MealRecord pending{actor.cooking,actor.cookingMethod,false,false,true};
@@ -562,6 +581,11 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
                 r.data.setstate(std::ios::failbit);
                 return;
             }
+            if((schema<KitchenSchema && actor.cookingMethod==Preparation::Stewed) ||
+               (actor.simmering && (actor.job.type!=80 || actor.job.skill!=Meal || !actor.skills[Meal] ||
+                 actor.cookingOutside() || actor.cookingMethod!=Preparation::Unknown || actor.cookingStale ||
+                 actor.cooking!=Inventory::FoodGroup::Unknown || !actor.metalworking)))
+                r.data.setstate(std::ios::failbit);
             if(!today.validMeals()) r.data.setstate(std::ios::failbit);
         }
         if(schema>=TastingSchema) r(actor.triedWoodland);
@@ -757,7 +781,7 @@ bool validWork(int i,int schema) {
         adult(i) && !restrictedWork(i) && !p.payer && !p.obligation;
     if(job.type==MakeAxe) return p.payer && p.task==Think && job.skill==StoneAxe &&
         p.skills[StoneAxe] && job.remaining<=recipes[StoneAxe].seconds;
-    if(job.type==80) return job.skill==Meal && job.remaining<=9;
+    if(job.type==80) return job.skill==Meal && job.remaining<=hearthSeconds;
     return job.type>100 && job.type<100+fixtureCount(schema) && job.skill==0;
 }
 bool restore(const std::string& raw,int* savedSchema=nullptr){
@@ -794,6 +818,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     }else if(!first) return false;
     // Tape playback needs the original 24-tick counter until its final frame.
     if(schema<28 && !tape) next.migrateRepairs();
+    next.historicalKitchens=tape && schema<KitchenSchema;
     next.historicalKeepers=tape && schema<KeeperSchema;
     next.historicalFishing=tape && schema<FishingSchema;
     next.historicalHunting=tape && schema<HuntingSchema;

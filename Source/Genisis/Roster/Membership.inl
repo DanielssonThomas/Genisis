@@ -136,6 +136,7 @@ void retireResident(int i){
     if(p.cookingOutside()) p.discardCampInput();
     p.cooking=Inventory::FoodGroup::Unknown;
     p.cookingMethod=Preparation::Unknown;
+    p.simmering=false;
     p.cookingStale=false;
     withdrawPermission(p.id);
     p.departed=true;

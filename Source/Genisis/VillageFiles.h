@@ -678,6 +678,53 @@ public:
         UE_LOG(LogTemp,Display,TEXT("Sanitation gate: PASS seed 731 / paid privy / disk reload / daily use exhausted cover"));
         return true;
     }
+    static bool kitchenCheckpoint(){
+        using Inventory::FoodGroup;
+        Storm kitchen(731,false,1,Forest);
+        auto& p=kitchen.people[0];
+        p.work=180;
+        p.wood=6;
+        p.house=Hut;
+        p.pos=p.site;
+        p.task=Think;
+        p.hunger=.7;
+        p.thirst=p.tired=.1;
+        p.skills.set(Meal);
+        p.furniture.set(Hearth);
+        p.metalworking=true;
+        p.bronze=10;
+        ++p.smelts;
+        ++kitchen.freshBatches;
+        kitchen.history.batches.push_back({kitchen.time,0});
+        kitchen.deposits[0].units-=9;
+        --kitchen.deposits[1].units;
+        p.sticks=1;
+        p.packWood.add(Oak,1);
+        p.receiveStock(Inventory::serving(FoodGroup::Roots,110,1,PlantSpecies::Turnip,0));
+        p.receiveStock(Inventory::serving(FoodGroup::Pulses,180,1,PlantSpecies::Pea,0));
+        if(!kitchen.pursue(0) || !p.simmering || kitchen.modelDecisions) return false;
+        kitchen.advanceJob(0);
+        if(save(kitchen)!=TEXT("Camp saved")) return false;
+        Storm resumed;
+        if(load(resumed)!=TEXT("Camp restored") || resumed.snapshot()!=kitchen.snapshot()) return false;
+        p.furniture.reset(Hearth);
+        kitchen.advanceJob(0);
+        if(p.simmering || p.provisions!=2 || p.bronze!=10 || p.sticks!=1) return false;
+        for(int tick=0;tick<8;++tick) resumed.advanceJob(0);
+        auto& cook=resumed.people[0];
+        if(!cook.bronzePot || cook.bronze!=9 || cook.sticks || cook.provisions!=1 ||
+           cook.lots.front().group!=FoodGroup::Stew || cook.lots.front().expiry!=110 ||
+           cook.intake.kcal!=136 || cook.intake.protein()!=7.5 || cook.intake.varied() ||
+           save(resumed)!=TEXT("Camp saved")) return false;
+        Storm stored;
+        if(load(stored)!=TEXT("Camp restored") || stored.snapshot()!=resumed.snapshot()) return false;
+        auto& diner=stored.people[0];
+        diner.eatStored(stored.time);
+        if(diner.supplies.eaten!=2 || diner.intake.kcal!=272 || diner.intake.protein()!=15 ||
+           diner.provisions || !diner.bronzePot || !diner.intake.varied()) return false;
+        UE_LOG(LogTemp,Display,TEXT("Kitchen gate: PASS seed 731 / hearth removed / offline stew / disk reload / 272 kcal 15 g protein / one bronze pot"));
+        return true;
+    }
     static bool furnishingCheckpoint(){
         Storm world(731,false,1,Forest);
         auto& p=world.people[0];
@@ -870,6 +917,7 @@ public:
                checked(barterCheckpoint(),TEXT("barterCheckpoint")) &&
                checked(professionCheckpoint(),TEXT("professionCheckpoint")) &&
                checked(disputeCheckpoint(),TEXT("disputeCheckpoint")) &&
+               checked(kitchenCheckpoint(),TEXT("kitchenCheckpoint")) &&
                checked(furnishingCheckpoint(),TEXT("furnishingCheckpoint")) &&
                checked(entranceCheckpoint(),TEXT("entranceCheckpoint")) &&
                checked(sanitationCheckpoint(),TEXT("sanitationCheckpoint")) &&

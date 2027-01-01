@@ -42,7 +42,7 @@ enum class PlantSpecies : int {
     CommonReed=5, Yarrow=6, Embercap=7, Pea=8, Turnip=9, Taro=10, Bean=11, Mossbell=12,
     Apple=13, Plum=14, Coconut=15, Banana=16, Mango=17, Count
 };
-enum class Preparation { Fresh, Fibre, Restorative, WoodlandFood, Unknown, FireCooked, Dried, Smoked };
+enum class Preparation { Fresh, Fibre, Restorative, WoodlandFood, Unknown, FireCooked, Dried, Smoked, Stewed };
 struct CropSpec {
     const char *name,*use;
     int capacity,interval,flush=1;
