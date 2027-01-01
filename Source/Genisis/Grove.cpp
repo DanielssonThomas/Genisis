@@ -845,6 +845,9 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
     else timber.Beam({0,-100,0},{0,100,0},8,0x925439,7);
     if(Natural) PlantBatch(TEXT("Stocks"),TEXT("Log"));
     else Batches.Add(TEXT("Stocks"),timber.Bake(this,10000,Surface()));
+#if WITH_EDITOR
+    if(auto* batch=Batches.FindRef(TEXT("Stocks"))) batch->ComponentTags.Add(TEXT("SurveyTimber"));
+#endif
     for(auto key:{"Stocks","Boots","Axe","Pole","Fauna0","Fauna1","Fauna2"})
         if(auto* batch=Batches.FindRef(FName(key))) batch->ComponentTags.Add(TEXT("Landmark"));
     FRandomStream showers(S.seed);

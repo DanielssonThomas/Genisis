@@ -3,6 +3,7 @@ param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label,
     [switch]$Overhead,
     [switch]$Reverse,
     [switch]$Spacious,
+    [switch]$CheckedSites,
     [ValidateRange(0,3)][int]$Fidelity=3)
 . "$PSScriptRoot/../Integration/UnrealLog.ps1"
 $ErrorActionPreference='Stop'
@@ -23,6 +24,10 @@ $flags=@("`"$project`"",'-game','-NoLiveCoding','-NoSound','-NoSplash','-NoAnaly
 if($Overhead){$flags+='-DwellingOverhead'}
 if($Reverse){$flags+='-DwellingReverse'}
 if($Spacious){$flags+='-SpaciousRooms'}
+if($CheckedSites){
+    if(!$Spacious){throw 'Use -CheckedSites with -Spacious'}
+    $flags+='-CheckedRoomSites'
+}
 $process=Start-Process $executable -ArgumentList $flags -PassThru -WindowStyle Hidden
 if(!$process.WaitForExit(600000)){
     if(!$process.HasExited){$process.Kill();$process.WaitForExit()}
@@ -33,8 +38,10 @@ if($process.ExitCode -or !(Select-String -LiteralPath $log -SimpleMatch 'Dwellin
     throw "Missing or failed offline survey, see $log"
 }
 if($Spacious){
-    & $python -B "$PSScriptRoot/RoomCheck.py" $folder
+    $options=if($CheckedSites){'--checked'}else{'--fixed'}
+    & $python -B "$PSScriptRoot/RoomCheck.py" $folder $options
     if($LASTEXITCODE){throw "New room geometry mismatch in $folder"}
 }
-& $python -B "$PSScriptRoot/Dwelling.py" $folder
+if($CheckedSites){& $python -B "$PSScriptRoot/Dwelling.py" $folder --checked}
+else{& $python -B "$PSScriptRoot/Dwelling.py" $folder}
 if($LASTEXITCODE){throw "Incomplete report in $folder"}

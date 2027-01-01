@@ -346,13 +346,13 @@ def capture_gaps(room):
     return missing
 
 
-def compare(path):
+def compare(path, seed=731):
     report, surfaces, limits = measure(path)
     with (path / "anchors.csv").open(encoding="utf-8-sig") as source:
         rows = csv.reader(source)
         anchors = list(map(float, next(rows)))
         slots = [float(row[0]) for row in rows]
-    if len(anchors) != 15 or anchors[:2] != [731, 0] or len(slots) != anchors[4]:
+    if len(anchors) != 15 or anchors[:2] != [seed, 0] or len(slots) != anchors[4]:
         raise ValueError(f"Missing anchors: {path}")
     actor = int(anchors[2])
     report.update(seed=anchors[0], owner=0, bay=actor, orientation=anchors[3],
@@ -470,13 +470,13 @@ def compare(path):
     return report
 
 
-def main(folder):
+def main(folder, seed=731):
     root = Path(folder)
     studies = {}
     for family in ("bough", "byre", "lodge", "stilt"):
         for room in (("main", "bay") if family in ("lodge", "stilt") else ("main",)):
             case = f"{family}-{room}"
-            result = compare(root / case)
+            result = compare(root / case, seed)
             studies[case] = result
             print(case, result["door_cm"], result["furnished_cm"], result["area"],
                   len(result["findings"]), result["observed"], result.get("unmeasured", []))
@@ -487,4 +487,4 @@ def main(folder):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], 47 if sys.argv[2:] == ["--checked"] else 731)

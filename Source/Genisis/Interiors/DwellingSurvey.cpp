@@ -106,6 +106,31 @@ static FString captureInstances(AGrove& grove,const Site& site,bool portable){
     return output;
 }
 
+// Include real stock even when its centre lies beyond the building. A stock
+// mesh can share an asset with decorative branches or a carried load.
+static bool timberBounds(AGrove& grove,const Site& site,const FString& path){
+    TInlineComponentArray<UInstancedStaticMeshComponent*> batches(&grove);
+    for(auto* mesh:batches){
+        if(!mesh->ComponentHasTag(TEXT("SurveyTimber"))) continue;
+        auto* asset=mesh->GetStaticMesh();
+        if(!mesh->IsRegistered() || !mesh->IsVisible() || !mesh->GetInstanceCount() ||
+           !asset || !asset->GetRenderData() || !asset->GetRenderData()->LODResources.Num()) return false;
+        const auto& points=asset->GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
+        FString data;
+        for(int i=0;i<mesh->GetInstanceCount();++i){
+            FTransform pose;
+            if(!mesh->GetInstanceTransform(i,pose,true)) return false;
+            if(site.local(pose.GetLocation()).Size2D()>550) continue;
+            FBox box(ForceInit);
+            for(uint32 j=0;j<points.GetNumVertices();++j)
+                box+=site.local(pose.TransformPosition(FVector(points.VertexPosition(j))));
+            data+=coordinates(box.Min)+TEXT(",")+coordinates(box.Max)+TEXT("\n");
+        }
+        return write(path/TEXT("timber.csv"),data);
+    }
+    return false;
+}
+
 // Compute the current game's skinned LOD0 positions from the sampled clip,
 // including outfit and body scaling. Do not request collision or force a new pose.
 static bool captureBodies(FString& output,AGrove& grove,const Site& site,const Storm& s,int frame,const FString& path){
@@ -172,18 +197,19 @@ struct Session {
     bool overhead=false;
     bool reverse=false;
     bool spacious=false;
+    bool checkedSites=false;
     FTransform approach;
     FString path;
     TWeakObjectPtr<ACameraActor> exterior;
     TWeakObjectPtr<AActor> normalView;
 
-    void setup(AStormMode& mode){
+    bool setup(AStormMode& mode){
         mode.Setup=false;
         mode.Rate=0;
         mode.Voices=false;
         mode.Seconds=0;
         auto& s=mode.Sim;
-        s=Storm(731,false,2);
+        s=Storm(checkedSites?47:731,false,2);
         s.settle();
         s.turns=s.hold=0;
         s.explored.set();
@@ -194,6 +220,25 @@ struct Session {
         host.project.design=design;
         host.project.spacious=spacious;
         host.project.orientation=design;
+        if(checkedSites){
+            // These are fixed test plots on the firm seed 47. Reject changes
+            // in suitability rather than searching for a replacement at runtime.
+            constexpr Point plots[]={{-2,4},{1,-4},{2,-4},{2,-4}};
+            auto& lot=host.project;
+            lot.prepare=true;
+            host.site=plots[design];
+            auto clear=[&](Point at,bool isBay){
+                return s.assessGround(at).supports(lot.prepare) && s.fits(0,at,lot,isBay) &&
+                    s.accessClear(lot.local(at,4.6),.82) && s.accessClear(lot.local(at,5),.82);
+            };
+            if(!clear(host.site,false)) return false;
+            if(design>=Construction::Lodge){
+                double gap=Construction::Extension::offset;
+                if(!clear(lot.local(host.site,0,gap),true) ||
+                   !s.accessClear(lot.local(host.site,3.8,gap*.5),.78)) return false;
+            }else if(!s.accessClear(lot.local(host.site,4.6,2.5),.78)) return false;
+            UE_LOG(LogTemp,Display,TEXT("Room site accepted design=%d x=%.1f y=%.1f"),design,host.site.x,host.site.y);
+        }
         host.house=host.project.plan().room;
         host.furniture[Roll]=host.furniture[Hearth]=host.furniture[Rack]=true;
         if(spacious) for(auto item:{Screen,Post,Mat,Pot,Hanging}) host.furniture[item]=true;
@@ -221,6 +266,7 @@ struct Session {
         const FString family(UTF8_TO_TCHAR(host.project.plan().id));
         path=directory/(family+(extra?TEXT("-bay"):TEXT("-main")));
         IFileManager::Get().MakeDirectory(*path,true);
+        return true;
     }
 
     bool sample(AStormMode& mode,AGrove& grove){
@@ -231,7 +277,7 @@ struct Session {
         auto centre=site.room.center(s);
         if(frame==10){
             auto entrance=host.project.entry(centre);
-            FString anchors=FString::Printf(TEXT("731,0,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%s,%s\n"),
+            FString anchors=FString::Printf(TEXT("%u,0,%d,%d,%d,%.4f,%.4f,%.4f,%.4f,%s,%s\n"),s.seed,
                 actor,host.project.orientation,site.room.places(s),centre.x,centre.y,site.room.deck(host),
                 site.room.bedSide(s,0),*coordinates(site.local(grove.Ground(entrance))),
                 *coordinates(site.local(grove.Ground(s.fittingSite(host)))));
@@ -240,6 +286,7 @@ struct Session {
             if(!write(path/TEXT("anchors.csv"),anchors) ||
                !write(path/TEXT("shell.csv"),captureInstances(grove,site,false))) return false;
             if(spacious){
+                if(!timberBounds(grove,site,path)) return false;
                 FString routes;
                 auto layout=site.room.layout();
                 layout.paths([&](const char* name,Interiors::Point2 stop){
@@ -269,7 +316,7 @@ struct Session {
         if(design>=Construction::Designs) return true;
         if(!frame){
             if(!mode.Minds.ForcedOffline) return false;
-            setup(mode);
+            if(!setup(mode)) return false;
             ++frame;
             return true;
         }
@@ -444,6 +491,7 @@ static void begin(UWorld* world){
     run->overhead=FParse::Param(args,TEXT("DwellingOverhead"));
     run->reverse=FParse::Param(args,TEXT("DwellingReverse"));
     run->spacious=FParse::Param(args,TEXT("SpaciousRooms"));
+    run->checkedSites=FParse::Param(args,TEXT("CheckedRoomSites"));
     if(run->reverse && run->overhead) return;
     FTimerHandle timer;
     world->GetTimerManager().SetTimer(timer,FTimerDelegate::CreateWeakLambda(world,[world,run](){

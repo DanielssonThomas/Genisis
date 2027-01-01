@@ -37,7 +37,26 @@ def check_paths(path, shell, inside, bay):
     assert seen == expected, (path, seen)
 
 
-def verify(path):
+def check_timber(path, depth, width, raised, checked):
+    # Include the structural walls, the apron and every tread. Stock should
+    # remain recoverable even below a raised floor, so compare projections.
+    front, side = depth / 2 + 25, width / 2 + 25
+    end = front + 120 + (104 if raised else 26)
+    hits = []
+    with (path / "timber.csv").open(encoding="utf-8-sig") as file:
+        for row in csv.reader(file):
+            x0, y0, _, x1, y1, _ = map(float, row)
+            if ((x0 <= front and x1 >= -front and y0 <= side and y1 >= -side) or
+                    (x0 <= -front and x1 >= -end and y0 <= 64 and y1 >= -64)):
+                hits.append(row)
+    if checked:
+        assert not hits, (path, "timber intrusion", hits[0])
+    elif path.name == "lodge-bay":
+        assert hits, (path, "missing fixed-site obstruction")
+    print(path.name, "stock intrusions", len(hits))
+
+
+def verify(path, checked):
     bay = path.name.endswith("-bay")
     depth, width = (240, 240) if bay else (300, 400)
     prefix = "RoomBay" if bay else "Room"
@@ -47,6 +66,7 @@ def verify(path):
         sides = [float(row[0]) for row in rows]
     assert len(sides) == (1 if bay else 2) and int(anchors[2]) == bay, path
     expected = 72 if path.name.startswith("stilt") else 26
+    check_timber(path, depth, width, expected == 72, checked)
     assert abs(anchors[7] - expected) < .02, (path, "board top above ground", anchors[7], expected)
     shell = read_mesh(path / "shell.csv")
     inside = read_mesh(path / "inside.csv")["inside"]
@@ -92,7 +112,10 @@ def verify(path):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) != 3 or sys.argv[2] not in ("--fixed", "--checked"):
+        sys.exit("RoomCheck.py SURVEY_DIRECTORY (--fixed | --checked)")
+    checked = sys.argv[2] == "--checked"
     for family in ("bough", "byre", "lodge", "stilt"):
-        verify(Path(sys.argv[1]) / (family + "-main"))
+        verify(Path(sys.argv[1]) / (family + "-main"), checked)
         if family in ("lodge", "stilt"):
-            verify(Path(sys.argv[1]) / (family + "-bay"))
+            verify(Path(sys.argv[1]) / (family + "-bay"), checked)
