@@ -70,6 +70,8 @@ During setup, open **F8 → Activity** to share 124 model calls per world day ac
 
 Select an adult and scroll down **Plan** after two shared duties. Press **G** to cycle civic questions, **J** to compare charter rules and **V** to request a vote. Settlers can decline and continue voluntary work. After granting work, select a coordinator and request **Survey trails**. A separate stock vote can fund a trail marker from a volunteer's pledge. Choose **Pledge marker** in that volunteer's Plan page before scheduling the party. A volunteer can explain a refusal while caring for someone. Use **Report poor hunting returns** to share a warning after witnessing two misses or accepting an account from a witness, then **Rest hare snares** to debate a short hunting limit. See [dissent and game reports](docs/play.md#dissent-and-game-reports), [settlement charters](docs/play.md#settlement-charters) and [trail surveys](docs/play.md#trail-surveys).
 
+A household miner can weigh an extra bed, commuting and a temporary camp against building near a distant vein. On **Plan** inspect the choice, estimated commute, timber and supplies. Founders can choose **name-for-family** or **name-for-copper** at the village. [Follow the split household](docs/play.md#work-away-from-home).
+
 ## Gameplay gallery
 
 [![Paths connect timber homes around a campfire in a village of 30 settlers.](docs/gallery/village.jpg)](docs/gallery/README.md)

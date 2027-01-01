@@ -179,6 +179,10 @@ try {
     if($LASTEXITCODE){throw 'FirstContactTest compile failed'}
     & ./Intermediate/FirstContactTest.exe
     if($LASTEXITCODE){throw 'FirstContactTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/SatelliteTest.cpp /Fo:Intermediate/SatelliteTest.obj /Fe:Intermediate/SatelliteTest.exe
+    if($LASTEXITCODE){throw 'SatelliteTest compile failed'}
+    & ./Intermediate/SatelliteTest.exe
+    if($LASTEXITCODE){throw 'SatelliteTest failed'}
 } finally {
     Pop-Location
 }

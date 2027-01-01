@@ -58,18 +58,23 @@ enum class Response { Refuse, Accept, Counter };
 Response respondToPlan(int i,Assignment& a,int chair) const {
     auto& p=people[i];
     if((a.kind==2 && p.water) || (a.kind==3 && p.provisions)) return Response::Refuse;
-    if(!p.consent || (i!=chair && waiting[i]) || !maySwitch(i) || p.source>=0 || p.obligation || awaitingAnswer(i) ||
-       (inbox[i].sender>=0 && inbox[i].expires>=time)) return Response::Refuse;
     bool skilled=a.kind==1?p.skills[StoneAxe]:a.kind==2?p.skills[Bucket]:
         a.kind==3?p.hasBarrel():p.skills[Defence];
-    bool committed=workPlan[i] && workPlan[i]!=a.kind && p.task!=Think;
-    double support=p.assist(chair)+(skilled?.2:0)+.1*a.priority;
+    return considerAssignment(i,chair,a.kind,a.priority,a.start,skilled);
+}
+// A local crew can ask for one job without taking over a council's schedule.
+Response considerAssignment(int i,int chair,int kind,int priority,int& proposedStart,bool skilled) const {
+    auto& p=people[i];
+    if(!p.consent || (i!=chair && waiting[i]) || !maySwitch(i) || p.source>=0 || p.obligation || awaitingAnswer(i) ||
+       (inbox[i].sender>=0 && inbox[i].expires>=time)) return Response::Refuse;
+    bool committed=workPlan[i] && workPlan[i]!=kind && p.task!=Think;
+    double support=p.assist(chair)+(skilled?.2:0)+.1*priority;
     if(i!=chair && (support<.1 || (committed && support<.8))) return Response::Refuse;
     double demand=std::max({p.thirst,p.hunger,p.tired});
-    if(demand>=.73 || (committed && a.priority<3)){
+    if(demand>=.73 || (committed && priority<3)){
         // Leader permits up to ten seconds of preparation for routine jobs.
-        if(a.priority==3 || a.start-time>590) return Response::Refuse;
-        a.start+=10;
+        if(priority==3 || proposedStart-time>590) return Response::Refuse;
+        proposedStart+=10;
         return Response::Counter;
     }
     return Response::Accept;

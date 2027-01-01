@@ -4,7 +4,7 @@
 namespace Clearing::Construction {
 // Opening state for the offline acceptance run. The hut and its bedding
 // already exist. All stands, weather, routes and extension supplies are live.
-inline bool fullHousehold(Storm& s){
+inline bool fullHousehold(Storm& s,Point centre={}){
     auto kit=s.kit;
     s=Storm(166,false,4);
     s.kit=kit;
@@ -12,6 +12,7 @@ inline bool fullHousehold(Storm& s){
     s.turns=0;
     auto& p=s.people[0];
     auto& a=p.project;
+    if(centre.distance({})>0) p.pos=centre;
     p.skills[Branches]=p.skills[Timber]=p.skills[Rope]=true;
     p.tired=p.hunger=p.thirst=0;
     p.sticks=s.kit[Hut].wood;

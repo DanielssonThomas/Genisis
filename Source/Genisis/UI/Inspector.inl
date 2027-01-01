@@ -43,6 +43,12 @@ void AStormView::Details(float w,float h){
     int techniqueRow[TechniqueCount]{};
     if(Page==0){
         field(TEXT("Current task"),task(p),Mint);
+        if(auto* plan=s.residence(Selected)){
+            field(TEXT("Household choice"),str(plan->label()),Gold);
+            field(TEXT("Travel and supplies"),str(plan->comparison()));
+            if(plan->founder) field(TEXT("Village #")+FString::FromInt(plan->founder),str(s.villageName(Selected)),Mint);
+            if(plan->building()) field(TEXT("Original home"),who(s.people[plan->origin]));
+        }
         const auto& trip=p.journey;
         if(trip.started>=0){
             const bool done=trip.finished>=0;

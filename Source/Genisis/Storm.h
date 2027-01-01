@@ -342,6 +342,7 @@ struct Storm : Watershed, CampCouncil {
     #include "Construction/Hauling.inl"
     #include "Construction/Transport.inl"
     #include "Civilization/Contact.inl"
+    #include "Plans/Residence.inl"
     #include "Choices.inl"
     #include "Exchange.inl"
     #include "SpeechFacts.inl"
@@ -503,7 +504,8 @@ struct Storm : Watershed, CampCouncil {
            people[p.offer.claimant-1].job.type==MakeAxe) return;
         if(tryOfflineContact(i) || tryOfflineUse(i) || tryOfflineRepayment(i) || tryUnitTrade(i) || tryAxeOrder(i) || tryOfflineTrade(i)) return;
         if(seekCover(i)) return;
-        if(canWork(i,Build) && fireside && p.work<180 && place(i)<0 && !urgent(p)) chooseSite(i);
+        if(planResidence(i)) return;
+        if(canWork(i,Build) && fireside && p.work<180 && place(i)<0 && !urgent(p) && !waitingForBay(i)) chooseSite(i);
         if(canWork(i,Build) && canAlterProject(i) && p.patching() && !urgent(p)){
             if(ready(p)){p.task=Build;return;}
             if(study(i,4,nearestWood(i))) return;
@@ -764,7 +766,7 @@ struct Storm : Watershed, CampCouncil {
                     case Study: break;
                     case Build: p.reason=p.guest>=0?"Finish promised bed":"Finish dry place"; break;
                     case Rest: if(!warming(p)) p.reason="Fatigue"; break;
-                    case Walk: p.reason="Searching for timber"; break;
+                    case Walk: if(!returningWithOre(i)) p.reason="Searching for timber"; break;
                     default: p.reason="Need cover / collect wood"; break;
                 }
                 decision(i,fallback[i]?"Fallback":controlled[i]?"Emergency":"Rules",p.reason);

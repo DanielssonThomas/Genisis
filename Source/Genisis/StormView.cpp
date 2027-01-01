@@ -2,6 +2,7 @@
 #include "Grove.h"
 #include "Construction/ExtensionReview.h"
 #include "Construction/TerritoryReview.h"
+#include "Plans/ResidenceReview.h"
 #include "Environment/HuntingReview.h"
 #include "Environment/KeeperReview.h"
 #include "Environment/FishingReview.h"

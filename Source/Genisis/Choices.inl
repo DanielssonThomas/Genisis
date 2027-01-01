@@ -316,6 +316,10 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         if(canMoveStock(i,kind,false)) add("withdraw",int(kind));
     }
     if(!p.consent) return result;
+    if(canNameVillage(i)){
+        if(villageName(i)!=p.surname()) add("name-for-family");
+        if(villageName(i)!="Copperfield") add("name-for-copper");
+    }
     if(!incidents.empty()) for(int j=0;j<size();++j){
         if(!canDiscussUse(i,j)) continue;
         for(auto action:{"report-use","tolerate-use","challenge-use","make-amends"})
@@ -746,6 +750,12 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
             p.task=p.tired>=std::max(p.thirst,p.hunger)?Rest:p.thirst>=p.hunger?Drink:Eat;
         }
         note(i,verb+" / low reserves");
+        return true;
+    }
+    if(verb=="name-for-family" || verb=="name-for-copper"){
+        if(!renameVillage(i,verb=="name-for-family"?p.surname():"Copperfield")) return false;
+        logEvent(i,Strategy,"Named village / "+villageName(i));
+        p.retry=time+1;
         return true;
     }
     // These are immediate custody changes. A timed idle job would block

@@ -117,6 +117,14 @@ A change in range, visibility or readiness can invalidate a reply. Loading a che
 
 Press **F** to follow a settler and **H** to hide the interface. A tired settler lowers their head and shoulders. A rust-coloured cuff marks a wound. Watch the helper crouch during first aid. A linen wrap appears when the wound is dressed and disappears when it clears. The settler may still limp until the injury heals. When relatives learn of a loss, look for a bowed head and a hand drawn toward the chest.
 
+## Work away from home
+
+Follow an adult with a household partner, a stone axe and a visible ore vein. In offline play a short route favours an extra sleeping bay at a crowded home or a daily commute. A temporary camp lets the miner work up to three loads before walking home. Watch the original bed stay assigned. If the water or meal supply runs short, the worker can stay based at home.
+
+At a rich distant seam, a volunteer with building knowledge and enough visible timber can survey a nearby lot. The volunteer gives up their guest bed only when the lot passes the normal construction checks. Watch them walk to the new site and collect and fit timber. Their partner keeps their own place and can decline work or moving. The household agreement continues across the two sites.
+
+On **Plan**, read the village name and founder number. Founders can choose **name-for-family** or **name-for-copper** near their own lot. A second willing household builder can join after meeting a resident. At finished homes the miners can invite one nearby willing village neighbour to work the vein. Each uses their own pack. The camp roster, council, votes and site permissions still follow their original records.
+
 Ordinary play keeps population growth off. In the [controlled family review](validation.md#family-motion), the tunic changes gradually through pregnancy and eases back during recovery. Moving house or changing caregivers preserves that progress. **Body** shows the stage and due time from the simulation clock.
 
 ### Watch the household choose an entrance

@@ -8,6 +8,12 @@ When a PR changes a lasting rule, interface or limit, the affected feature maint
 
 Local numbers connect a speaker’s prompt and menu to a captured set of choices. The decision layer restores the stable target before validation and replay. [FirstContactTest](../Tools/FirstContactTest.cpp) checks anonymous first sight, local ballots, correction and reload. The [offline gate](validation.md#first-contact) follows a natural meeting through a manual disk slot.
 
+## 2027-01-01 · Work sites and separate homes
+
+[#87](https://github.com/DanielssonThomas/Genisis/issues/87) gives [residence planning](../Source/Genisis/Plans/Residence.inl) to the individual worker. A worker at a visible seam estimates up to nine copper trips or one tin trip against the last known household roof. The route estimator assumes walking. The worker compares the cost of the return trips a permanent move could save with six local log hauls and the full 180 seconds of construction through inspection. A quoted time describes that comparison under current conditions. Weather, real navigation and resource changes can interrupt the work.
+
+[Construction](../Source/Genisis/Construction/Sites.inl) releases a guest bed only after accepting the new lot. The housing agreement and each person’s original council stay intact. The founder’s permanent ID identifies the named village. Its neighbours can organize an extraction shift using the [voluntary plan review](../Source/Genisis/Plans/Assignments.inl). Their own jobs still govern stock, travel and extraction. [SatelliteTest](../Tools/SatelliteTest.cpp) compares two home locations on the same terrain with the same seam. See the [offline reload check](validation.md#separate-homes).
+
 ## 2027-01-01 · Coastal food and demand
 
 [#127](https://github.com/DanielssonThomas/Genisis/issues/127) adds one finite shoal beside the eastern shelf on continental maps. Sea bass use the existing seasonal check, rod practice and food lot rules. Local sight and stock determine whether a hungry settler can fish. One bank per species bounds the renewal scan to three sites every five simulation seconds. The cost is limited coverage along a long coast. [Schema 68](saves.md#camp-compatibility) preserves depletion and species identity.

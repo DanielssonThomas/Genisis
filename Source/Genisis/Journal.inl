@@ -24,7 +24,9 @@ static constexpr int DissentSchema=71;
 static constexpr int TerritorySchema=72;
 static constexpr int IncidentSchema=73;
 static constexpr int ContactSchema=74;
-static constexpr int CurrentSchema=ContactSchema;
+static constexpr int ResidenceSchema=75;
+static constexpr int CurrentSchema=ResidenceSchema;
+#include "Plans/ResidenceRecord.inl"
 static int fishWidth(int schema){return schema<CoastSchema?coastBank:fishCount;}
 // Historical count vectors end just before the old Unknown sentinel.
 static int foodWidth(int schema){
@@ -58,6 +60,7 @@ void replayInventory(int schema){
     historicalKeepers=schema<KeeperSchema;
     historicalFishing=schema<FishingSchema;
     historicalContact=schema<ContactSchema;
+    historicalResidences=schema<ResidenceSchema;
     historicalIncidents=schema<IncidentSchema;
     historicalTerritory=schema<TerritorySchema;
     historicalCoast=schema<CoastSchema;
@@ -726,9 +729,11 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=TerritorySchema && r.data) archiveTerritory(r);
     if(schema>=IncidentSchema && r.data) archiveIncidents(r);
     if(schema>=ContactSchema && r.data) archiveContacts(r);
+    if(schema>=ResidenceSchema && r.data) archiveResidences(r);
 }
 std::string snapshot(int schema=CurrentSchema){
     if(schema<ContactSchema && !introductions.empty()) return {};
+    if(schema<ResidenceSchema && !residences.empty()) return {};
     if((regionalYields && schema<YieldSchema) || (continental() && schema<59) || (schema<46 && campCount()>1)) return {};
     if(schema<DissentSchema){
         for(auto& p:people) if(p.gameReport>=0) return {};
@@ -871,6 +876,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     next.historicalKeepers=tape && schema<KeeperSchema;
     next.historicalFishing=tape && schema<FishingSchema;
     next.historicalContact=tape && schema<ContactSchema;
+    next.historicalResidences=tape && schema<ResidenceSchema;
     next.historicalIncidents=tape && schema<IncidentSchema;
     next.historicalTerritory=tape && schema<TerritorySchema;
     next.historicalCoast=tape && schema<CoastSchema;

@@ -12,8 +12,8 @@ struct OfflineHome {
     }
 };
 // Reproducible offline opening for both the disk gate and portable check.
-inline bool careOpening(Storm& camp){
-    if(!Construction::fullHousehold(camp)) return false;
+inline bool careOpening(Storm& camp,Point centre={}){
+    if(!Construction::fullHousehold(camp,centre)) return false;
     camp.people[0].project.extension={};
     camp.beasts.clear();
     for(auto& p:camp.people){
