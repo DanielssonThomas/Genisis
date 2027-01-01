@@ -195,9 +195,9 @@ Do not treat the second row as permission to move the first household
 or to clear a neighbouring lot. A forced move would require a separate
 owner decision.
 
-### Wet-ground foundation for review only
+### Approved wet-ground foundation
 
-**Proposed price for a new main room** — 6 timber and **198 base work
+**Price for a main room on marginal ground** — 6 timber and **198 base work
 units** plus the existing kit. The extra 18 units buy a second pass of
 drainage and compaction before footings. This doubles the effort in
 the current 18-unit preparation stage. The ordinary main room and
@@ -213,9 +213,9 @@ Keep the stand. On the old parcel at (26.971, 4.130), the centre
 scored 0.341. Three corners of a new room there scored 0.330, 0.331
 and 0.294 against the 0.34 requirement.
 
-The proposed rule would keep the centre at 0.34 or above and require
-the existing preparation step. For marginal corners only, test a
-maximum improvement of 0.05 after the extra work. Require the current
+The approved rule keeps the centre at 0.34 or above and requires
+the existing preparation step. For marginal corners only, allow up to
+0.05 of improvement through the extra work. Require the current
 preparation limits at each marginal corner, including slope ≤ 0.12,
 flood < 0.62, stability > 0.10, drainage > 0.20 and moisture < 0.95.
 Reject any corner below 0.29 even with preparation. Keep every other
@@ -239,11 +239,10 @@ simulation and the wet basin test unchanged.
 
 Every recorded death was from starvation. The additional work allowed
 construction on this seed and did not improve survival. One run cannot
-establish the effect on other settlements. Keep the stricter checks in
-force. Before adoption, investigate food access, compare other wet
-openings and verify interruption, saved progress, withdrawal, stock
-conservation and replay. Changing the price or the ground rule needs
-separate owner approval.
+establish the effect on other settlements. The approved second pass doubles the work per unit of drainage progress.
+The same 180-point construction scale and saved fraction record the
+extra labour without changing timber delivery or salvage. Food access
+in this basin remains an independent concern.
 
 ## Reproduce the room checks
 

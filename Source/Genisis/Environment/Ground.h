@@ -22,8 +22,11 @@ struct GroundAssessment {
     }
     // Potential footing after cutting drainage and tamping a shallow bed.
     // This local estimate never alters the terrain or suppresses flood risk.
+    bool canDrain() const {
+        return slope<=.12 && flood<.62 && stability>.1 && drainage>.2 && moisture<.95;
+    }
     double footing(bool prepared) const {
-        if(!prepared || slope>.12 || flood>=.62 || stability<=.1 || drainage<=.2 || moisture>=.95)
+        if(!prepared || !canDrain())
             return suitability;
         const double compact=stability+(1-stability)*std::min(.44,1.35*drainage);
         const double drained=flood*(1-std::min(.4,1.6*drainage));
@@ -36,6 +39,7 @@ struct GroundAssessment {
         return nullptr;
     }
     bool supports(bool prepared) const {return !restriction(prepared);}
+    bool marginalCorner() const {return canDrain() && footing(true)>=.29 && !supports(true);}
     const char* zone() const {
         switch(habitat){
             case Habitat::Shore:return "Wet shore";

@@ -6,6 +6,8 @@ When a PR changes a lasting rule, interface or limit, the affected feature maint
 
 For [#220](https://github.com/DanielssonThomas/Genisis/issues/220) the owner approved a clear 4 × 3 m two-place main room and a clear 2.4 × 2.4 m sleeping bay on sites that can accommodate them. The [comparison](../Tools/Construction/RoomLayout.md) records why the smaller plans fail and why some sites must be declined. Each project keeps the existing six timber, 180 work units and kit rules. Larger family layouts remain proposals.
 
+The owner approved a second drainage and compaction pass costing 18 additional work units for a new main room with marginal corners. The centre must still pass the ordinary footing check. The [wet basin study](../Tools/Construction/RoomLayout.md#approved-wet-ground-foundation) records the limits and the survival results. No extra materials or weather protection apply.
+
 [Layout.h](../Source/Genisis/Interiors/Layout.h) gives placement and the cutaway the same floor, entrance, bed and fitting positions. The [site check](../Source/Genisis/Construction/Sites.inl) tests the new footprint before commitment. [Schema 78](saves.md#camp-compatibility) preserves the two choices independently so a new bay can stand beside an older house. The bigger footprint can leave fewer sites near other buildings.
 
 ## 2027-01-01 · Optional shared authority

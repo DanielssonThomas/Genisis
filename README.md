@@ -42,7 +42,7 @@ Switching camps leaves each settler’s decisions and discoveries private. [The 
 
 Select a finished home and press **Enter** to lift its roof. Choose **Bay** to inspect a completed sleeping bay. Select a resident and press **F** to follow them to bed. **Space** pauses play and **.** advances one step.
 
-Newly claimed homes have [4 × 3 m of clear floor](Tools/Construction/RoomLayout.md), two beds along the sides and a central entrance. A new Lodge sleeping bay has one bed across the back of a 2.4 × 2.4 m room. Each build takes six delivered timbers and 180 units of work. The existing kit and furnishing costs still apply. A cramped site can rule out a plan. Homes and projects already in your save keep their original layout.
+Newly claimed homes have [4 × 3 m of clear floor](Tools/Construction/RoomLayout.md), two beds along the sides and a central entrance. A new Lodge sleeping bay has one bed across the back of a 2.4 × 2.4 m room. Each build takes six delivered timbers and 180 base work units. A new main room on marginal wet ground needs another 18 work units for drainage and compaction. The existing kit and furnishing costs still apply. A cramped site can rule out a plan. Homes and projects already in your save keep their original layout.
 
 Open **Memory** on a selected settler after a [first encounter](docs/play.md#meeting-visitors). Check the visitor’s own account against what a companion confirmed. Switch to a neighbour to see whether the news has reached them.
 

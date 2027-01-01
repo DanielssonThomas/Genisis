@@ -58,7 +58,8 @@ Construction::Anchor constructionAnchor(int i) const {
     if(k==Frame && !spacious) joint=a.local(p.workSite(),1.10,.54);
     auto tool=c.tool;
     if(tool==Tool::Axe && !p.bronzeAxes && !p.tool && !p.skills[StoneAxe]) tool=Tool::Hands;
-    return {true,joint,a.out(),c.height,done,(c.end-begin)*a.plan().effort,k,c.name,tool};
+    int passes=k==Drain?drainagePasses(p.workSite(),a,extra):1;
+    return {true,joint,a.out(),c.height,done,(c.end-begin)*passes*a.plan().effort,k,c.name,tool};
 }
 void advanceBuild(int i){
     using namespace Construction;
@@ -83,6 +84,7 @@ void advanceBuild(int i){
         bool bronze=course.tool==Tool::Axe && p.bronzeAxes>0;
         if(bronze) speed*=1.5;
         if(k==Drain) speed*=a.prepare?.68/(1+assessGround(p.workSite()).preparation):2.4;
+        if(k==Drain && a.prepare) speed/=drainagePasses(p.workSite(),a,p.extending());
         a.fraction+=speed;
         int progress=int(a.fraction);
         a.fraction-=progress;

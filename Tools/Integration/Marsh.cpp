@@ -14,6 +14,30 @@ int main(){
     lot.spacious=lot.prepare=true;
     Point wet{26.9708,4.12989};
     assert(s.fits(3,wet,lot));
+    assert(s.drainagePasses(wet,lot,false)==2 && s.drainagePasses(wet,lot,true)==1);
+    auto legacy=lot;
+    legacy.spacious=false;
+    assert(s.drainagePasses(wet,legacy,false)==1);
+    auto sample=s;
+    auto& builder=sample.people[3];
+    builder.site=wet;
+    builder.project=lot;
+    builder.work=12;
+    builder.task=Build;
+    builder.pos=lot.entry(wet);
+    auto single=sample;
+    single.people[3].project=legacy;
+    single.advanceBuild(3);
+    sample.advanceBuild(3);
+    auto progress=[](const Person& p){return p.work-12+p.project.fraction;};
+    assert(progress(builder)>0 && fabs(2*progress(builder)-progress(single.people[3]))<1e-8);
+    Storm resumed;
+    assert(resumed.restore(sample.snapshot()));
+    for(int tick=0;tick<200 && builder.work<30;++tick){
+        sample.advanceBuild(3);
+        resumed.advanceBuild(3);
+    }
+    assert(builder.work==30 && builder.project.reinforced && sample.snapshot()==resumed.snapshot());
     lot.prepare=false;
     assert(!s.fits(3,wet,lot));
     int roofs=0,prepared=0,draining=0;

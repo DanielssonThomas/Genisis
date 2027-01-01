@@ -18,7 +18,11 @@ inline bool threeTowns(Storm& world){
     for(int camp=0;camp<3;++camp){
         int actor=2*camp;
         world.facing[actor]=0;
-        if(!Construction::completedHut(world,actor,sites[camp])) return false;
+        // Recreate the three established halls on their pre-78 parcels.
+        world.historicalRooms=true;
+        bool built=Construction::completedHut(world,actor,sites[camp]);
+        world.historicalRooms=false;
+        if(!built) return false;
         world.recordResidence(actor,{Storm::Residence::Village,0,actor+1,actor+1,actor+1,
             world.time,9,6,900,0,true,names[camp]});
         world.civicDuty(camp);

@@ -60,6 +60,15 @@ bool landingClear(Point at,const Construction::Project& lot,bool bay=false) cons
     auto center=lot.local(at,room.front+length*.5);
     return accessClear(center,std::hypot(length*.5,.64)+.01) && timberClear(center,lot,length*.5,.64);
 }
+// The recorded site, orientation and terrain determine the labour on reload.
+// Each pass spans the same 18 units of preparation before the first footing.
+int drainagePasses(Point at,const Construction::Project& lot,bool bay) const {
+    if(bay || !lot.spacious || !lot.prepare) return 1;
+    Construction::Footprint room{at,lot,false};
+    for(int f:{-1,1}) for(int r:{-1,1})
+        if(assessGround(lot.local(at,f*room.front,r*room.side)).marginalCorner()) return 2;
+    return 1;
+}
 bool roomClear(int i,Point at,const Construction::Project& lot,bool bay) const {
     using namespace Construction;
     Interiors::Layout plan{bay};
@@ -71,7 +80,9 @@ bool roomClear(int i,Point at,const Construction::Project& lot,bool bay) const {
     for(int forward:{-1,1}) for(int right:{-1,1}){
         auto corner=lot.local(at,forward*room.front,right*room.side);
         auto quarter=lot.local(at,forward*room.front*.5,right*room.side*.5);
-        if(!assessGround(corner).supports(lot.prepare) || !accessClear(corner,.4) ||
+        auto ground=assessGround(corner);
+        if(!ground.supports(lot.prepare) && (bay || !lot.prepare || !ground.marginalCorner())) return false;
+        if(!accessClear(corner,.4) ||
            !accessClear(quarter,quarterRadius+.01)) return false;
     }
     // Cover the full width and length, from the sill to the bottom step.
