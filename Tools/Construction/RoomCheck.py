@@ -74,6 +74,14 @@ def verify(path):
         assert all(abs(p[0]) <= depth/2+.1 and abs(p[1]) <= width/2+.1 for p in (box.lo, box.hi)), box
     frames = pose_rows(path, anchors)
     selected = int(bay)
+    # A straight line from the bed to outside cut across the front wall at
+    # frame 208. Check the real approach and exit samples at the threshold.
+    for phase, lo, hi in (("arriving", 12, 150), ("leaving", 191, 228)):
+        samples = [v[selected][0]["location"] for n, v in frames.items() if lo <= n <= hi]
+        threshold = [p for p in samples if -50 <= p[0]+depth/2 <= 25]
+        assert threshold, (path, phase, "missing doorway sample")
+        for x, y, z in threshold:
+            assert abs(y) <= 10.01 and abs(z) < .1, (path, phase, "off landing", x, y, z)
     trace, _ = frames[165][selected]
     x, y, z = trace["location"]
     assert trace["assigned"] == [0, selected] and abs(z-20) < .1, (path, trace)
