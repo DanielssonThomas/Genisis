@@ -4,9 +4,9 @@
 namespace Clearing::Construction {
 // Opening state for the offline acceptance run. The hut and its bedding
 // already exist. All stands, weather, routes and extension supplies are live.
-inline bool fullHousehold(Storm& s){
+inline bool furnishedLodge(Storm& s,int seed,bool existing){
     auto kit=s.kit;
-    s=Storm(166,false,4);
+    s=Storm(seed,false,4);
     s.kit=kit;
     s.settle();
     s.turns=0;
@@ -21,7 +21,11 @@ inline bool fullHousehold(Storm& s){
     p.social=1;
     p.task=Think;
     s.observe(p);
+    // Reconstruct the original settled lodge on its original parcel. Only
+    // its initial survey predates schema 74. The bay is always new work.
+    s.historicalRooms=existing;
     auto lot=s.survey(0);
+    s.historicalRooms=false;
     if(!lot.project.claimed()) return false;
     p.site=lot.location;
     a=lot.project;
@@ -41,6 +45,10 @@ inline bool fullHousehold(Storm& s){
     }
     if(!s.executeOffer(0,1,"invite")) return false;
     s.observe(p);
+    return true;
+}
+inline bool fullHousehold(Storm& s){
+    if(!furnishedLodge(s,166,true)) return false;
     if(!s.commit(0,{"extend"},s.options(0))) return false;
     s.controlled.fill(false);
     s.time=314;

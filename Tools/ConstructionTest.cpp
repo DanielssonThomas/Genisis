@@ -508,9 +508,7 @@ static void extensionWear(){
     assert(worker.task==Build && start.distance(worker.pos)>0);
     assert(world.restore(restored.snapshot()));
 }
-static void offlineExtension(){
-    Storm world;
-    assert(Construction::fullHousehold(world));
+static void finishOfflineBay(Storm& world){
     int carried=0,stacked=0,dropped=0;
     for(int tick=0;tick<1300;++tick){
         auto& p=world.people[0];
@@ -537,6 +535,29 @@ static void offlineExtension(){
         assert(world.shelter(0).capacity<=world.plannedBeds(0));
     }
     assert(false && "offline sleeping bay stalled");
+}
+static void offlineExtension(){
+    Storm world;
+    assert(Construction::fullHousehold(world));
+    auto& host=world.people[0];
+    assert(!world.historicalRooms && !host.project.spacious && host.project.orientation==2);
+    assert(host.site.distance({-5.57998,9.3029})<.001);
+    assert(host.project.extension.spacious && host.project.extension.side==-1);
+    finishOfflineBay(world);
+
+    Storm constrained;
+    assert(Construction::furnishedLodge(constrained,166,false));
+    assert(constrained.people[0].project.spacious);
+    auto before=constrained.snapshot();
+    assert(!constrained.commit(0,{"extend"},constrained.options(0)) && constrained.snapshot()==before);
+
+    Storm current;
+    assert(Construction::furnishedLodge(current,47,false));
+    assert(current.commit(0,{"extend"},current.options(0)));
+    assert(current.people[0].project.spacious && current.people[0].project.extension.spacious);
+    current.controlled.fill(false);
+    current.time=314;
+    finishOfflineBay(current);
 }
 static void extension(){
     auto s=cleared(4);

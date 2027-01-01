@@ -226,7 +226,7 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr) const {
         for(int d=0;d<4;++d){
             lot.orientation=d;
             double value=score+2-.08*lot.entry(at).distance({});
-            if(value<=best.score || ((!preview || !historicalRooms) && !fits(i,at,lot))) continue;
+            if(value<=best.score || (!preview && !fits(i,at,lot))) continue;
             lot.choice=neighbour>=0 && (p.social>.56 || friends>0)?"Near "+people[neighbour].name:
                 p.social<.38?"Quiet edge":haul<10?"Short timber haul":water>0 && water<11?"Near water":"Easy access";
             lot.choice+=risk>.26?(lot.prepare?" / drain":" / soft"):haul>14?" / long haul":" / firm";

@@ -57,6 +57,7 @@ void replayInventory(int schema){
     historicalKeepers=schema<KeeperSchema;
     historicalFishing=schema<FishingSchema;
     historicalIncidents=schema<IncidentSchema;
+    historicalRooms=schema<RoomSchema;
     historicalTerritory=schema<TerritorySchema;
     historicalCoast=schema<CoastSchema;
     historicalHunting=schema<HuntingSchema;

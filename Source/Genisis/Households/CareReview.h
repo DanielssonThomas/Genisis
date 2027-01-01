@@ -2,13 +2,24 @@
 #include "../Construction/ExtensionReview.h"
 
 namespace Clearing::Households {
-// Natural offline household shared by the formation, handoff and disk checks.
+// The original household starts with eight pre-change claims. Replay the
+// original opening through its first 30 seconds, then migrate before the
+// natural formation, handoff and disk checks. No resident is scripted.
 struct OfflineHome {
     static constexpr int seed=2864,formed=766,delivered=920,shared=953;
     static Storm opening(){
         Storm camp(seed,false,8,Forest,false,2);
+        camp.historicalRooms=true;
         camp.settle();
-        return camp;
+        Storm replay;
+        if(!replay.loadRoster(camp.snapshot(73),nullptr,PublicPopulation,true)) return Storm{};
+        for(int tick=0;tick<300 && replay.time<30;++tick) replay.step();
+        if(replay.time!=30) return Storm{};
+        for(auto& actor:replay.people)
+            if(!actor.project.claimed() || actor.project.spacious) return Storm{};
+        Storm migrated;
+        if(!migrated.restore(replay.snapshot(73)) || migrated.historicalRooms) return Storm{};
+        return migrated;
     }
 };
 // Reproducible offline opening for both the disk gate and portable check.
