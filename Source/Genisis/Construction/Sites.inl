@@ -8,6 +8,13 @@ bool accessClear(Point pos,double radius) const {
     if(!reachable(pos) || flooded(pos) || lakeBank(pos)<radius ||
         fabs(pos.y-channel(pos.x))<2.8+radius || pos.distance({})<1.3+radius) return false;
     for(auto node:resources) if(pos.distance(node)<radius+1.15) return false;
+    if(!historicalRooms){
+        for(auto& seam:deposits) if(seam.units>0 && pos.distance(seam.pos)<radius) return false;
+        for(auto& person:people){
+            for(auto& drop:person.deposits) if(drop.goods.units && pos.distance(drop.pos)<radius) return false;
+            for(auto& item:person.equipment) if(pos.distance(item.pos)<radius) return false;
+        }
+    }
     for(int k=0;k<90;k++) if(pos.distance(trees[k].pos)<radius+trunk) return false;
     // Recoverable drops share the stand index. A solid lot would block pickup.
     for(int x=cell(pos.x-radius);x<=cell(pos.x+radius);++x){
@@ -24,6 +31,12 @@ bool accessClear(Point pos,double radius) const {
     nearbyTrunks(pos,radius+trunk,[&](Point t){if(t.distance(pos)<radius+trunk) free=false;});
     return free;
 }
+bool landingClear(Point at,const Construction::Project& lot,bool bay=false) const {
+    Construction::Footprint room{at,lot,bay};
+    double length=Interiors::Layout::landing*.01+(lot.design==Construction::Stilt?1.04:.26);
+    auto center=lot.local(at,room.front+length*.5);
+    return accessClear(center,std::hypot(length*.5,.64)+.01);
+}
 bool roomClear(int i,Point at,const Construction::Project& lot,bool bay) const {
     using namespace Construction;
     Interiors::Layout plan{bay};
@@ -38,15 +51,17 @@ bool roomClear(int i,Point at,const Construction::Project& lot,bool bay) const {
         if(!assessGround(corner).supports(lot.prepare) || !accessClear(corner,.4) ||
            !accessClear(quarter,quarterRadius+.01)) return false;
     }
-    if(!accessClear(lot.local(at,room.front+plan.landing*.01),.83)) return false;
-    if(lot.design==Stilt && !accessClear(lot.local(at,room.front+plan.landing*.01+1.04),.78)) return false;
+    // Cover the full width and length, from the sill to the bottom step.
+    if(!landingClear(at,lot,bay)) return false;
     if(!bay){
-        if(!accessClear(lot.local(at,-plan.rackStop.x*.01),1.) ||
+        if(!accessClear(lot.local(at,-plan.rack.x*.01),1.) ||
+           !accessClear(lot.local(at,-plan.rackStop.x*.01),1.) ||
            !accessClear(lot.local(at,-plan.privy.x*.01,plan.privy.y*.01),.9)) return false;
     }
     for(int j=0;j<size();++j){
         auto& neighbour=people[j];
-        if(member(j) && room.contains(neighbour.pos,.08)) return false;
+        // The builder can claim at their own feet and walk out of the survey.
+        if(member(j) && (j!=i || bay) && room.contains(neighbour.pos,.08)) return false;
         if(j==i || (!neighbour.project.claimed() && !neighbour.work && !neighbour.wood)) continue;
         auto blocked=[&](Point site,bool extra){
             // Legacy sites and bays retain their historical working circle.

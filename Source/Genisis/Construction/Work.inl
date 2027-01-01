@@ -38,7 +38,9 @@ Construction::Anchor constructionAnchor(int i) const {
     bool extra=p.workSite().distance(p.site)>1.;
     bool spacious=extra?a.extension.spacious:a.spacious;
     auto stake=a.stake(extra);
-    if(spacious) joint=a.local(p.workSite(),stake.x-.06,stake.y-.06);
+    // The front jamb is within the working reach of the entrance.
+    double jamb=Interiors::Layout::doorWidth*.005+.12;
+    if(spacious) joint=a.local(p.workSite(),stake.x+.02,jamb);
     if(upgrade){
         const auto& item=kit[p.job.type-100];
         double effort=item.fittingSeconds();
@@ -51,7 +53,7 @@ Construction::Anchor constructionAnchor(int i) const {
     }
     double done=(work-begin+a.fraction)/(c.end-begin);
     // Stakes and cord mark the low work before the upright is present.
-    if(k<Frame) joint=a.local(p.workSite(),stake.x,stake.y);
+    if(k<Frame) joint=a.local(p.workSite(),stake.x,spacious?jamb:stake.y);
     if(k==Frame && !spacious) joint=a.local(p.workSite(),1.10,.54);
     auto tool=c.tool;
     if(tool==Tool::Axe && !p.bronzeAxes && !p.tool && !p.skills[StoneAxe]) tool=Tool::Hands;

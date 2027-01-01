@@ -4,6 +4,35 @@ static void roomSites(){
     Point site{8,8};
     auto lot=camp.survey(0,false,&site);
     assert(lot.project.claimed() && camp.fits(0,site,lot.project));
+    auto own=cleared();
+    auto& owner=own.people[0];
+    owner.pos=site;
+    auto here=own.survey(0,false,&site);
+    auto busy=own;
+    busy.people[1].pos=here.project.local(site,-1.7,-2.1);
+    assert(!busy.claim(0,here));
+    assert(own.claim(0,here));
+    for(int tick=0;tick<12 && owner.pos.distance(owner.project.entry(site))>.06;++tick)
+        own.navigate(owner,owner.project.entry(site),.8);
+    assert(owner.pos.distance(owner.project.entry(site))<=.06);
+    owner.task=Build;
+    owner.wood=6;
+    for(int work:{0,90,145}){
+        owner.work=work;
+        auto anchor=own.constructionAnchor(0);
+        assert(anchor.active && owner.pos.distance(anchor.contact)<=1.25);
+    }
+    auto bay=cleared();
+    bay.trees.push_back({lot.project.local(site,2.035,.59),3,-1});
+    bay.indexStand(int(bay.trees.size())-1);
+    assert(!bay.fits(0,site,lot.project,true));
+    auto storage=cleared();
+    storage.deposits[0].pos=site;
+    assert(!storage.fits(0,site,lot.project));
+    storage.deposits[0].units=0;
+    assert(storage.fits(0,site,lot.project));
+    storage.people[1].equipment.push_back({Storm::Gear::Pack,lot.project.entry(site)});
+    assert(!storage.fits(0,site,lot.project));
     // The trunk clips the rear corner but misses the historical circular check.
     camp.trees[1].pos=lot.project.local(site,-1.95,2.50);
     auto before=camp.snapshot();
