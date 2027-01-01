@@ -204,6 +204,7 @@ void AStormView::Details(float w,float h){
         supply(TEXT("Fibre"),Good::Fibre);
         supply(TEXT("Provisions"),Good::Food);
         if(p.hides || p.bones) field(TEXT("Hides / bones"),FString::Printf(TEXT("%d / %d"),p.hides,p.bones));
+        if(p.rod) field(TEXT("Fishing rod / practice"),number(p.casts));
         if(p.huntAttempts || p.poorHunts){
             field(TEXT("Game caught / attempts"),FString::Printf(TEXT("%d / %d"),p.huntCatches,p.huntAttempts));
             if(p.poorHunts>=2) field(TEXT("Game"),TEXT("Poor returns / considering restraint"));

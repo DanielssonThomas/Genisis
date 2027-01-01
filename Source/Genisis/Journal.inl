@@ -14,10 +14,12 @@ static constexpr int YieldSchema=61;
 static constexpr int MealSchema=62;
 static constexpr int WildlifeSchema=63;
 static constexpr int HuntingSchema=64;
-static constexpr int CurrentSchema=HuntingSchema;
+static constexpr int FishingSchema=65;
+static constexpr int CurrentSchema=FishingSchema;
 // Historical count vectors end just before the old Unknown sentinel.
 static int foodWidth(int schema){
-    return schema<HuntingSchema?int(Inventory::FoodGroup::Meat):int(Inventory::FoodGroup::Unknown);
+    if(schema<HuntingSchema) return int(Inventory::FoodGroup::Meat);
+    return schema<FishingSchema?int(Inventory::FoodGroup::Fish):int(Inventory::FoodGroup::Unknown);
 }
 static void foodCounts(Record& r,Inventory::Portions<Inventory::FoodGroup>& groups,int schema){
     for(int k=0;k<foodWidth(schema);++k) r(groups.count[k]);
@@ -34,6 +36,7 @@ static void foodKind(Record& r,Inventory::FoodGroup& group,int schema){
 #include "Storage/WildlifeRecord.inl"
 // Replay uses the inventory rules of the recorded schema.
 void replayInventory(int schema){
+    historicalFishing=schema<FishingSchema;
     historicalHunting=schema<HuntingSchema;
     historicalExposure=schema<ExposureSchema;
     historicalTasting=schema<TastingSchema;
@@ -338,6 +341,12 @@ void archiveLots(Record& r,Inventory::Lots& lots,const Inventory::ExposureLedger
         foodKind(r,lot.group,schema);
         r(lot.plant,lot.harvested,lot.preparation);
         if(schema>=ExposureSchema) r(lot.rot,lot.mold);
+        if(schema>=FishingSchema && lot.group==FoodGroup::Fish){
+            r(lot.fish);
+            if(lot.fish<0 || lot.fish>=int(std::size(fishKinds)) || lot.harvested<0 ||
+               lot.expiry<=0 || lot.expiry-lot.harvested>fishKinds[lot.fish].shelfLife ||
+               lot.preparation!=Preparation::Fresh) r.data.setstate(std::ios::failbit);
+        }
         if(schema>=HuntingSchema && lot.group==FoodGroup::Meat){
             r(lot.game);
             if(lot.game<Hare || lot.game>Fox || lot.harvested<0 || lot.expiry<=0 ||
@@ -382,6 +391,16 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         r(d.id,d.wood,d.stone,d.fibre,d.capacity,d.footprint,d.protection,d.comfort,d.tag);
     }
     for(auto& site:resources) r(site.x,site.y);
+    if(schema>=FishingSchema){
+        for(int k=0;k<2;++k){
+            auto& stock=shoals[k];
+            const auto& type=fishKinds[k];
+            r(stock.units,stock.ready);
+            if(stock.units<0 || stock.units>type.capacity || stock.ready<0 ||
+               (stock.units<type.capacity)!=bool(stock.ready) || stock.ready>1LL*time+type.interval)
+                r.data.setstate(std::ios::failbit);
+        }
+    }
     if(schema>=30) r(spring.units,spring.ready,springWaste,coverage.eligible,coverage.covered,coverage.streak,coverage.repeatedMiss);
     if(schema>=16) r(bankStone);
     if(schema>=17) r(terrainVersion);
@@ -514,6 +533,11 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     }
     for(auto& actor:people){
         if(!r.data) return;
+        if(schema>=FishingSchema){
+            r(actor.rod,actor.casts);
+            if(actor.casts<0 || actor.casts>castingLimit || (!actor.rod && actor.casts))
+                r.data.setstate(std::ios::failbit);
+        }
         if(schema>=HuntingSchema){
             r(actor.hides,actor.bones,actor.huntAttempts,actor.huntCatches,actor.poorHunts,actor.lastHunt);
             if(actor.hides<0 || actor.bones<0 || actor.huntAttempts<0 || actor.huntCatches<0 ||
@@ -768,6 +792,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     }else if(!first) return false;
     // Tape playback needs the original 24-tick counter until its final frame.
     if(schema<28 && !tape) next.migrateRepairs();
+    next.historicalFishing=tape && schema<FishingSchema;
     next.historicalHunting=tape && schema<HuntingSchema;
     if(schema<WildlifeSchema){
         next.historicalWildlife=tape;

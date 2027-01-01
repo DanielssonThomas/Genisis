@@ -103,6 +103,16 @@ static_assert([]{
     }
     return true;
 }());
+// Stable lot IDs follow catalogue order. Both banks are inland.
+struct FishSpec {
+    const char* name;
+    int capacity,interval,seasonMask,practice,shelfLife;
+};
+inline constexpr FishSpec fishKinds[]={
+    {"Lake perch",6,180,7,2,480},
+    {"Brown trout",4,240,5,4,420}
+};
+inline constexpr int castingLimit=std::max(fishKinds[0].practice,fishKinds[1].practice);
 struct Growth {
     int units=0,ready=0;
     bool take(int now,int interval,int count=1){

@@ -2,6 +2,7 @@
 #include "Grove.h"
 #include "Construction/ExtensionReview.h"
 #include "Environment/HuntingReview.h"
+#include "Environment/FishingReview.h"
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
 #include "ShaderCompiler.h"
@@ -807,7 +808,36 @@ void AStormView::DrawHUD(){
     double galleryHeight=0;
     const bool environment=review && FParse::Param(FCommandLine::Get(),TEXT("EnvironmentReview"));
     const bool huntingReview=review && FParse::Param(FCommandLine::Get(),TEXT("HuntingReview"));
-    if(huntingReview){
+    const bool fishingReview=review && FParse::Param(FCommandLine::Get(),TEXT("FishingReview"));
+    if(fishingReview){
+        ++CheckFrame;
+        Rate=0;
+        HiddenUI=false;
+        const int bank=CheckFrame>90?1:0;
+        const int frame=CheckFrame-90*bank;
+        if(frame==1){
+            Sim=Clearing::FishingReview::opening(bank);
+            if(Grove) Grove->Destroy();
+            Grove=nullptr;
+            Selected=0;
+        }
+        Focus=Sim.fishingBank(bank);
+        Desired=Zoom=55;
+        Angle=92;
+        Tilt=29;
+        const auto& fish=Clearing::fishKinds[bank];
+        if(frame%10==0 && frame<=10*(1+fish.practice)){
+            if(!Clearing::FishingReview::cast(Sim))
+                UE_LOG(LogTemp,Error,TEXT("Fishing review failed to choose Eat on bank %d"),bank);
+        }
+        if(frame==60){
+            const bool ok=Clearing::FishingReview::storeAndReload(Sim,bank);
+            UE_LOG(LogTemp,Display,TEXT("Fishing review %s / %s / stock %d / practice %d"),
+                ok?TEXT("PASS"):TEXT("FAIL"),UTF8_TO_TCHAR(fish.name),Sim.shoals[bank].units,Sim.people[0].casts);
+        }
+        if(frame==75) FScreenshotRequest::RequestScreenshot(bank?TEXT("RiverCatch.png"):TEXT("LakeCatch.png"),false,false);
+        if(CheckFrame==180) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+    }else if(huntingReview){
         ++CheckFrame;
         Rate=0;
         HiddenUI=false;

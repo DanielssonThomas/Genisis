@@ -2,6 +2,10 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2027-01-01 · Shore fishing
+
+[#113](https://github.com/DanielssonThomas/Genisis/issues/113) uses [two inland stocks](../Source/Genisis/Environment/Fishing.inl) with the existing growth timer. A local meal decision can spend one stick and one fibre to make a rod. Each open-water cast builds private practice up to the hardest species threshold. A successful cast removes one unit and creates a single [named serving](../Source/Genisis/Inventory/Stock.h). This bounds renewal work to two sites every five simulation seconds. It gives the first lake and river different returns without tracking individual fish. [NutritionTest](../Tools/NutritionTest.cpp) checks both stocks, handling and [save compatibility](saves.md#camp-compatibility).
+
 ## 2027-01-01 · Finite wildlife
 
 [#130](https://github.com/DanielssonThomas/Genisis/issues/130) adds [species calendars](../Source/Genisis/Environment/Fauna.inl) and [family events](../Source/Genisis/Environment/AnimalFamilies.inl) to the existing animals. Every 60 simulation seconds the camp checks breeding, births, care, dispersal and natural mortality. Habitat quality and nearby forage limit litters. Seasonal timings and litter sizes are gameplay values. Movement updates balances when an animal crosses a 64 m resource boundary. Only witnesses who can see both mother and young receive the family cue in decisions.

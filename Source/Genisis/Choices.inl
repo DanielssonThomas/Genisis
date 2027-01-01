@@ -279,7 +279,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     add("decline");
     add("rest");
     if((!fireside || p.thirst>=.2) && (p.water || (p.known[0] && clearPath(resources[0])))) add("drink");
-    if((!fireside || p.hunger>=.2) && (p.provisions || (p.known[1] && clearPath(resources[1])) || nearbyFruit(p)>=0)) add("eat",1);
+    if((!fireside || p.hunger>=.2) && (p.provisions || (p.known[1] && clearPath(resources[1])) || nearbyFruit(p)>=0 || fishingSite(p)>=0)) add("eat",1);
     if(int home=place(i);home>=0 && clearPath(people[home].sleepSite(i))) add("sleep",home+1);
     if(canWork(i,Build) && extensionSide(i)) add("extend");
     if(canWork(i,Build) && canAlterProject(i) && ready(p) && clearPath(p.workSite())) add("build");
@@ -542,6 +542,8 @@ std::string options(int i,bool preview=false) const {
         if(lists("season")) s<<" | season: use one yarrow for flavor in your next cooked meal instead of rest.";
         if(lists("barter-timber")) s<<" | barter-timber: pay 1 food for 1 carried stick";
         if(lists("repay-stick")) s<<" | repay-stick: give 1 carried stick to settle your late delivery";
+        if(lists("eat") && fishingSite(p)>=0)
+            s<<" | eat: fish from the visible bank. Making a rod costs one stick and one fibre. Casting takes practice.";
         if(lists("hire-wood")) s<<" | hire-wood: pay 1 food on delivery of 1 freshly cut stick";
     }
     auto& request=inbox[i];

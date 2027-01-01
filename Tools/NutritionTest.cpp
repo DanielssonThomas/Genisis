@@ -1,4 +1,5 @@
 #include "../Source/Genisis/Storage/Replay.h"
+#include "../Source/Genisis/Environment/FishingReview.h"
 #include <cassert>
 #include <iostream>
 
@@ -549,7 +550,106 @@ static void earlierMealReplay(){
     assert(migrated.intake.varied() && migrated.intake.kcal==170);
 }
 
+static void shoreCatch(){
+    for(int k=0;k<2;++k){
+        auto camp=FishingReview::opening(k);
+        auto& hungry=camp.people[0];
+        hungry.pos.y-=3;
+        camp.facing[0]=1.57;
+        hungry.hunger=.93;
+        assert(camp.fishingSite(hungry)==k);
+        for(int tick=0;tick<18 && !hungry.intake.grams(FoodGroup::Fish);++tick) camp.step();
+        assert(hungry.rod && hungry.intake.grams(FoodGroup::Fish)==18 && hungry.hunger<.9);
+        assert(camp.shoals[k].units==fishKinds[k].capacity-1 && !hungry.collapse);
+        auto review=FishingReview::opening(k);
+        for(int tick=0;tick<=fishKinds[k].practice;++tick) assert(FishingReview::cast(review));
+        assert(FishingReview::storeAndReload(review,k));
+    }
+    for(int seed:{731,473,882,97,1907}){
+        Storm valley(seed,false,1,Forest,false,Storm::ContinentalTerrain);
+        auto bank=valley.fishingBank(1);
+        assert(valley.reachable(bank) && valley.terrain().riverDistance(bank.x,bank.y)>2.8);
+        assert(valley.terrain().riverDistance(bank.x,bank.y+1)<2.8);
+        assert(valley.lakeBank(valley.fishingBank(0))>0 && valley.lakeBank(valley.fishingBank(0))<1);
+    }
+    Storm world(731,false,1);
+    world.turns=0;
+    auto& p=world.people[0];
+    world.settle();
+    p.pos=world.fishingBank(0);
+    p.task=Eat;
+    p.discover(Rope);
+    p.sticks=p.fibre=1;
+    p.hunger=.7;
+    world.step();
+    assert(p.rod && !p.sticks && !p.fibre && !p.casts && !p.provisions);
+    assert(world.shoals[0].units==fishKinds[0].capacity);
+    auto far=world;
+    auto& scout=far.people[0];
+    scout.pos={100,100};
+    assert(far.fishingSite(scout)<0 && far.viewData(0).find("rising fish")==std::string::npos);
+    far.die(0,Person::OldAge);
+    assert(scout.rod && !scout.sticks);
+    Storm earlier;
+    assert(earlier.restore(world.snapshot(64)) && !earlier.people[0].rod);
+    world.replayInventory(64);
+    assert(world.fishingSite(p)<0);
+    world.replayInventory(Storm::CurrentSchema);
+
+    for(int k=0;k<2;++k){
+        auto site=world;
+        auto& angler=site.people[0];
+        angler.pos=site.fishingBank(k);
+        angler.task=Eat;
+        angler.casts=fishKinds[k].practice-1;
+        auto novice=site,missing=site;
+        novice.people[0].casts=0;
+        missing.people[0].rod=false;
+        assert(missing.fishingSite(missing.people[0])<0);
+        novice.step();
+        assert(novice.people[0].casts==1 && !novice.people[0].provisions);
+        assert(novice.shoals[k].units==fishKinds[k].capacity);
+        site.step();
+        assert(angler.provisions==1 && angler.lots.size()==1);
+        auto caught=angler.lots.front();
+        assert(caught.group==FoodGroup::Fish && caught.fish==k && caught.harvested==site.time);
+        assert(std::string(caught.name())==(k?"Brown trout":"Lake perch"));
+        assert(site.shoals[k].units==fishKinds[k].capacity-1);
+        assert(site.shoals[1-k].units==fishKinds[1-k].capacity);
+        assert(site.dropStock(1,Good::Food,1));
+        Storm loaded;
+        assert(loaded.restore(site.snapshot()));
+        auto& owner=loaded.people[0];
+        assert(owner.rod && owner.casts==angler.casts && !owner.provisions);
+        assert(loaded.shoals[k].ready==site.shoals[k].ready);
+        assert(loaded.pickUpStock(1,Good::Food,1));
+        assert(owner.lots.front().fish==k && owner.lots.front().expiry==caught.expiry);
+        owner.task=Eat;
+        loaded.step();
+        assert(!owner.provisions && owner.intake.grams(FoodGroup::Fish)==18);
+        assert(loaded.shoals[k].units==fishKinds[k].capacity-1);
+        angler.pos={};
+        site.castLine(0,k);
+        assert(!angler.provisions && angler.casts==fishKinds[k].practice);
+        angler.pos=site.fishingBank(k);
+        site.shoals[k].units=0;
+        site.castLine(0,k);
+        assert(!angler.provisions);
+        site.time=Storm::yearSeconds*3/4;
+        site.renewFish();
+        assert(!site.shoals[k].units);
+        site.shoals[k].units=1;
+        site.castLine(0,k);
+        assert(!angler.provisions && site.shoals[k].units==1);
+        site.time=Storm::yearSeconds+300;
+        site.renewFish();
+        site.renewFish();
+        assert(site.shoals[k].units==2);
+    }
+}
+
 int main(){
+    shoreCatch();
     earlierMealReplay();
     tendedPlots();
     independentHarvests();

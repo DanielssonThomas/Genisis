@@ -318,6 +318,8 @@ struct Life : Identity, Inventory::Stock {
         }
     }
     // Private field experience. Reports can influence restraint, never practice.
+    bool rod=false;
+    int casts=0;
     int hides=0,bones=0,huntAttempts=0,huntCatches=0;
     int poorHunts=0,lastHunt=-1;
     int nextStudy=0,slowUntil=0;
@@ -347,13 +349,13 @@ struct Life : Identity, Inventory::Stock {
     }
     int hands() const {return load==3?2:load;}
     double mass(bool historical=false) const {
-        return .3*hides+.1*bones+6.*load+pack*1.2+(historical?0.:basket*.6)+tool*1.4+carriedStock(Good::Stone)*1.5+(historical?0.:dressedStone*3.)+
+        return .7*rod+.3*hides+.1*bones+6.*load+pack*1.2+(historical?0.:basket*.6)+tool*1.4+carriedStock(Good::Stone)*1.5+(historical?0.:dressedStone*3.)+
                .2*(carriedStock(Good::Copper)+carriedStock(Good::Tin)+carriedStock(Good::Bronze))+1.55*carriedStock(Good::BronzeAxe)+
                carriedStock(Good::Fibre)*.15+carriedStock(Good::Stick)*.55+
                .25*carriedStock(Good::Food)+.5*carriedStock(Good::Water)+.4*skills[Bucket]+.8*hasBarrel();
     }
     double volume() const {
-        return occupiedSpace(hasBarrel())+.3*hides+.1*bones;
+        return occupiedSpace(hasBarrel())+.9*rod+.3*hides+.1*bones;
     }
     double risk(int units,double slope,bool shared,bool historical=false) const {
         double demand=(mass(historical)-6*load+units*6)*(shared?.55:1.)+std::max(0.,slope)*5;

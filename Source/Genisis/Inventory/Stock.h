@@ -10,7 +10,7 @@ enum class Good { Food, Water, Stone, Fibre, Stick, Copper, Tin, Bronze, BronzeA
 
 // Count only positively identified servings. The difference between the
 // physical total and tracked batches is unidentified (including old saves).
-enum class FoodGroup { Fruit, Fungi, Roots, Pulses, Meat, Unknown };
+enum class FoodGroup { Fruit, Fungi, Roots, Pulses, Meat, Fish, Unknown };
 enum class WaterSource { Treated, Rain, Protected, Contaminated, Unknown };
 // Game values per serving, in the same order as FoodGroup. Protein follows
 // the #22 representative portions. Energy and fullness are simulation units.
@@ -20,7 +20,7 @@ struct ServingValue {
 };
 inline constexpr ServingValue portions[]={
     {"Fruit",27,1,125},{"Fungi",12,2,33},{"Roots",116,2,130},
-    {"Pulses",170,13,140},{"Meat",160,20,150},{"Unidentified",0,0,0}
+    {"Pulses",170,13,140},{"Meat",160,20,150},{"Fish",120,18,135},{"Unidentified",0,0,0}
 };
 struct MealRecord {
     FoodGroup group=FoodGroup::Unknown;
@@ -97,7 +97,7 @@ struct FoodLot {
     Preparation preparation=Preparation::Unknown;
 
     long long rot=0,mold=0;
-    int game=-1;
+    int game=-1,fish=-1;
     int fraction() const {return int((rot+mold)%100);}
 
     bool before(const FoodLot& other) const {
@@ -106,6 +106,7 @@ struct FoodLot {
     const char* name() const {
         if(plant!=PlantSpecies::Unknown) return plantSpec(plant).name;
         if(game>=0 && game<int(std::size(gameProducts))) return gameProducts[game].meat;
+        if(fish>=0 && fish<int(std::size(fishKinds))) return fishKinds[fish].name;
         return portions[int(group)].name;
     }
 };

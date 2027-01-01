@@ -344,3 +344,16 @@ $engine = & ./Tools/Engine.ps1
 Open `Saved/Screenshots/WindowsEditor/HuntingApproach.png`, `HuntingDecision.png`, `HuntingChoice.png` and `HuntingOutcome.png` in order. The hunter approaches deer #1, considers withdrawal or pursuit, chooses hunt and receives three meat servings, two hides and three bones. In the game log compare the four `Hunting review` lines. The scout walks during the four waiting ticks. The choice and its resolution both hold world time. This review uses the same opening, local wait and offline fallback as the portable wildlife fixture.
 
 Run `Tools/Check.ps1` for the portable checks. WildlifeTest compares seed 731 in two 64 m cells at breeding and delivery boundaries. It reports wild counts after two years, effort, arrivals and births. It also checks saved choices, stale turns, live custody, private observations and restraint. SchedulingTest exercises the shared deadline, dispatch allowance and failure paths. This fixture holds a turn without a network call.
+
+## Shore fishing
+
+Build the editor from the current checkout. From the repository root run the offline game review.
+
+```powershell
+$engine = & ./Tools/Engine.ps1
+& "$engine/Binaries/Win64/UnrealEditor-Cmd.exe" "$PWD/Genisis.uproject" -game -NoLiveCoding -OfflineLock -NoSound -unattended -windowed -ForceRes -ResX=1920 -ResY=1080 -GroveReview -FishingReview
+```
+
+Look for two `Fishing review PASS` lines in the game log. The lake should show five perch left and two practice casts. The river should show three trout left and four casts. Each settler starts without a berry location, chooses Eat, spends one stick and one fibre, practises and lands one fish. The review puts the serving down, reloads the camp and picks it up before capturing `LakeCatch.png` and `RiverCatch.png` under `Saved/Screenshots/WindowsEditor`. Compare the activity and stock with [NutritionTest](../Tools/NutritionTest.cpp).
+
+During ordinary play, approach a visible lake or river bank where fish are rising. Open Pack and watch rod practice increase while other settlers keep their own knowledge. The lake closes in winter. The river closes in summer and winter. Flooded or frozen water closes either bank. A missing fish returns after 180 seconds at the lake or 240 seconds at the river, checked every five seconds while open. A closed season can delay the next return.

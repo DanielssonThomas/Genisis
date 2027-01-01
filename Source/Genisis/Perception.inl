@@ -86,6 +86,17 @@ std::string viewData(int i) const {
     if(sees(p,{})){data<<" fire";at({});}
     const char* labels[]={"water","berries","stone","reeds"};
     for(int k=0;k<4;k++) if(sees(p,resources[k])){data<<" "<<labels[k];at(resources[k]);}
+    if(inlandFishing()){
+        if(p.rod) data<<" rod, casting practice "<<p.casts;
+        for(int bank=0;bank<2;++bank){
+            auto spot=fishingBank(bank);
+            if(sees(p,spot)){
+                data<<(bank?" river bank":" lake shore");
+                if(risingFish(p,bank)) data<<" rising fish";
+                at(spot);
+            }
+        }
+    }
     for(auto& animal:beasts){
         if(time<animal.awayUntil || !sees(p,animal.pos)) continue;
         data<<" "<<animal.species()<<" ("<<animal.activity<<", "<<(nursing(animal)?"Young":animal.threat());
