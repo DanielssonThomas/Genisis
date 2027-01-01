@@ -16,6 +16,35 @@ static void checkRoomLayout(){
     assert(main.bedSide(world,0)==-150 && main.bedSide(world,1)==150);
     assert(main.encloses(world,host.project.local(center,1.48,1.98)));
     assert(!main.encloses(world,host.project.local(center,1.9,0)));
+    // The fourth stair of a later upgrade projects beyond the original
+    // landing. Check before charging, and again while fitting the stairs.
+    {
+        auto stage=world;
+        auto& builder=stage.people[0];
+        builder.work=180;
+        builder.wood=6;
+        builder.house=builder.project.plan().room;
+        builder.pos=builder.project.entry(center);
+        builder.task=Think;
+        builder.skills.set(Footings);
+        builder.skills.set(Rope);
+        builder.sticks=builder.stone=4;
+        builder.packWood.add(Oak,4);
+        builder.fibre=2;
+        assert(stage.canUpgrade(0,Cabin));
+        auto placeBasket=[&]{
+            builder.equipment.push_back({Person::Gear::Basket,builder.project.local(center,3.90)});
+        };
+        placeBasket();
+        auto before=stage.snapshot();
+        assert(!stage.upgrade(0,Cabin) && stage.snapshot()==before);
+        builder.equipment.clear();
+        assert(stage.upgrade(0,Cabin));
+        placeBasket();
+        assert(stage.advanceJob(0));
+        assert(builder.job.type<0 && builder.house!=Cabin && builder.project.design==host.project.design);
+        assert(builder.sticks==4 && builder.stone==4 && builder.fibre==2 && builder.equipment.size()==1);
+    }
     host.project.design=Construction::Lodge;
     host.project.extension.spacious=true;
     assert(main.deck(host)==26 && extra.deck(host)==26);
