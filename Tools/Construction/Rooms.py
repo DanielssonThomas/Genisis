@@ -1,5 +1,6 @@
 """Blender 5.3.1 acceptance for the new, independently editable room kit."""
 import math
+import sys
 from pathlib import Path
 
 import bpy
@@ -27,8 +28,8 @@ def check(name, d, w):
     assert mesh.uv_layers['Surface'] and mesh.color_attributes['Paint']
     points = [v.co for v in mesh.vertices]
     assert points and all(math.isfinite(x) for p in points for x in p)
-    assert max(abs(p.y) for p in points) <= w+50
-    assert max(p.x for p in points) <= d+50
+    assert max(abs(p.y) for p in points) <= w+50, name
+    assert max(p.x for p in points) <= d+50, name
     if name.endswith(('Boards', 'Sill', 'Piles')):
         tree = BVHTree.FromPolygons(points, [f.vertices[:] for f in mesh.polygons])
         if name.endswith('Boards'):
@@ -74,4 +75,20 @@ for prefix, depth, width in [('Room', 150, 200), ('RoomBay', 120, 120)]:
         for part in ('Frame', 'Wall', 'Roof'):
             check(prefix+family+part, depth, width)
         print(prefix+family, 'clear cm', 2*width, 2*depth, 'door 120x210')
+if '--fbx' in sys.argv:
+    exports = root / 'Saved/M4/FBX'
+    assert {p.stem for p in exports.glob('*.fbx')} == set(scene.objects.keys())
+    for original in list(scene.objects):
+        before = set(scene.objects)
+        bpy.ops.import_scene.fbx(filepath=str(exports / (original.name+'.fbx')), colors_type='SRGB')
+        bpy.context.view_layer.update()
+        copy, = set(scene.objects)-before
+        a, b = original.data, copy.data
+        assert copy.matrix_world.translation.length < .001
+        assert [p.vertices[:] for p in a.polygons] == [p.vertices[:] for p in b.polygons]
+        assert max((v.co-copy.matrix_world @ w.co).length
+                   for v, w in zip(a.vertices, b.vertices, strict=True)) < .001
+        assert b.uv_layers.active and b.color_attributes.active_color
+        bpy.data.objects.remove(copy, do_unlink=True)
+    print('Room FBX topology, pivot and vertex positions verified')
 print('Room kit verified', len(scene.objects))
