@@ -824,7 +824,7 @@ void AStormView::DrawHUD(){
         ++CheckFrame;
         Rate=0;
         HiddenUI=false;
-        const int bank=CheckFrame>90?1:0;
+        const int bank=FMath::Min(Clearing::fishCount-1,(CheckFrame-1)/90);
         const int frame=CheckFrame-90*bank;
         if(frame==1){
             Sim=Clearing::FishingReview::opening(bank);
@@ -833,8 +833,11 @@ void AStormView::DrawHUD(){
             Selected=0;
         }
         Focus=Sim.fishingBank(bank);
-        Desired=Zoom=55;
-        Angle=92;
+        const bool atSea=bank==Clearing::coastBank;
+        if(atSea) Focus.x+=4;
+        Desired=Zoom=atSea?22:55;
+        // East maps to +Y and south to -X. Look across each water.
+        Angle=bank==0?-90.:bank==1?180.:73.;
         Tilt=29;
         const auto& fish=Clearing::fishKinds[bank];
         if(frame%10==0 && frame<=10*(1+fish.practice)){
@@ -846,8 +849,11 @@ void AStormView::DrawHUD(){
             UE_LOG(LogTemp,Display,TEXT("Fishing review %s / %s / stock %d / practice %d"),
                 ok?TEXT("PASS"):TEXT("FAIL"),UTF8_TO_TCHAR(fish.name),Sim.shoals[bank].units,Sim.people[0].casts);
         }
-        if(frame==75) FScreenshotRequest::RequestScreenshot(bank?TEXT("RiverCatch.png"):TEXT("LakeCatch.png"),false,false);
-        if(CheckFrame==180) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+        if(frame==75){
+            const TCHAR* captures[]={TEXT("LakeCatch.png"),TEXT("RiverCatch.png"),TEXT("CoastCatch.png")};
+            FScreenshotRequest::RequestScreenshot(captures[bank],true,false);
+        }
+        if(CheckFrame==90*Clearing::fishCount) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
     }else if(huntingReview){
         ++CheckFrame;
         Rate=0;
@@ -1170,9 +1176,17 @@ void AStormView::DrawHUD(){
     }
     Interface();
     Grove->Highlight(UnderCursor,Current());
-    if((Sim.fireside || huntingReview) && !HelpOpen){
+    if((Sim.fireside || huntingReview || fishingReview) && (!HelpOpen || fishingReview)){
         using namespace CampUI;
         Sheet overlay(*this,Canvas);
+        if(fishingReview && !Sim.people[0].lots.empty()){
+            const auto& lot=Sim.people[0].lots.front();
+            if(lot.group==Clearing::Inventory::FoodGroup::Fish){
+                const float left=(overlay.w-340)/2;
+                overlay.panel(left,92,340,56);
+                overlay.text(left+16,120,308,FString(TEXT("Catch   /   "))+str(lot.name()),Gold,13,true,1);
+            }
+        }
         if(Sim.combatant>=0 && Sim.time-Sim.encounterAt<6){
             float left=(overlay.w-500)/2;
             overlay.panel(left,92,500,112);

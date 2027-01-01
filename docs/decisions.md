@@ -2,6 +2,12 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2027-01-01 · Coastal food and demand
+
+[#127](https://github.com/DanielssonThomas/Genisis/issues/127) adds one finite shoal beside the eastern shelf on continental maps. Sea bass use the existing seasonal check, rod practice and food lot rules. Local sight and stock determine whether a hungry settler can fish. One bank per species bounds the renewal scan to three sites every five simulation seconds. The cost is limited coverage along a long coast. [Schema 68](saves.md#camp-compatibility) preserves depletion and species identity.
+
+[LivelihoodTest](../Tools/LivelihoodTest.cpp) measures ordinary offline choices in three openings and changes one input at a time in paired comparisons. A depleted shoal sends a hungry visitor to berries. An existing axe redirects the same serving toward timber. Keeping the decision in the food planner and the existing barter system lets a worker respond immediately to local need. [Reproduce the measurements](validation.md#livelihood-comparison).
+
 ## 2027-01-01 · Shore fishing
 
 [#113](https://github.com/DanielssonThomas/Genisis/issues/113) uses [two inland stocks](../Source/Genisis/Environment/Fishing.inl) with the existing growth timer. A local meal decision can spend one stick and one fibre to make a rod. Each open-water cast builds private practice up to the hardest species threshold. A successful cast removes one unit and creates a single [named serving](../Source/Genisis/Inventory/Stock.h). This bounds renewal work to two sites every five simulation seconds. It gives the first lake and river different returns without tracking individual fish. [NutritionTest](../Tools/NutritionTest.cpp) checks both stocks, handling and [save compatibility](saves.md#camp-compatibility).

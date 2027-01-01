@@ -354,9 +354,23 @@ $engine = & ./Tools/Engine.ps1
 & "$engine/Binaries/Win64/UnrealEditor-Cmd.exe" "$PWD/Genisis.uproject" -game -NoLiveCoding -OfflineLock -NoSound -unattended -windowed -ForceRes -ResX=1920 -ResY=1080 -GroveReview -FishingReview
 ```
 
-Look for two `Fishing review PASS` lines in the game log. The lake should show five perch left and two practice casts. The river should show three trout left and four casts. Each settler starts without a berry location, chooses Eat, spends one stick and one fibre, practises and lands one fish. The review puts the serving down, reloads the camp and picks it up before capturing `LakeCatch.png` and `RiverCatch.png` under `Saved/Screenshots/WindowsEditor`. Compare the activity and stock with [NutritionTest](../Tools/NutritionTest.cpp).
+Look for three `Fishing review PASS` lines in the game log. The lake should show five perch left and two practice casts. The river should show three trout left and four casts. The coast should show four sea bass left and three casts. Each settler starts without a berry location, chooses Eat, spends one stick and one fibre, practises and lands one fish. The review puts the serving down, reloads the camp and picks it up before capturing `LakeCatch.png`, `RiverCatch.png` and `CoastCatch.png` under `Saved/Screenshots/WindowsEditor`. Check the water behind the settler and the name in the catch label. Compare the activity and stock with [NutritionTest](../Tools/NutritionTest.cpp).
 
-During ordinary play, approach a visible lake or river bank where fish are rising. Open Pack and watch rod practice increase while other settlers keep their own knowledge. The lake closes in winter. The river closes in summer and winter. Flooded or frozen water closes either bank. A missing fish returns after 180 seconds at the lake or 240 seconds at the river, checked every five seconds while open. A closed season can delay the next return.
+During ordinary play, approach a visible lake, river or coastal bank where fish are rising. Open Pack and watch rod practice increase while other settlers keep their own knowledge. The lake and the coast close in winter. The river closes in summer and winter. Flooded or frozen water closes the affected bank. A missing fish returns after 180 seconds at the lake, 240 seconds at the river or 210 seconds on the coast, checked every five seconds while open. A closed season can delay the next return.
+
+## Livelihood comparison
+
+Run `./Tools/Check.ps1` from the repository root. [LivelihoodTest](../Tools/LivelihoodTest.cpp) observes the first adult in each settled opening for 2,159 offline steps. It samples each food group just before the 720-second daily reset. The direct work measures include making the rod, casting, resolving the game encounter, picking berries and working the plot. Each share uses all 2,159 steps, including travel and rest. Carried stock counts servings in the pack at the end of the observation.
+
+| Setting | Rod / game / berry / plot ticks | Direct share | Output | Servings eaten | Carried |
+| --- | --- | ---: | --- | --- | ---: |
+| Coast | 15 / 0 / 0 / 0 | 0.695% | 12 catches | 12 fish | 0 |
+| Woods | 0 / 3 / 4 / 0 | 0.324% | 1 deer in 1 attempt | 3 meat, 5 fruit, 1 fungi | 1 |
+| Field | 0 / 0 / 1 / 12 | 0.602% | 10 harvested servings | 6 fruit, 1 pulse | 4 |
+
+These starts vary equipment, terrain and opportunities together. The coastal visitor knows a nearby spring and berry patch and can make a rod. When a copy starts with the same shoal empty, the first hunger decision changes from shore fishing to berries. Within 18 ticks the visitor has eaten fruit and saved the rod materials. The forest tracker sees a resting deer within range and has a tool and prior practice. The marsh resident has a hut, clean water storage and farming knowledge, so the garden can mature between berry trips.
+
+The test moves the four harvested servings into the existing trade fixture at the same clock reading, 2,161 s. This stages access to a nearby buyer and maker. The grower’s journey is outside the measurement. Loose stone has run out. With the buyer missing an axe, the hungry maker takes a paid order. With the buyer already carrying an axe, the same pair swaps one serving for one stick. Both branches leave the buyer three servings and the worker one. The order branch saves during production and checks the final state against uninterrupted play and replay. The delivered portion keeps harvest time 2,106 s and expiry 3,906 s.
 
 ## Hare care
 

@@ -86,12 +86,12 @@ std::string viewData(int i) const {
     if(sees(p,{})){data<<" fire";at({});}
     const char* labels[]={"water","berries","stone","reeds"};
     for(int k=0;k<4;k++) if(sees(p,resources[k])){data<<" "<<labels[k];at(resources[k]);}
-    if(inlandFishing()){
+    if(shoreFishing()){
         if(p.rod) data<<" rod, casting practice "<<p.casts;
-        for(int bank=0;bank<2;++bank){
+        for(int bank=0;bank<fishingBanks();++bank){
             auto spot=fishingBank(bank);
             if(sees(p,spot)){
-                data<<(bank?" river bank":" lake shore");
+                data<<(bank==coastBank?" sea shore":bank?" river bank":" lake shore");
                 if(risingFish(p,bank)) data<<" rising fish";
                 at(spot);
             }

@@ -3,7 +3,7 @@
 
 namespace Clearing::FishingReview {
 inline Storm opening(int site){
-    Storm camp(731,false,1);
+    Storm camp(731,false,1,Forest,false,site==coastBank?Storm::ContinentalTerrain:2);
     camp.settle();
     camp.turns=0;
     camp.leader=-1;

@@ -17,7 +17,9 @@ static constexpr int HuntingSchema=64;
 static constexpr int FishingSchema=65;
 static constexpr int KeeperSchema=66;
 static constexpr int KitchenSchema=67;
-static constexpr int CurrentSchema=KitchenSchema;
+static constexpr int CoastSchema=68;
+static constexpr int CurrentSchema=CoastSchema;
+static int fishWidth(int schema){return schema<CoastSchema?coastBank:fishCount;}
 // Historical count vectors end just before the old Unknown sentinel.
 static int foodWidth(int schema){
     if(schema<HuntingSchema) return int(Inventory::FoodGroup::Meat);
@@ -48,6 +50,7 @@ void replayInventory(int schema){
     historicalKitchens=schema<KitchenSchema;
     historicalKeepers=schema<KeeperSchema;
     historicalFishing=schema<FishingSchema;
+    historicalCoast=schema<CoastSchema;
     historicalHunting=schema<HuntingSchema;
     historicalExposure=schema<ExposureSchema;
     historicalTasting=schema<TastingSchema;
@@ -354,7 +357,7 @@ void archiveLots(Record& r,Inventory::Lots& lots,const Inventory::ExposureLedger
         if(schema>=ExposureSchema) r(lot.rot,lot.mold);
         if(schema>=FishingSchema && lot.group==FoodGroup::Fish){
             r(lot.fish);
-            if(lot.fish<0 || lot.fish>=int(std::size(fishKinds)) || lot.harvested<0 ||
+            if(lot.fish<0 || lot.fish>=fishWidth(schema) || lot.harvested<0 ||
                lot.expiry<=0 || lot.expiry-lot.harvested>fishKinds[lot.fish].shelfLife ||
                lot.preparation!=Preparation::Fresh) r.data.setstate(std::ios::failbit);
         }
@@ -407,7 +410,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     }
     for(auto& site:resources) r(site.x,site.y);
     if(schema>=FishingSchema){
-        for(int k=0;k<2;++k){
+        for(int k=0;k<fishWidth(schema);++k){
             auto& stock=shoals[k];
             const auto& type=fishKinds[k];
             r(stock.units,stock.ready);
@@ -821,6 +824,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     next.historicalKitchens=tape && schema<KitchenSchema;
     next.historicalKeepers=tape && schema<KeeperSchema;
     next.historicalFishing=tape && schema<FishingSchema;
+    next.historicalCoast=tape && schema<CoastSchema;
     next.historicalHunting=tape && schema<HuntingSchema;
     if(schema<WildlifeSchema){
         next.historicalWildlife=tape;

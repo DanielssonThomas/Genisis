@@ -167,6 +167,10 @@ try {
     } else {Write-Warning 'Blender unavailable. Run Tools/Lakeside/Stages/VerifyGrowth.py before visual sign-off.'}
     & "$PSScriptRoot/Release/RouteLogTest.ps1" -Engine (Split-Path (Split-Path (Split-Path $Editor)))
     & "$PSScriptRoot/Lakeside/ImportTest.ps1"
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/LivelihoodTest.cpp /Fo:Intermediate/LivelihoodTest.obj /Fe:Intermediate/LivelihoodTest.exe
+    if($LASTEXITCODE){throw 'LivelihoodTest compile failed'}
+    & ./Intermediate/LivelihoodTest.exe
+    if($LASTEXITCODE){throw 'LivelihoodTest failed'}
 } finally {
     Pop-Location
 }
