@@ -27,6 +27,14 @@ bool interact(int i,int j,int kind){
     if(kind==Gift && !giveFood(q,p)) return false;
     if(kind==Invite && !holdsTitle(j,j)) return false;
     if(kind==Chat){
+        if(gameRules() && q.poorHunts>=2 && p.poorHunts<2 && sees(p,q.pos) && sees(q,p.pos)){
+            const bool hungry=p.hunger>=.75;
+            const bool agrees=!hungry && link.trust>=.4;
+            if(agrees) p.poorHunts=2;
+            p.remember(q.name+" reports poor returns / "+(agrees?"let game recover":
+                hungry?"I still need food":"I doubt that report"));
+            signalDecision(i);
+        }
         if(!historicalTasting && q.triedWoodland && !p.triedWoodland){
             p.triedWoodland=true;
             p.remember(q.name+" described a bitter woodland sample");

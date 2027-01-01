@@ -1,6 +1,6 @@
 // Appended by the gear schema only. The base person record already owns
 // worn Pack and the active job. Load this into the journal's candidate world.
-void recordGear(Record& r){
+void recordGear(Record& r,int schema=CurrentSchema){
     auto validPoint=[this](Point point){
         return std::isfinite(point.x) && std::isfinite(point.y) &&
                validPlacement(point);
@@ -30,7 +30,9 @@ void recordGear(Record& r){
         Inventory::Stock totals;
         r.list(p.deposits,[&](Person::PlacedGoods& placed){
             auto& b=placed.goods;
-            r(placed.pos.x,placed.pos.y,b.kind,b.units,b.expiry,b.species.count,b.food.count,b.drinks.count);
+            r(placed.pos.x,placed.pos.y,b.kind,b.units,b.expiry,b.species.count);
+            foodCounts(r,b.food,schema);
+            r(b.drinks.count);
             if(!r.data || !validPoint(placed.pos) || !totals.validBatch(b)){
                 r.data.setstate(std::ios::failbit);
                 return;

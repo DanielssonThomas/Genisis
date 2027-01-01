@@ -331,3 +331,16 @@ After the editor build, run `./Tools/CarryingGear/Review.ps1 -Label Trip01` in P
 Review the rear silhouette, empty mouth, load height, body clearance and inspector in the images. Full and excess should differ by four centimetres. Compare Excess and Reload for the same gear and cargo. This paused scene does not measure continuous motion, frame costs, injury frequency or packaged performance.
 
 For fitted straps, add `-FitViews` and use a fresh label. Repeat with `-Woman` to see the necklace and narrower tunic. After the ordinary gameplay and save checks, the editor poses each carrier for front, side, rear, three Walk samples, winter front and three Reach samples. Inspect continuous leather over both shoulders, around each armhole and down to the lower shell. Check both seam heights, neck clearance, sleeves and belt. The optional `-Generated` switch with `-FitViews` replaces this second scene with the Classic procedural bodies. Its stride and reach slots are stationary unclothed and padded coat comparisons. The [Blender fit test](../Art/CarryingGear/README.md#fitted-runtime-shells) checks every Walk and Reach frame on the six approved bodies.
+
+## Hunting review
+
+After building the editor, run the game's offline review from the repository root in PowerShell.
+
+```powershell
+$engine = & ./Tools/Engine.ps1
+& "$engine/Binaries/Win64/UnrealEditor-Cmd.exe" "$PWD/Genisis.uproject" -game -NoLiveCoding -OfflineLock -NoSound -unattended -windowed -ForceRes -ResX=1920 -ResY=1080 -GroveReview -HuntingReview
+```
+
+Open `Saved/Screenshots/WindowsEditor/HuntingApproach.png`, `HuntingDecision.png`, `HuntingChoice.png` and `HuntingOutcome.png` in order. The hunter approaches deer #1, considers withdrawal or pursuit, chooses hunt and receives three meat servings, two hides and three bones. In the game log compare the four `Hunting review` lines. The scout walks during the four waiting ticks. The choice and its resolution both hold world time. This review uses the same opening, local wait and offline fallback as the portable wildlife fixture.
+
+Run `Tools/Check.ps1` for the portable checks. WildlifeTest compares seed 731 in two 64 m cells at breeding and delivery boundaries. It reports wild counts after two years, effort, arrivals and births. It also checks saved choices, stale turns, live custody, private observations and restraint. SchedulingTest exercises the shared deadline, dispatch allowance and failure paths. This fixture holds a turn without a network call.

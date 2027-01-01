@@ -1,6 +1,8 @@
 #include "../Source/Genisis/Storm.h"
 #include "../Source/Genisis/Lakeside/Scenario.h"
 #include "../Source/Genisis/Storage/Replay.h"
+#include "../Source/Genisis/Decision/Scheduling.h"
+#include "../Source/Genisis/Environment/HuntingReview.h"
 #include <cassert>
 #include <iostream>
 using namespace Clearing;
@@ -93,13 +95,21 @@ static void shore(){
 
 // Record ordinary offline steps and verify two independent readers, including
 // private perception, keeper ownership, lineage and every area balance.
-static void replaySteps(Storm& s,int steps,int schema=Storm::CurrentSchema){
+static void replaySteps(Storm& s,int steps,int schema=Storm::CurrentSchema,const std::string& tactic={}){
     std::stringstream tape;
     tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(s.snapshot(schema))<<"\n";
     auto frame=[&](char verb){
         tape<<verb<<" "<<s.time<<" "<<s.start<<" "<<s.end<<" "<<int(s.weather)
             <<" "<<s.intensity<<" "<<s.phaseIndex<<" "<<Replay::mask(s.controlled)<<" ";
     };
+    if(!tactic.empty()){
+        frame('C');
+        tape<<"0 "<<std::quoted(tactic)<<" 0 "<<std::quoted(tactic)<<" \"\" 0 0 0 \"\" \"\"\n";
+        s.observe(s.people[0]);
+        assert(s.commit(0,{tactic,0},s.options(0)));
+        s.recordReflection(0,tactic,"");
+        s.decision(0,"Local",tactic);
+    }
     for(int tick=0;tick<steps;++tick){
         frame('S');
         tape<<Replay::mask(s.waiting)<<" "<<Replay::mask(s.fallback)<<" 0\n";
@@ -111,7 +121,9 @@ static void replaySteps(Storm& s,int steps,int schema=Storm::CurrentSchema){
         Storm replayed;
         std::istringstream input(tape.str());
         assert(Replay::play(input,replayed));
-        assert(!replayed.historicalWildlife && !replayed.modelDecisions);
+        if(tactic.empty()) assert(!replayed.historicalWildlife && !replayed.modelDecisions);
+        else assert(!replayed.historicalWildlife && replayed.modelDecisions==1);
+        assert(!replayed.historicalHunting);
         if(schema==Storm::CurrentSchema) assert(s.snapshot()==replayed.snapshot());
     }
 }
@@ -288,7 +300,243 @@ static void legacyAway(){
     replaySteps(s,1,62);
     assert(!s.beasts[0].awayUntil);
 }
+static void followHunter(){
+    auto camp=HuntingReview::opening();
+    int start=camp.time;
+    for(int tick=0;tick<5;++tick){
+        camp.waiting[0]=camp.hunting();
+        camp.step();
+        assert(camp.hunting() && camp.turnActor()==0);
+    }
+    assert(camp.time==start+5 && camp.people[1].pos.x>100);
+    camp.waiting[0]=false;
+    camp.fallback[0]=true;
+    camp.step();
+    assert(camp.stance=="hunt" && camp.turnActor()==-1);
+    camp.step();
+    assert(!camp.tactical() && camp.people[0].provisions==3);
+    std::cout<<"Followed encounter "<<camp.instinct<<" / scout x="<<camp.people[1].pos.x<<std::endl;
+}
+static Storm readyGame(int kind){
+    auto s=HuntingReview::opening(kind);
+    s.wildlifeStep();
+    assert(s.hunting() && s.turnActor()==0 && s.encounterIntact());
+    return s;
+}
+static void huntingReservation(){
+    auto camp=readyGame(Storm::Hare);
+    auto prompt=camp.options(0);
+    auto actor=camp.people[0].pos;
+    DecisionSchedule schedule;
+    assert(schedule.admit(camp,0,false,false));
+    camp.waiting[0]=true;
+    assert(!schedule.admit(camp,0,true,false) && !schedule.admit(camp,1,false,false));
+    camp.allowance.limit=1;
+    assert(camp.accountRequest(0,true));
+    assert(!camp.accountRequest(0,true));
+    const auto charged=camp.allowance.on(camp.time,camp.campOf(0)).calls;
+    assert(charged==1);
+    int start=camp.time;
+    for(int tick=0;tick<4;++tick) camp.step();
+    assert(camp.time==start+4 && camp.people[1].pos.x>100 && actor.distance(camp.people[0].pos)==0);
+    assert(schedule.turn.eligible(camp) && camp.people[0].huntCatches==2);
+    assert(camp.allowance.on(camp.time,camp.campOf(0)).calls==charged);
+    auto lost=camp;
+    lost.moveAnimal(lost.beasts.front(),{153,0});
+    assert(!schedule.turn.eligible(lost));
+    lost.step();
+    assert(!lost.tactical() && lost.people[0].sticks==1 && !lost.herd[0] && lost.beasts[0].living());
+    auto changed=camp;
+    ++changed.beasts[0].id;
+    assert(!schedule.turn.eligible(changed));
+    changed=camp;
+    changed.transferAnimal(changed.beasts[0],1);
+    assert(!schedule.turn.eligible(changed));
+    changed.step();
+    assert(!changed.tactical() && changed.beasts[0].keeper==1 && changed.herd[1]==1 && changed.people[0].sticks==1);
+    changed=camp;
+    changed.people[0].collapse=2;
+    assert(!schedule.turn.eligible(changed));
+    changed.interruptEncounter();
+    assert(!changed.commit(0,{"hunt",0},prompt) && changed.people[0].sticks==1);
+    Storm loaded=camp;
+    assert(loaded.restore(camp.snapshot()));
+    assert(!schedule.turn.eligible(loaded));
+    loaded.step();
+    assert(loaded.stance=="snare");
+    loaded.step();
+    assert(loaded.herd[0]==1 && !loaded.people[0].sticks && !loaded.people[0].fibre);
+    camp.waiting[0]=false;
+    assert(!camp.commit(0,{"award",0},camp.options(0)));
+    auto poor=camp;
+    poor.people[0].tool=false;
+    poor.people[0].stone=0;
+    assert(!poor.commit(0,{"hunt",0},poor.options(0)));
+    auto invalid=camp;
+    ++invalid.quarryId;
+    assert(!loaded.restore(invalid.snapshot()));
+    assert(camp.commit(0,{"snare",0},camp.options(0)));
+    assert(!camp.commit(0,{"snare",0},prompt));
+    replaySteps(camp,1);
+    assert(camp.herd[0]==1 && camp.beasts[0].keeper==0 && camp.beasts[0].id==1 &&
+           !camp.people[0].sticks && !camp.people[0].fibre && !camp.people[0].provisions &&
+           !camp.people[0].hides && !camp.people[0].bones && camp.validAnimalFamilies());
+    assert(loaded.restore(camp.snapshot()) && loaded.snapshot()==camp.snapshot());
+}
+static void fieldReturns(){
+    for(int kind:{Storm::Hare,Storm::Deer}){
+        auto camp=readyGame(kind);
+        auto& p=camp.people[0];
+        auto& b=camp.beasts[0];
+        auto id=b.id;
+        auto expected=gameProducts[kind];
+        replaySteps(camp,1,Storm::CurrentSchema,"hunt");
+        assert(!b.living() && b.id==id && p.hides==expected.hides && p.bones==expected.bones &&
+               p.provisions==expected.servings && p.lots[0].game==kind && p.lots[0].harvested==camp.time &&
+               p.lots[0].group==Inventory::FoodGroup::Meat && !camp.herd[0] && camp.validAnimalFamilies());
+        auto split=p.takeStock(Inventory::Good::Food,1);
+        assert(split.lots.front().game==kind);
+        p.receiveStock(split);
+        Storm loaded;
+        assert(loaded.restore(camp.snapshot()) && loaded.snapshot()==camp.snapshot());
+        assert(!loaded.commit(0,{"hunt",0},loaded.options(0)));
+    }
+}
+static void compareHareRanges(){
+    auto opening=HuntingReview::opening(Storm::Hare);
+    const auto site=habitat(opening,Storm::Hare,72);
+    opening.beasts.assign(2,Storm::Beast{site,Storm::Hare});
+    auto source=habitat(opening,Storm::Hare,136);
+    for(int k=0;k<2;++k) opening.beasts.push_back({source,Storm::Hare});
+    opening.seedWildlife();
+    auto key=opening.animalRange(Storm::Hare,site);
+    auto restraint=opening,harvest=opening;
+    for(auto* world:{&restraint,&harvest}){
+        auto& p=world->people[0];
+        p.pos=site;
+        for(int k=0;k<2;++k){
+            world->beginHunt(0,k);
+            assert(world->commit(0,{world==&restraint?"withdraw":"hunt",0},world->options(0)));
+            world->step();
+            assert(!world->tactical() && world->validAnimalFamilies());
+            if(world==&restraint) world->moveAnimal(world->beasts[k],site);
+            world->time+=30;
+        }
+    }
+    auto& area=harvest.ranges.at(key);
+    auto& protectedArea=restraint.ranges.at(key);
+    for(int year=0;year<2;++year){
+        for(auto* world:{&restraint,&harvest}){
+            world->time=year*Storm::yearSeconds+Storm::animalReviewSeconds;
+            world->reviewWildlife();
+            world->time+=Storm::niches[Storm::Hare].gestation;
+            world->reviewWildlife();
+            assert(world->validAnimalFamilies());
+        }
+        assert(area.harvested==2 && !area.wild() && !area.births && protectedArea.wild()>2);
+        std::cout<<"Hare match year "<<year+1<<" spared "<<protectedArea.wild()<<" hunted "<<area.wild()
+                 <<" attempts "<<harvest.people[0].huntAttempts-opening.people[0].huntAttempts
+                 <<" retained births "<<protectedArea.births<<std::endl;
+    }
+    for(int k:{0,1}) assert(!harvest.animalById(k+1));
+    for(int k:{2,3}) harvest.moveAnimal(harvest.beasts[k],site);
+    assert(area.arrivals==2 && area.wild()==2);
+    harvest.time=2*Storm::yearSeconds+Storm::animalReviewSeconds;
+    harvest.reviewWildlife();
+    harvest.time+=Storm::niches[Storm::Hare].gestation;
+    harvest.reviewWildlife();
+    assert(area.births && area.wild()==2+area.births && harvest.validAnimalFamilies());
+    std::cout<<"Hare arrivals "<<area.arrivals<<" births "<<area.births<<" wild "<<area.wild()<<std::endl;
+}
+static void fieldExperience(){
+    auto camp=readyGame(Storm::Deer);
+    auto& p=camp.people[0];
+    auto& b=camp.beasts[0];
+    const int base=camp.huntingMargin(p,b);
+    p.skills.reset(StoneAxe);
+    assert(camp.huntingMargin(p,b)==base-1);
+    p.tool=false;
+    p.stone=1;
+    assert(camp.huntingMargin(p,b)==base-2);
+    p.huntAttempts=p.huntCatches=0;
+    assert(camp.huntingMargin(p,b)==base-4);
+    b.activity="Fleeing";
+    b.fatigue=0;
+    assert(camp.huntingMargin(p,b)==base-6);
+    camp.start=camp.time;
+    camp.end=camp.time+100;
+    camp.weather=Shower;
+    assert(camp.huntingMargin(p,b)==base-7);
+    int margins[2]={100,-100};
+    for(int x=20;x<440;x+=2){
+        b.pos=p.pos={double(x),0};
+        auto canopy=camp.assessGround(b.pos).canopy;
+        margins[canopy>.55]=camp.huntingMargin(p,b);
+    }
+    assert(margins[0]==margins[1]+1);
+    p.pos={100,0};
+    b.pos={103,0};
+    camp.people[1].pos=p.pos;
+    camp.facing[1]=0;
+    auto& remote=camp.people[2];
+    auto privateStory=remote.story;
+    for(int turn=0;turn<2;++turn){
+        if(turn){
+            camp.moveAnimal(b,{103,0});
+            camp.time+=30;
+            camp.wildlifeStep();
+        }
+        assert(camp.hunting() && !camp.commit(0,{"snare",0},camp.options(0)));
+        assert(camp.commit(0,{"hunt",0},camp.options(0)));
+        camp.step();
+        assert(!camp.tactical() && b.living() && !p.provisions && !p.hides && !p.bones);
+    }
+    auto& witness=camp.people[1];
+    assert(witness.poorHunts==2 && witness.huntAttempts==0 && p.huntAttempts==2);
+    assert(!remote.poorHunts && remote.story==privateStory);
+    witness.hunger=.55;
+    assert(camp.spareGame(witness,b) && !camp.interact(2,1,Chat));
+    remote.pos=witness.pos;
+    remote.hunger=.83;
+    assert(camp.interact(2,1,Chat) && !remote.poorHunts && !camp.spareGame(remote,b));
+    remote.hunger=.5;
+    remote.ties[1].trust=.85;
+    assert(camp.interact(2,1,Chat) && remote.poorHunts==2 && camp.spareGame(remote,b));
+    assert(!remote.huntAttempts && !remote.skills[Snaring]);
+    camp.moveAnimal(b,{103,0});
+    camp.time+=30;
+    camp.wildlifeStep();
+    assert(camp.hunting());
+    camp.controlled[0]=false;
+    camp.step();
+    assert(camp.stance=="withdraw");
+    camp.step();
+    assert(b.living() && !p.provisions && p.huntAttempts==2);
+}
+static void declineSnare(){
+    Storm world(731,false,1);
+    world.settle();
+    auto& p=world.people[0];
+    p.skills[Snaring]=true;
+    p.sticks=p.fibre=1;
+    p.hunger=.55;
+    p.thirst=p.tired=0;
+    world.controlled[0]=true;
+    world.beasts={{p.pos,Storm::Hare}};
+    world.wildlifeStep();
+    assert(world.turnActor()==0 && p.sticks && p.fibre && world.beasts[0].keeper<0);
+    assert(world.commit(0,{"withdraw",0},world.options(0)));
+    world.step();
+    assert(!world.tactical() && p.sticks && p.fibre && world.beasts[0].living() && !world.herd[0]);
+}
+
 int main(){
+    declineSnare();
+    compareHareRanges();
+    fieldExperience();
+    followHunter();
+    huntingReservation();
+    fieldReturns();
     legacyAway();
     recovery();
     throughLife(family(Storm::Hare));

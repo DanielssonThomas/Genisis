@@ -271,7 +271,7 @@ struct Life : Identity, Inventory::Stock {
         if(kind==Good::Water) return skills[Bucket] && units<=2-carriedStock(kind);
         if(kind<Good::Food || kind>Good::BronzeAxe ||
            units>std::numeric_limits<int>::max()-carriedStock(kind)) return false;
-        return acceptExcess || occupiedSpace(hasBarrel(),kind,units)<=capacityLitres()+1e-9;
+        return acceptExcess || occupiedSpace(hasBarrel(),kind,units)+.3*hides+.1*bones<=capacityLitres()+1e-9;
     }
     bool canStoreFood() const {return canCarry(Good::Food,1);}
     bool stale(int now) const {return foodExpiry>0 && foodExpiry-now<=120;}
@@ -317,6 +317,9 @@ struct Life : Identity, Inventory::Stock {
             remember(current?"Harvested garden servings":"Watered garden and gathered roots");
         }
     }
+    // Private field experience. Reports can influence restraint, never practice.
+    int hides=0,bones=0,huntAttempts=0,huntCatches=0;
+    int poorHunts=0,lastHunt=-1;
     int nextStudy=0,slowUntil=0;
     bool divert=false;
     int bankSide=0;
@@ -344,13 +347,13 @@ struct Life : Identity, Inventory::Stock {
     }
     int hands() const {return load==3?2:load;}
     double mass(bool historical=false) const {
-        return 6.*load+pack*1.2+(historical?0.:basket*.6)+tool*1.4+carriedStock(Good::Stone)*1.5+(historical?0.:dressedStone*3.)+
+        return .3*hides+.1*bones+6.*load+pack*1.2+(historical?0.:basket*.6)+tool*1.4+carriedStock(Good::Stone)*1.5+(historical?0.:dressedStone*3.)+
                .2*(carriedStock(Good::Copper)+carriedStock(Good::Tin)+carriedStock(Good::Bronze))+1.55*carriedStock(Good::BronzeAxe)+
                carriedStock(Good::Fibre)*.15+carriedStock(Good::Stick)*.55+
                .25*carriedStock(Good::Food)+.5*carriedStock(Good::Water)+.4*skills[Bucket]+.8*hasBarrel();
     }
     double volume() const {
-        return occupiedSpace(hasBarrel());
+        return occupiedSpace(hasBarrel())+.3*hides+.1*bones;
     }
     double risk(int units,double slope,bool shared,bool historical=false) const {
         double demand=(mass(historical)-6*load+units*6)*(shared?.55:1.)+std::max(0.,slope)*5;

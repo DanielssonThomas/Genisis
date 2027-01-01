@@ -13,11 +13,28 @@ static constexpr int AllowanceSchema=60;
 static constexpr int YieldSchema=61;
 static constexpr int MealSchema=62;
 static constexpr int WildlifeSchema=63;
-static constexpr int CurrentSchema=WildlifeSchema;
+static constexpr int HuntingSchema=64;
+static constexpr int CurrentSchema=HuntingSchema;
+// Historical count vectors end just before the old Unknown sentinel.
+static int foodWidth(int schema){
+    return schema<HuntingSchema?int(Inventory::FoodGroup::Meat):int(Inventory::FoodGroup::Unknown);
+}
+static void foodCounts(Record& r,Inventory::Portions<Inventory::FoodGroup>& groups,int schema){
+    for(int k=0;k<foodWidth(schema);++k) r(groups.count[k]);
+}
+static void foodKind(Record& r,Inventory::FoodGroup& group,int schema){
+    using Inventory::FoodGroup;
+    const int sentinel=foodWidth(schema);
+    int value=group==FoodGroup::Unknown?sentinel:int(group);
+    r(value);
+    if(value<0 || value>sentinel) r.data.setstate(std::ios::failbit);
+    else if(r.reading) group=value==sentinel?FoodGroup::Unknown:FoodGroup(value);
+}
 #include "Storage/GardenRecord.inl"
 #include "Storage/WildlifeRecord.inl"
 // Replay uses the inventory rules of the recorded schema.
 void replayInventory(int schema){
+    historicalHunting=schema<HuntingSchema;
     historicalExposure=schema<ExposureSchema;
     historicalTasting=schema<TastingSchema;
     historicalCampMeal=schema<CampMealSchema;
@@ -195,7 +212,11 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
     if(schema>=30){
         auto& today=p.intake;
         auto& day=p.supplies;
-        r(p.food.count,p.drinks.count,p.cooking,today.consumed.count,today.safeDrinks,today.firstDay,today.missed,
+        foodCounts(r,p.food,schema);
+        r(p.drinks.count);
+        foodKind(r,p.cooking,schema);
+        foodCounts(r,today.consumed,schema);
+        r(today.safeDrinks,today.firstDay,today.missed,
           day.work,day.surplusDays,day.grown,day.collected,day.eaten,day.drunk);
     }
     r(p.stone,p.fibre,p.sticks,p.injury,p.collapse,
@@ -228,7 +249,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
         auto& batch=a.goods;
         r(batch.units);
         if(batch.units){
-            if(schema>=30) r(batch.food.count,batch.drinks.count);
+            if(schema>=30){foodCounts(r,batch.food,schema);r(batch.drinks.count);}
             r(batch.kind,batch.expiry,batch.species.count,a.claimant,a.deadline,a.awaitingReply);
             r.list(a.permitted,[&](int& actor){r(actor);},r.reading?unsigned(r.actorSlots):RosterReadLimit);
         }
@@ -313,8 +334,16 @@ void archiveLots(Record& r,Inventory::Lots& lots,const Inventory::ExposureLedger
     Portions<FoodGroup> observed;
     const FoodLot* previous=nullptr;
     r.list(records,[&](FoodLot& lot){
-        r(lot.units,lot.expiry,lot.group,lot.plant,lot.harvested,lot.preparation);
+        r(lot.units,lot.expiry);
+        foodKind(r,lot.group,schema);
+        r(lot.plant,lot.harvested,lot.preparation);
         if(schema>=ExposureSchema) r(lot.rot,lot.mold);
+        if(schema>=HuntingSchema && lot.group==FoodGroup::Meat){
+            r(lot.game);
+            if(lot.game<Hare || lot.game>Fox || lot.harvested<0 || lot.expiry<=0 ||
+               lot.expiry-lot.harvested>600 || lot.preparation!=Preparation::Fresh)
+                r.data.setstate(std::ios::failbit);
+        }
         if(!r.data || lot.rot<0 || lot.mold<0 || lot.rot>100LL*time || lot.mold>100LL*time ||
            (!lot.expiry && (lot.rot || lot.mold)) || lot.units<=0 || lot.units>units || lot.expiry<0 ||
            lot.harvested< -1 || lot.harvested>time || (lot.expiry && lot.harvested>=lot.expiry) ||
@@ -477,7 +506,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=46) archiveCamps(r,schema);
     if(schema>=39) r(deposits[0].units,deposits[1].units,freshBatches);
     if(schema>=20) archiveParty(r,*this);
-    if(schema>=47) recordGear(r);
+    if(schema>=47) recordGear(r,schema);
     if(schema>=48) archiveTitles(r);
     if(schema>=JourneySchema) for(auto& actor:people){
         auto& j=actor.journey;
@@ -485,11 +514,20 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     }
     for(auto& actor:people){
         if(!r.data) return;
+        if(schema>=HuntingSchema){
+            r(actor.hides,actor.bones,actor.huntAttempts,actor.huntCatches,actor.poorHunts,actor.lastHunt);
+            if(actor.hides<0 || actor.bones<0 || actor.huntAttempts<0 || actor.huntCatches<0 ||
+               actor.hides>3LL*nextAnimal || actor.bones>5LL*nextAnimal ||
+               actor.huntAttempts>std::numeric_limits<int>::max()-2 ||
+               actor.huntCatches>actor.huntAttempts || actor.poorHunts<0 || actor.poorHunts>5 ||
+               actor.lastHunt< -1 || actor.lastHunt>time) r.data.setstate(std::ios::failbit);
+        }
         if(schema>=MealSchema){
             auto& today=actor.intake;
             r(actor.seasoning,actor.cookingMethod,actor.cookingStale,today.kcal);
             r.list(today.recent,[&](Inventory::MealRecord& meal){
-                r(meal.group,meal.preparation,meal.stale,meal.seasoned,meal.hot);
+                foodKind(r,meal.group,schema);
+                r(meal.preparation,meal.stale,meal.seasoned,meal.hot);
             },Inventory::Intake::historySize);
             if(!r.data) return;
             Inventory::MealRecord pending{actor.cooking,actor.cookingMethod,false,false,true};
@@ -508,7 +546,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
                 r(lot.expiry,lot.plant,lot.harvested,lot.rot,lot.mold);
                 if(preservationJob(actor.job.type)){
                     if(schema<PreservationSchema) r.data.setstate(std::ios::failbit);
-                    else r(lot.group,lot.preparation);
+                    else {foodKind(r,lot.group,schema);r(lot.preparation);}
                 }else if(r.reading){
                     lot.group=woodlandRecipe.output;
                     lot.preparation=productSpec(woodlandRecipe.input).preparation;
@@ -526,7 +564,8 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         }
         if(schema>=StoreSchema){
             auto& rack=actor.rack;
-            r(actor.barrel,actor.mealAgreement,rack.provisions,rack.foodExpiry,rack.food.count);
+            r(actor.barrel,actor.mealAgreement,rack.provisions,rack.foodExpiry);
+            foodCounts(r,rack.food,schema);
             if(!r.data || (actor.barrel && !actor.skills[Barrel]) || actor.mealAgreement<0 ||
                rack.provisions<0 || rack.provisions>rackCapacity || (!rack.provisions && rack.foodExpiry)){
                 r.data.setstate(std::ios::failbit);
@@ -538,7 +577,8 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
             std::set<int> owners;
             r.list(actor.granary,[&](Person::GranaryBin& bin){
                 auto& b=bin.goods;
-                r(bin.owner,b.units,b.expiry,b.food.count);
+                r(bin.owner,b.units,b.expiry);
+                foodCounts(r,b.food,schema);
                 if(!r.data || bin.owner<0 || bin.owner>=size() || bin.owner==actor.id-1 ||
                    !owners.insert(bin.owner).second || b.units<1 || b.units>rackCapacity ||
                    b.expiry<0 || !b.food.valid(b.units)){
@@ -728,6 +768,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     }else if(!first) return false;
     // Tape playback needs the original 24-tick counter until its final frame.
     if(schema<28 && !tape) next.migrateRepairs();
+    next.historicalHunting=tape && schema<HuntingSchema;
     if(schema<WildlifeSchema){
         next.historicalWildlife=tape;
         if(!tape) next.seedWildlife();
@@ -946,6 +987,8 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         int owner=next.trees[k].owner;
         if(owner>=0 && next.people[owner].source!=k) return false;
     }
+    if(next.quarryId<0 || (next.hunting() && (next.beasts[next.adversary].id!=next.quarryId ||
+       !next.beasts[next.adversary].living() || next.beasts[next.adversary].keeper>=0))) return false;
     if(next.tactical() && (!next.adult(next.combatant) || (next.helper>=0 && !next.adult(next.helper)) ||
        (next.rival>=0 && !next.adult(next.rival)))) return false;
     if(!next.validFamilies() || !next.validOffers()) return false;

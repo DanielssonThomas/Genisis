@@ -499,7 +499,7 @@ static void savedAllowance(){
     regional.replace(std::string("Genisis 2 ").size(),2,"61");
     const auto current=loaded.snapshot();
     Storm resumed;
-    assert(current.starts_with("Genisis 2 63 0 0 ") && resumed.restore(current) && resumed.snapshot()==current);
+    assert(current.starts_with("Genisis 2 64 0 0 ") && resumed.restore(current) && resumed.snapshot()==current);
     auto unchanged=[&](){
         return loaded.snapshot()==current && loaded.snapshot(61)==regional &&
             loaded.snapshot(60)==limited && loaded.snapshot(59)==legacy;

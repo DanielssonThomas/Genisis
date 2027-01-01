@@ -203,6 +203,11 @@ void AStormView::Details(float w,float h){
         supply(TEXT("Stone"),Good::Stone);
         supply(TEXT("Fibre"),Good::Fibre);
         supply(TEXT("Provisions"),Good::Food);
+        if(p.hides || p.bones) field(TEXT("Hides / bones"),FString::Printf(TEXT("%d / %d"),p.hides,p.bones));
+        if(p.huntAttempts || p.poorHunts){
+            field(TEXT("Game caught / attempts"),FString::Printf(TEXT("%d / %d"),p.huntCatches,p.huntAttempts));
+            if(p.poorHunts>=2) field(TEXT("Game"),TEXT("Poor returns / considering restraint"));
+        }
         if(p.wastedFood) field(TEXT("Food waste"),FString::Printf(TEXT("%lld servings"),p.wastedFood));
         auto foodRows=[&](const TCHAR* custody,const auto& store){
             for(auto& lot:store.exposure.view(store.lots)){

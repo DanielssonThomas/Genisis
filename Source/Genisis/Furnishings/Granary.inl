@@ -49,7 +49,7 @@ bool moveHarvest(int actor,int site,bool deposit){
             auto& goods=bin->goods;
             goods.exposure.settle(goods.lots);
             auto same=std::find_if(goods.lots.begin(),goods.lots.end(),[&](auto& lot){
-                return lot.expiry==next.expiry && lot.group==next.group && lot.plant==next.plant &&
+                return lot.expiry==next.expiry && lot.group==next.group && lot.game==next.game && lot.plant==next.plant &&
                     lot.harvested==next.harvested && lot.preparation==next.preparation &&
                     lot.rot==next.rot && lot.mold==next.mold;
             });

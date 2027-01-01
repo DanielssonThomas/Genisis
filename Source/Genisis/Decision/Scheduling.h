@@ -12,7 +12,7 @@ struct DecisionSchedule {
         int limit=0; // Gameplay uses wall deadlines only. The study opts into a world limit.
         unsigned long long generation=0;
         int actor=-1,round=-1,defender=-1,opponent=-1,assistant=-1,animal=-1,start=0;
-        int species=-1,resolve=0,keeper=-1;
+        int species=-1,resolve=0,keeper=-1,animalId=0;
         Point defenderPos,opponentPos,assistantPos;
         void reserve(const Storm& world){
             generation=world.encounterGeneration;
@@ -28,6 +28,7 @@ struct DecisionSchedule {
             if(assistant>=0) assistantPos=world.people[assistant].pos;
             if(animal>=0){
                 auto& b=world.beasts[animal];
+                animalId=b.id;
                 species=b.kind;
                 resolve=b.resolve;
                 keeper=b.keeper;
@@ -45,7 +46,7 @@ struct DecisionSchedule {
             if(assistant>=0 && (!world.helperAvailable() || assistantPos.distance(world.people[assistant].pos)!=0)) return false;
             if(animal>=0){
                 auto& b=world.beasts[animal];
-                if(b.kind!=species || b.resolve!=resolve || b.keeper!=keeper) return false;
+                if((animalId && b.id!=animalId) || b.kind!=species || b.resolve!=resolve || b.keeper!=keeper) return false;
             }
             Point target=opponent>=0?world.people[opponent].pos:world.beasts[animal].pos;
             return defenderPos.distance(world.people[defender].pos)==0 && opponentPos.distance(target)==0;

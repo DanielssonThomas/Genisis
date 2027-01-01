@@ -41,6 +41,7 @@ void explore(Point spot){
 }
 
 enum Species { Hare, Boar, Bear, Deer, Fox };
+static_assert(std::size(gameProducts)==Fox+1);
 enum class AnimalStage { Nursing, Juvenile, Adult };
 enum class AnimalLoss { None, Harvest, Age, Orphaned, Scarcity };
 struct Beast {
@@ -55,9 +56,9 @@ struct Beast {
     int legacyAway=0; // Preserved only for exact projection onto an earlier schema.
     bool living() const {return loss==AnimalLoss::None;}
     bool prey() const {return kind==Hare || kind==Deer || kind==Fox;}
-    const char* species() const {return kind==Fox?"Fox":kind==Deer?"Deer":kind==Bear?"Bear":kind==Boar?"Boar":"Hare";}
+    const char* species() const {return gameProducts[kind].species;}
     const char* threat() const {return kind==Bear?"Predator":kind==Boar?"Defends territory":"Flees";}
-    const char* yieldName() const {return (kind==Deer || kind==Fox)?"None":kind==Hare?"Herd food":"Provisions";}
+    const char* yieldName() const {return kind==Hare?"Live herd or meat, hide, bone":"Meat, hide, bone";}
 };
 std::vector<Beast> beasts;
 int encounterAt=-1,combatant=-1;
@@ -143,6 +144,7 @@ void wildRecord(Record& r,int schema,int width){
         }
     }
     if(schema>=18 && ecology()) for(auto& b:beasts) r(b.rangeGoal.x,b.rangeGoal.y);
+    if(schema>=HuntingSchema) r(quarryId);
     if(!r.reading) return;
     auto validIndex=[&](int i){return i>=-1 && i<size();};
     bool ok=validIndex(combatant) && beasts.size()<=limit && validIndex(rival) && validIndex(helper) &&
@@ -150,7 +152,11 @@ void wildRecord(Record& r,int schema,int width){
     if(tactical()) ok=ok && combatant>=0 && turnRound>0 && rival!=combatant && helper!=combatant &&
         (adversary<0 || (rival<0 && beasts[adversary].opponent==combatant)) &&
         (rival<0 || helper<0);
-    if(tactical()){
+    if(hunting()){
+        ok=ok && schema>=HuntingSchema && adversary>=0 && adversary<int(beasts.size()) &&
+            beasts[adversary].prey() && helper<0 && turnRound==1 && assistance.empty() &&
+            (stance.empty() || stance=="withdraw" || stance=="hunt" || stance=="snare");
+    }else if(tactical()){
         ok=ok && (stance.empty() || stance=="guard" || stance=="strike" || stance=="withdraw" ||
                  (rival>=0 && stance=="calm"));
         if(!assistance.empty()) ok=ok && !stance.empty() && (rival>=0?
@@ -158,7 +164,7 @@ void wildRecord(Record& r,int schema,int width){
             helper>=0 && (assistance=="cover" || assistance=="distract" || assistance=="stand-clear"));
     } else ok=ok && helper<0 && stance.empty() && assistance.empty() && turnRound==0;
     for(auto& b:beasts) ok=ok && reachable(b.pos) && b.kind>=Hare && b.kind<=(ecology()?Fox:Deer) && reachable(b.rangeGoal) &&
-        ((b.kind!=Deer && b.kind!=Fox) || (b.keeper==-1 && b.opponent==-1)) &&
+        ((b.kind!=Deer && b.kind!=Fox) || (b.keeper==-1 && (b.opponent==-1 || hunting()))) &&
         b.hunger>=0 && b.hunger<=1 && b.thirst>=0 && b.thirst<=1 && b.fatigue>=0 && b.fatigue<=1 &&
         validIndex(b.opponent) && (b.opponent<0 || (adversary>=0 && &b==&beasts[adversary] && b.resolve>0)) && validIndex(b.keeper) && b.resolve>=0 && b.resolve<=6;
     for(int i=0;i<size();i++) ok=ok && wound[i]>=0 && wound[i]<=4 && herd[i]>=0 && herd[i]<=int(limit);
@@ -193,6 +199,7 @@ void aidWounded(int i){
         break;
     }
 }
+#include "Environment/Hunting.inl"
 #include "Encounters.inl"
 
 void animalMove(Beast& b,Point goal,double speed){
@@ -332,7 +339,11 @@ void wildlifeStep(){
         }
         if(closest<0){forageWild(b,k);continue;}
         auto& p=people[closest];
-        if(b.kind==Hare && p.skills[Snaring] && p.fibre && p.sticks && !p.collapse){
+        if(gameRules() && b.prey() && !tactical() && seeksGame(closest,b)){
+            beginHunt(closest,k);
+            return;
+        }
+        if(!gameRules() && b.kind==Hare && p.skills[Snaring] && p.fibre && p.sticks && !p.collapse){
             p.spendMaterials(1,0,1,Willow);
             transferAnimal(b,closest);
             note(closest,"snared hare / began raising livestock");

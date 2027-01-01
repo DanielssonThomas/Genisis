@@ -1,6 +1,7 @@
 #include "StormView.h"
 #include "Grove.h"
 #include "Construction/ExtensionReview.h"
+#include "Environment/HuntingReview.h"
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
 #include "ShaderCompiler.h"
@@ -805,7 +806,44 @@ void AStormView::DrawHUD(){
     const bool gallery=review && FParse::Param(FCommandLine::Get(),TEXT("CharacterGallery"));
     double galleryHeight=0;
     const bool environment=review && FParse::Param(FCommandLine::Get(),TEXT("EnvironmentReview"));
-    if(environment){
+    const bool huntingReview=review && FParse::Param(FCommandLine::Get(),TEXT("HuntingReview"));
+    if(huntingReview){
+        ++CheckFrame;
+        Rate=0;
+        HiddenUI=false;
+        if(CheckFrame==1){
+            Sim=Clearing::HuntingReview::opening();
+            if(Grove) Grove->Destroy();
+            Grove=nullptr;
+        }
+        // Approach, a continuous reservation, then the ordinary offline fallback.
+        if(CheckFrame>=40 && CheckFrame<=100 && (CheckFrame-40)%15==0){
+            Sim.waiting[0]=Sim.hunting();
+            Sim.step();
+        }
+        if(CheckFrame==108){
+            Sim.waiting[0]=false;
+            Sim.fallback[0]=true;
+            Sim.step();
+        }
+        if(CheckFrame==146){
+            Sim.step();
+            Sim.fallback[0]=false;
+        }
+        Focus=Sim.people[0].pos;
+        Focus.x+=1.3;
+        Desired=Zoom=55;
+        Angle=92;
+        Tilt=29;
+        if(CheckFrame==30 || CheckFrame==90 || CheckFrame==135 || CheckFrame==180){
+            const auto* label=CheckFrame==30?TEXT("Approach"):CheckFrame==90?TEXT("Decision"):
+                CheckFrame==135?TEXT("Choice"):TEXT("Outcome");
+            UE_LOG(LogTemp,Display,TEXT("Hunting review %s / time %d / %s / scout %.2f"),label,
+                Sim.time,UTF8_TO_TCHAR(Sim.instinct.c_str()),Sim.people[1].pos.x);
+            FScreenshotRequest::RequestScreenshot(FString::Printf(TEXT("Hunting%s.png"),label),false,false);
+        }
+        if(CheckFrame==188) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
+    }else if(environment){
         ++CheckFrame;
         Rate=0;
         HiddenUI=true;
@@ -1002,8 +1040,8 @@ void AStormView::DrawHUD(){
     else if(lake && StoryRate)
         Grove->Sync(Sim,1./30,target,StoryRate);
     else {
-        const double frameDelta=foxStudy?1./24:(environment || strideReview || poses)?1./30:Rate || mixed?dt:0;
-        Grove->Sync(Sim,frameDelta,target,strideReview || poses || mixed?1:Rate,Trial?&Trial->Costs:nullptr);
+        const double frameDelta=huntingReview?1./30:foxStudy?1./24:(environment || strideReview || poses)?1./30:Rate || mixed?dt:0;
+        Grove->Sync(Sim,frameDelta,target,huntingReview || strideReview || poses || mixed?1:Rate,Trial?&Trial->Costs:nullptr);
     }
     if(Trial) Trial->Visual=1000*(FPlatformTime::Seconds()-visualStart);
     if(audit){
@@ -1091,7 +1129,7 @@ void AStormView::DrawHUD(){
     }
     Interface();
     Grove->Highlight(UnderCursor,Current());
-    if(Sim.fireside && !HelpOpen){
+    if((Sim.fireside || huntingReview) && !HelpOpen){
         using namespace CampUI;
         Sheet overlay(*this,Canvas);
         if(Sim.combatant>=0 && Sim.time-Sim.encounterAt<6){
@@ -1101,12 +1139,19 @@ void AStormView::DrawHUD(){
             FString title=str(survivor.name)+TEXT("  /  Encounter resolved");
             if(Sim.tactical()){
                 int actor=Sim.turnActor();
-                title=FString::Printf(TEXT("Clock held   /   Round %d   /   "),Sim.turnRound);
+                title=Sim.hunting()?
+                    FString::Printf(TEXT("Game   /   %d s   /   "),Sim.time):
+                    FString::Printf(TEXT("Clock held   /   Round %d   /   "),Sim.turnRound);
                 if(actor<0) title+=TEXT("Resolving");
                 else title+=str(Sim.people[actor].name)+TEXT(" deciding");
             }
             overlay.text(left+16,107,470,title,Gold,13,true);
-            overlay.paragraph(left+16,131,468,str(Sim.instinct)+(Rate?TEXT(""):TEXT("   Space to resume")),Paper);
+            FString detail=str(Sim.instinct);
+            if(Sim.hunting() && Sim.turnActor()>=0){
+                detail+=TEXT("   /");
+                for(auto& action:Sim.tacticalMenu(Sim.turnActor())) detail+=TEXT("  ")+str(action.action);
+            }
+            overlay.paragraph(left+16,131,468,detail+(Rate || huntingReview?TEXT(""):TEXT("   Space to resume")),Paper);
         }
         for(int i=0;i<Sim.size();i++){
             if(!Sim.member(i)) continue;
