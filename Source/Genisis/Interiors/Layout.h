@@ -88,12 +88,12 @@ struct Layout {
     // Reserve all installable fittings together, including on an empty lot.
     // The floor mat is walkable. A bay uses its host's existing services.
     bool valid() const {
-        static const bool mainClear=Layout{false}.check();
-        static const bool bayClear=Layout{true}.check();
+        static const bool mainClear=Layout{false}.clearPaths();
+        static const bool bayClear=Layout{true}.clearPaths();
         return bay?bayClear:mainClear;
     }
 private:
-    bool check() const {
+    bool clearPaths() const {
         const auto first=bed(0), second=bed(1);
         const Reserve solids[]={first.board(),second.board(),{hearth,35,35},{bench,22.5,45},
             {basket,20,20},{shelf,15,20},{pot,24,24},{post,18,18},{hanging,3,25},{screen,33,5}};
