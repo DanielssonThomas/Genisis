@@ -34,12 +34,9 @@ if(frame==0){
         finish(false,TEXT("contact continuation"));return;
     }
     world=MoveTemp(*restored);
-    createGrove();
-    Inspect=Following=ManualCamera=true;
-    Inspected=Subject::Resident;
-    InspectorSlide=BodySlide=1;
-    Page=4;
-    showCircle(world.campOf(Selected));
+}
+if(!inspectMemory() || world.introductions.empty() || !world.account(Selected,world.introductions.front().visitor)){
+    finish(false,TEXT("visitor memory inspector"));return;
 }
 if(frame==3) capture(TEXT("VisitorMemory"));
 if(frame==5) finish(captured(TEXT("VisitorMemory")),TEXT("offline first contact and reload"));

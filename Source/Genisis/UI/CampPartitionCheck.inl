@@ -73,6 +73,29 @@ void AStormView::CampPartitionCheck(){
         Grove->ClearSight(Eye->GetActorLocation(),target,true);
         Grove->Sync(world,UIDelta,target,0);
     };
+    // The opt-in HUD checks return before normal drawing. Render the
+    // selected resident's memory on every frame, including the capture.
+    auto inspectMemory=[&](){
+        if(frame==0){
+            createGrove();
+            Following=ManualCamera=true;
+            Focus=world.people[Selected].pos;
+            const FVector target=Grove->Ground(Focus);
+            const FRotator view(-40,0,0);
+            Eye->SetActorLocationAndRotation(target-view.Vector()*1400,view);
+            Grove->ClearSight(Eye->GetActorLocation(),target,true);
+            Grove->Sync(world,UIDelta,target,0);
+            LastPerson=-1;
+        }
+        Chronicle=false;
+        LogSlide=0;
+        Inspect=true;
+        Inspected=Subject::Resident;
+        InspectorSlide=BodySlide=1;
+        Page=4;
+        Interface();
+        return Inspect && Inspected==Subject::Resident && LastPerson==Selected && LastPage==4;
+    };
     if(treaty){
         #include "TreatyCheck.inl"
         return;
