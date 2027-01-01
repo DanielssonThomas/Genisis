@@ -113,6 +113,7 @@ struct Replay {
                 world.replayBeforeEntrances=false;
                 world.replayBeforeJourneys=false;
                 world.replayInventory(Storm::CurrentSchema);
+                world.finishWildlifeReplay();
                 world.replayBeforeGear.active=false;
                 world.replayBeforeStock=world.replayBeforeFurnishings=world.replayBeforeDuties=false;
                 world.replayBeforeCare=world.replayBeforeNutrition=world.replayBeforeFire=false;

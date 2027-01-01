@@ -49,7 +49,8 @@ std::string threatName() const {
 }
 void beginEncounter(int i,int beastIndex,int aggressor){
     if(tactical() || !adult(i) || (aggressor>=0 && (!adult(aggressor) || aggressor==i))) return;
-    if(aggressor<0 && (beastIndex<0 || beastIndex>=int(beasts.size()))) return;
+    if(aggressor<0 && (beastIndex<0 || beastIndex>=int(beasts.size()) ||
+       !beasts[beastIndex].living() || nursing(beasts[beastIndex]) || beasts[beastIndex].keeper>=0)) return;
     if(aggressor>=0 && beastIndex>=0) return;
     if(encounterGeneration==~0ULL) return;
     ++encounterGeneration;
@@ -99,7 +100,10 @@ std::string tacticalPrompt(int i) const {
         <<people[combatant].name<<". "<<instinct<<". You have "
         <<(p.skills[StoneAxe]?"a stone axe":p.tool?"a tool":p.stone?"a rock":"only fists")
         <<(p.skills[Defence]?" and defence training.":".");
-    if(adversary>=0) data<<" Resistance "<<beasts[adversary].resolve<<".";
+    if(adversary>=0){
+        data<<" Resistance "<<beasts[adversary].resolve<<".";
+        if(accompanied(p,beasts[adversary])) data<<" Young are following it.";
+    }
     if(!stance.empty()) data<<" "<<people[combatant].name<<" chose "<<stance<<".";
     data<<" Available choices:";
     for(auto& c:tacticalMenu(i)) data<<" "<<c.token();
@@ -161,7 +165,8 @@ void resolveTactics(){
                     ++p.provisions;
                 }else p.receiveStock(Inventory::serving(Inventory::FoodGroup::Unknown,time+600,1,PlantSpecies::Unknown,time));
                 outcome+="Recovered provisions";
-                b.awayUntil=time+300;
+                if(historicalWildlife) b.awayUntil=time+300;
+                else loseAnimal(b,AnimalLoss::Harvest);
                 b.activity="Gone";
             } else {
                 scatter(b,p.pos);

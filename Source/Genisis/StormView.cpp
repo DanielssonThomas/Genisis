@@ -1012,7 +1012,9 @@ void AStormView::DrawHUD(){
     }
     }
     if(gate && Sim.time>=1200) UKismetSystemLibrary::QuitGame(this,PC,EQuitPreference::Quit,false);
-    if(Inspect && !Grove->Locate(Sim,Current(),ObjectSpot)) Inspect=Following=false;
+    if(Inspect && (!Grove->Locate(Sim,Current(),ObjectSpot) ||
+       (Inspected==Subject::Wildlife && InspectedAnimal && Sim.beasts[ObjectIndex].id!=InspectedAnimal)))
+        Inspect=Following=false;
     if(openingWalk) OpeningWalkCamera();
     if(HiddenUI || Panel){
         UnderCursor={};

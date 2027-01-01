@@ -68,6 +68,7 @@ struct DecisionSchedule {
     struct Sighting {
         int observer=-1,until=0;
         bool admitted=false;
+        int animalId=0;
     };
     std::vector<Sighting> sightings;
     std::vector<int> threats;
@@ -94,6 +95,10 @@ struct DecisionSchedule {
             int k=threats[i]=threat(world,i);
             if(k<0 || world.lowReserves(world.people[i]) || world.inbox[i].sender>=0) continue;
             auto& event=sightings[k];
+            if(event.animalId!=world.beasts[k].id){
+                event={};
+                event.animalId=world.beasts[k].id;
+            }
             if(event.admitted) continue;
             if(event.observer<0) event.observer=i;
             event.until=std::max(event.until,world.stimulusUntil[i]);

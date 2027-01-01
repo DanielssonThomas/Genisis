@@ -2,6 +2,12 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2027-01-01 · Finite wildlife
+
+[#130](https://github.com/DanielssonThomas/Genisis/issues/130) adds [species calendars](../Source/Genisis/Environment/Fauna.inl) and [family events](../Source/Genisis/Environment/AnimalFamilies.inl) to the existing animals. Every 60 simulation seconds the camp checks breeding, births, care, dispersal and natural mortality. Habitat quality and nearby forage limit litters. Seasonal timings and litter sizes are gameplay values. Movement updates balances when an animal crosses a 64 m resource boundary. Only witnesses who can see both mother and young receive the family cue in decisions.
+
+The original opening has up to 80 animals. Breeding can use up to 128 slots to bound movement and predator searches. A birth can reuse a dead animal’s slot with a fresh ID. The inspector, parent links and sightings distinguish those IDs. [Schema 63](saves.md#camp-compatibility) preserves the balances, including depleted areas. [WildlifeTest](../Tools/WildlifeTest.cpp) follows hares and boars, compares restraint with harvest, and replays birth and care from checkpoints. [VillageTest](../Tools/VillageTest.cpp) retains the historical encounter sequence and checks household formation independently under the new population rules.
+
 ## 2027-01-01 · Servings and seasoning
 
 [#106](https://github.com/DanielssonThomas/Genisis/issues/106) extends [daily intake](../Source/Genisis/Inventory/Stock.h) at the point of eating. The [protein and variety rule](../Evidence/Capabilities.md#food-portions) counts each group once toward diversity. Processing changes energy and fullness once. Cooks can spend one local yarrow harvest on enjoyment. The [Pack](../Source/Genisis/UI/Inspector.inl) reads the selected resident’s latest four servings. Keeping daily totals separately lets earlier portions contribute after their rows leave the inspector. [NutritionTest](../Tools/NutritionTest.cpp) compares equal servings, reload and historical replay.

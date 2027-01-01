@@ -36,6 +36,8 @@ In a new continental camp, click a fruit stand to read its species, harvest coun
 
 Look for wild boar and copper in tropical forests and hares and tin in the tundra. Mining uses **mine-copper** or **mine-tin** after the individual miner spots a seam. The Pack reports the remaining amount only while that miner can see it.
 
+Click an animal and press **F** to follow it. Its number stays the same when it flees. The inspector shows its life stage, recorded parents and keeper. Young follow their mother until weaning and can die if they lose her or run short of food. A snared hare leaves the wild population while its keeper tends it. After a successful defensive harvest, the area can recover through births or arrivals from elsewhere. An empty area needs new arrivals first.
+
 Check the Pack page for available, reserved and placed food. Each harvest keeps its species, remaining seconds and rot and mold damage through gifts, drops and pickups. Heat above 22 C speeds rot. Dampness above 60% speeds mold on exposed ground or racks under wet, leaking roofs. The Pack page shows extra seconds lost to each cause and total servings wasted by that settler. Settlers use the earliest expiry first.
 
 In moist woodland, watch a hungry settler sample a fictional Embercap. The picker and close witnesses learn to refuse it raw. Other patches yield Mossbells for immediate consumption. Check Woodland trial on each settler's Pack page. After learning **Fire** and **Cook**, a hungry settler who recognizes the bitter cap can collect another with one stick in hand. Follow the cook to the shared fire. Nine seconds at the pot produce one Campfire serving in the Pack. A gale interrupts cooking. Interrupting the trip or the fire wastes that portion and its fuel.

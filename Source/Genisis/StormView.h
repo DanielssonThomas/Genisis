@@ -130,6 +130,7 @@ class AStormView : public AHUD
     }
     Subject Inspected=Subject::Resident;
     int ObjectIndex=0;
+    int InspectedAnimal=0;
     Clearing::Point ObjectSpot{};
     void PointAtWorld(CampUI::Sheet& Ui,bool Blocked);
     void ObjectDetails(CampUI::Sheet& Ui,float X,float Y);

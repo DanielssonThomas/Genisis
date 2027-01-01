@@ -291,18 +291,19 @@ public:
         return true;
     }
     static bool householdCheckpoint(){
-        Storm rules(4,false,8,Forest,false,2);
-        rules.settle();
-        for(int tick=0;tick<2700 && rules.time<1221;tick++) rules.step();
+        using Home=Households::OfflineHome;
+        auto rules=Home::opening();
+        for(int tick=0;tick<2700 && rules.time<Home::formed;tick++) rules.step();
         auto* home=rules.household(1);
         auto failed=[](const TCHAR* check,int time){
-            UE_LOG(LogTemp,Error,TEXT("Household gate: FAIL offline seed 4 time %d / %s"),time,check);
+            UE_LOG(LogTemp,Error,TEXT("Household gate: FAIL offline seed %d time %d / %s"),Home::seed,time,check);
             return false;
         };
-        if(rules.time!=1221) return failed(TEXT("formation time"),rules.time);
+        if(rules.time!=Home::formed) return failed(TEXT("formation time"),rules.time);
         if(!home) return failed(TEXT("formation missing"),rules.time);
         if(home!=rules.household(2)) return failed(TEXT("formation partner"),rules.time);
-        for(int tick=0;tick<300 && rules.time<1245;tick++) rules.step();
+        for(int tick=0;tick<300 && rules.time<Home::delivered;tick++) rules.step();
+        if(rules.time!=Home::delivered) return failed(TEXT("delivery time"),rules.time);
         home=rules.household(1);
         if(!home) return failed(TEXT("delivery household missing"),rules.time);
         if(home->deliveriesMade!=1) return failed(TEXT("delivery count"),rules.time);
@@ -319,7 +320,7 @@ public:
         if(restored->id!=home->id) return failed(TEXT("restored household id"),copy.time);
         if(restored->care!=gift->id) return failed(TEXT("restored care id"),copy.time);
         int giftId=gift->id;
-        for(int tick=0;tick<1200 && copy.time<1568;tick++){
+        for(int tick=0;tick<1200 && copy.time<Home::shared;tick++){
             copy.step();
             rules.step();
         }
@@ -327,10 +328,11 @@ public:
         if(!restored) return failed(TEXT("continued household missing"),copy.time);
         if(restored->deliveriesMade!=1) return failed(TEXT("continued delivery count"),copy.time);
         if(copy.snapshot()!=rules.snapshot()) return failed(TEXT("continued snapshot"),copy.time);
-        if(copy.place(1)!=2) return failed(TEXT("first residence"),copy.time);
-        if(copy.place(2)!=2) return failed(TEXT("second residence"),copy.time);
-        UE_LOG(LogTemp,Display,TEXT("Household gate: PASS offline seed 4 time %d / %s and %s / household #%d / gift #%d / disk reload / one delivery / shared roof"),
-               copy.time,UTF8_TO_TCHAR(copy.people[1].name.c_str()),UTF8_TO_TCHAR(copy.people[2].name.c_str()),
+        if(copy.time!=Home::shared) return failed(TEXT("residence time"),copy.time);
+        if(copy.place(1)!=1) return failed(TEXT("first residence"),copy.time);
+        if(copy.place(2)!=1) return failed(TEXT("second residence"),copy.time);
+        UE_LOG(LogTemp,Display,TEXT("Household gate: PASS offline seed %d time %d / %s and %s / household #%d / gift #%d / disk reload / one delivery / shared roof"),
+               Home::seed,copy.time,UTF8_TO_TCHAR(copy.people[1].name.c_str()),UTF8_TO_TCHAR(copy.people[2].name.c_str()),
                restored->id,giftId);
         return true;
     }

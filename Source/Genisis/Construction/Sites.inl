@@ -141,7 +141,7 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr) const {
             friends+=std::max(0.,14.-distance)*(p.ties[j].trust-p.ties[j].anger+(p.proposal==j));
         }
         double danger=0;
-        for(auto& b:beasts) if(!b.prey() && b.awayUntil<=time && sees(p,b.pos))
+        for(auto& b:beasts) if(!b.prey() && !nursing(b) && b.awayUntil<=time && sees(p,b.pos))
             danger+=std::max(0.,13.-at.distance(b.pos));
         double score=ground.suitability*9-caution*(risk*22+danger+ground.preparation)-.17*walk
             -haul*(.66-.01*p.strength)-.13*water-.23*path+(1-2*p.social)*nearest+friends;

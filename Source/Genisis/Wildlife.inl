@@ -41,12 +41,19 @@ void explore(Point spot){
 }
 
 enum Species { Hare, Boar, Bear, Deer, Fox };
+enum class AnimalStage { Nursing, Juvenile, Adult };
+enum class AnimalLoss { None, Harvest, Age, Orphaned, Scarcity };
 struct Beast {
     Point pos;
     int kind=Hare,awayUntil=0,opponent=-1,resolve=0,keeper=-1;
     double hunger=0,thirst=0,fatigue=0;
     std::string activity="Roaming";
     Point rangeGoal{};
+    int id=0,born=0,dam=0,sire=0,mate=0,due=0;
+    bool female=false,dispersing=false;
+    AnimalLoss loss=AnimalLoss::None;
+    int legacyAway=0; // Preserved only for exact projection onto an earlier schema.
+    bool living() const {return loss==AnimalLoss::None;}
     bool prey() const {return kind==Hare || kind==Deer || kind==Fox;}
     const char* species() const {return kind==Fox?"Fox":kind==Deer?"Deer":kind==Bear?"Bear":kind==Boar?"Boar":"Hare";}
     const char* threat() const {return kind==Bear?"Predator":kind==Boar?"Defends territory":"Flees";}
@@ -60,9 +67,10 @@ static constexpr const char* wounds[]={"","Bleeding","Broken ribs","Infection","
 
 #include "Environment/Regional.inl"
 #include "Environment/Fauna.inl"
+#include "Environment/AnimalFamilies.inl"
 void stockWilds(){
     explore({});
-    if(ecology()){populate();return;}
+    if(ecology()){populate();seedWildlife();return;}
     std::mt19937 habitat(seed+817);
     for(int k=0;k<80;k++){
         double angle=k*2.39996;
@@ -70,6 +78,7 @@ void stockWilds(){
         Point spot{radius*cos(angle),radius*sin(angle)};
         if(dryTreeSite(spot)) beasts.push_back({spot,k%4==0?Bear:k%3==0?Boar:k%5==1?Deer:Hare});
     }
+    seedWildlife();
 }
 int adversary=-1,rival=-1,helper=-1,turnRound=0,truceUntil=0;
 std::string stance,assistance;
@@ -116,7 +125,11 @@ void wildRecord(Record& r,int schema,int width){
     r(encounterAt,combatant,instinct);
     r.slots(wound,width);
     r.slots(herd,width);
-    r.list(beasts,[&](Beast& b){r(b.pos.x,b.pos.y,b.kind,b.awayUntil,b.opponent,b.resolve,b.keeper);});
+    const unsigned limit=schema>=WildlifeSchema?animalLimit:80;
+    r.list(beasts,[&](Beast& b){
+        int& away=!r.reading && schema<WildlifeSchema && b.legacyAway?b.legacyAway:b.awayUntil;
+        r(b.pos.x,b.pos.y,b.kind,away,b.opponent,b.resolve,b.keeper);
+    },limit);
     if(schema>=14){
         r(adversary,rival,helper,turnRound,truceUntil,stance,assistance);
         for(auto& b:beasts) r(b.hunger,b.thirst,b.fatigue,b.activity);
@@ -132,7 +145,7 @@ void wildRecord(Record& r,int schema,int width){
     if(schema>=18 && ecology()) for(auto& b:beasts) r(b.rangeGoal.x,b.rangeGoal.y);
     if(!r.reading) return;
     auto validIndex=[&](int i){return i>=-1 && i<size();};
-    bool ok=validIndex(combatant) && beasts.size()<=80 && validIndex(rival) && validIndex(helper) &&
+    bool ok=validIndex(combatant) && beasts.size()<=limit && validIndex(rival) && validIndex(helper) &&
         adversary>=-1 && adversary<int(beasts.size()) && turnRound>=0 && turnRound<=4;
     if(tactical()) ok=ok && combatant>=0 && turnRound>0 && rival!=combatant && helper!=combatant &&
         (adversary<0 || (rival<0 && beasts[adversary].opponent==combatant)) &&
@@ -148,7 +161,7 @@ void wildRecord(Record& r,int schema,int width){
         ((b.kind!=Deer && b.kind!=Fox) || (b.keeper==-1 && b.opponent==-1)) &&
         b.hunger>=0 && b.hunger<=1 && b.thirst>=0 && b.thirst<=1 && b.fatigue>=0 && b.fatigue<=1 &&
         validIndex(b.opponent) && (b.opponent<0 || (adversary>=0 && &b==&beasts[adversary] && b.resolve>0)) && validIndex(b.keeper) && b.resolve>=0 && b.resolve<=6;
-    for(int i=0;i<size();i++) ok=ok && wound[i]>=0 && wound[i]<=4 && herd[i]>=0 && herd[i]<=80;
+    for(int i=0;i<size();i++) ok=ok && wound[i]>=0 && wound[i]<=4 && herd[i]>=0 && herd[i]<=int(limit);
     if(!ok) r.data.setstate(std::ios::failbit);
 }
 bool canAid(int j,int i) const {
@@ -185,7 +198,7 @@ void aidWounded(int i){
 void animalMove(Beast& b,Point goal,double speed){
     Point next=b.pos;
     next.walk(goal,speed);
-    if(dryTreeSite(next)){b.pos=next;return;}
+    if(dryTreeSite(next)){moveAnimal(b,next);return;}
     // Drink on the dry side of a lake or seasonal channel, then turn along its edge.
     if(b.activity=="Seeking water" && (lakeBank(b.pos)<2.5 ||
        fabs(b.pos.y-channel(b.pos.x))<5.5 || (biome==Marsh && fabs(b.pos.x)<waterWidth(b.pos.y)+2))){
@@ -196,7 +209,7 @@ void animalMove(Beast& b,Point goal,double speed){
     double heading=atan2(goal.y-b.pos.y,goal.x-b.pos.x);
     for(double offset:{1.2,-1.2,2.,-2.,3.14}){
         Point alternative{b.pos.x+speed*cos(heading+offset),b.pos.y+speed*sin(heading+offset)};
-        if(dryTreeSite(alternative)){b.pos=alternative;return;}
+        if(dryTreeSite(alternative)){moveAnimal(b,alternative);return;}
     }
 }
 void scatter(Beast& b,Point danger){
@@ -204,7 +217,7 @@ void scatter(Beast& b,Point danger){
     double direction=atan2(b.pos.y-danger.y,b.pos.x-danger.x);
     for(double offset:{0.,1.4,-1.4,2.4,-2.4}){
         Point next{b.pos.x+5*cos(direction+offset),b.pos.y+5*sin(direction+offset)};
-        if(dryTreeSite(next)){b.pos=next;return;}
+        if(dryTreeSite(next)){moveAnimal(b,next);return;}
     }
 }
 void forageWild(Beast& b,int index){
@@ -220,6 +233,12 @@ void forageWild(Beast& b,int index){
         return;
     }
     b.fatigue+=ecology()?niche.tire/activity:b.kind==Hare?.009:.005;
+    if(!tame && b.dispersing){
+        b.activity="Dispersing";
+        animalMove(b,b.rangeGoal,niche.pace);
+        if(b.pos.distance(b.rangeGoal)<2) b.dispersing=false;
+        return;
+    }
     double heading=(index+time/18)*2.39996;
     Point home=tame?people[b.keeper].site:b.pos;
     double radius=tame?2.:b.kind==Bear?16.:7.;
@@ -248,6 +267,7 @@ void forageWild(Beast& b,int index){
     animalMove(b,goal,ecology()?niche.pace*activity:b.kind==Hare?.65:b.kind==Boar?.38:.5);
 }
 void wildlifeStep(){
+    reviewWildlife();
     for(int i=0;i<size();++i){
         if(!adult(i) || committedToTurn(i)) continue;
         explore(people[i].pos);
@@ -264,8 +284,8 @@ void wildlifeStep(){
     }
     for(int k=0;k<int(beasts.size());++k){
         auto& b=beasts[k];
-        if(k==adversary || time<b.awayUntil) continue;
-        if(b.awayUntil){
+        if(k==adversary || !b.living() || time<b.awayUntil) continue;
+        if(historicalWildlife && b.awayUntil){
             for(int n=0;n<12;n++){
                 double angle=(time+n)*2.39996;
                 Point site{38*cos(angle),38*sin(angle)};
@@ -284,6 +304,15 @@ void wildlifeStep(){
             forageWild(b,k);
             continue;
         }
+        if(nursing(b)){
+            const auto* mother=animalById(b.dam);
+            if(mother && mother->living() && mother->keeper<0){
+                b.activity="Following";
+                auto goal=followPoint(b,*mother);
+                if(b.pos.distance(goal)>.4) animalMove(b,goal,niches[b.kind].pace*1.6);
+            }else b.activity="Calling";
+            continue;
+        }
         int closest=-1;
         double range=ecology()?niches[b.kind].avoid:b.kind==Bear?8:b.kind==Boar?4:6;
         for(int i=0;i<size();++i){
@@ -295,7 +324,7 @@ void wildlifeStep(){
             Point danger=b.pos;
             double distance=range;
             for(auto& predator:beasts){
-                if((predator.kind!=Bear && !(b.kind==Hare && predator.kind==Fox)) || predator.awayUntil>time || predator.activity=="Resting") continue;
+                if((predator.kind!=Bear && !(b.kind==Hare && predator.kind==Fox)) || predator.awayUntil>time || nursing(predator) || predator.activity=="Resting") continue;
                 double d=b.pos.distance(predator.pos);
                 if(d<distance){danger=predator.pos;distance=d;}
             }
@@ -305,9 +334,7 @@ void wildlifeStep(){
         auto& p=people[closest];
         if(b.kind==Hare && p.skills[Snaring] && p.fibre && p.sticks && !p.collapse){
             p.spendMaterials(1,0,1,Willow);
-            b.keeper=closest;
-            b.activity="Tamed";
-            ++herd[closest];
+            transferAnimal(b,closest);
             note(closest,"snared hare / began raising livestock");
             logEvent(closest,Learning,p.last);
         } else if(b.prey() || p.collapse || trips[closest].guide>=0 || p.job.other>=0 ||

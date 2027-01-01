@@ -43,6 +43,7 @@ void AStormView::PointAtWorld(CampUI::Sheet& ui,bool blocked){
     if(!Inspect){Following=false;return;}
     Inspected=UnderCursor.kind;
     ObjectIndex=UnderCursor.index;
+    InspectedAnimal=Inspected==Subject::Wildlife?world.beasts[ObjectIndex].id:0;
     ObjectPart=UnderCursor.part;
     Grove->Locate(Camp().Sim,UnderCursor,ObjectSpot);
     DetailOffset=0;
@@ -129,10 +130,14 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         auto& b=s.beasts[id];
         ObjectSpot=b.pos;
         if(b.awayUntil>s.time || !s.revealed(b.pos)){Inspect=false;return;}
-        title=str(b.species())+TEXT(" #")+number(id+1);
+        title=str(b.species())+TEXT(" #")+number(b.id?b.id:id+1);
+        auto stage=s.animalStage(b);
+        field(TEXT("Stage"),stage==Storm::AnimalStage::Nursing?TEXT("Nursing"):
+            stage==Storm::AnimalStage::Juvenile?TEXT("Juvenile"):TEXT("Adult"));
+        if(b.dam) field(TEXT("Parents"),FString::Printf(TEXT("#%d / #%d"),b.dam,b.sire));
         field(TEXT("Activity"),str(b.activity));
         if(s.ecology()) field(TEXT("Diet"),str(Storm::niches[b.kind].diet));
-        field(TEXT("Threat"),b.keeper>=0?FString(TEXT("Tame")):str(b.threat()));
+        field(TEXT("Threat"),b.keeper>=0?FString(TEXT("Tame")):s.nursing(b)?FString(TEXT("Young")):str(b.threat()));
         field(TEXT("Potential yield"),str(b.yieldName()));
         field(TEXT("Keeper"),b.keeper<0?FString(TEXT("Wild")):name(b.keeper));
         field(TEXT("Hunger"),percent(b.hunger));

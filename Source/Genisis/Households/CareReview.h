@@ -2,6 +2,15 @@
 #include "../Construction/ExtensionReview.h"
 
 namespace Clearing::Households {
+// Natural offline household shared by the formation, handoff and disk checks.
+struct OfflineHome {
+    static constexpr int seed=2864,formed=766,delivered=920,shared=953;
+    static Storm opening(){
+        Storm camp(seed,false,8,Forest,false,2);
+        camp.settle();
+        return camp;
+    }
+};
 // Reproducible offline opening for both the disk gate and portable check.
 inline bool careOpening(Storm& camp){
     if(!Construction::fullHousehold(camp)) return false;

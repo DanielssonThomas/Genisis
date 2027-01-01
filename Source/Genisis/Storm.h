@@ -410,7 +410,7 @@ struct Storm : Watershed, CampCouncil {
     }
     static constexpr double sightRange=26;
     bool seesThreat(const Person& p,const Beast& beast) const {
-        return !beast.prey() && beast.awayUntil<=time && p.pos.distance(beast.pos)<=8 && sees(p,beast.pos);
+        return !beast.prey() && !nursing(beast) && beast.awayUntil<=time && p.pos.distance(beast.pos)<=8 && sees(p,beast.pos);
     }
     void observe(Person& p){
         if(!adult(p.id-1)) return;
@@ -643,6 +643,7 @@ struct Storm : Watershed, CampCouncil {
         }
         if(fireside) for(int i=0;i<size();++i) if(member(i)) inspectStructure(i);
         growPlants();
+        if(fireside && discussion) reviewWildlife();
         for(int i=0;i<size();i++) {
             if(!member(i)){
                 if(!people[i].granary.empty()) ageRack(people[i]);

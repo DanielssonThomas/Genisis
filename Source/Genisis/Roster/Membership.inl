@@ -103,7 +103,7 @@ void retireResident(int i){
         if(people[j].proposal==i || j==i) people[j].proposal=-1;
         if(people[j].host==i) people[j].host=-1;
     }
-    for(auto& b:beasts) if(b.keeper==i) b.keeper=-1;
+    for(auto& b:beasts) if(b.keeper==i) transferAnimal(b,-1);
     herd[i]=0;
     for(int& vote:ballots) if(vote && (vote-1)%size()==i) vote=0;
     auto& board=councilFor(i);

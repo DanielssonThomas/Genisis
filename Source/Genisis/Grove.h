@@ -35,7 +35,7 @@ class AGrove : public AActor
     struct AnimalPose {
         FVector Origin=FVector::ZeroVector,Position=FVector::ZeroVector;
         double Yaw=0;
-        int Kind=0;
+        int Kind=0,AnimalId=0;
         bool Visible=false;
         Motion::Performance MotionState;
         double Distance=0,Feed=0,Rest=0;

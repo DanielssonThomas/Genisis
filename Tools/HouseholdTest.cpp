@@ -1,4 +1,4 @@
-#include "../Source/Genisis/Construction/ExtensionReview.h"
+#include "../Source/Genisis/Households/CareReview.h"
 #include "../Source/Genisis/Storage/Replay.h"
 #include <cassert>
 using namespace Clearing;
@@ -6,26 +6,41 @@ using namespace Clearing;
 // The historical combat ledger gave each new catch the oldest pack expiry.
 // With separate catch times, one meal at 1116 is fresh and the household's
 // reciprocal invitations resolve three seconds later on the same route.
-static void offlineHousing(bool historical){
-    const int schema=historical?51:Storm::CurrentSchema;
-    Storm offline(4,false,8,Forest,false,2);
-    offline.settle();
+static void offlineHousing(int schema){
+    using Home=Households::OfflineHome;
+    // Both earlier routes require the original bear returns during playback.
+    const bool tape=schema<Storm::WildlifeSchema;
+    Storm offline;
+    if(tape){
+        Storm opening(4,false,8,Forest,false,2);
+        opening.settle();
+        assert(offline.loadRoster(opening.snapshot(schema),nullptr,PublicPopulation,true));
+    }else offline=Home::opening();
     offline.replayInventory(schema);
-    for(int tick=0;tick<3400 && offline.time<1245;++tick) offline.step();
+    int delivery=tape?1245:Home::delivered;
+    for(int tick=0;tick<3400 && offline.time<delivery;++tick) offline.step();
+    assert(offline.time==delivery);
     assert(offline.household(1) && offline.household(1)==offline.household(2));
     assert(offline.household(1)->deliveriesMade==1);
     Storm resumed;
-    assert(resumed.restore(offline.snapshot(schema)));
+    assert(resumed.loadRoster(offline.snapshot(schema),nullptr,PublicPopulation,tape));
     resumed.replayInventory(schema);
-    for(int tick=0;tick<1200 && offline.time<1568;++tick){
+    int before=tape?1568:Home::shared-1;
+    for(int tick=0;tick<1200 && offline.time<before;++tick){
         offline.step();
         resumed.step();
     }
-    if(historical){
+    if(!tape){
+        assert(offline.time==before && offline.place(1)==2 && offline.place(2)==1);
+        assert(resumed.snapshot()==offline.snapshot());
+        offline.step();
+        resumed.step();
+        assert(offline.time==Home::shared && offline.place(1)==1 && offline.place(2)==1);
+    }else if(schema==51){
         assert(offline.time==1568 && offline.place(1)==2 && offline.place(2)==2);
     }else{
         assert(offline.time==1568 && offline.place(1)==2 && offline.place(2)==1);
-        assert(resumed.snapshot()==offline.snapshot());
+        assert(resumed.snapshot(schema)==offline.snapshot(schema));
         for(int tick=0;tick<6 && offline.time<1571;++tick){
             offline.step();
             resumed.step();
@@ -33,7 +48,8 @@ static void offlineHousing(bool historical){
         assert(offline.time==1571 && offline.place(1)==2 && offline.place(2)==2);
     }
     assert(resumed.snapshot(schema)==offline.snapshot(schema) && resumed.household(1)->deliveriesMade==1);
-    printf("Household #12 / seed 4 / first handoff 1245 / shared roof %d / resumed offline\n",offline.time);
+    printf("Household #%d / seed %u / first handoff %d / shared roof %d / resumed offline\n",
+        offline.household(1)->id,offline.seed,delivery,offline.time);
 }
 
 static void storageExposure(){
@@ -73,8 +89,9 @@ static void storageExposure(){
 
 int main(){
     storageExposure();
-    offlineHousing(true);
-    offlineHousing(false);
+    offlineHousing(51);
+    offlineHousing(62);
+    offlineHousing(Storm::CurrentSchema);
     Storm s;
     assert(Construction::fullHousehold(s));
     auto& owner=s.people[0];

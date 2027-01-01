@@ -12,8 +12,10 @@ static constexpr int GranarySchema=59;
 static constexpr int AllowanceSchema=60;
 static constexpr int YieldSchema=61;
 static constexpr int MealSchema=62;
-static constexpr int CurrentSchema=MealSchema;
+static constexpr int WildlifeSchema=63;
+static constexpr int CurrentSchema=WildlifeSchema;
 #include "Storage/GardenRecord.inl"
+#include "Storage/WildlifeRecord.inl"
 // Replay uses the inventory rules of the recorded schema.
 void replayInventory(int schema){
     historicalExposure=schema<ExposureSchema;
@@ -417,7 +419,9 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         usage.archive(r,width);
         for(auto& p:people) r(p.sleptWell);
     }
+    if(!r.reading && schema>=WildlifeSchema) prepareWildlife();
     if(schema>=12) wildRecord(r,schema,width);
+    if(schema>=WildlifeSchema && r.data) recordAnimalFamilies(r);
     if(schema>=14) r.slots(stimulusUntil,width);
     if(schema>=15) for(auto& p:people){
         r(p.outfit);
@@ -724,6 +728,10 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     }else if(!first) return false;
     // Tape playback needs the original 24-tick counter until its final frame.
     if(schema<28 && !tape) next.migrateRepairs();
+    if(schema<WildlifeSchema){
+        next.historicalWildlife=tape;
+        if(!tape) next.seedWildlife();
+    }
     // The opening roster is present when tick 1 starts. Later, an old save
     // has no reliable evidence for a partial day. Never invent prior intake.
     if(schema<30 && next.time>1)

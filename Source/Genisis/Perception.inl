@@ -88,7 +88,9 @@ std::string viewData(int i) const {
     for(int k=0;k<4;k++) if(sees(p,resources[k])){data<<" "<<labels[k];at(resources[k]);}
     for(auto& animal:beasts){
         if(time<animal.awayUntil || !sees(p,animal.pos)) continue;
-        data<<" "<<animal.species()<<" ("<<animal.activity<<", "<<animal.threat()<<")";
+        data<<" "<<animal.species()<<" ("<<animal.activity<<", "<<(nursing(animal)?"Young":animal.threat());
+        if(accompanied(p,animal)) data<<", young following";
+        data<<")";
         at(animal.pos);
     }
     if(ecology() && !historicalTasting && productSpecies(Fungi)==PlantSpecies::Embercap && sees(p,productSite(Fungi))){
