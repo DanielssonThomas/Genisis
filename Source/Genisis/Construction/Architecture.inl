@@ -117,9 +117,11 @@ void AGrove::Architecture(const Storm& s){
         // The two high bits distinguish independently versioned main and bay
         // geometry. A restored lot can change kits without moving its centre.
         const uint32 flags=(uint32(a.spacious)<<30)|(uint32(bay.spacious)<<31);
-        const uint32 changedKit=flags^(uint32(LotState[i])&0xc0000000u);
-        if(changedKit && cleared) touch(origin);
         key=int(uint32(key)|flags);
+        // Design and orientation (bits 4..7) also change the area cleared
+        // for stairs, even if an occupied Lodge is raised in place.
+        const bool changedKit=((uint32(key)^uint32(LotState[i]))&0xc00000f0u)!=0;
+        if(changedKit && cleared) touch(origin);
         bool moved=LotOrigin[i].distance(p.site)>.01;
         bool prepared=a.claimed() && stage(p.work)>=Drain;
         if(moved || changedKit || prepared!=Prepared[i]){
