@@ -26,6 +26,16 @@ static void roomSites(){
     bay.trees.push_back({lot.project.local(site,2.035,.59),3,-1});
     bay.indexStand(int(bay.trees.size())-1);
     assert(!bay.fits(0,site,lot.project,true));
+    // The drop centre misses the landing, but the end of the horizontal
+    // timber projects through the walking surface at this orientation.
+    auto logs=cleared();
+    auto plot=lot.project;
+    plot.orientation=0;
+    assert(logs.fits(0,site,plot,true));
+    logs.trees.push_back({plot.local(site,2.18,-1.04),1,-1});
+    logs.indexStand(int(logs.trees.size())-1);
+    auto intact=logs.snapshot();
+    assert(!logs.fits(0,site,plot,true) && logs.snapshot()==intact);
     auto storage=cleared();
     storage.deposits[0].pos=site;
     assert(!storage.fits(0,site,lot.project));
