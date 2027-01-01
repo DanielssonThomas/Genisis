@@ -82,8 +82,11 @@ RegionClaim regionClaim(int x,int y) const {
     return result;
 }
 bool canRecognize(int signer,int actor) const {
+    return member(signer) && controlled[signer] && localClaimEvidence(signer,actor);
+}
+bool localClaimEvidence(int signer,int actor) const {
     if(!member(signer) || !member(actor)) return false;
-    if(historicalTerritory || !controlled[signer] || !nearby(signer,actor) || sameCamp(signer,actor)) return false;
+    if(historicalTerritory || !nearby(signer,actor) || sameCamp(signer,actor)) return false;
     auto key=claimCell(people[actor].pos);
     if(claimCell(people[signer].pos)!=key) return false;
     auto it=acknowledgements.find(key);
@@ -98,8 +101,12 @@ bool canRecognize(int signer,int actor) const {
     return false;
 }
 bool recognizeClaim(int signer,int actor){
-    if(!canRecognize(signer,actor)) return false;
+    return canRecognize(signer,actor) && acknowledgeClaim(signer,actor);
+}
+private:
+bool acknowledgeClaim(int signer,int actor){
     acknowledgements[claimCell(people[actor].pos)].emplace(signer,campOf(actor));
     logEvent(signer,Cooperation,"recognized local camp claim",actor);
     return true;
 }
+public:

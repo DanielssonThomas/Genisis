@@ -708,10 +708,10 @@ void AStormView::DrawHUD(){
     if(!Panel && key(EKeys::LeftBracket)) Selected=CampUI::cycleResident(Sim,Selected,-1);
     if(!Panel && key(EKeys::RightBracket)) Selected=CampUI::cycleResident(Sim,Selected,1);
     if(!Panel && !SettingsPage && Inspect && Inspected==Subject::Resident && Page==0 && Selected>=0 && Selected<Sim.size()){
-        if(key(EKeys::G)) CivicMotion=CivicMotion%Clearing::Charter::HuntLimit+1;
+        if(key(EKeys::G)) CivicMotion=CivicMotion%Clearing::Charter::Recognize+1;
         auto& law=Sim.councilFor(Selected).charter;
         if(key(EKeys::J)){
-            if(CivicMotion==Charter::Recall || CivicMotion==Charter::Pledge) ++RecallIndex;
+            if(CivicMotion==Charter::Recall || CivicMotion==Charter::Pledge || CivicMotion>=Charter::Cooperate) ++RecallIndex;
             else if(CivicMotion==Charter::SurveyVote) SurveyLimit=SurveyLimit==Survey::crewLimit?2:SurveyLimit+1;
             else CivicRules=(CivicRules+1)%4;
         }
@@ -721,6 +721,7 @@ void AStormView::DrawHUD(){
             if(CivicMotion==Charter::HuntLimit) rules=CivicRules&1;
             int officer=CivicMotion==Charter::Recall?law.recallCandidate(RecallIndex):-1;
             if(CivicMotion==Charter::Pledge) officer=Sim.markerPlanner(Selected,RecallIndex);
+            if(CivicMotion>=Charter::Cooperate) officer=Sim.associationPartner(Selected,RecallIndex);
             if(Sim.convene(Selected,CivicMotion,rules,officer)) Minds.Tape.civic(Sim,Selected,CivicMotion,rules,officer);
             else Message=TEXT("Check duties, meeting, office and grants");
         }

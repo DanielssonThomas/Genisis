@@ -51,6 +51,22 @@ Use **G** to cycle questions, **J** to choose council majority or unanimity and 
 
 An assembly votes directly. For other forms, select each candidate with **[** or **]** and request **Confirm office**. A council has up to three seats. A leader or crown needs a new majority for every replacement. Request **Grant work** and **Grant stock** separately. Any member can challenge a grant or request recall. Select the challenger and press **J** on **Recall officer** to choose the officer. Use **Resolve challenge** to ask the adult majority to revoke it. **K** shows the result.
 
+## Shared authority
+
+Start with two or three camps. Each needs a charter and an active **Work** grant. Wait for willing delegates to meet within three metres and [confirm each other](#meeting-visitors). Pause while both are free. Select the host on **Plan**, scroll to the civic questions and press **G** to choose one. Use **J** to choose a nearby confirmed visitor and **V** to ask. These questions work offline.
+
+If the host owns an occupied home in this 64 m cell, first ask **Recognize host claim**. The visitor decides whether to acknowledge local evidence. A subsequent federation or union can use that home as its hall while the owners consent and the claim remains supported. Shift-click the ground to inspect the existing signature and shared hall. A town can associate without a hall.
+
+| Question | Authority if both towns agree |
+| --- | --- |
+| **Cooperate once** | Either signer may request one joint survey. They share no citizenship. |
+| **Federate** | Either signer may call joint surveys. Only the two consenting delegates take shared citizenship. |
+| **Unite under chair** | The selected host becomes the common chair for survey requests. The same personal citizenship terms apply. |
+
+Each town applies its own voting rule. An assembly votes locally, an elected council uses its confirmed seats and a single officer speaks for their town. A delegate can decline even with local support. Check the Chronicle for both ballots and **Memory** for the agreement. To invite a third town, select the same chair and ask for the same terms with its delegate. A refusal leaves the first agreement intact.
+
+Select an authorized signer beside the other delegate and ask **Joint survey**. Each town still votes on its own [trail survey](#trail-surveys) and recruits its own volunteers. Suspended or expired work grants can block a joint request. The agreement preserves town names, local rules, beds, ownership and supplies. Passage and extraction need separate permission.
+
 ## Silver treaties
 
 Look for a silver pocket at the distant tropical copper seam on continental maps. Compact maps use the western tin seam. A resident must personally discover the seam. Inspect the ground at the vein for the remaining ore. The pocket starts with twelve units.

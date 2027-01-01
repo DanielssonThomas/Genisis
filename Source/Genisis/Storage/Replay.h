@@ -180,6 +180,7 @@ struct Replay {
             } else if(kind=='G'){
                 int actor,motion,rules,officer;
                 if(schema<Storm::CharterSchema || !(in>>actor>>motion>>rules>>officer) ||
+                   (schema<Storm::AssociationSchema && motion>Charter::HuntLimit) ||
                    (schema<Storm::DissentSchema && motion>Charter::SurveyVote) ||
                    (schema<Storm::SurveySchema && motion>Charter::Resolve) ||
                    !s.convene(actor,motion,rules,officer)) return false;

@@ -142,6 +142,10 @@ To check camp setup in a disposable checkout, run the rebuilt editor offscreen.
 
 The check uses the roster and **K** controls to start one, two and three camps at both 8 and 30 settlers. It reloads a separate disk checkpoint during each opening meeting. Look for twelve `disk=PASS` entries and `CampPartition gate: PASS` in the log. Each run uses a fresh directory under `Saved/Validation/CampPartition`.
 
+### Shared authority
+
+Append `-AssociationCheck` to the base `-CampPartitionCheck` command above in an isolated run directory. Six residents meet at Aster. Aster and Birch federate while Cedar declines. The gate restores the agreement from a fresh manual disk slot, asks both local councils for trail crews and compares six offline steps. Require `Association disk=PASS towns=3 joined=2 declined=1 surveys=2 calls=0` and `CampPartition gate: PASS`. Inspect `Roster6-Camps3-SharedHall.png` for the delegate's **Memory**, both settlement names, who can call a survey, citizenship and the recognized hall cell. [AssociationTest](../Tools/AssociationTest.cpp) also covers a common chair, one-time cooperation, lost consent, a suspended grant, missing evidence, damaged saves and replay.
+
 ### Silver treaties
 
 Add `-TreatyCheck` to the base `-CampPartitionCheck` command above in a clean run directory. The four-resident opening stages two camps, an occupied home and confirmed delegates. Offline decisions negotiate passage and a separate mine shift. The game saves one tick before payment, restores from disk, compares both continuations and selects the **Memory** page for the miner. Require `Treaty shift disk=PASS holder=1 miner=1 left=10 calls=0` and `CampPartition gate: PASS`. Inspect the `SilverShift.png` capture for the receipt. [TreatyTest](../Tools/TreatyTest.cpp) also covers authority, refusal, travel, observed unlicensed work, voluntary compensation, corruption, remote continental construction and replay.

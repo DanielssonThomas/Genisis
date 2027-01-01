@@ -2,6 +2,12 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2027-01-01 · Optional shared authority
+
+[#91](https://github.com/DanielssonThomas/Genisis/issues/91) limits [delegation](../Source/Genisis/Civilization/Association.inl) to calling trail survey votes. Two delegates who confirmed each other can ask their own councils to cooperate once, federate or accept a common chair. Only named signers take shared citizenship in a federation or union. Existing village and camp identities remain separate so each council can reject a survey, withhold stock or lose a work grant. Successors need their own authority and cannot use a previous delegate's signature.
+
+A willing host's occupied home represents one previously acknowledged cell. Checking its current residents, holders and the visitor's signature keeps the hall from expanding a claim. This check runs on request and inspection. The agreement ledger retains active receipts. [AssociationTest](../Tools/AssociationTest.cpp) exercises three independently governed towns, refusal and replay. The [offline gate](validation.md#shared-authority) checks disk restore and the resident view.
+
 ## 2027-01-01 · Silver passage and work
 
 [#90](https://github.com/DanielssonThomas/Genisis/issues/90) uses named [camp parties and terms](../Source/Genisis/Civilization/Treaties.inl). Each representative needs personal corroboration and local charter authority. A site holder can grant the other delegate passage for one term. It binds only the people who met. Extraction needs a second signature from each party with stock authority. A shift opens a promise in the existing agreement ledger and pays a physical share in [Silver](../Source/Genisis/Civilization/Silver.inl). The finite pocket shares a surveyed seam location so travel, terrain and private discovery remain consistent. It has its own reserve and job. Regional copper and tin keep their paired indices.

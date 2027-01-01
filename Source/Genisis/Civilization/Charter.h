@@ -7,12 +7,14 @@ namespace Clearing {
 // meeting's spokesperson and endorsements never appear in these grants.
 struct Charter {
     enum Motion : int {
-        Assembly=1,Council,Nominee,Crown,Appoint,Work,Stock,ContestWork,ContestStock,Recall,Resolve,Pledge,SurveyVote,GameReport,HuntLimit
+        Assembly=1,Council,Nominee,Crown,Appoint,Work,Stock,ContestWork,ContestStock,Recall,Resolve,Pledge,SurveyVote,GameReport,HuntLimit,
+        Cooperate,Federate,Unite,JointSurvey,Recognize
     };
     static const char* label(int action){
         constexpr const char* labels[]={"No charter","Assembly","Elected council","Nominated leader","Crown",
-            "Confirm office","Grant work","Grant stock","Challenge work","Challenge stock","Recall officer","Resolve challenge","Pledge marker","Survey trails","Report poor hunting returns","Rest hare snares"};
-        return action>=Assembly && action<=HuntLimit?labels[action]:labels[0];
+            "Confirm office","Grant work","Grant stock","Challenge work","Challenge stock","Recall officer","Resolve challenge","Pledge marker","Survey trails","Report poor hunting returns","Rest hare snares",
+            "Cooperate once","Federate","Unite under chair","Joint survey","Recognize host claim"};
+        return action>=Assembly && action<=Recognize?labels[action]:labels[0];
     }
     int duties=0,firstDuty=-1;
     int form=0,yes=0,enrolled=0,question=0;

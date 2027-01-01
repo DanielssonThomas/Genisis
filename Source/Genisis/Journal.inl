@@ -26,7 +26,9 @@ static constexpr int IncidentSchema=73;
 static constexpr int ContactSchema=74;
 static constexpr int ResidenceSchema=75;
 static constexpr int TreatySchema=76;
-static constexpr int CurrentSchema=TreatySchema;
+static constexpr int AssociationSchema=77;
+static constexpr int CurrentSchema=AssociationSchema;
+#include "Storage/AssociationRecord.inl"
 #include "Storage/TreatyRecord.inl"
 #include "Plans/ResidenceRecord.inl"
 static int fishWidth(int schema){return schema<CoastSchema?coastBank:fishCount;}
@@ -735,8 +737,11 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     if(schema>=ContactSchema && r.data) archiveContacts(r);
     if(schema>=ResidenceSchema && r.data) archiveResidences(r);
     if(schema>=TreatySchema && r.data) archiveTreaties(r);
+    if(schema>=AssociationSchema && r.data) archiveAssociations(r);
 }
 std::string snapshot(int schema=CurrentSchema){
+    if(schema<AssociationSchema && (!associations.empty() ||
+       std::any_of(agreements.begin(),agreements.end(),[](auto& a){return a.kind==PoliticalPact;}))) return {};
     if(schema<ContactSchema && !introductions.empty()) return {};
     if(schema<ResidenceSchema && !residences.empty()) return {};
     if(schema<TreatySchema && continental() && std::any_of(people.begin(),people.end(),[](auto& p){
@@ -1020,7 +1025,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     for(auto& e:next.events) if(e.at<0 || e.at>next.time || e.actor<0 || !valid(e.actor) ||
         !valid(e.other) || e.topic<Shelter || e.topic>Strategy || e.count<1 ||
         !std::isfinite(e.location.x) || !std::isfinite(e.location.y)) return false;
-    const auto latestKind=schema>=TreatySchema?SilverShift:schema>=45?PaidTimber:
+    const auto latestKind=schema>=AssociationSchema?PoliticalPact:schema>=TreatySchema?SilverShift:schema>=45?PaidTimber:
         schema>=34?TimberDispute:schema>=22?SharedHome:Lesson;
     for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>latestKind || evt.outcome< -2 || evt.outcome>1 ||
        evt.from<0 || evt.to<0 || !valid(evt.from) || !valid(evt.to)) return false;
@@ -1029,6 +1034,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         for(int c=0;c<next.campCount();++c) if(!next.validPayments(c)) return false;
     }
     if(schema>=34 && !next.validDisputes()) return false;
+    if(!next.validAssociations()) return false;
     if(!next.validSilver(schema)) return false;
     if(schema>=22 && !next.validHouseholds()) return false;
     if(schema>=32 && !next.validNames()) return false;
