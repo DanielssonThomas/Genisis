@@ -337,6 +337,7 @@ bool advanceJob(int i){
     if(job.type==MakeAxe) return advanceAxe(i);
     if(masonryJob(job.type)) return advanceMasonry(i);
     if(metalJob(job.type)) return advanceMetal(i);
+    if(job.type==MineSilver) return advanceSilver(i);
     if(job.other>=0){
         auto& q=people[job.other];
         if(p.pos.distance(q.pos)>3 || !q.consent || !p.consent ||

@@ -2,6 +2,12 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2027-01-01 · Silver passage and work
+
+[#90](https://github.com/DanielssonThomas/Genisis/issues/90) uses named [camp parties and terms](../Source/Genisis/Civilization/Treaties.inl). Each representative needs personal corroboration and local charter authority. A site holder can grant the other delegate passage for one term. It binds only the people who met. Extraction needs a second signature from each party with stock authority. A shift opens a promise in the existing agreement ledger and pays a physical share in [Silver](../Source/Genisis/Civilization/Silver.inl). The finite pocket shares a surveyed seam location so travel, terrain and private discovery remain consistent. It has its own reserve and job. Regional copper and tin keep their paired indices.
+
+The holder and worker must meet at the mine to settle. This limits unattended work and avoids debt collection across the map. A completed shift authorizes just that extraction at the signing site. Other occupied sites in the cell keep their own claims. Witnesses use ordinary work incidents and the existing voluntary stick settlement. Offline choices consult current job, consent and local trust. For the [portable and editor checks](validation.md#silver-treaties), the four residents begin at a meeting beside an occupied home. [TreatyTest](../Tools/TreatyTest.cpp) also checks an ordinary survey in the remote claim cell. One seed with no visible timber at the seam required the builder to survey from a nearby stand.
+
 ## 2027-01-01 · First contact
 
 [#89](https://github.com/DanielssonThomas/Genisis/issues/89) keeps [visitor accounts](../Source/Genisis/Civilization/Contact.inl) with the listener. A claim, a local response and a corroborating witness have different meanings. Settlers use existing distance, availability and consent rules during introductions. The charter affects the greeting alone. No contact changes camp assignment or site rights. A private conversation passes one account at a time, so two neighbours can retain conflicting versions. The tradeoff is one record per informed observer and visitor pair. Same-camp play needs no such records.

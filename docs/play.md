@@ -51,6 +51,19 @@ Use **G** to cycle questions, **J** to choose council majority or unanimity and 
 
 An assembly votes directly. For other forms, select each candidate with **[** or **]** and request **Confirm office**. A council has up to three seats. A leader or crown needs a new majority for every replacement. Request **Grant work** and **Grant stock** separately. Any member can challenge a grant or request recall. Select the challenger and press **J** on **Recall officer** to choose the officer. Use **Resolve challenge** to ask the adult majority to revoke it. **K** shows the result.
 
+## Silver treaties
+
+Look for a silver pocket at the distant tropical copper seam on continental maps. Compact maps use the western tin seam. A resident must personally discover the seam. Inspect the ground at the vein for the remaining ore. The pocket starts with twelve units.
+
+1. Establish an occupied home in the 64 m resource cell containing the vein. A satellite home can serve as the meeting site. Its builder must still hold title and any other holders must agree.
+2. Each delegate meets the other and a companion from the other camp. Use **check-membership** in both directions. Each camp must vote to grant its delegate **Work** authority. The opening spokesperson alone cannot sign.
+3. Meet at the vein. The host can propose **offer-crossing**. Acceptance gives the named guest passage for one charter term. **cross-silver** walks back to the surveyed vein. Neither refusal nor a crossing consumes ore.
+4. Both camps must separately grant **Stock** authority. The holder can then propose **offer-silver**. Acceptance authorizes one shift. The visitor needs an axe and both need room for ore. With both present, **mine-silver** takes two units, puts one into each pack and closes the promise. Keep both parties beside the seam through delivery. A refusal leaves the passage in effect.
+
+Select either participant and look in **Memory** for their deadline, terms and receipt. **Pack** shows the ore. A visitor who takes a unit without terms risks a challenge from a holder who saw the work or heard a witness. **Tolerate-use** closes that incident. **Make-amends** settles a challenged claim with one stick in person.
+
+Under offline rules the delegates can negotiate and work by themselves when they meet. Either may refuse or leave to attend to more urgent needs.
+
 ## Trail surveys
 
 The work and stock grants last one camp day (720 simulation seconds). The Plan page shows how long each has left. The assembly can authorize an adult planner directly. For a council, nominated leader or crown, confirm the planner in office first.

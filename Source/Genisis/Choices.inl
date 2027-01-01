@@ -39,9 +39,12 @@ bool nearby(int i,int j) const {
     return adult(i) && adult(j) && i!=j && people[i].pos.distance(people[j].pos)<=3 && available(j) &&
         people[j].task==Think && people[j].consent;
 }
+#include "Civilization/Treaties.inl"
+#include "Civilization/Silver.inl"
 bool canOffer(int i,int j,const std::string& verb) const {
     if(i<0 || j<0 || i>=size() || j>=size() || !nearby(i,j) || people[i].task!=Think ||
        !available(i) || !people[i].consent) return false;
+    if(treatyAction(verb)) return treatyOffer(i,j,verb=="offer-silver");
     auto& p=people[i];
     auto& q=people[j];
     if(verb.starts_with("teach-")){
@@ -76,6 +79,7 @@ bool canOffer(int i,int j,const std::string& verb) const {
 }
 bool executeOffer(int i,int j,const std::string& verb,bool offerAccepted=false){
     if(!canOffer(i,j,verb)) return false;
+    if(treatyAction(verb)) return signTreaty(i,j,verb=="offer-silver",offerAccepted);
     if(titleActionName(verb))
         return approveTitle(offeredSite(i,verb),i,j,verb.starts_with("transfer-"),offerAccepted);
     if(int right=grantAction(verb)) return offerAccepted && grantSite(offeredSite(i,verb),i,{j},right);
@@ -307,7 +311,10 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     if(canSeason(i)) add("season");
     for(int kind:{DressStone,FitMasonry})
         if(canMason(i,kind)) add(masonryAction(kind),kind);
+    if(!historicalTreaties && p.knowsSeam(silverSeam()) && p.pos.distance(silverSite())>SilverReach && reachable(silverSite()))
+        add(crossing(i)?"cross-silver":"visit-silver");
     if(!replayBeforeBronze && metalWorker(i)){
+        if(canMineSilver(i)) add("mine-silver");
         for(int kind=MineCopper;kind<=ForgeAxe;++kind)
             if(metalInputs(p,kind)) add(metalAction(kind),kind);
     }
@@ -347,6 +354,8 @@ std::vector<Choice> menu(int i,bool preview=false) const {
             for(auto& item:contributionsAtHome) offer(item.action);
         if(canRecognize(i,j)) add("recognize-claim",j+1);
         if(canRepay(i,j)) add("repay-stick",j+1);
+        offer("offer-crossing");
+        offer("offer-silver");
         offer("share-home");
         offer("haul");
         offer("barter-timber");
@@ -401,7 +410,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
 bool socialChoice(const Choice& c) const {
     if(contactVerb(c.action)) return true;
     auto& a=c.action;
-    return useAction(a) || purpose(a) || a=="ask-group" || a=="ask" || a=="forgive" ||
+    return treatyAction(a) || useAction(a) || purpose(a) || a=="ask-group" || a=="ask" || a=="forgive" ||
         a=="haul" || a=="share-home" || a.starts_with("home-") || priced(a) ||
         a=="offer-food" || a=="propose-site" || a=="invite" || a=="design" ||
         titleActionName(a) || grantAction(a) || a.starts_with("invite-") || a.starts_with("teach-");
@@ -650,6 +659,14 @@ std::string options(int i,bool preview=false) const {
     if(!replayBeforeMasonry && p.skills[Masonry] && p.work==180)
         s<<" | Dressed block "<<p.dressedStone<<", fitted masonry "<<p.project.masonry
          <<". Dress 2 stone with an axe, then fit 1 block and 1 stick to slow wear.";
+    if(!historicalTreaties){
+        if(p.knowsSeam(silverSeam()) || p.silver) s<<" | Silver "<<p.silver;
+        if(atSilver(i)) s<<" / "<<(regionalYields?"tropical":"west")<<" vein left "<<silverLeft;
+        if(auto terms=treatyText(i);!terms.empty()) s<<" | "<<terms;
+        if(lists("offer-silver")) s<<" | offer-silver: one shift, mine two and hand one to the host at the seam.";
+        if(lists("cross-silver")) s<<" | cross-silver: follow the permitted route to the mine, without extracting.";
+        if(lists("offer-crossing")) s<<" | offer-crossing: passage alone.";
+    }
     if(!replayBeforeBronze && (p.seams.any() || p.outerSeams.any() || p.metalworking || p.bronzeAxes))
         s<<" | Copper "<<p.copper<<", tin "<<p.tin<<", bronze "<<p.bronze<<", bronze axes "<<p.bronzeAxes
          <<(p.metalworking?". Trained / 9 copper + 1 tin + 1 stick -> 10 bronze. 5 bronze + 1 stick -> axe.":
@@ -669,6 +686,8 @@ std::string options(int i,bool preview=false) const {
     }
     auto& request=inbox[i];
     if(request.sender>=0 && request.expires>=time && nearby(i,request.sender)){
+        if(request.choice.action=="offer-crossing") s<<" Passage alone for one charter term. No extraction.";
+        if(request.choice.action=="offer-silver") s<<" Mine two at the seam once, keep one and give the other to the holder in person.";
         if(priced(request.choice.action)) s<<(request.choice.action=="hire-wood"?
             " Cut and deliver one stick for one serving.":" Give one carried stick for one serving.");
         if(!replayBeforeDisputes && request.choice.action=="hire-wood")
@@ -798,6 +817,11 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         p.task=Walk;
     }
     else if(verb=="visit-wood"){destination[i]=trees[k].pos;p.task=Walk;}
+    else if(verb=="mine-silver") return startSilver(i);
+    else if(verb=="visit-silver" || verb=="cross-silver"){
+        destination[i]=silverSite();
+        p.task=Walk;
+    }
     else if(verb=="visit"){destination[i]=resources[k];p.task=Walk;}
     else if(verb=="meet"){
         destination[i]=p.pos;

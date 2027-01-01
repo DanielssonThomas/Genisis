@@ -10,13 +10,13 @@ struct SiteIncident {
 };
 std::vector<SiteIncident> incidents;
 bool historicalIncidents=false;
-void witnessWork(int actor,Point spot,int right){
+void witnessWork(int actor,Point spot,int right,int authorizedSite=-1){
     if(historicalIncidents || !member(actor)) return;
     auto key=claimCell(spot);
     for(int site=0;site<size();++site){
         // Ordinary work among campmates stays informal until a household
         // records terms. Other camps must still negotiate at an occupied home.
-        if(sameCamp(site,actor) && !titles.contains(site)) continue;
+        if(site==authorizedSite || (sameCamp(site,actor) && !titles.contains(site))) continue;
         // The builder slot identifies the dwelling, even after a transfer.
         if(people[site].work!=180 || claimCell(people[site].site)!=key ||
            !assignedBeds(site).occupants() || permits(site,actor,right)) continue;

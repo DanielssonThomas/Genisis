@@ -502,7 +502,7 @@ struct Storm : Watershed, CampCouncil {
         if(p.load){p.task=Deliver;return;}
         if(p.offer.priced && !p.offer.awaitingReply && p.offer.claimant && !urgent(p) &&
            people[p.offer.claimant-1].job.type==MakeAxe) return;
-        if(tryOfflineContact(i) || tryOfflineUse(i) || tryOfflineRepayment(i) || tryUnitTrade(i) || tryAxeOrder(i) || tryOfflineTrade(i)) return;
+        if(tryOfflineTreaty(i) || tryOfflineContact(i) || tryOfflineUse(i) || tryOfflineRepayment(i) || tryUnitTrade(i) || tryAxeOrder(i) || tryOfflineTrade(i)) return;
         if(seekCover(i)) return;
         if(planResidence(i)) return;
         if(canWork(i,Build) && fireside && p.work<180 && place(i)<0 && !urgent(p) && !waitingForBay(i)) chooseSite(i);
@@ -641,6 +641,7 @@ struct Storm : Watershed, CampCouncil {
         phaseIndex=0;
         for(int k=0;k<size();k++) tickStart[k]=people[k].pos;
         advanceWeather();
+        if(!treaties.empty()) reviewShifts();
         for(int c=0;c<campCount();++c) expireGrants(c);
         if(!replayBeforeMortality){
             for(int i=0;i<size();++i) if(member(i) && naturalDeath(i)) die(i,Person::OldAge);
@@ -776,7 +777,9 @@ struct Storm : Watershed, CampCouncil {
             auto arrive=[&](Point goal){return navigate(p,goal,speed);};
             switch(p.task){
             case Walk:
-                if(flooded(destination[i]) || arrive(destination[i])) p.task=Think;
+                if(flooded(destination[i]) || arrive(destination[i]) ||
+                   (!historicalTreaties && p.knowsSeam(silverSeam()) && destination[i].distance(silverSite())<.01 &&
+                    p.pos.distance(silverSite())<=SilverReach)) p.task=Think;
                 break;
             case Drink:
                 if(trackSupplies()){

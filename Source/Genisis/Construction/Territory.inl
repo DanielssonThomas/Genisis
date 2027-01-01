@@ -9,9 +9,9 @@ std::map<Cell,std::vector<RegionalUse>> regionalUse;
 std::map<Cell,std::set<std::pair<int,int>>> acknowledgements;
 bool historicalTerritory=false;
 static Cell claimCell(Point spot){return {resourceCell(spot.x),resourceCell(spot.y)};}
-void recordExtraction(int actor,Point spot){
+void recordExtraction(int actor,Point spot,int authorizedSite=-1){
     if(historicalTerritory || !member(actor)) return;
-    witnessWork(actor,spot,Extract);
+    witnessWork(actor,spot,Extract,authorizedSite);
     auto& rows=regionalUse[claimCell(spot)];
     for(auto& row:rows) if(row.worker==actor){
         row.visits=2;

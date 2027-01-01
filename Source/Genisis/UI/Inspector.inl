@@ -241,6 +241,7 @@ void AStormView::Details(float w,float h){
         }
         if(p.metalworking || p.carriedStock(Good::Bronze)) supply(TEXT("Bronze"),Good::Bronze);
         if(p.carriedStock(Good::BronzeAxe)) supply(TEXT("Bronze axe"),Good::BronzeAxe);
+        if(p.carriedStock(Good::Silver)) supply(TEXT("Silver ore"),Good::Silver);
         supply(TEXT("Sticks"),Good::Stick);
         supply(TEXT("Stone"),Good::Stone);
         supply(TEXT("Fibre"),Good::Fibre);
@@ -396,6 +397,8 @@ void AStormView::Details(float w,float h){
             }
             auto& link=p.ties[Partner];
             field(TEXT("Next bond   Y"),resident(Partner),Mint);
+            if(s.treatyOffer(Selected,Partner,false)) note(TEXT("May offer passage only at this mine"),Gold);
+            if(s.treatyOffer(Selected,Partner,true)) note(TEXT("May offer one shift / one silver each"),Mint);
             if(auto* home=s.household(Selected)){
                 field(TEXT("Household #")+number(home->id),resident(home->from==Selected?home->to:home->from),Mint);
                 field(TEXT("Shared food"),TEXT("Gift #")+number(home->care));
@@ -436,6 +439,11 @@ void AStormView::Details(float w,float h){
             field(TEXT("Trust"),number(bond(link.trust+.5)));field(TEXT("Gratitude"),number(bond(link.thanks)));
             field(TEXT("Anger"),number(bond(link.anger)));
             for(auto id:link.evidence) if(auto* fact=s.fact(id)){
+                if(fact->kind==SilverShift){
+                    field(TEXT("#")+number(id)+TEXT("   Silver shift"),fact->outcome==1?TEXT("Paid one each"):
+                          fact->outcome?TEXT("Cancelled"):TEXT("One each due"));
+                    continue;
+                }
                 if(fact->kind==PaidTimber){
                     field(TEXT("#")+number(id)+TEXT("   Timber for currency"),fact->outcome==1?TEXT("Paid"):TEXT("Declined"));
                     continue;
@@ -448,6 +456,8 @@ void AStormView::Details(float w,float h){
             }
         }
     } else if(Page==4){
+        if(auto count=s.silverShiftsPaid(Selected);count) field(TEXT("Silver delivered"),number(count)+TEXT(" each"),Mint);
+        if(auto terms=s.treatyText(Selected);!terms.empty()) note(str(terms),Gold);
         for(auto& row:s.introductions) if(row.observer==Selected)
             note(str(s.accountText(row)),row.verified()?Mint:Gold);
         for(auto& memory:p.landmarks) note(str(memory),Mint);

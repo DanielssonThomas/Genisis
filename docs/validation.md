@@ -142,6 +142,10 @@ To check camp setup in a disposable checkout, run the rebuilt editor offscreen.
 
 The check uses the roster and **K** controls to start one, two and three camps at both 8 and 30 settlers. It reloads a separate disk checkpoint during each opening meeting. Look for twelve `disk=PASS` entries and `CampPartition gate: PASS` in the log. Each run uses a fresh directory under `Saved/Validation/CampPartition`.
 
+### Silver treaties
+
+Add `-TreatyCheck` to the base `-CampPartitionCheck` command above in a clean run directory. The four-resident opening stages two camps, an occupied home and confirmed delegates. Offline decisions negotiate passage and a separate mine shift. The game saves one tick before payment, restores from disk, compares both continuations and selects the **Memory** page for the miner. Require `Treaty shift disk=PASS holder=1 miner=1 left=10 calls=0` and `CampPartition gate: PASS`. Inspect the `SilverShift.png` capture for the receipt. [TreatyTest](../Tools/TreatyTest.cpp) also covers authority, refusal, travel, observed unlicensed work, voluntary compensation, corruption, remote continental construction and replay.
+
 ### First contact
 
 Append `-FirstContactCheck` to the camp setup command above. Seed 731 starts two camps with eight adults under offline rules. Require `First contact observer=` with `disk=PASS` and `CampPartition gate: PASS`. The first meeting must create a private account that appears in the participant’s options. The check saves to a fresh profile, reloads from disk and compares the next 90 steps to uninterrupted play. Inspect the selected resident’s **Memory** in `Roster8-Camps2-VisitorMemory.png`. [FirstContactTest](../Tools/FirstContactTest.cpp) also exercises false claims, reports, correction, conduct and invalid checkpoints.

@@ -1,6 +1,7 @@
 #include "CampCouncilCheck.inl"
 #include "CampMarketCheck.inl"
 #include "JourneyReview.h"
+#include "../Civilization/TreatyReview.h"
 #include "RHIStats.h"
 #include "Engine/StaticMesh.h"
 #include "StaticMeshResources.h"
@@ -30,17 +31,18 @@ void AStormView::CampPartitionCheck(){
     const bool markets=FParse::Param(args,TEXT("CampMarketCheck"));
     if(markets && councils){finish(false,TEXT("choose one focused check"));return;}
     const bool firstContact=FParse::Param(args,TEXT("FirstContactCheck"));
+    const bool treaty=FParse::Param(args,TEXT("TreatyCheck"));
     const bool journeys=FParse::Param(args,TEXT("JourneyCheck"));
     const bool orchard=FParse::Param(args,TEXT("OrchardPairs"));
     const bool regional=orchard || FParse::Param(args,TEXT("RegionalYieldCheck"));
-    const int run=regional?0:(markets || journeys || firstContact)?1:(councils?5:CheckFrame/20);
+    const int run=regional?0:(markets || journeys || firstContact || treaty)?1:(councils?5:CheckFrame/20);
     // The optional follow capture holds each journey checkpoint for a
     // repeatable camera sweep. The simulation still advances at the same gates.
     const bool study=journeys && FParse::Param(args,TEXT("FollowScenery"));
     const int span=study?601:2;
     const int sample=CheckFrame%span;
     const int frame=regional?CheckFrame:journeys?2*(CheckFrame/span)+int(sample!=0):(markets || councils)?CheckFrame:CheckFrame%20;
-    const int camps=1+run%3,roster=run<3?8:30;
+    const int camps=1+run%3,roster=treaty?4:run<3?8:30;
     ++CheckFrame;
     const FString folder=FPaths::ConvertRelativePathToFull(FPaths::GetPath(VillageFiles::worldPath(TEXT("capture"))));
     auto imagePath=[&](const TCHAR* stage){
@@ -71,6 +73,10 @@ void AStormView::CampPartitionCheck(){
         Grove->ClearSight(Eye->GetActorLocation(),target,true);
         Grove->Sync(world,UIDelta,target,0);
     };
+    if(treaty){
+        #include "TreatyCheck.inl"
+        return;
+    }
     if(firstContact){
         #include "FirstContactCheck.inl"
         return;
