@@ -4,7 +4,102 @@
 
 using namespace Clearing;
 
+static void localDispute(){
+    Storm world;
+    assert(Construction::territoryOpening(world));
+    auto& owner=world.people[0];
+    auto& guest=world.people[1];
+    auto& miner=world.people[2];
+    owner.pos=guest.pos=world.people[3].pos={-190,-190};
+    assert(world.grantSite(0,0,{2},Storm::Pass));
+    assert(Construction::workTin(world) && miner.tin==1);
+    assert(world.incidents.empty());
+
+    guest.pos=miner.pos;
+    const auto trust=owner.ties[2].trust;
+    const auto outsider=world.options(3);
+    assert(Construction::workTin(world) && miner.tin==2);
+    assert(world.incidents.size()==1);
+    assert(world.options(3)==outsider && owner.ties[2].trust==trust);
+    owner.pos=miner.pos;
+    assert(!world.commit(0,{"challenge-use",3},world.options(0)));
+    assert(world.commit(1,{"report-use",1},world.options(1)));
+    guest.job={};
+    assert(!world.commit(1,{"report-use",1},world.options(1)));
+    Storm tolerated=world;
+    assert(tolerated.commit(0,{"tolerate-use",3},tolerated.options(0)));
+    assert(tolerated.people[0].ties[2].trust==trust && !tolerated.permits(0,2,Storm::Extract));
+    assert(tolerated.holdsTitle(0,0) && !tolerated.holdsTitle(0,2));
+    assert(tolerated.grantSite(0,0,{2},Storm::Extract));
+    assert(world.commit(0,{"challenge-use",3},world.options(0)));
+    owner.job={};
+    assert(owner.ties[2].trust<trust);
+    miner.sticks=2;
+    miner.packWood.add(Oak,2);
+    const int held=owner.sticks;
+    Storm autonomous=world;
+    autonomous.controlled.fill(false);
+    autonomous.people[2].giving=.9;
+    assert(autonomous.tryOfflineUse(2) && autonomous.incidents.empty());
+    assert(autonomous.people[2].sticks==1 && autonomous.people[0].sticks==held+1);
+    Storm resumed;
+    assert(resumed.restore(world.snapshot()));
+    resumed.controlled.fill(true);
+    assert(resumed.commit(2,{"make-amends",1},resumed.options(2)));
+    resumed.people[2].job={};
+    assert(resumed.restore(resumed.snapshot()));
+    resumed.controlled.fill(true);
+    assert(!resumed.commit(2,{"make-amends",1},resumed.options(2)));
+    assert(resumed.people[2].sticks==1 && resumed.people[0].sticks==held+1);
+    assert(resumed.people[0].ties[2].trust>owner.ties[2].trust);
+    assert(Construction::workTin(tolerated));
+    assert(tolerated.incidents.empty());
+}
+
+static void formerBuilder(){
+    Storm world;
+    assert(Construction::territoryOpening(world));
+    assert(world.approveTitle(0,0,2,true,true));
+    assert(world.holdsTitle(0,2) && !world.permits(0,0,Storm::Extract));
+    auto& builder=world.people[0];
+    builder.discover(Pack);
+    builder.discover(StoneAxe);
+    world.observe(builder);
+    assert(world.mineOre(0,1));
+    for(int tick=0;tick<Storm::metalSeconds(Storm::MineTin);++tick) world.advanceMetal(0);
+    assert(builder.tin==1 && world.incidents.size()==1);
+    assert(world.incidents[0].actor==0 && world.incidents[0].site==0);
+    Storm loaded;
+    assert(loaded.restore(world.snapshot()));
+    loaded.controlled.fill(true);
+    assert(loaded.commit(2,{"challenge-use",1},loaded.options(2)));
+}
+
+static void constructionUse(){
+    for(bool granted:{false,true}){
+        Storm s;
+        assert(Construction::territoryOpening(s));
+        auto& builder=s.people[2];
+        auto& owner=s.people[0];
+        Point lot{-2,22};
+        auto plan=s.survey(2,false,&lot);
+        assert(plan.project.claimed() && s.claim(2,plan));
+        builder.wood=1;
+        builder.deliveries[0]=Oak;
+        builder.task=Build;
+        owner.pos=builder.pos=builder.project.entry(builder.site);
+        assert(s.grantSite(0,0,{2},granted?Storm::Alter:Storm::Pass));
+        for(int tick=0;tick<6;++tick) s.advanceBuild(2);
+        assert(builder.work>0);
+        builder.task=Think;
+        assert(s.commit(0,{"challenge-use",3},s.options(0))==!granted);
+    }
+}
+
 int main(){
+    formerBuilder();
+    constructionUse();
+    localDispute();
     Storm world;
     assert(Construction::territoryOpening(world));
     auto& host=world.people[0];

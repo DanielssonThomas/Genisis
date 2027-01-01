@@ -17,7 +17,7 @@ void AStormView::ShelterTitleCheck(){
             DesktopPassed?TEXT("PASS"):TEXT("FAIL"),owner.Minds.Calls);
         UKismetSystemLibrary::QuitGame(this,GetOwningPlayerController(),EQuitPreference::Quit,false);
     };
-    if(!DesktopPassed || frame>=115){
+    if(!DesktopPassed || frame>=119){
         finish();
         return;
     }
@@ -145,6 +145,33 @@ void AStormView::ShelterTitleCheck(){
     if(frame==114){
         UE_LOG(LogTemp,Display,TEXT("Territory shared and recognized after disk reload"));
         FScreenshotRequest::RequestScreenshot(TEXT("Territory114.png"),false,false);
+    }
+    if(frame==116){
+        if(!expectTitle(Construction::territoryOpening(s),TEXT("local testimony setup"))) return;
+        auto& holder=s.people[0];
+        auto& guest=s.people[1];
+        auto& worker=s.people[2];
+        holder.pos=guest.pos=s.people[3].pos={-190,-190};
+        if(!expectTitle(s.grantSite(0,0,{2},Storm::Pass) && Construction::workTin(s) &&
+                        worker.tin==1 && s.incidents.empty(),TEXT("unseen physical work"))) return;
+        guest.pos=worker.pos;
+        if(!expectTitle(Construction::workTin(s) && worker.tin==2 && s.incidents.size()==1,
+                        TEXT("witnessed extraction despite passage"))) return;
+        holder.pos=worker.pos;
+        if(!expectTitle(!s.commit(0,{"challenge-use",3},s.options(0)) &&
+                        s.commit(1,{"report-use",1},s.options(1)) &&
+                        s.commit(0,{"challenge-use",3},s.options(0)),TEXT("local report before challenge"))) return;
+        holder.job=guest.job={};
+        worker.sticks=2;
+        worker.packWood.add(Oak,2);
+        const int before=holder.sticks;
+        if(!checkpoint(1)) return;
+        if(!expectTitle(s.commit(2,{"make-amends",1},s.options(2)),TEXT("one stick delivered"))) return;
+        s.people[2].job={};
+        if(!checkpoint(0)) return;
+        expectTitle(!s.commit(2,{"make-amends",1},s.options(2)) && s.people[2].sticks==1 &&
+                    s.people[0].sticks==before+1 && s.incidents.empty(),TEXT("settled once after two restores"));
+        UE_LOG(LogTemp,Display,TEXT("Territory testimony and one payment after two disk restores"));
     }
     if(frame%20==0 && frame<=100){
         expectTitle(TitlePanelFrame==frame-1,TEXT("Home panel drawn"));

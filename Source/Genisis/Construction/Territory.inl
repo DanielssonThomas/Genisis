@@ -11,6 +11,7 @@ bool historicalTerritory=false;
 static Cell claimCell(Point spot){return {resourceCell(spot.x),resourceCell(spot.y)};}
 void recordExtraction(int actor,Point spot){
     if(historicalTerritory || !member(actor)) return;
+    witnessWork(actor,spot,Extract);
     auto& rows=regionalUse[claimCell(spot)];
     for(auto& row:rows) if(row.worker==actor){
         row.visits=2;

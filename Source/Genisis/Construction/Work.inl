@@ -60,6 +60,7 @@ void advanceBuild(int i){
     if(!canWork(i,Build) || !canAlterProject(i)){p.task=Think;return;}
     if(!a.claimed()){
         p.work=std::min(180,p.work+1+int(!legacy && p.skill>60 && time%4==0));
+        witnessWork(i,p.site,Alter);
     }else{
         if(!ready(p)){p.task=Think;return;}
         if(p.patching()){mend(i);return;}
@@ -78,6 +79,7 @@ void advanceBuild(int i){
         a.fraction+=speed;
         int progress=int(a.fraction);
         a.fraction-=progress;
+        if(progress) witnessWork(i,p.workSite(),Alter);
         work=std::min(course.end,work+progress);
         a.lastChange=time;
         if(work<course.end) return;
