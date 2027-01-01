@@ -1280,8 +1280,19 @@ bool Council::update(Storm& world,Update mode){
                 job.OnlineRequest=model.StartsWith(TEXT("ChatGPT / "));
                 if(online && Parallelism>1) Next=now+.25;
                 if(FixtureTransport) job.Pending=FixtureTransport(next,token);
-                else job.Pending=Async(EAsyncExecution::ThreadPool,[model,next,token,deadline=job.Sent+requestTimeout(model),budget=budgetFor(next),data=job.Snapshot+Correction[next],choices=world.menu(next,job.Preview),population=world.size()]{
-                    return invoke(model,next+1,token,budget,data,choices,population,deadline);
+                else job.Pending=Async(EAsyncExecution::ThreadPool,[model,next,token,deadline=job.Sent+requestTimeout(model),budget=budgetFor(next),data=job.Snapshot+Correction[next],roster=world.decisionRoster(next,job.Preview)]{
+                    auto answer=invoke(model,roster.self,token,budget,data,roster.shown,int(roster.local.size()),deadline);
+                    if(answer.Actor!=roster.self || !answer.Error.IsEmpty()) return answer;
+                    auto match=std::find(roster.shown.begin(),roster.shown.end(),answer.Action);
+                    if(match==roster.shown.end()){
+                        answer.Error=TEXT("Invalid local choice");
+                        return answer;
+                    }
+                    answer.Actor=next+1;
+                    answer.Action=roster.internal[match-roster.shown.begin()];
+                    answer.Vote=roster.ballot(answer.Vote);
+                    answer.Feeling=roster.impression(answer.Feeling);
+                    return answer;
                 });
             }
             Queue.Add(MoveTemp(job));

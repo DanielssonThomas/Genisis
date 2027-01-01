@@ -23,8 +23,15 @@ static constexpr int SurveySchema=70;
 static constexpr int DissentSchema=71;
 static constexpr int TerritorySchema=72;
 static constexpr int IncidentSchema=73;
-static constexpr int RoomSchema=74;
+static constexpr int ContactSchema=74;
+static constexpr int ResidenceSchema=75;
+static constexpr int TreatySchema=76;
+static constexpr int AssociationSchema=77;
+static constexpr int RoomSchema=78;
 static constexpr int CurrentSchema=RoomSchema;
+#include "Storage/AssociationRecord.inl"
+#include "Storage/TreatyRecord.inl"
+#include "Plans/ResidenceRecord.inl"
 static int fishWidth(int schema){return schema<CoastSchema?coastBank:fishCount;}
 // Historical count vectors end just before the old Unknown sentinel.
 static int foodWidth(int schema){
@@ -49,6 +56,7 @@ static void foodKind(Record& r,Inventory::FoodGroup& group,int schema){
     if(value<0 || value>sentinel) r.data.setstate(std::ios::failbit);
     else if(r.reading) group=value==sentinel?FoodGroup::Unknown:FoodGroup(value);
 }
+#include "Storage/ContactRecord.inl"
 #include "Storage/GardenRecord.inl"
 #include "Storage/WildlifeRecord.inl"
 // Replay uses the inventory rules of the recorded schema.
@@ -56,6 +64,9 @@ void replayInventory(int schema){
     historicalKitchens=schema<KitchenSchema;
     historicalKeepers=schema<KeeperSchema;
     historicalFishing=schema<FishingSchema;
+    historicalContact=schema<ContactSchema;
+    historicalResidences=schema<ResidenceSchema;
+    historicalTreaties=schema<TreatySchema;
     historicalIncidents=schema<IncidentSchema;
     historicalRooms=schema<RoomSchema;
     historicalTerritory=schema<TerritorySchema;
@@ -198,6 +209,7 @@ static void individual(Record& r,Person& p,int schema=CurrentSchema,Layout18 lay
     if(schema>=19) r(p.cargo,p.deliveries,p.packWood.count,p.jobWood.count,p.project.fittings.count);
     if(schema>=41) r(p.dressedStone,p.project.masonry);
     if(schema>=39) r(p.copper,p.tin,p.bronze,p.bronzeAxes,p.seams,p.metalworking,p.metalTrials,p.smelts,p.axesMade,p.bronzeCourses);
+    if(schema>=TreatySchema) r(p.silver);
     r(p.pos.x,p.pos.y,p.site.x,p.site.y,p.wet,p.cold,p.task,p.helped,p.helpedAt,p.wood,
       p.source,p.partner,p.bed,p.until,p.retry,p.memory,p.work,p.seen,p.known,p.discovered,
       p.guest,p.priorityUntil,p.firstUse,p.mealAt,p.taste,p.reason,p.last);
@@ -724,12 +736,30 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     }
     if(schema>=TerritorySchema && r.data) archiveTerritory(r);
     if(schema>=IncidentSchema && r.data) archiveIncidents(r);
+    if(schema>=ContactSchema && r.data) archiveContacts(r);
+    if(schema>=ResidenceSchema && r.data) archiveResidences(r);
+    if(schema>=TreatySchema && r.data) archiveTreaties(r);
+    if(schema>=AssociationSchema && r.data) archiveAssociations(r);
     if(schema>=RoomSchema && r.data) for(auto& actor:people){
         auto& project=actor.project;
         r(project.spacious,project.extension.spacious);
     }
 }
 std::string snapshot(int schema=CurrentSchema){
+    if(schema<AssociationSchema && (!associations.empty() ||
+       std::any_of(agreements.begin(),agreements.end(),[](auto& a){return a.kind==PoliticalPact;}))) return {};
+    if(schema<ContactSchema && !introductions.empty()) return {};
+    if(schema<ResidenceSchema && !residences.empty()) return {};
+    if(schema<TreatySchema && continental() && std::any_of(people.begin(),people.end(),[](auto& p){
+        return p.site.distance({})>800;
+    })) return {};
+    if(schema<TreatySchema && (!treaties.empty() ||
+       std::any_of(agreements.begin(),agreements.end(),[](auto& a){return a.kind==SilverShift;}) || silverLeft!=SilverReserve ||
+       std::any_of(people.begin(),people.end(),[](auto& p){
+           return p.job.type==MineSilver || p.silver || p.offer.goods.kind==Good::Silver ||
+               std::any_of(p.deposits.begin(),p.deposits.end(),[](auto& d){return d.goods.kind==Good::Silver;});
+       }) ||
+       std::any_of(inbox.begin(),inbox.end(),[](auto& offer){return treatyAction(offer.choice.action);}))) return {};
     if((regionalYields && schema<YieldSchema) || (continental() && schema<59) || (schema<46 && campCount()>1)) return {};
     if(schema<DissentSchema){
         for(auto& p:people) if(p.gameReport>=0) return {};
@@ -825,6 +855,7 @@ bool validWork(int i,int schema) {
     if(job.type==79) return job.skill==0 && job.remaining<=4;
     if(masonryJob(job.type)) return p.task==Think && !job.skill && job.remaining<=masonrySeconds(job.type) &&
         adult(i) && !restrictedWork(i) && !p.payer && !p.obligation;
+    if(job.type==MineSilver) return schema>=TreatySchema && validSilverWork(i);
     if(metalJob(job.type)) return p.task==Think &&
         (!job.skill || (regionalYields && job.skill==1 && job.type<=MineTin && p.outerSeams[job.type-MineCopper])) &&
         job.remaining<=metalSeconds(job.type) &&
@@ -871,6 +902,9 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     next.historicalKitchens=tape && schema<KitchenSchema;
     next.historicalKeepers=tape && schema<KeeperSchema;
     next.historicalFishing=tape && schema<FishingSchema;
+    next.historicalContact=tape && schema<ContactSchema;
+    next.historicalResidences=tape && schema<ResidenceSchema;
+    next.historicalTreaties=tape && schema<TreatySchema;
     next.historicalIncidents=tape && schema<IncidentSchema;
     next.historicalRooms=tape && schema<RoomSchema;
     next.historicalTerritory=tape && schema<TerritorySchema;
@@ -998,13 +1032,17 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
     for(auto& e:next.events) if(e.at<0 || e.at>next.time || e.actor<0 || !valid(e.actor) ||
         !valid(e.other) || e.topic<Shelter || e.topic>Strategy || e.count<1 ||
         !std::isfinite(e.location.x) || !std::isfinite(e.location.y)) return false;
-    for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>(schema>=45?PaidTimber:schema>=34?TimberDispute:schema>=22?SharedHome:Lesson) || evt.outcome< -2 || evt.outcome>1 ||
+    const auto latestKind=schema>=AssociationSchema?PoliticalPact:schema>=TreatySchema?SilverShift:schema>=45?PaidTimber:
+        schema>=34?TimberDispute:schema>=22?SharedHome:Lesson;
+    for(auto& evt:next.agreements) if(evt.kind<Kept || evt.kind>latestKind || evt.outcome< -2 || evt.outcome>1 ||
        evt.from<0 || evt.to<0 || !valid(evt.from) || !valid(evt.to)) return false;
     if(schema>=45){
         for(auto& deal:next.agreements) if(deal.kind==PaidTimber && !next.sameCamp(deal.from,deal.to)) return false;
         for(int c=0;c<next.campCount();++c) if(!next.validPayments(c)) return false;
     }
     if(schema>=34 && !next.validDisputes()) return false;
+    if(!next.validAssociations()) return false;
+    if(!next.validSilver(schema)) return false;
     if(schema>=22 && !next.validHouseholds()) return false;
     if(schema>=32 && !next.validNames()) return false;
     for(int i=0;i<next.size();i++){
@@ -1027,12 +1065,14 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
            a.condition<=0 || a.condition>1 || a.risk<0 || a.risk>1 || a.fraction<0 || a.fraction>=1 ||
            a.defects<0 || a.defects>(bay.side?6:3) || a.practice<0 || a.trips<0 || a.mending<0 || a.mending>=Construction::Project::restoreTicks ||
            a.fitted<0 || a.fitted>64 || a.cord<0 || a.cord>64 || a.stone<0 || a.stone>64 || a.choice.size()>256 ||
-           !std::isfinite(p.site.x) || !std::isfinite(p.site.y) || p.site.distance({})>800) return false;
+           !std::isfinite(p.site.x) || !std::isfinite(p.site.y) ||
+           (schema>=TreatySchema && next.continental() ? !next.withinMap(p.site) : p.site.distance({})>800)) return false;
         auto& pending=next.inbox[i];
         if(!valid(pending.sender) || pending.sender==i ||
            (pending.sender>=0 && (!next.adult(i) || !next.adult(pending.sender))) || pending.choice.action.size()>64 ||
            (schema<22 && pending.choice.action=="share-home") ||
            (schema<27 && pending.choice.action.starts_with("home-")) ||
+           (schema<TreatySchema && treatyAction(pending.choice.action)) ||
            (pending.sender>=0 && pending.choice.target!=i+1)) return false;
         if(!next.validMortality(i)) return false;
         if(p.departed && (p.partner>=0 || p.bed>=0 || p.guest>=0 || bay.guest>=0 || p.obligation ||
@@ -1071,7 +1111,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(p.trip<0||p.trip>4 || (p.trip==4 && p.task==Study && p.source<0)) return false;
         if(p.job.other>=0 && (p.obligation<=0 || next.people[p.job.other].job.other!=i)) return false;
         if(p.job.type==MakeAxe && (schema<38 || !p.ready(StoneAxe))) return false;
-        if(p.job.type>=100+fixtureCount(schema) || p.job.skill< -1 || p.job.skill>=TechniqueCount) return false;
+        if(p.job.type>=100+fixtureCount(schema) || p.job.skill< -1 || (p.job.type!=MineSilver && p.job.skill>=TechniqueCount)) return false;
         if(!next.validEntrance(p)) return false;
         int committed=p.job.type>=100?next.kit[p.job.type-100].wood:0;
         if(p.cargo<Oak || p.cargo>Unsorted || (!p.load && p.cargo!=Unsorted) ||

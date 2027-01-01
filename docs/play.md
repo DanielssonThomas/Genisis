@@ -35,6 +35,14 @@ Run commands from the repository root. Both Windows launchers use Windows PowerS
 
 To make a package after a successful editor build, run `.\Tools\Package.ps1` from a clean checkout in PowerShell. Use `-Archive MyBuild` for a new folder under `Saved`. The launcher looks in the default `Package` folder. See the [package procedure](../Evidence/Integration.md#reproduce).
 
+## Meeting visitors
+
+Start two or three camps. Click a settler, press **F** to follow and open **Memory**. Two residents who pass the same stranger can give different answers about them. Check the visitor’s name, claimed camp, response, confirmation and any promise the resident saw kept or broken. Switch to a campmate who stayed behind to compare accounts.
+
+Under offline rules, an outgoing host may welcome a traveller. Others ask questions. Hosts with a charter ask for confirmation before offering a welcome. A first conversation establishes a name and a claim. A visitor can falsely claim to belong to the host’s camp with **claim-local**. No greeting or claim changes membership, title or grants.
+
+**check-membership** requires the visitor and a second willing member of the visitor’s camp whom the host has met. Watch for all three within speaking range. The host can then correct a mistaken claim. **report-visitor** passes one account to a nearby campmate. The listener remembers the source. A correction reaches that person only at another meeting. Settlers can do this offline. **F5** and **F9** preserve the different versions.
+
 ## Settlement charters
 
 Select an adult, open **Plan** and scroll to **Shared duties**. Accepting tasks or following a guide, keeping agreements, contributing to a household or completing group jobs counts toward the two duties needed in that camp, at least 60 seconds apart. The opening title only coordinates voluntary plans.
@@ -42,6 +50,35 @@ Select an adult, open **Plan** and scroll to **Shared duties**. Accepting tasks 
 Use **G** to cycle questions, **J** to choose council majority or unanimity and whether challenges pause the disputed power or let it continue, and **V** to put the question. Wait for conversation and combat to finish. Try an assembly, elected council, nominated leader or crown. The last tally shows support among all local adults. Consent, trust and willingness to share affect each ballot. Ties fail. Settlers can continue without a charter.
 
 An assembly votes directly. For other forms, select each candidate with **[** or **]** and request **Confirm office**. A council has up to three seats. A leader or crown needs a new majority for every replacement. Request **Grant work** and **Grant stock** separately. Any member can challenge a grant or request recall. Select the challenger and press **J** on **Recall officer** to choose the officer. Use **Resolve challenge** to ask the adult majority to revoke it. **K** shows the result.
+
+## Shared authority
+
+Start with two or three camps. Each needs a charter and an active **Work** grant. Wait for willing delegates to meet within three metres and [confirm each other](#meeting-visitors). Pause while both are free. Select the host on **Plan**, scroll to the civic questions and press **G** to choose one. Use **J** to choose a nearby confirmed visitor and **V** to ask. These questions work offline.
+
+If the host owns an occupied home in this 64 m cell, first ask **Recognize host claim**. The visitor decides whether to acknowledge local evidence. A subsequent federation or union can use that home as its hall while the owners consent and the claim remains supported. Shift-click the ground to inspect the existing signature and shared hall. A town can associate without a hall.
+
+| Question | Authority if both towns agree |
+| --- | --- |
+| **Cooperate once** | Either signer may request one joint survey. They share no citizenship. |
+| **Federate** | Either signer may call joint surveys. Only the two consenting delegates take shared citizenship. |
+| **Unite under chair** | The selected host becomes the common chair for survey requests. The same personal citizenship terms apply. |
+
+Each town applies its own voting rule. An assembly votes locally, an elected council uses its confirmed seats and a single officer speaks for their town. A delegate can decline even with local support. Check the Chronicle for both ballots and **Memory** for the agreement. To invite a third town, select the same chair and ask for the same terms with its delegate. A refusal leaves the first agreement intact.
+
+Select an authorized signer beside the other delegate and ask **Joint survey**. Each town still votes on its own [trail survey](#trail-surveys) and recruits its own volunteers. Suspended or expired work grants can block a joint request. The agreement preserves town names, local rules, beds, ownership and supplies. Passage and extraction need separate permission.
+
+## Silver treaties
+
+Look for a silver pocket at the distant tropical copper seam on continental maps. Compact maps use the western tin seam. A resident must personally discover the seam. Inspect the ground at the vein for the remaining ore. The pocket starts with twelve units.
+
+1. Establish an occupied home in the 64 m resource cell containing the vein. A satellite home can serve as the meeting site. Its builder must still hold title and any other holders must agree.
+2. Each delegate meets the other and a companion from the other camp. Use **check-membership** in both directions. Each camp must vote to grant its delegate **Work** authority. The opening spokesperson alone cannot sign.
+3. Meet at the vein. The host can propose **offer-crossing**. Acceptance gives the named guest passage for one charter term. **cross-silver** walks back to the surveyed vein. Neither refusal nor a crossing consumes ore.
+4. Both camps must separately grant **Stock** authority. The holder can then propose **offer-silver**. Acceptance authorizes one shift. The visitor needs an axe and both need room for ore. With both present, **mine-silver** takes two units, puts one into each pack and closes the promise. Keep both parties beside the seam through delivery. A refusal leaves the passage in effect.
+
+Select either participant and look in **Memory** for their deadline, terms and receipt. **Pack** shows the ore. A visitor who takes a unit without terms risks a challenge from a holder who saw the work or heard a witness. **Tolerate-use** closes that incident. **Make-amends** settles a challenged claim with one stick in person.
+
+Under offline rules the delegates can negotiate and work by themselves when they meet. Either may refuse or leave to attend to more urgent needs.
 
 ## Trail surveys
 
@@ -108,6 +145,14 @@ A change in range, visibility or readiness can invalidate a reply. Loading a che
 ## Read a settler’s posture
 
 Press **F** to follow a settler and **H** to hide the interface. A tired settler lowers their head and shoulders. A rust-coloured cuff marks a wound. Watch the helper crouch during first aid. A linen wrap appears when the wound is dressed and disappears when it clears. The settler may still limp until the injury heals. When relatives learn of a loss, look for a bowed head and a hand drawn toward the chest.
+
+## Work away from home
+
+Follow an adult with a household partner, a stone axe and a visible ore vein. In offline play a short route favours an extra sleeping bay at a crowded home or a daily commute. A temporary camp lets the miner work up to three loads before walking home. Watch the original bed stay assigned. If the water or meal supply runs short, the worker can stay based at home.
+
+At a rich distant seam, a volunteer with building knowledge and enough visible timber can survey a nearby lot. The volunteer gives up their guest bed only when the lot passes the normal construction checks. Watch them walk to the new site and collect and fit timber. Their partner keeps their own place and can decline work or moving. The household agreement continues across the two sites.
+
+On **Plan**, read the village name and founder number. Founders can choose **name-for-family** or **name-for-copper** near their own lot. A second willing household builder can join after meeting a resident. At finished homes the miners can invite one nearby willing village neighbour to work the vein. Each uses their own pack. The camp roster, council, votes and site permissions still follow their original records.
 
 Ordinary play keeps population growth off. In the [controlled family review](validation.md#family-motion), the tunic changes gradually through pregnancy and eases back during recovery. Moving house or changing caregivers preserves that progress. **Body** shows the stage and due time from the simulation clock.
 

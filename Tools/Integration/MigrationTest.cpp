@@ -49,7 +49,7 @@ static void test(const std::string& name){
     assert(s.snapshot(71).starts_with("Genisis 2 71 0 0 "));
     assert(s.snapshot(72).starts_with("Genisis 2 72 0 0 "));
     assert(s.snapshot(73).starts_with("Genisis 2 73 0 0 "));
-    assert(migrated.starts_with("Genisis 2 74 0 0 "));
+    assert(migrated.starts_with("Genisis 2 78 0 0 "));
     Record previous;
     previous.data<<"Genisis 2 19 0 0 ";
     s.archive(previous,19);

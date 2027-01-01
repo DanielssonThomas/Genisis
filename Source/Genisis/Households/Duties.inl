@@ -136,6 +136,7 @@ const char* homeStatus(int i,int peer) const {
 }
 
 bool arrangeHousing(int host,int guest){
+    if(separateHome(host) || separateHome(guest)) return false;
     if(restrictedWork(host) && !spareBed(host)) return false;
     auto& owner=people[host];
     auto& visitor=people[guest];
@@ -152,6 +153,7 @@ bool arrangeHousing(int host,int guest){
     if(visitor.bed>=0 || owner.bed>=0) return false;
     if(canOffer(host,guest,"invite")) return executeOffer(host,guest,"invite");
     if(place(guest)>=0 || owner.patching() || visitor.work>=180 || !startExtension(host)) return false;
+    recordLocalExpansion(guest,host);
     logEvent(host,Shelter,"Household agreed to build a sleeping bay",guest);
     return true;
 }

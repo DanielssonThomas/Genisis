@@ -15,7 +15,7 @@ static Storm opening(){
     assert(world.snapshot(49).starts_with("Genisis 2 49 0 0 "));
     assert(world.snapshot(50).starts_with("Genisis 2 50 0 0 "));
     assert(world.snapshot(73).starts_with("Genisis 2 73 0 0 "));
-    assert(world.snapshot().starts_with("Genisis 2 74 0 0 "));
+    assert(world.snapshot().starts_with("Genisis 2 78 0 0 "));
     Storm original,migrated;
     assert(Households::familyOpening(original,true));
     assert(migrated.restore(original.snapshot(35)));

@@ -1,6 +1,8 @@
 #include "CampCouncilCheck.inl"
 #include "CampMarketCheck.inl"
 #include "JourneyReview.h"
+#include "../Civilization/TreatyReview.h"
+#include "../Civilization/AssociationReview.h"
 #include "RHIStats.h"
 #include "Engine/StaticMesh.h"
 #include "StaticMeshResources.h"
@@ -29,17 +31,20 @@ void AStormView::CampPartitionCheck(){
     const bool councils=FParse::Param(args,TEXT("CampCouncilCheck"));
     const bool markets=FParse::Param(args,TEXT("CampMarketCheck"));
     if(markets && councils){finish(false,TEXT("choose one focused check"));return;}
+    const bool firstContact=FParse::Param(args,TEXT("FirstContactCheck"));
+    const bool association=FParse::Param(args,TEXT("AssociationCheck"));
+    const bool treaty=FParse::Param(args,TEXT("TreatyCheck"));
     const bool journeys=FParse::Param(args,TEXT("JourneyCheck"));
     const bool orchard=FParse::Param(args,TEXT("OrchardPairs"));
     const bool regional=orchard || FParse::Param(args,TEXT("RegionalYieldCheck"));
-    const int run=regional?0:(markets || journeys)?1:(councils?5:CheckFrame/20);
+    const int run=association?2:regional?0:(markets || journeys || firstContact || treaty)?1:(councils?5:CheckFrame/20);
     // The optional follow capture holds each journey checkpoint for a
     // repeatable camera sweep. The simulation still advances at the same gates.
     const bool study=journeys && FParse::Param(args,TEXT("FollowScenery"));
     const int span=study?601:2;
     const int sample=CheckFrame%span;
     const int frame=regional?CheckFrame:journeys?2*(CheckFrame/span)+int(sample!=0):(markets || councils)?CheckFrame:CheckFrame%20;
-    const int camps=1+run%3,roster=run<3?8:30;
+    const int camps=1+run%3,roster=association?6:treaty?4:run<3?8:30;
     ++CheckFrame;
     const FString folder=FPaths::ConvertRelativePathToFull(FPaths::GetPath(VillageFiles::worldPath(TEXT("capture"))));
     auto imagePath=[&](const TCHAR* stage){
@@ -70,6 +75,41 @@ void AStormView::CampPartitionCheck(){
         Grove->ClearSight(Eye->GetActorLocation(),target,true);
         Grove->Sync(world,UIDelta,target,0);
     };
+    // The opt-in HUD checks return before normal drawing. Render the
+    // selected resident's memory on every frame, including the capture.
+    auto inspectMemory=[&](){
+        if(frame==0){
+            createGrove();
+            Following=ManualCamera=true;
+            Focus=world.people[Selected].pos;
+            const FVector target=Grove->Ground(Focus);
+            const FRotator view(-40,0,0);
+            Eye->SetActorLocationAndRotation(target-view.Vector()*1400,view);
+            Grove->ClearSight(Eye->GetActorLocation(),target,true);
+            Grove->Sync(world,UIDelta,target,0);
+            LastPerson=-1;
+        }
+        Chronicle=false;
+        LogSlide=0;
+        Inspect=true;
+        Inspected=Subject::Resident;
+        InspectorSlide=BodySlide=1;
+        Page=4;
+        Interface();
+        return Inspect && Inspected==Subject::Resident && LastPerson==Selected && LastPage==4;
+    };
+    if(association){
+        #include "AssociationCheck.inl"
+        return;
+    }
+    if(treaty){
+        #include "TreatyCheck.inl"
+        return;
+    }
+    if(firstContact){
+        #include "FirstContactCheck.inl"
+        return;
+    }
     if(orchard){
         #include "OrchardReview.inl"
         return;

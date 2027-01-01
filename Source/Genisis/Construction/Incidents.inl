@@ -10,13 +10,13 @@ struct SiteIncident {
 };
 std::vector<SiteIncident> incidents;
 bool historicalIncidents=false;
-void witnessWork(int actor,Point spot,int right){
+void witnessWork(int actor,Point spot,int right,int authorizedSite=-1){
     if(historicalIncidents || !member(actor)) return;
     auto key=claimCell(spot);
     for(int site=0;site<size();++site){
         // Ordinary work among campmates stays informal until a household
         // records terms. Other camps must still negotiate at an occupied home.
-        if(sameCamp(site,actor) && !titles.contains(site)) continue;
+        if(site==authorizedSite || (sameCamp(site,actor) && !titles.contains(site))) continue;
         // The builder slot identifies the dwelling, even after a transfer.
         if(people[site].work!=180 || claimCell(people[site].site)!=key ||
            !assignedBeds(site).occupants() || permits(site,actor,right)) continue;
@@ -34,8 +34,8 @@ void witnessWork(int actor,Point spot,int right){
             }
             if(found->knows(i)) continue;
             found->informed.push_back(i);
-            observer.remember(std::string("Saw ")+people[actor].name+
-                (right==Extract?" extract without terms at site #":" build without terms at site #")+std::to_string(site+1));
+            observer.remember(std::string("Saw ")+knownAs(i,actor)+
+                (right==Extract?" extract without terms at site #":" build without terms at site #")+std::to_string(personNumber(i,site)));
             signalDecision(i);
         }
     }
@@ -63,10 +63,10 @@ bool respondToUse(int i,int j,const std::string& verb){
     });
     if(found==incidents.end()) return false;
     const auto description=std::string(found->right==Extract?"extraction at #":"construction at #")+
-        std::to_string(found->site+1);
+        std::to_string(personNumber(j,found->site));
     if(verb=="report-use"){
         found->informed.push_back(j);
-        people[j].remember(people[i].name+" reported "+description+" by "+people[found->actor].name);
+        people[j].remember(knownAs(j,i)+" reported "+description+" by "+knownAs(j,found->actor));
         signalDecision(j);
         return true;
     }
@@ -74,7 +74,7 @@ bool respondToUse(int i,int j,const std::string& verb){
         found->challenger=i;
         auto& link=people[i].ties[j];
         link.trust=std::max(-.5,link.trust-.2);
-        people[j].remember(people[i].name+" challenged "+description+" / one stick requested");
+        people[j].remember(knownAs(j,i)+" challenged "+description+" / one stick requested");
         logEvent(i,Refused,"challenged "+description+" / one stick requested",j);
     }else{
         if(verb=="make-amends"){

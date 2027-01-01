@@ -6,7 +6,7 @@ void appendGearChoices(const Person& p,std::vector<Choice>& result) const {
     if(canEquipGear(p.id,Gear::Basket)) result.push_back({"equip-basket"});
     if(canEquipGear(p.id,Gear::Pack)) result.push_back({"equip-pack"});
     if(canEquipGear(p.id,Gear::Pockets)) result.push_back({"unequip"});
-    for(int k=int(Good::Food);k<=int(Good::BronzeAxe);++k){
+    for(int k=int(Good::Food);k<=int(Good::Silver);++k){
         auto kind=Good(k);
         if(canDropStock(p.id,kind,1)) result.push_back({"drop",k});
         if(canPickUpStock(p.id,kind,1)) result.push_back({"pickup",k});

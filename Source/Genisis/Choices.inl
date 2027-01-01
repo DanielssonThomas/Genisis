@@ -39,9 +39,12 @@ bool nearby(int i,int j) const {
     return adult(i) && adult(j) && i!=j && people[i].pos.distance(people[j].pos)<=3 && available(j) &&
         people[j].task==Think && people[j].consent;
 }
+#include "Civilization/Treaties.inl"
+#include "Civilization/Silver.inl"
 bool canOffer(int i,int j,const std::string& verb) const {
     if(i<0 || j<0 || i>=size() || j>=size() || !nearby(i,j) || people[i].task!=Think ||
        !available(i) || !people[i].consent) return false;
+    if(treatyAction(verb)) return treatyOffer(i,j,verb=="offer-silver");
     auto& p=people[i];
     auto& q=people[j];
     if(verb.starts_with("teach-")){
@@ -76,6 +79,7 @@ bool canOffer(int i,int j,const std::string& verb) const {
 }
 bool executeOffer(int i,int j,const std::string& verb,bool offerAccepted=false){
     if(!canOffer(i,j,verb)) return false;
+    if(treatyAction(verb)) return signTreaty(i,j,verb=="offer-silver",offerAccepted);
     if(titleActionName(verb))
         return approveTitle(offeredSite(i,verb),i,j,verb.starts_with("transfer-"),offerAccepted);
     if(int right=grantAction(verb)) return offerAccepted && grantSite(offeredSite(i,verb),i,{j},right);
@@ -307,7 +311,12 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     if(canSeason(i)) add("season");
     for(int kind:{DressStone,FitMasonry})
         if(canMason(i,kind)) add(masonryAction(kind),kind);
+    if(!historicalTreaties && p.knowsSeam(silverSeam()) && p.pos.distance(silverSite())>SilverReach && clearPath(silverSite())){
+        if(crossing(i)) add("cross-silver");
+        else if(p.tool || p.bronzeAxes || civicPower(i,Charter::Work)) add("visit-silver");
+    }
     if(!replayBeforeBronze && metalWorker(i)){
+        if(canMineSilver(i)) add("mine-silver");
         for(int kind=MineCopper;kind<=ForgeAxe;++kind)
             if(metalInputs(p,kind)) add(metalAction(kind),kind);
     }
@@ -316,12 +325,21 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         if(canMoveStock(i,kind,false)) add("withdraw",int(kind));
     }
     if(!p.consent) return result;
+    if(canNameVillage(i)){
+        if(villageName(i)!=p.surname()) add("name-for-family");
+        if(villageName(i)!="Copperfield") add("name-for-copper");
+    }
     if(!incidents.empty()) for(int j=0;j<size();++j){
         if(!canDiscussUse(i,j)) continue;
         for(auto action:{"report-use","tolerate-use","challenge-use","make-amends"})
             if(std::any_of(incidents.begin(),incidents.end(),[&](const auto& incident){
                 return useChoice(incident,i,j,action);
             })) add(action,j+1);
+    }
+    if(localContacts()) for(int j=0;j<size();++j){
+        if(!canDiscussUse(i,j)) continue;
+        for(auto verb:{"welcome-visitor","question-visitor","claim-local","check-membership","report-visitor"})
+            if(contactChoice(i,j,verb)) add(verb,j+1);
     }
     int offerLimit=fireside?int(result.size())+12:26;
     // Reserve room for site agreements even when ordinary supplies filled the menu.
@@ -338,6 +356,8 @@ std::vector<Choice> menu(int i,bool preview=false) const {
             for(auto& item:contributionsAtHome) offer(item.action);
         if(canRecognize(i,j)) add("recognize-claim",j+1);
         if(canRepay(i,j)) add("repay-stick",j+1);
+        offer("offer-crossing");
+        offer("offer-silver");
         offer("share-home");
         offer("haul");
         offer("barter-timber");
@@ -387,12 +407,98 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     appendGearChoices(p,result);
     return result;
 }
+// Only the decision boundary uses local numbers. Commits, pending offers
+// and tapes retain their stable slots even when two strangers change places.
+bool socialChoice(const Choice& c) const {
+    if(contactVerb(c.action)) return true;
+    auto& a=c.action;
+    return treatyAction(a) || useAction(a) || purpose(a) || a=="ask-group" || a=="ask" || a=="forgive" ||
+        a=="haul" || a=="share-home" || a.starts_with("home-") || priced(a) ||
+        a=="offer-food" || a=="propose-site" || a=="invite" || a=="design" ||
+        titleActionName(a) || grantAction(a) || a.starts_with("invite-") || a.starts_with("teach-");
+}
+bool personChoice(const Choice& c) const {
+    auto& a=c.action;
+    if(!c.target) return false;
+    return socialChoice(c) || a=="meet" || a=="first-aid" || a=="accept" || a=="decline" ||
+        a=="sleep" || a=="leave" || a=="recognize-claim" || a=="repay-stick" ||
+        a=="share-meals" || a=="close-meals" || a=="store-meal" || a=="take-meal" ||
+        a=="deposit-harvest" || a=="retrieve-harvest" || a=="dispute-extraction" ||
+        a.starts_with("revoke-extraction") || a.starts_with("party-granary-") ||
+        a=="accept-stock" || a=="accept-overload" || a=="refuse-stock";
+}
+// Build this once per menu. Reusing the sight list keeps every label and
+// choice consistent without tracing a fresh set of rays for each target.
+std::vector<int> addresses(int i) const {
+    std::vector<int> numbers(size());
+    if(!localContacts()){
+        for(int k=0;k<size();++k) numbers[k]=k+1;
+        return numbers;
+    }
+    int number=0;
+    for(int k=0;k<size();++k) if(sameCamp(i,k)) numbers[k]=++number;
+    // Encounter numbers lie outside the public roster. Order strangers
+    // by distance, including nearby speakers behind the listener.
+    number=RosterReadLimit;
+    std::vector<std::pair<double,int>> encounter;
+    for(int k=0;k<size();++k) if(!numbers[k] && member(k)){
+        double distance=people[i].pos.distance(people[k].pos);
+        if(distance<=3 || (talking() && participant(k)) || sees(people[i],people[k].pos))
+            encounter.emplace_back(distance,k);
+    }
+    std::sort(encounter.begin(),encounter.end());
+    for(auto& peer:encounter) numbers[peer.second]=++number;
+    // A remote building is an asset, not a way to identify its owner.
+    number=2*RosterReadLimit;
+    for(auto& entry:titles) if(!numbers[entry.first]) numbers[entry.first]=++number;
+    for(auto& label:numbers) if(!label) label=++number;
+    return numbers;
+}
+int personNumber(int i,int j) const {
+    return localContacts()?addresses(i)[j]:j+1;
+}
+Choice localChoice(int i,Choice c,const std::vector<int>& numbers) const {
+    if(!localContacts()) return c;
+    if(personChoice(c)) c.target=numbers[c.target-1];
+    if(c.action.starts_with("party-")){
+        auto suffix=c.action.find('-',6);
+        if(suffix!=std::string::npos){
+            c.action.resize(suffix);
+            for(int j:workParty(i)) c.action+="-"+std::to_string(numbers[j]);
+        }
+    }else if(int site=offeredSite(i,c.action);site>=0 && site!=i)
+        c.action=c.action.substr(0,c.action.rfind('-')+1)+std::to_string(numbers[site]);
+    return c;
+}
+struct DecisionRoster {
+    std::vector<int> local;
+    int worldSize=0,self=0;
+    std::vector<Choice> shown,internal;
+    int ballot(int value) const {
+        if(!value) return 0;
+        int n=int(local.size());
+        if(value<1 || value>3*n) return 0;
+        return (value-1)/n*worldSize+local[(value-1)%n]+1;
+    }
+    int impression(int value) const {return value<0?-ballot(-value):ballot(value);}
+};
+DecisionRoster decisionRoster(int i,bool preview=false) const {
+    DecisionRoster result;
+    result.worldSize=size();
+    for(int j=0;j<size();++j) if(!localContacts() || sameCamp(i,j)) result.local.push_back(j);
+    auto numbers=addresses(i);
+    result.self=numbers[i];
+    result.internal=menu(i,preview);
+    for(auto& c:result.internal) result.shown.push_back(localChoice(i,c,numbers));
+    return result;
+}
 std::string options(int i,bool preview=false) const {
     if(!member(i)) return {};
     if(tactical()) return tacticalPrompt(i);
     auto& p=people[i];
     std::ostringstream s;
     auto feasible=menu(i,preview);
+    auto numbers=addresses(i);
     auto lists=[&](const char* action){
         return std::any_of(feasible.begin(),feasible.end(),[&](auto& choice){return choice.action==action;});
     };
@@ -411,16 +517,23 @@ std::string options(int i,bool preview=false) const {
             "fond of company","likes making things","hates being told what to do","worries about getting lost",
             "loves telling stories","likes solving puzzles","enjoys a challenge","protective of friends"};
         static constexpr const char* voices[]={"dry humour","soft-spoken","blunt","earnest","playful","skeptical","reflective"};
-        s<<"You are "<<p.fullName()<<" (called "<<p.name<<")"<<" (#"<<p.id<<"). "<<interests[(seed+i*3+p.rolls)%10]<<", "<<voices[(seed+i+p.rolls)%7]<<" | ";
+        s<<"You are "<<p.fullName()<<" (called "<<p.name<<")"<<" (#"<<numbers[i]<<"). "<<interests[(seed+i*3+p.rolls)%10]<<", "<<voices[(seed+i+p.rolls)%7]<<" | ";
         if(restrictedWork(i)) s<<"Light work only / avoid heavy loads and danger. ";
         if(!talking()) s<<p.brief(p,"What do you want to do?")<<" | ";
         s<<(p.giving>.5?"generous":"reserved")
          <<" | "<<(p.social>.5?"outgoing":"independent")<<" | "<<introduction(personalProfile[i]);
         s<<viewData(i);
-        if(grieving(i)) s<<" | You are grieving for "<<people[p.mourns-1].name<<".";
+        for(auto& row:introductions) if(row.observer==i) s<<" | Visitor: "<<accountText(row);
+        if(localContacts() && !talking()) s<<" | At home in your settlement"
+            <<(councilFor(i).charter.form?" / ask for a companion before welcoming visitors.":" / choose your own welcome.");
+        if(lists("report-visitor")) s<<" | report-visitor tells a local only your own latest unshared account.";
+        if(lists("claim-local")) s<<" | claim-local falsely says you belong to the listener's settlement.";
+        if(lists("question-visitor")) s<<" | Ask about their identity. A claim alone proves no membership.";
+        if(lists("check-membership")) s<<" | Verify with a nearby companion.";
+        if(grieving(i)) s<<" | You are grieving for "<<knownAs(i,p.mourns-1)<<".";
         if(preview) s<<" | You are still walking. Choose your next action for arrival at "<<destination[i].x<<","<<destination[i].y<<".";
         auto& board=councilFor(i);
-        if(board.leader>=0) s<<" | "<<board.government<<" "<<people[board.leader].name;
+        if(board.leader>=0) s<<" | "<<board.government<<" "<<knownAs(i,board.leader);
         if(!talking()){
             for(int kind=1;kind<=3;kind++){
                 int node=knownNode(i,kind);
@@ -432,7 +545,7 @@ std::string options(int i,bool preview=false) const {
         }
         if(!talking() && workPlan[i]) s<<" | Initial commitment: "<<duty(workPlan[i]);
         if(canNotice(i)){
-            s<<" | A discussion between "<<people[initiator].name<<" and "<<people[listener].name
+            s<<" | A discussion between "<<knownAs(i,initiator)<<" and "<<knownAs(i,listener)
              <<" is taking place nearby. Approach to try to join before it ends, or ignore it. You cannot hear the words.";
         } else if(talking() && exchange){
             if(exchange==Query){
@@ -443,14 +556,14 @@ std::string options(int i,bool preview=false) const {
                      <<", "<<int(origin.distance(point)+.5)<<" metres. For give-directions include this bearing from their position.";
                 } else s<<" | You have no verified location for that resource.";
             }
-            s<<" | Goal: "<<objective()<<". "<<people[initiator].name<<" started this. Your current task: "<<p.reason
-             <<". Respond to "<<people[transcript.back().actor].name<<": "<<transcript.back().words
+            s<<" | Goal: "<<objective()<<". "<<knownAs(i,initiator)<<" started this. Your current task: "<<p.reason
+             <<". Respond to "<<knownAs(i,transcript.back().actor)<<": "<<transcript.back().words
              <<" Choose freely. Refuse preserves your task. Follow means physically walking behind the guide. Accept-order replaces your current task.";
         } else if(talking()){
             if(listener<0) s<<(meetingAtFire()?" | You are standing around a campfire with ":" | You are meeting outdoors with ")<<campSize(meetingCamp)-1
                 <<" other people. You did not know them before this encounter. Decide privately whom to trust. Your only required task is Delegate work. Choose your first job from wood for houses, water, food or scouting. Everyone may gather wood or divide tasks. No invented props or backstory. Names are labels for addressing people, not evidence of familiarity.";
             s<<" Participants:";
-            for(int k=0;k<size();k++) if(k!=i && participant(k) && hears(i,k)) s<<" "<<people[k].name<<" #"<<k+1<<(listener<0?std::string(" ")+duty(workPlan[k])+" "+endorsement(ballots[k]):finishedTurn(k)?" (finished)":"");
+            for(int k=0;k<size();k++) if(k!=i && participant(k) && hears(i,k)) s<<" "<<knownAs(i,k)<<" #"<<numbers[k]<<(listener<0?std::string(" ")+duty(workPlan[k])+" "+endorsement(ballots[k]):finishedTurn(k)?" (finished)":"");
             s<<" | Earlier points you heard:";
             int budget=2400;
             for(int n=int(transcript.size())-9;n>=0 && budget>0;--n){
@@ -458,7 +571,7 @@ std::string options(int i,bool preview=false) const {
                 if(prior.session!=session) break;
                 if(!(prior.audience.contains(i))) continue;
                 auto excerpt=prior.words.substr(0,160);
-                s<<" | "<<people[prior.actor].name<<" "<<excerpt;
+                s<<" | "<<knownAs(i,prior.actor)<<" "<<excerpt;
                 budget-=int(excerpt.size());
             }
             s<<" | Recent discussion, oldest first:";
@@ -468,7 +581,7 @@ std::string options(int i,bool preview=false) const {
                 int replies=0;
                 for(int r=n+1;r<int(transcript.size());r++)
                     if(transcript[r].replyTo==n+1 && (transcript[r].audience.contains(i))) ++replies;
-                s<<" | #"<<n+1<<" "<<people[line.actor].name;
+                s<<" | #"<<n+1<<" "<<knownAs(i,line.actor);
                 if(line.replyTo && (transcript[line.replyTo-1].audience.contains(i))) s<<" replying to #"<<line.replyTo;
                 s<<" ["<<replies<<" responses]: "<<line.words;
             }
@@ -481,7 +594,7 @@ std::string options(int i,bool preview=false) const {
                 s<<" Leadership is optional: none by default, vote for a person, claim leadership yourself or crown another as monarch. Use person IDs. Keep impressions private. Default to none. Only like or dislike a speaker for a specific thing they said. Explain the effect of their latest words in impressionReason, otherwise leave it empty. If someone already took the same job, simply agree by name instead of repeating their plan.";
                 if(meetingReply(i)){
                     auto& question=transcript.back();
-                    s<<" | "<<people[question.actor].name<<" addressed YOU directly: "<<question.words
+                    s<<" | "<<knownAs(i,question.actor)<<" addressed YOU directly: "<<question.words
                      <<" | Answer them in utterance before stating your own job. Accept, decline or explain uncertainty. "
                        "Use their first name without @. Promise only your chosen job. If choosing different work, "
                        "politely decline the request. In reason explain in first person how their request affected your decision.";
@@ -496,13 +609,13 @@ std::string options(int i,bool preview=false) const {
             if(turn>=chatBudget-1) s<<" Wrap up now. Do not ask another question.";
             if(listener>=0){
                 s<<" Talking with";
-                for(int member=0;member<size();++member) if(participant(member) && member!=i) s<<" "<<people[member].name;
+                for(int member=0;member<size();++member) if(participant(member) && member!=i) s<<" "<<knownAs(i,member);
             }
         }
         } else if(reconsider(i)) s<<(stimulusUntil[i]>time?" New observation. Continue ":" Low reserves. Continue ")<<p.reason<<" or stop?";
         else s<<" Wood "<<p.wood<<", supplies "<<p.provisions<<". Walk or look in 45 degree steps: 0 east, 2 south, 4 west, 6 north. Visit 0 water, 1 berries, 2 stone, 3 reeds. Visit-wood walks to "<<(routeTimber()?"a known stand ranked by expected delivery time per log. Check stock on arrival.":"the closest known available wood.")<<" Meet targets a visible person by number. Query asks a person for a location or guide. Together invites them to follow you to a known place. Together-group invites a second nearby person. Order asks them to change their task. Choose the subject and person number only for a specific need. They can refuse.";
         if(!talking()) for(int j=0;j<size();j++) if(canAid(i,j))
-            s<<" Nearby #"<<j+1<<" needs first-aid for "<<(wound[j]?wounds[wound[j]]:"collapse")<<".";
+            s<<" Nearby #"<<numbers[j]<<" needs first-aid for "<<(wound[j]?wounds[wound[j]]:"collapse")<<".";
         s<<" Cold "<<int(p.cold*10)<<" wet clothes "<<int(p.wet*10);
         s<<" Thirst "<<int(p.thirst*10)<<" hunger "<<int(p.hunger*10)<<" fatigue "<<int(p.tired*10)<<" out of 10.";
         describeRest();
@@ -524,7 +637,7 @@ std::string options(int i,bool preview=false) const {
         auto describeRack=[&](int site){
             if(!mealAccess(i,site)) return;
             auto& owner=people[site];
-            s<<" Rack #"<<site+1<<" free "<<freeRack(owner)<<"/"<<rackCapacity
+            s<<" Rack #"<<numbers[site]<<" free "<<freeRack(owner)<<"/"<<rackCapacity
              <<(owner.mealAgreement?" shared":" private")<<".";
             for(auto& lot:owner.rack.exposure.view(owner.rack.lots)) s<<" "<<lot.units<<" "<<lot.name()<<" expires "<<lot.expiry<<" rot "<<lot.rot/100.<<"s mold "<<lot.mold/100.<<"s.";
         };
@@ -532,7 +645,7 @@ std::string options(int i,bool preview=false) const {
             auto& host=people[site];
             if(!atFitting(p,host) || !host.furniture[Rack] ||
                (!siteRights(site,i) && !granaryUnits(i,site))) continue;
-            s<<" Granary #"<<site+1<<" free "<<freeRack(host)<<"/"<<rackCapacity
+            s<<" Granary #"<<numbers[site]<<" free "<<freeRack(host)<<"/"<<rackCapacity
              <<", yours "<<granaryUnits(i,site)<<", deposit "<<(granaryAccess(i,site,UseSite)?"yes":"no")
              <<", retrieve own "<<(granaryAccess(i,site,Extract)?"yes":"no")<<".";
         }
@@ -548,6 +661,14 @@ std::string options(int i,bool preview=false) const {
     if(!replayBeforeMasonry && p.skills[Masonry] && p.work==180)
         s<<" | Dressed block "<<p.dressedStone<<", fitted masonry "<<p.project.masonry
          <<". Dress 2 stone with an axe, then fit 1 block and 1 stick to slow wear.";
+    if(!historicalTreaties){
+        if(p.knowsSeam(silverSeam()) || p.silver) s<<" | Silver "<<p.silver;
+        if(atSilver(i)) s<<" / "<<(regionalYields?"tropical":"west")<<" vein left "<<silverLeft;
+        if(auto terms=treatyText(i);!terms.empty()) s<<" | "<<terms;
+        if(lists("offer-silver")) s<<" | offer-silver: one shift, mine two and hand one to the host at the seam.";
+        if(lists("cross-silver")) s<<" | cross-silver: follow the permitted route to the mine, without extracting.";
+        if(lists("offer-crossing")) s<<" | offer-crossing: passage alone.";
+    }
     if(!replayBeforeBronze && (p.seams.any() || p.outerSeams.any() || p.metalworking || p.bronzeAxes))
         s<<" | Copper "<<p.copper<<", tin "<<p.tin<<", bronze "<<p.bronze<<", bronze axes "<<p.bronzeAxes
          <<(p.metalworking?". Trained / 9 copper + 1 tin + 1 stick -> 10 bronze. 5 bronze + 1 stick -> axe.":
@@ -567,26 +688,27 @@ std::string options(int i,bool preview=false) const {
     }
     auto& request=inbox[i];
     if(request.sender>=0 && request.expires>=time && nearby(i,request.sender)){
+        if(request.choice.action=="offer-crossing") s<<" Passage alone for one charter term. No extraction.";
+        if(request.choice.action=="offer-silver") s<<" Mine two at the seam once, keep one and give the other to the holder in person.";
         if(priced(request.choice.action)) s<<(request.choice.action=="hire-wood"?
             " Cut and deliver one stick for one serving.":" Give one carried stick for one serving.");
         if(!replayBeforeDisputes && request.choice.action=="hire-wood")
             s<<" Delivery due in "<<request.expires+1-time<<"s. Missing it costs one carried stick and trust.";
-        s<<" Incoming "<<request.choice.action<<" from #"<<request.sender+1;
+        s<<" Incoming "<<localChoice(i,request.choice,numbers).action<<" from #"<<numbers[request.sender];
     }
     std::vector<bool> included(size());
     bool planning=std::any_of(feasible.begin(),feasible.end(),[](auto& c){return c.action.starts_with("party-");});
     if(planning && std::any_of(feasible.begin(),feasible.end(),[](auto& c){return c.action.starts_with("party-granary-");}))
         s<<" Workers can store one surplus serving at the named rack.";
     if(planning) s<<" | Choose one party job for the listed nearby IDs. Scout fans out from the given direction. For wood you gather and others scout. Workers decide locally. No speech required.";
-    for(auto& c:feasible) s<<((talking() && listener<0)?" / ":" ")<<c.token();
+    for(auto& c:feasible) s<<((talking() && listener<0)?" / ":" ")<<localChoice(i,c,numbers).token();
     for(auto& c:feasible){
-        if(!useAction(c.action) && !purpose(c.action) && c.action!="ask-group" && c.action!="ask" && c.action!="forgive" && c.action!="haul" && c.action!="share-home" && !c.action.starts_with("home-") && !priced(c.action) && c.action!="offer-food" && c.action!="propose-site" && c.action!="invite" &&
-           c.action!="design" && !titleActionName(c.action) && !grantAction(c.action) && !c.action.starts_with("invite-") && !c.action.starts_with("teach-")) continue;
+        if(!socialChoice(c)) continue;
         int j=c.target-1;
         if(included[j]) continue;
         included[j]=true;
         auto& link=p.ties[j];
-        s<<" | nearby #"<<j+1<<" "<<people[j].name.substr(0,24)
+        s<<" | nearby #"<<numbers[j]<<" "<<knownAs(i,j).substr(0,24)
          <<(link.anger>.15?" wary":link.trust>0?" trusted":" unfamiliar");
     }
     return s.str();
@@ -651,6 +773,12 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         note(i,verb+" / low reserves");
         return true;
     }
+    if(verb=="name-for-family" || verb=="name-for-copper"){
+        if(!renameVillage(i,verb=="name-for-family"?p.surname():"Copperfield")) return false;
+        logEvent(i,Strategy,"Named village / "+villageName(i));
+        p.retry=time+1;
+        return true;
+    }
     // These are immediate custody changes. A timed idle job would block
     // the carrier from correcting a newly accepted overload at this boundary.
     if(gearMenuActive()){
@@ -691,6 +819,11 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         p.task=Walk;
     }
     else if(verb=="visit-wood"){destination[i]=trees[k].pos;p.task=Walk;}
+    else if(verb=="mine-silver") return startSilver(i);
+    else if(verb=="visit-silver" || verb=="cross-silver"){
+        destination[i]=silverSite();
+        p.task=Walk;
+    }
     else if(verb=="visit"){destination[i]=resources[k];p.task=Walk;}
     else if(verb=="meet"){
         destination[i]=p.pos;
@@ -724,6 +857,8 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     } else if(verb.starts_with("try-")){
         if(k==Pack && gearMenuActive()) return startGearTrial(p,Gear::Pack);
         startTrial(p,k);
+    } else if(contactVerb(verb)){
+        if(!discussVisitor(i,k-1,verb)) return false;
     } else if(useAction(verb)){
         if(!respondToUse(i,k-1,verb)) return false;
     } else if(verb.starts_with("make-")){

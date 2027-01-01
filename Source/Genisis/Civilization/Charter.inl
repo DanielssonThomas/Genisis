@@ -48,6 +48,8 @@ bool civicSupport(int i,int actor,int motion,int rules) const {
 // The observer requests a question, never a result. Only binding decisions
 // use this ballot. A single resident can put an existing grant under review.
 bool convene(int actor,int motion,int rules=0,int officer=-1){
+    if(motion>=Charter::Cooperate && motion<=Charter::Recognize)
+        return !rules && askAssociation(actor,officer,motion);
     if(motion==Charter::GameReport && !rules && officer==-1) return discussGame(actor,motion,0);
     if(motion==Charter::HuntLimit && officer==-1 && (rules==0 || rules==1))
         return discussGame(actor,motion,rules?reportLife/2:reportLife);
