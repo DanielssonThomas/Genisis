@@ -171,6 +171,10 @@ try {
     if($LASTEXITCODE){throw 'LivelihoodTest compile failed'}
     & ./Intermediate/LivelihoodTest.exe
     if($LASTEXITCODE){throw 'LivelihoodTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/TerritoryTest.cpp /Fo:Intermediate/TerritoryTest.obj /Fe:Intermediate/TerritoryTest.exe
+    if($LASTEXITCODE){throw 'TerritoryTest compile failed'}
+    & ./Intermediate/TerritoryTest.exe
+    if($LASTEXITCODE){throw 'TerritoryTest failed'}
 } finally {
     Pop-Location
 }

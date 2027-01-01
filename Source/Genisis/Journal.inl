@@ -18,7 +18,8 @@ static constexpr int FishingSchema=65;
 static constexpr int KeeperSchema=66;
 static constexpr int KitchenSchema=67;
 static constexpr int CoastSchema=68;
-static constexpr int CurrentSchema=CoastSchema;
+static constexpr int TerritorySchema=69;
+static constexpr int CurrentSchema=TerritorySchema;
 static int fishWidth(int schema){return schema<CoastSchema?coastBank:fishCount;}
 // Historical count vectors end just before the old Unknown sentinel.
 static int foodWidth(int schema){
@@ -50,6 +51,7 @@ void replayInventory(int schema){
     historicalKitchens=schema<KitchenSchema;
     historicalKeepers=schema<KeeperSchema;
     historicalFishing=schema<FishingSchema;
+    historicalTerritory=schema<TerritorySchema;
     historicalCoast=schema<CoastSchema;
     historicalHunting=schema<HuntingSchema;
     historicalExposure=schema<ExposureSchema;
@@ -689,6 +691,7 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         }
         for(auto& p:people) r(p.outerSeams);
     }
+    if(schema>=TerritorySchema && r.data) archiveTerritory(r);
 }
 std::string snapshot(int schema=CurrentSchema){
     if((regionalYields && schema<YieldSchema) || (continental() && schema<59) || (schema<46 && campCount()>1)) return {};
@@ -824,6 +827,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     next.historicalKitchens=tape && schema<KitchenSchema;
     next.historicalKeepers=tape && schema<KeeperSchema;
     next.historicalFishing=tape && schema<FishingSchema;
+    next.historicalTerritory=tape && schema<TerritorySchema;
     next.historicalCoast=tape && schema<CoastSchema;
     next.historicalHunting=tape && schema<HuntingSchema;
     if(schema<WildlifeSchema){

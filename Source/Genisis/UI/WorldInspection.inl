@@ -57,7 +57,9 @@ void AStormView::DrawSurvey(CampUI::Sheet& ui){
     auto* player=GetOwningPlayerController();
     // Sample a fixed screen grid. Deprojection keeps labels legible at any zoom.
     const float left=Chronicle?340:12,right=ui.w-(Inspect?340:12);
-    const float width=SurveyLayer==Clearing::Storm::GroundLayer::Resources?160:113;
+    const bool territory=SurveyLayer==Clearing::Storm::GroundLayer::Territory;
+    const float width=territory?144:SurveyLayer==Clearing::Storm::GroundLayer::Resources?160:113;
+    std::map<Clearing::Storm::Cell,std::string> labels;
     const int columns=FMath::Clamp(int((right-left)/width),1,7);
     const float top=112,bottom=ui.h-80;
     if(right-left<width || bottom<=top) return;
@@ -72,7 +74,18 @@ void AStormView::DrawSurvey(CampUI::Sheet& ui){
         auto sample=world.surveyGround(spot,Selected);
         if(!sample) continue;
         ui.box(cx-width/2+3,cy-11,width-6,22,Ink,Corner);
-        ui.text(cx-width/2+5,cy,width-10,str(sample->label(SurveyLayer)),Paper,Body,true,1);
+        auto label=sample->label(SurveyLayer);
+        if(territory){
+            auto cell=world.claimCell(spot);
+            auto [entry,fresh]=labels.try_emplace(cell);
+            if(fresh){
+                auto claim=world.regionClaim(cell.first,cell.second);
+                entry->second=claim.status();
+                for(int camp:claim.camps) entry->second+=" "+std::to_string(camp+1);
+            }
+            label=entry->second;
+        }
+        ui.text(cx-width/2+5,cy,width-10,str(label),Paper,Body,true,1);
     }
 }
 
@@ -104,6 +117,19 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         if(!plot){Inspect=false;return;}
         const auto& g=plot->land;
         title=str(g.zone());
+        auto [east,north]=Storm::claimCell(ObjectSpot);
+        const auto claim=s.regionClaim(east,north);
+        field(TEXT("Territory"),str(claim.status()));
+        field(TEXT("64 m region"),FString::Printf(TEXT("%d, %d"),east,north));
+        for(auto& [party,homes]:claim.homes) for(int site:homes)
+            field(TEXT("Camp ")+number(party+1),TEXT("Occupied home #")+number(site+1));
+        for(auto& [party,workers]:claim.workers) for(int worker:workers)
+            field(TEXT("Camp ")+number(party+1),TEXT("Repeated use #")+number(worker+1));
+        for(auto [site,actor,right]:claim.agreements)
+            field(TEXT("Site #")+number(site+1),(right==Storm::Extract?TEXT("Extract #"):TEXT("Alter #"))+number(actor+1));
+        for(auto [signer,party]:claim.signatures)
+            field(TEXT("Camp ")+number(s.campOf(signer)+1)+TEXT(" #")+number(signer+1),
+                  TEXT("Recognizes camp ")+number(party+1));
         field(TEXT("Biome"),str(plot->biomeName()));
         field(TEXT("Soil"),str(g.soil()));
         field(TEXT("Elevation"),FString::Printf(TEXT("%.1f m"),g.elevation));

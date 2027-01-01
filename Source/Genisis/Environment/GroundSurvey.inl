@@ -1,5 +1,5 @@
 // Included by Storm. Surveys are transient, read-only views of explored plots.
-enum class GroundLayer { Off, Fertility, Moisture, Temperature, Biome, Resources, Building };
+enum class GroundLayer { Off, Fertility, Moisture, Temperature, Biome, Resources, Territory, Building };
 static GroundLayer nextLayer(GroundLayer layer){
     return layer==GroundLayer::Building?GroundLayer::Off:GroundLayer(int(layer)+1);
 }
@@ -10,6 +10,7 @@ static const char* layerName(GroundLayer layer){
         case GroundLayer::Temperature:return "Temperature";
         case GroundLayer::Biome:return "Biome";
         case GroundLayer::Resources:return "Resources";
+        case GroundLayer::Territory:return "Territory";
         case GroundLayer::Building:return "Foundation";
         default:return "Off";
     }

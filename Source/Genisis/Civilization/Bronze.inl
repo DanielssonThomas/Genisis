@@ -94,6 +94,7 @@ bool advanceMetal(int i){
         }
         if(--p.job.remaining) return true;
         --vein.units;
+        recordExtraction(i,vein.pos);
         p.receiveStock({vein.kind,1});
         note(i,kind==MineCopper?"Mined one copper":"Mined one tin");
     }else{

@@ -127,6 +127,25 @@ void AStormView::ShelterTitleCheck(){
         expectTitle(TitlePanelFrame==109,TEXT("Home panel drawn with long holder name"));
         FScreenshotRequest::RequestScreenshot(TEXT("ShelterTitle110.png"),false,false);
     }
+    if(frame==112){
+        if(!expectTitle(Construction::territoryOpening(s),TEXT("occupied regional site"))) return;
+        auto [east,north]=Storm::claimCell(s.people[0].site);
+        auto state=[&](){return s.regionClaim(east,north);};
+        if(!expectTitle(!s.commit(0,{"recognize-claim",3},s.options(0)) &&
+                        Construction::workTin(s) && Construction::workTin(s) &&
+                        state().status()=="Disputed" &&
+                        s.commit(0,{"recognize-claim",3},s.options(0)),TEXT("evidence before recognition"))) return;
+        if(!agree(0,2,"grant-extraction") || !checkpoint(0)) return;
+        expectTitle(state().status()=="Shared" && state().recognized.contains(1),TEXT("shared region restored"));
+        Inspect=false;
+        SurveyLayer=Storm::GroundLayer::Territory;
+        Focus=s.people[0].site;
+        Recreate();
+    }
+    if(frame==114){
+        UE_LOG(LogTemp,Display,TEXT("Territory shared and recognized after disk reload"));
+        FScreenshotRequest::RequestScreenshot(TEXT("Territory114.png"),false,false);
+    }
     if(frame%20==0 && frame<=100){
         expectTitle(TitlePanelFrame==frame-1,TEXT("Home panel drawn"));
         UE_LOG(LogTemp,Display,TEXT("Shelter title frame=%d t=%d rights=%d,%d,%d,%d guest=%d"),

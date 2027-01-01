@@ -329,6 +329,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         };
         if(controlled[i] && household(i)==household(j) && household(i))
             for(auto& item:contributionsAtHome) offer(item.action);
+        if(canRecognize(i,j)) add("recognize-claim",j+1);
         if(canRepay(i,j)) add("repay-stick",j+1);
         offer("share-home");
         offer("haul");
@@ -726,6 +727,8 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         }
         recipients[offer.sender].remove(i);
         inbox[i]={};
+    } else if(verb=="recognize-claim"){
+        if(!recognizeClaim(i,k-1)) return false;
     } else if(verb=="repay-stick"){
         if(!repayCut(i,k-1)) return false;
     } else if(verb=="leave"){

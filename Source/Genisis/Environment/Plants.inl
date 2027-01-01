@@ -147,6 +147,9 @@ void growPlants(){
 }
 void extract(Tree& tree,int count,Person& worker){
     tree.stock-=count;
+    // A loose branch picked up by hand carries no lasting evidence.
+    if(count>0 && (worker.tool || worker.bronzeAxes) && &tree<trees.data()+90)
+        recordExtraction(worker.id-1,tree.pos);
     ++stockRevision;
     if(!ecology() || &tree>=trees.data()+90) return;
     auto& type=timber(tree.species);

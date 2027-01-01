@@ -793,6 +793,7 @@ bool live(int i){
             } else {
                 int collected=takeStone(p);
                 p.stone+=collected;
+                if(collected) recordExtraction(i,resources[StoneNode]);
                 if(collected) p.clues.set(Masonry);
             }
             p.task=Think;

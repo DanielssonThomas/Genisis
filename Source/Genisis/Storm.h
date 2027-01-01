@@ -345,6 +345,8 @@ struct Storm : Watershed, CampCouncil {
     #include "Perception.inl"
     #include "Wildlife.inl"
     #include "Environment/ResourceRegions.inl"
+    #include "Construction/Territory.inl"
+    #include "Construction/TerritoryRecord.inl"
     #include "Environment/GroundSurvey.inl"
     #include "Environment/Gardens.inl"
     #include "WorldStats.inl"
