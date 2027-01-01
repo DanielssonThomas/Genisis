@@ -330,9 +330,9 @@ static void groundLayers(Storm& world){
             wet=std::max(wet,sample->water);
             dry=std::min(dry,sample->water);
             auto layer=Layer::Off;
-            for(int j=0;j<6;++j){
+            for(int j=0;j<7;++j){
                 layer=Storm::nextLayer(layer);
-                assert(layer!=Layer::Off && !sample->label(layer).empty());
+                assert(layer!=Layer::Off && (layer==Layer::Territory?!world.regionClaim(Storm::resourceCell(pos.x),Storm::resourceCell(pos.y)).status().empty():!sample->label(layer).empty()));
             }
             assert(Storm::nextLayer(layer)==Layer::Off);
         }

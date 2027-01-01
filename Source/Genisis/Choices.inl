@@ -316,6 +316,13 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         if(canMoveStock(i,kind,false)) add("withdraw",int(kind));
     }
     if(!p.consent) return result;
+    if(!incidents.empty()) for(int j=0;j<size();++j){
+        if(!canDiscussUse(i,j)) continue;
+        for(auto action:{"report-use","tolerate-use","challenge-use","make-amends"})
+            if(std::any_of(incidents.begin(),incidents.end(),[&](const auto& incident){
+                return useChoice(incident,i,j,action);
+            })) add(action,j+1);
+    }
     int offerLimit=fireside?int(result.size())+12:26;
     // Reserve room for site agreements even when ordinary supplies filled the menu.
     bool siteBusiness=controlled[i] && ((p.work==180 && holdsTitle(i,i)) ||
@@ -329,6 +336,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         };
         if(controlled[i] && household(i)==household(j) && household(i))
             for(auto& item:contributionsAtHome) offer(item.action);
+        if(canRecognize(i,j)) add("recognize-claim",j+1);
         if(canRepay(i,j)) add("repay-stick",j+1);
         offer("share-home");
         offer("haul");
@@ -549,6 +557,9 @@ std::string options(int i,bool preview=false) const {
         if(lists("harvest-hare")) s<<" | harvest-hare: slaughter the named hare for meat, hide and bone";
         if(lists("season")) s<<" | season: use one yarrow for flavor in your next cooked meal instead of rest.";
         if(lists("barter-timber")) s<<" | barter-timber: pay 1 food for 1 carried stick";
+        if(lists("report-use")) s<<" | report-use: tell a nearby holder what you saw";
+        if(lists("challenge-use")) s<<" | challenge-use: demand one stick for local work, or tolerate-use to let this incident go";
+        if(lists("make-amends")) s<<" | make-amends: give one carried stick to settle the dispute";
         if(lists("repay-stick")) s<<" | repay-stick: give 1 carried stick to settle your late delivery";
         if(lists("eat") && fishingSite(p)>=0)
             s<<" | eat: fish from the visible bank. Making a rod costs one stick and one fibre. Casting takes practice.";
@@ -569,7 +580,7 @@ std::string options(int i,bool preview=false) const {
     if(planning) s<<" | Choose one party job for the listed nearby IDs. Scout fans out from the given direction. For wood you gather and others scout. Workers decide locally. No speech required.";
     for(auto& c:feasible) s<<((talking() && listener<0)?" / ":" ")<<c.token();
     for(auto& c:feasible){
-        if(!purpose(c.action) && c.action!="ask-group" && c.action!="ask" && c.action!="forgive" && c.action!="haul" && c.action!="share-home" && !c.action.starts_with("home-") && !priced(c.action) && c.action!="offer-food" && c.action!="propose-site" && c.action!="invite" &&
+        if(!useAction(c.action) && !purpose(c.action) && c.action!="ask-group" && c.action!="ask" && c.action!="forgive" && c.action!="haul" && c.action!="share-home" && !c.action.starts_with("home-") && !priced(c.action) && c.action!="offer-food" && c.action!="propose-site" && c.action!="invite" &&
            c.action!="design" && !titleActionName(c.action) && !grantAction(c.action) && !c.action.starts_with("invite-") && !c.action.starts_with("teach-")) continue;
         int j=c.target-1;
         if(included[j]) continue;
@@ -713,6 +724,8 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     } else if(verb.starts_with("try-")){
         if(k==Pack && gearMenuActive()) return startGearTrial(p,Gear::Pack);
         startTrial(p,k);
+    } else if(useAction(verb)){
+        if(!respondToUse(i,k-1,verb)) return false;
     } else if(verb.starts_with("make-")){
         if(!upgrade(i,k)) return false;
     } else if(verb=="accept" || (verb=="decline" && k>0)){
@@ -726,6 +739,8 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
         }
         recipients[offer.sender].remove(i);
         inbox[i]={};
+    } else if(verb=="recognize-claim"){
+        if(!recognizeClaim(i,k-1)) return false;
     } else if(verb=="repay-stick"){
         if(!repayCut(i,k-1)) return false;
     } else if(verb=="leave"){

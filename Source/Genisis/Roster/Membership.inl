@@ -86,6 +86,10 @@ bool leave(int i){
     return true;
 }
 void retireResident(int i){
+    std::erase_if(incidents,[&](auto& row){
+        std::erase(row.informed,i);
+        return row.actor==i || row.challenger==i || row.informed.empty();
+    });
     auto& p=people[i];
     if(trips[i].guide==i) endTrip(i,false);
     else trips[i]={};
