@@ -16,10 +16,10 @@ bool refuseSurvey(int i,int planner){
 }
 void witnessReview(int speaker,int reviewedPower,int target,int planner,bool revoked){
     auto& board=councilFor(speaker);
-    bool surveying=planner>=0;
-    int responsible=target>=0?target:surveying?planner:speaker;
+    bool hasSurveyPlanner=planner>=0;
+    int responsible=target>=0?target:hasSurveyPlanner?planner:speaker;
     std::string outcome=std::string(Charter::label(reviewedPower))+(revoked?" revoked":" upheld");
-    if(surveying){
+    if(hasSurveyPlanner){
         if(reviewedPower==Charter::Stock) outcome+=revoked?" / no new markers":" / marker grant stands";
         else outcome+=board.groupPlan.civic?" / survey continues":" / survey cancelled";
     }
@@ -27,7 +27,7 @@ void witnessReview(int speaker,int reviewedPower,int target,int planner,bool rev
         if(!adult(j) || !sameCamp(j,speaker) || people[j].collapse || !hears(j,speaker)) continue;
         auto& p=people[j];
         int delta=0;
-        if(j!=responsible && (target>=0 || surveying)){
+        if(j!=responsible && (target>=0 || hasSurveyPlanner)){
             auto& tie=p.ties[responsible];
             int before=trustPoints(tie.trust);
             tie.trust=std::clamp(tie.trust+(revoked?-.25:.1),-.5,.5);
