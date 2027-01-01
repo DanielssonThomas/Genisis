@@ -154,6 +154,23 @@ static void equalPortions(){
     guest.eatFrom(dried,1);
     assert(guest.intake.recent.empty() && guest.hunger==1.35);
     assert(fruit.intake.protein()==1 && pulses.intake.protein()==13);
+
+    Storm camp(731,false,2);
+    camp.turns=0;
+    for(auto& diner:camp.people){
+        diner.hunger=.9;
+        diner.thirst=diner.tired=.1;
+        diner.task=Eat;
+    }
+    auto& berries=camp.people[0];
+    auto& fungi=camp.people[1];
+    berries.receiveStock(Inventory::serving(FoodGroup::Fruit,600));
+    fungi.receiveStock(Inventory::serving(FoodGroup::Fungi,600));
+    camp.step();
+    assert(!berries.hunger && fungi.hunger>.56 && fungi.hunger<.59);
+    assert(berries.intake.kcal==27 && berries.intake.protein()==1);
+    assert(fungi.intake.kcal==12 && fungi.intake.protein()==2);
+    assert(berries.supplies.eaten==1 && fungi.supplies.eaten==1);
 }
 
 static void seasoning(){
