@@ -112,7 +112,7 @@ static bool timberBounds(AGrove& grove,const Site& site,const FString& path){
     TInlineComponentArray<UInstancedStaticMeshComponent*> batches(&grove);
     for(auto* mesh:batches){
         if(!mesh->ComponentHasTag(TEXT("SurveyTimber"))) continue;
-        auto* asset=mesh->GetStaticMesh();
+        UStaticMesh* asset=mesh->GetStaticMesh();
         if(!mesh->IsRegistered() || !mesh->IsVisible() || !mesh->GetInstanceCount() ||
            !asset || !asset->GetRenderData() || !asset->GetRenderData()->LODResources.Num()) return false;
         const auto& points=asset->GetRenderData()->LODResources[0].VertexBuffers.PositionVertexBuffer;
