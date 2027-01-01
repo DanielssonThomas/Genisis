@@ -152,3 +152,64 @@ void AGrove::Interior(const Storm& s,bool refresh){
     batch->AddInstance(At(floor,yaw));
     Batches.Add(label,batch);
 }
+
+// Storm parks a sleeper at the entrance. Keep the assigned room until the
+// return trip clears the steps, even if the cutaway closes or a tick rebases From.
+bool AGrove::WalkToBed(const Storm& world,int i,V goal,double alpha,bool entering){
+    auto& passage=Passages[i];
+    auto room=passage.Room;
+    if(!room){
+        // The last outdoor stride can already be on the raised platform.
+        int host=world.place(i);
+        if(host<0) return false;
+        room={host,world.people[host].project.extension.guest==i};
+        if(!room.complete(world) || !room.spacious(world.people[host])) return false;
+    }
+    const auto& owner=world.people[room.Owner];
+    const auto plan=room.layout();
+    const V deck=Ground(room.center(world))+V(0,0,room.deck(owner));
+    const FRotator frame(0,room.yaw(owner),0);
+    const double front=-plan.outerDepth()*.5;
+    const double edge=front-plan.landing;
+    const double run=plan.stairRun(owner.project.design==Construction::Stilt);
+    const V start=frame.UnrotateVector(From[i]-deck);
+    if(!entering && start.X<=front &&
+       (start.X<=edge-run || FMath::Abs(start.Y)>plan.doorWidth*.5)){
+        passage={};
+        if(world.people[i].task!=Sleep) return false;
+    }
+
+    if(passage.Room && alpha>0 && alpha<1 && !From[i].Equals(goal,.01)){
+        const auto stop=plan.bed(passage.Slot).stop;
+        const V end=frame.UnrotateVector(goal-deck);
+        const V outer=entering?start:end,inner=entering?end:start;
+        // Build in entrance order and sample backwards on exit. Only include
+        // corners still between the current endpoints after a partial stride.
+        V points[5]={outer};
+        int n=1;
+        const double landing=FMath::Max(front-plan.landing*.5,outer.X);
+        if(outer.X<front && inner.X>landing) points[n++]=V(landing,0,0);
+        if(outer.X<stop.x-.01 && inner.X>=stop.x-.01) points[n++]=V(stop.x,0,0);
+        if(outer.X<=stop.x+.01 && inner.X>stop.x+.01) points[n++]=V(stop.x,stop.y,0);
+        points[n++]=inner;
+        double length=0;
+        for(int j=1;j<n;++j) length+=V::Dist2D(points[j-1],points[j]);
+        double remaining=length*(entering?alpha:1-alpha);
+        for(int j=1;j<n;++j){
+            double span=V::Dist2D(points[j-1],points[j]);
+            if(span>.001 && remaining<=span){
+                Last[i]=deck+frame.RotateVector(FMath::Lerp(points[j-1],points[j],remaining/span));
+                break;
+            }
+            remaining-=span;
+        }
+    }
+    const V local=frame.UnrotateVector(Last[i]-deck);
+    if(local.X<=front && (passage.Room || local.X>=edge-run)){
+        const double soil=Height(Last[i].Y*.01,-Last[i].X*.01);
+        if(FMath::Abs(local.Y)<=plan.doorWidth*.5)
+            Last[i].Z=FMath::Lerp(soil,deck.Z,FMath::Clamp(1.+(local.X-edge)/run,0.,1.));
+        else if(passage.Room) Last[i].Z=soil;
+    }
+    return bool(passage.Room);
+}

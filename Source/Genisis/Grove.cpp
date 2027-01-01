@@ -634,6 +634,7 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
     Last.resize(S.size());
     From.resize(S.size());
     IndoorSpeakers.resize(S.size());
+    Passages.resize(S.size());
     Wardrobe.resize(S.size());
     Actors.resize(S.size());
     Cords.resize(S.size());
@@ -1497,6 +1498,8 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         auto bed=FHomeRoom::sleeping(S,i);
         const bool atHearth=!bed && indoorTalk && S.participant(i);
         double bedYaw=0;
+        auto& passage=Passages[i];
+        if(atHearth || !passage.Room.complete(S)) passage={};
         if(bed){
             const auto& host=S.people[bed.Owner];
             bedYaw=bed.yaw(host);
@@ -1505,7 +1508,10 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             const auto root=bed.spacious(host)?place.root:Interiors::Point2{-30,bed.bedSide(S,slot)};
             const V anchor(root.x,root.y,bed.deck(host)+20.);
             pos=Ground(bed.center(S))+FRotator(0,bedYaw,0).RotateVector(anchor);
-            if(bed.spacious(host)) bedYaw+=place.yaw;
+            if(bed.spacious(host)){
+                bedYaw+=place.yaw;
+                passage={bed,slot};
+            }else passage={};
         }else if(atHearth){
             pos=dialogueSpot(i);
         }
@@ -1545,7 +1551,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         // A cutaway switches between two staging positions, even mid-step
         // while paused. Rebase only the speakers crossing that boundary.
         const bool changedStage=IndoorSpeakers[i]!=atHearth;
-        if(changedStage || Last[i].IsZero() || (Last[i]-pos).Size()>450)
+        if(changedStage || Last[i].IsZero() || (!passage.Room && (Last[i]-pos).Size()>450))
             From[i]=Last[i]=pos;
         IndoorSpeakers[i]=atHearth;
         V offset=pos-From[i];
@@ -1590,6 +1596,9 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         if(!bed && OpenRoom && OpenRoom.encloses(S,{Last[i].Y*.01,-Last[i].X*.01}))
             Last[i].Z=Ground(OpenRoom.center(S)).Z+OpenRoom.deck(S.people[OpenRoom.Owner]);
         else if(!bed && walking && Actors[i]) Last[i].Z=Height(Last[i].Y*.01,-Last[i].X*.01);
+        if((passage.Room || (!bed && p.task==Sleep)) && WalkToBed(S,i,pos,u,bool(bed)) &&
+           walking && !previous.Equals(Last[i],.01))
+            Heading[i]=(Last[i]-previous).Rotation().Yaw;
         if(MeadowFloor && i<2) MeadowFloor->SetVectorParameterValue(i?TEXT("ResidentB"):TEXT("ResidentA"),
             FLinearColor(Last[i].X,Last[i].Y,0,1));
         bool speaking=S.hold && S.transcript.back().actor==i;

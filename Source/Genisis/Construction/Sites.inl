@@ -33,7 +33,8 @@ bool accessClear(Point pos,double radius) const {
 }
 bool landingClear(Point at,const Construction::Project& lot,bool bay=false) const {
     Construction::Footprint room{at,lot,bay};
-    double length=Interiors::Layout::landing*.01+(lot.design==Construction::Stilt?1.04:.26);
+    using Plan=Interiors::Layout;
+    double length=(Plan::landing+Plan::stairRun(lot.design==Construction::Stilt))*.01;
     auto center=lot.local(at,room.front+length*.5);
     return accessClear(center,std::hypot(length*.5,.64)+.01);
 }

@@ -23,7 +23,7 @@ struct Footprint {
     }
     bool onLanding(Point at,double margin=0) const {
         auto p=relative(at);
-        auto end=front+Interiors::Layout::landing*.01+(project.design==Stilt?1.04:.26);
+        auto end=front+(Interiors::Layout::landing+Interiors::Layout::stairRun(project.design==Stilt))*.01;
         return p.x>=front-margin && p.x<=end+margin && fabs(p.y)<=.64+margin;
     }
     // Clip the whole stride against the open wall rectangle. A resident

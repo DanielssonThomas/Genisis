@@ -32,6 +32,12 @@ class AGrove : public AActor
     UExponentialHeightFogComponent* Mist=nullptr;
     std::vector<FVector> Last,From;
     std::vector<bool> IndoorSpeakers;
+    struct BedPassage {
+        FHomeRoom Room;
+        int Slot=0;
+    };
+    std::vector<BedPassage> Passages;
+    bool WalkToBed(const Clearing::Storm& World,int Index,FVector Goal,double Alpha,bool Entering);
     struct AnimalPose {
         FVector Origin=FVector::ZeroVector,Position=FVector::ZeroVector;
         double Yaw=0;

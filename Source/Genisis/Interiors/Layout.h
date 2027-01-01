@@ -26,6 +26,7 @@ struct Layout {
     bool bay;
     static constexpr int wall=25, doorWidth=120, doorHeight=210, landing=120, floorTop=26, raised=46;
     static constexpr int postInset=12, stakeInset=18;
+    static constexpr int stairRun(bool raisedDeck){return (raisedDeck?4:1)*26;}
     constexpr int postX() const {return depth()/2+postInset;}
     constexpr int postY() const {return width()/2+postInset;}
     static constexpr int jamb=doorWidth/2+postInset;
