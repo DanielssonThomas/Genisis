@@ -5,6 +5,38 @@ A **4 × 3 m clear room** can keep both current sleeping places and leave a
 sleeping bay merits a separate 2.4 × 2.4 m study. Both changes need new
 shells and site checks. This comparison leaves the live game unchanged.
 
+## Footprints and prices for owner review
+
+**Decision requested.** Test a two-place 4 × 3 m room on new sites and a separate 2.4 × 2.4 m sleeping bay. Keep the current shell bill for each. Treat the two larger rooms as later expansion options under [#221](https://github.com/DanielssonThomas/Genisis/issues/221). Approving a drawing for testing would leave live construction, bed counts and old saves alone.
+
+| Option | Clear floor, frontage × depth | Trial outside walls¹ | Delivered timber | Base work units | What the household gets |
+| --- | --- | --- | ---: | ---: | --- |
+| New main room | 4 × 3 m | 4.5 × 3.5 m | 6 | 180 | Two separate sleeping spaces and a central aisle. Keep the guest place even with only one resident. |
+| Separate sleeping bay | 2.4 × 2.4 m | 2.9 × 2.9 m | +6 | +180 | One guest space with its own approach. Keep the main room intact. |
+| Small family | 4 × 5 m | 4.5 × 5.5 m | 12 total | 360 total | Add 2 m of depth on a clear side for a third sleeping space and shared work area. |
+| Extended household | 5 × 6 m | 5.5 × 6.5 m | 18 total | 540 total | Add a fourth sleeping space and a wider middle for care and passing. |
+
+¹ Allow 25 cm per side for posts and walls in the first site comparison. Verify the actual structure, roof overhang, drainage, platform, woodpile, approach and rescue route separately. The outside rectangle alone cannot reserve a lot. All four plans are proposals. The extra spaces in the last two rows belong in controlled fixtures until separately approved.
+
+**Why these prices.** Preserve the opening six-timber haul and the existing sleeping-bay price. Charge another six timber and 180 base work units for each enlargement, including the roof and wall work. A household with a 4 × 3 m room could pay the same for a separate guest bay or a deeper shared room. The bay needs free land beside the house. The shared room needs an uninterrupted building site and somewhere safe for current sleepers during work. The prices are game balance proposals. A larger first shell at the old price buys more floor space per timber. It also needs more clear land and could delay the first roof on crowded or wet maps. Compare time to shelter, failed claims and hauling trips before adopting it.
+
+The last two totals assume the household starts with the proposed main room and has no separate bay. Never absorb a paid bay, subtract it from a bill or award its bed again. Defer combined or irregular sites for review. Keeping the existing layout carries no new charge. No automatic retrofit, forced move or new rent.
+
+### What the bill includes
+
+- Each current build delivers six structural timbers through eight stages. The main Bough and Byre have no additional kit. A Lodge also costs **3 sticks and 2 fibre**. A Stilt costs **4 sticks, 4 stone and 2 fibre**. Keep those extras once per main shell. The existing Lodge bay requires an installed roll and skips a second kit. Stilt bays appear in the survey, but the live extension choice is Lodge only.
+- **Worked example.** A new Lodge with a hearth, rack and roll would use 6 delivered timber, 6 sticks, 2 stone and 4 fibre. A later guest bay brings that to 12 delivered timber with the same extras. A woven flap adds 1 fibre and 12 seconds. A pivot door instead adds 2 sticks and 1 fibre and takes 20 seconds, or 16 with a bronze axe. Leaving the entrance open costs nothing. Keep [the existing door decision](https://github.com/DanielssonThomas/Genisis/issues/222#issuecomment-8191869903).
+- Work measures progress. Each 180-unit sequence carries a design factor of 0.76 for Bough, 1 for Byre, 1.16 for Lodge and 1.30 for Stilt. For example, the Lodge's nominal effort is 208.8 per sequence. Elapsed seconds depend on aptitude, ground preparation, tools and interruptions. Hauling, repairs and fitting jobs are separate. A drawn bench, basket or shelf reserves space only. No new item, recipe or storage capacity is included.
+
+### Conditions before any rollout
+
+1. Test new sites in every orientation. Recompute the entrance, work and staging positions from the actual walls. Check the existing 5 m bay offset against the complete pair of buildings. Keep clear of neighbours, resources, drops, paths and flood hazards. Preserve the existing site and every unit of stock if placement fails.
+2. Keep old and partly built homes on their saved geometry and prices. Preserve household identities, guest assignments, consent, alteration rights and evacuation. Recheck all of these and the full material bill before committing work. A failed proposal leaves the current layout in service.
+3. Reuse the current construction sequence for each paid step. Existing records cap each build at six timber and 180 progress. Larger totals would need separate, versioned progress with explicit interruption, salvage, replay and migration tests. Never raise the existing caps in place.
+4. Verify the proposed rooms in a new build with occupied beds, passing, carried loads, care, hearth access, storage, door travel and evacuation. Compare cutaway and follow views across all four tiers, replay and legacy reload. Keep the 30-resident limit. Performance, site availability and actual elapsed costs for these new rooms remain unmeasured.
+
+Current rules are in [the construction sequence](../../Source/Genisis/Construction/Blueprints.h), [site checks](../../Source/Genisis/Construction/Sites.inl), [material ledger](../../Source/Genisis/Construction/Inventory.inl), [work progression](../../Source/Genisis/Construction/Work.inl), [furnishing bills](../../Config/Shelters.txt) and [save validation](../../Source/Genisis/Journal.inl).
+
 ## Measure the present kit
 
 At `865d596`, repeat the [#217 survey](Dwelling.md) with a fresh label
@@ -63,14 +95,15 @@ uses 0.01 m units and identity mesh object transforms.
 ## Compare usable rectangles
 
 Read maxima across rooms in `stage_sizes_cm`. Approach reaches 92.8 wide,
-189.4 high and 121.8 turn. Delivery reaches 113.5 wide and 133.6 turn.
+189.4 high and 121.8 turn. The carrier's body reaches 113.5 wide and 133.6 turn during delivery.
+The carried timber needs a separate sweep.
 The axe sample reaches 191.3 high. Sleep reaches 190.8 long and 94.4 wide.
 At 165 the Lodge sleeper alone spans 190.4 × 90.7 on a 134 × 78 board.
 Use **200 × 100** per sleeper, including the child place along the side until child
 poses are measured. Keep **120 clear × 210 high** through the entrance
 and overhead along the walking route. Reserve a centred 120 × 120 landing
 on each side, with any outward leaf sweep clear of goods and occupants.
-One person uses the opening at a time. No leaf mechanism is assumed.
+Plan for one person through the opening at a time. No leaf mechanism is assumed.
 
 These are paper tests. Measure frontage W along UE Y and depth D inward
 from the front inner face. Exclude walls, posts, eaves and stairs. Reserve
