@@ -311,8 +311,10 @@ std::vector<Choice> menu(int i,bool preview=false) const {
     if(canSeason(i)) add("season");
     for(int kind:{DressStone,FitMasonry})
         if(canMason(i,kind)) add(masonryAction(kind),kind);
-    if(!historicalTreaties && p.knowsSeam(silverSeam()) && p.pos.distance(silverSite())>SilverReach && reachable(silverSite()))
-        add(crossing(i)?"cross-silver":"visit-silver");
+    if(!historicalTreaties && p.knowsSeam(silverSeam()) && p.pos.distance(silverSite())>SilverReach && clearPath(silverSite())){
+        if(crossing(i)) add("cross-silver");
+        else if(p.tool || p.bronzeAxes || civicPower(i,Charter::Work)) add("visit-silver");
+    }
     if(!replayBeforeBronze && metalWorker(i)){
         if(canMineSilver(i)) add("mine-silver");
         for(int kind=MineCopper;kind<=ForgeAxe;++kind)
