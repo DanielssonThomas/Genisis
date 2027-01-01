@@ -7,6 +7,7 @@ inline bool beforeBronze(Storm& world,bool beforeEntrances=false){
     world=Storm(97,false,8);
     world.replayBeforeEntrances=beforeEntrances;
     world.historicalWildlife=beforeEntrances;
+    world.historicalRooms=beforeEntrances;
     world.settle();
     for(int tick=0;tick<6000;++tick){
         world.step();

@@ -185,7 +185,11 @@ static void sharedPack(){
     owner.pos=stand.pos;
     s.observe(owner);
     assert(s.study(0,4,0));
+    // This step can also reserve a lot. Schema 24 predates the new rooms.
+    s.historicalRooms=true;
     s.step();
+    s.historicalRooms=false;
+    for(auto& actor:s.people) assert(!actor.project.spacious);
     assert(owner.sticks==1 && stand.stock==5 && owner.packWood.count[Oak]==1);
     for(auto& p:s.people) p.pos={};
     owner.wood=1;
