@@ -76,29 +76,56 @@ static void formerBuilder(){
 }
 
 static void constructionUse(){
-    for(bool granted:{false,true}){
+    for(bool existing:{true,false}) for(bool granted:{false,true}){
         Storm s;
-        assert(Construction::territoryOpening(s));
+        if(existing) assert(Construction::territoryOpening(s));
+        else{
+            assert(Construction::furnishedLodge(s,47,false));
+            s.homeCamp={0,0,1,1};
+            s.otherCouncils.resize(1);
+            s.history.localBronze.resize(2);
+        }
         auto& builder=s.people[2];
         auto& owner=s.people[0];
-        Point lot{-2,22};
-        // The larger room cannot use this parcel. Keep the original incident
-        // and both grants on the existing reservation in the same region.
-        auto saved=s.snapshot();
-        assert(!s.survey(2,false,&lot).project.claimed() && s.snapshot()==saved);
-        s.historicalRooms=true;
-        auto plan=s.survey(2,false,&lot);
-        assert(plan.project.claimed() && s.claim(2,plan));
-        s.historicalRooms=false;
-        assert(!builder.project.spacious && builder.site.distance(lot)==0);
+        if(existing){
+            Point lot{-2,22};
+            // The larger room cannot use this parcel. Keep the original
+            // incident and grants on the historical reservation.
+            auto saved=s.snapshot();
+            assert(!s.survey(2,false,&lot).project.claimed() && s.snapshot()==saved);
+            s.historicalRooms=true;
+            auto plan=s.survey(2,false,&lot);
+            assert(plan.project.claimed() && s.claim(2,plan));
+            s.historicalRooms=false;
+            assert(!builder.project.spacious && builder.site.distance(lot)==0);
+        }else{
+            // A second camp can still find a clear parcel in the same
+            // region. Physical eligibility does not confer alteration rights.
+            builder.pos={-15,-12};
+            s.facing[2]=0;
+            builder.hunger=builder.thirst=builder.tired=0;
+            s.observe(builder);
+            Storm::Lot plan;
+            for(int x=-14;x<0 && !plan.project.claimed();++x)
+                for(int y=-12;y<0 && !plan.project.claimed();++y){
+                    Point candidate{double(x),double(y)};
+                    plan=s.survey(2,false,&candidate);
+                }
+            assert(plan.project.claimed() && s.claim(2,plan) && builder.project.spacious);
+        }
+        assert(Storm::claimCell(builder.site)==Storm::claimCell(owner.site));
         builder.wood=1;
         builder.deliveries[0]=Oak;
         builder.task=Build;
         owner.pos=builder.pos=builder.project.entry(builder.site);
+        if(!existing) s.facing[0]=atan2(builder.site.y-owner.pos.y,builder.site.x-owner.pos.x);
+        assert(s.sees(owner,builder.site) && s.sees(owner,builder.pos));
         assert(s.grantSite(0,0,{2},granted?Storm::Alter:Storm::Pass));
         for(int tick=0;tick<6;++tick) s.advanceBuild(2);
         assert(builder.work>0);
         builder.task=Think;
+        assert(s.canDiscussUse(0,2));
+        assert(s.incidents.empty()==granted);
         assert(s.commit(0,{"challenge-use",3},s.options(0))==!granted);
     }
 }
