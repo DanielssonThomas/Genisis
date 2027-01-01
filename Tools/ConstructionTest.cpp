@@ -764,7 +764,11 @@ static void blockedEntrance(){
     std::exit(1);
 }
 
+#include "Construction/RoomSiteTest.h"
+#include "Construction/RoomLayoutTest.h"
 int main(){
+    roomSites();
+    checkRoomLayout();
     restoration();
     sectionWeather();
     sleepingPlaces();
