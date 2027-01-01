@@ -62,7 +62,7 @@ bool spareGame(const Person& p,const Beast& b) const {
 std::string rulesHunt(int i,const Beast& b) const {
     auto& p=people[i];
     if(!readyForTurn(i) || spareGame(p,b)) return "withdraw";
-    if(canSnare(p,b)) return "snare";
+    if(canSnare(p,b)) return spareHare(i)?"withdraw":"snare";
     return canHunt(p,b) && p.hunger>=.45?"hunt":"withdraw";
 }
 void finishHunt(){
@@ -115,6 +115,7 @@ void finishHunt(){
             "Poor returns / let game recover":"Poor returns / still need food");
     }
     logEvent(combatant,Needs,instinct);
+    if(live || (!take && canSnare(p,b))) explainSnare(combatant,live);
     if(!caught) scatter(b,p.pos);
     b.resolve=0;
     b.opponent=-1;

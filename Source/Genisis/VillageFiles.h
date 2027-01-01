@@ -266,12 +266,22 @@ public:
         donor.sticks=2;
         donor.packWood={};
         donor.packWood.add(Oak,2);
-        for(auto& beast:resumed->beasts) if(beast.kind==Storm::Hare) beast.pos={35,0};
+        resumed->people[1].poorHunts=2;
         if(!resumed->convene(1,Charter::GameReport) || !resumed->convene(0,Charter::HuntLimit,1) ||
            !resumed->limitActive(0) || !resumed->spareHare(1)) return false;
-        resumed->people[4].hunger=.8;
-        if(resumed->spareHare(4) || resumed->people[4].last.find("hungry")==std::string::npos) return false;
-        resumed->people[4].hunger=0;
+        auto dissent=MakeUnique<Storm>(*resumed);
+        auto& hunter=dissent->people[4];
+        hunter.hunger=.8;
+        hunter.pos={25,0};
+        hunter.lastHunt=-1;
+        hunter.skills[Snaring]=true;
+        hunter.sticks=hunter.fibre=1;
+        dissent->controlled[4]=false;
+        dissent->beasts={{hunter.pos,Storm::Hare}};
+        dissent->beasts[0].activity="Resting";
+        dissent->wildlifeStep();
+        if(dissent->spareHare(4) || hunter.last.find("hungry")==std::string::npos ||
+           dissent->beasts[0].keeper!=4 || hunter.fibre) return false;
         auto carer=MakeUnique<Storm>(*resumed);
         carer->people[5].collapse=4;
         carer->startCare(1,5);

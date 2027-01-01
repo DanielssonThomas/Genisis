@@ -43,7 +43,7 @@ A [pledge](../Source/Genisis/Inventory/Operations.inl) reserves one named contri
 
 The [decision on interim powers](https://github.com/DanielssonThomas/Genisis/issues/52#issuecomment-8180439308) governs survey dispatch, marker handover and the temporary rest on snaring. Local witnesses record the outcome of a challenge when the adults resolve it. A resident may refuse a survey while treating a patient or after losing trust in the planner.
 
-The snare proposal is routine business under an active work grant. Its supporters must have heard a recent local report and the motion. Missing voters count in the denominator. The mandate follows the survey signature rule and the office and work challenges. A resident can follow an informal warning, honour a vote or snare a hare despite it. The [temporary report fixture](../Source/Genisis/Civilization/Dissent.inl) samples visible wild hares until #112 provides field reports.
+The snare proposal is routine business under an active work grant. Its supporters must have heard a recent local report and the motion. Missing voters count in the denominator. The mandate follows the survey signature rule and the office and work challenges. A resident can follow an informal warning, honour a vote or snare a hare despite it. A [speaker](../Source/Genisis/Civilization/Dissent.inl) needs a poor return score of at least two from [field encounters](../Source/Genisis/Environment/Hunting.inl) or a report they accepted in conversation. The warning lasts 120 seconds. Trappers who heard the vote can explain their choice after a snare encounter resolves. Only an attempted snare spends materials.
 
 ## Current camp rules
 

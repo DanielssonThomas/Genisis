@@ -70,7 +70,7 @@ void AStormView::Details(float w,float h){
         if(Selected==board.leader) note(str(board.government),Gold);
         auto& law=board.charter;
         field(TEXT("Shared duties"),number(law.duties)+TEXT(" / 2"),Gold);
-        if(s.heardGame(Selected)) note(TEXT("Few hares nearby"),Gold);
+        if(s.heardGame(Selected)) note(TEXT("Poor hunting returns reported"),Gold);
         if(CivicMotion==Charter::HuntLimit) field(TEXT("J  /  rest"),number(CivicRules&1?s.reportLife/2:s.reportLife)+TEXT(" s"));
         if(board.gameLimit.voters) field(TEXT("Snare support"),number(board.gameLimit.yes)+TEXT(" / ")+number(board.gameLimit.voters));
         if(s.limitActive(Selected)) field(TEXT("Rest snares"),number(board.gameLimit.until-s.time)+TEXT(" s"));

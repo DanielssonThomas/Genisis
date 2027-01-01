@@ -11,7 +11,7 @@ struct Charter {
     };
     static const char* label(int action){
         constexpr const char* labels[]={"No charter","Assembly","Elected council","Nominated leader","Crown",
-            "Confirm office","Grant work","Grant stock","Challenge work","Challenge stock","Recall officer","Resolve challenge","Pledge marker","Survey trails","Report scarce hares","Rest hare snares"};
+            "Confirm office","Grant work","Grant stock","Challenge work","Challenge stock","Recall officer","Resolve challenge","Pledge marker","Survey trails","Report poor hunting returns","Rest hare snares"};
         return action>=Assembly && action<=HuntLimit?labels[action]:labels[0];
     }
     int duties=0,firstDuty=-1;

@@ -504,6 +504,11 @@ static void fieldExperience(){
     remote.ties[1].trust=.85;
     assert(camp.interact(2,1,Chat) && remote.poorHunts==2 && camp.spareGame(remote,b));
     assert(!remote.huntAttempts && !remote.skills[Snaring]);
+    auto gathering=camp;
+    gathering.fireside=true;
+    gathering.people[2].pos={};
+    assert(gathering.convene(1,Charter::GameReport));
+    assert(gathering.heardGame(0) && gathering.heardGame(1) && !gathering.heardGame(2));
     camp.moveAnimal(b,{103,0});
     camp.time+=30;
     camp.wildlifeStep();

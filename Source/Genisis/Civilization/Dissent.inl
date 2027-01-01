@@ -40,8 +40,8 @@ void witnessReview(int speaker,int reviewedPower,int target,int planner,bool rev
     }
 }
 
-// Until #112 supplies field reports, sample only the speaker's visible patch.
-// Neither the camp's exploration mask nor a global population estimate is evidence.
+// Field experience includes observed misses and reports the listener accepted.
+// Only the fireside warning has a deadline.
 static constexpr int reportLife=120;
 bool heardGame(int i) const {
     return people[i].gameReport>=0 && time-people[i].gameReport<reportLife;
@@ -74,19 +74,16 @@ bool discussGame(int i,int motion,int duration){
     auto& board=councilFor(i);
     auto& law=board.charter;
     if(motion==Charter::GameReport){
-        int seenHares=0;
-        for(auto& b:beasts) if(b.kind==Hare && b.keeper<0 && b.awayUntil<=time &&
-           people[i].pos.distance(b.pos)<=12 && sees(people[i],b.pos)) ++seenHares;
-        if(seenHares>1){
-            note(i,"I see several hares. I cannot report scarcity.");
+        if(people[i].poorHunts<2){
+            note(i,"I have no evidence of poor hunting returns.");
             return true;
         }
         for(int j=0;j<size();++j){
             if(!member(j) || !sameCamp(i,j) || !hears(j,i) || people[j].collapse) continue;
             people[j].gameReport=time;
-            people[j].remember(people[i].name+" reports few hares nearby");
+            people[j].remember(people[i].name+" reports poor hunting returns");
         }
-        note(i,seenHares?"I spotted just one hare. Let it breed.":"I saw no hares here. Rest the snares.");
+        note(i,"Game has been hard to catch. Let the hares breed.");
         logEvent(i,Strategy,people[i].last);
         return true;
     }
@@ -114,17 +111,22 @@ bool discussGame(int i,int motion,int duration){
     logEvent(i,Strategy,people[i].last);
     return true;
 }
-bool spareHare(int i){
-    if(replayBeforeDissent) return false;
-    auto& p=people[i];
-    auto& vote=councilFor(i).gameLimit;
-    bool binding=vote.witnesses.contains(i) && limitActive(i);
-    if(!binding && !heardGame(i)) return false;
-    bool restraint=p.consent && p.hunger<.73 && (binding || p.giving+p.social>=.55);
-    if(restraint) note(i,binding?"I will honour the snare vote.":"Let this hare breed. I heard there are few.");
-    else if(binding){
-        note(i,p.hunger>=.73?"I am too hungry to follow the snare limit.":"I reject the snare limit.");
-        logEvent(i,Refused,p.last);
-    }
-    return restraint;
+bool heardLimit(int i) const {
+    return councilFor(i).gameLimit.witnesses.contains(i) && limitActive(i);
+}
+bool spareHare(int i) const {
+    const auto& p=people[i];
+    return !replayBeforeDissent && p.consent && p.hunger<.73 &&
+        (heardLimit(i) || (heardGame(i) && p.giving+p.social>=.55));
+}
+// Explain the actual choice only once, after the encounter is validated.
+void explainSnare(int i,bool snared){
+    if(replayBeforeDissent) return;
+    if(heardLimit(i)){
+        if(!snared) note(i,"I will honour the snare vote.");
+        else{
+            note(i,people[i].hunger>=.73?"I am too hungry to follow the snare limit.":"I reject the snare limit.");
+            logEvent(i,Refused,people[i].last);
+        }
+    }else if(!snared && spareHare(i)) note(i,"I heard about poor returns. Let the hares recover.");
 }

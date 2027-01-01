@@ -59,7 +59,8 @@ int main(){
     assert(challenge.scheduled(3));
 
     auto hunt=councilWorld(1);
-    for(auto& beast:hunt.beasts) if(beast.kind==Storm::Hare) beast.pos={70,0};
+    assert(hunt.convene(3,Charter::GameReport) && !hunt.heardGame(0));
+    hunt.people[3].poorHunts=2;
     hunt.people[5].pos={20,0};
     assert(!hunt.convene(0,Charter::HuntLimit));
     assert(hunt.convene(3,Charter::GameReport));
@@ -75,7 +76,6 @@ int main(){
     assert(hunt.convene(0,Charter::HuntLimit,1) && hunt.gameLimit.until-hunt.time==60);
     assert(!hunt.gameLimit.witnesses.contains(3) && !hunt.spareHare(3));
     assert(hunt.gameLimit.until>hunt.time && hunt.spareHare(1) && !hunt.spareHare(4));
-    assert(hunt.people[4].last.find("hungry")!=std::string::npos);
     assert(hunt.convene(3,Charter::ContestWork) && hunt.convene(3,Charter::Resolve));
     Storm back;
     assert(back.restore(hunt.snapshot()) && back.snapshot()==hunt.snapshot());
@@ -83,24 +83,34 @@ int main(){
     back.gameLimit.witnesses.remove(0);
     assert(!back.restore(back.snapshot()));
     assert(back.restore(hunt.snapshot()));
+    auto obey=back;
+    // Without a witnessed vote this listener would dismiss an informal warning.
+    obey.people[1].social=obey.people[1].giving=0;
+    assert(obey.spareHare(1));
     back.time=back.gameLimit.until;
     back.refreshSurvey(0);
     assert(!back.limitActive(1) && !back.gameLimit.until);
     auto informal=councilWorld();
     informal.charter={};
-    informal.beasts={{Point{},Storm::Hare}};
+    informal.people[3].poorHunts=2;
     assert(informal.convene(3,Charter::GameReport) && informal.spareHare(0));
     assert(!informal.convene(0,Charter::HuntLimit));
-    for(auto* world:{&informal,&hunt}){
-        int hunter=world==&hunt?4:0;
+    for(auto [world,hunter]:{std::pair{&informal,0},std::pair{&obey,1},std::pair{&hunt,4}}){
         auto& p=world->people[hunter];
+        world->controlled[hunter]=false;
         p.pos={25,0};
+        p.lastHunt=-1;
+        if(world==&hunt) p.hunger=.8;
         p.skills[Snaring]=true;
         p.sticks=p.fibre=1;
         world->beasts={{p.pos,Storm::Hare}};
+        world->beasts[0].activity="Resting";
         world->wildlifeStep();
+        assert(p.lastHunt==world->time && !world->tactical());
         assert(world->beasts[0].keeper==(world==&hunt?hunter:-1));
         assert(p.fibre==(world==&hunt?0:1));
+        if(world==&hunt) assert(hunt.people[4].last.find("hungry")!=std::string::npos);
+        else assert(p.last.find(world==&obey?"honour":"recover")!=std::string::npos);
     }
     for(int rules=0;rules<4;++rules){
         auto world=councilWorld(rules);
@@ -239,7 +249,7 @@ int main(){
     assert(previous.restore(live.snapshot(70)) && previous.snapshot()==live.snapshot());
     Replay recorder;
     recorder.out.open("Intermediate/SurveyReplay.txt");
-    for(auto& beast:live.beasts) if(beast.kind==Storm::Hare) beast.pos={35,0};
+    live.people[3].poorHunts=2;
     auto initial=live.snapshot();
     assert(live.convene(3,Charter::GameReport));
     recorder.civic(live,3,Charter::GameReport,0);
