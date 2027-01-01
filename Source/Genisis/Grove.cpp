@@ -1333,11 +1333,12 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         for(int k=0;k<Fauna.Num();++k){
             const auto& beast=S.beasts[k];
             auto& pose=Fauna[k];
-            if(pose.Kind!=beast.kind){
+            if(pose.Kind!=beast.kind || pose.AnimalId!=beast.id){
                 if(WildSkins[k]) WildSkins[k]->DestroyComponent();
                 WildSkins[k]=nullptr;
                 pose=AnimalPose{};
                 pose.Kind=beast.kind;
+                pose.AnimalId=beast.id;
             }
             if(WildSkins[k] && (!S.revealed(beast.pos) || S.time<beast.awayUntil)) WildSkins[k]->SetVisibility(false);
             if(!S.revealed(beast.pos) || S.time<beast.awayUntil){pose.Visible=false;continue;}

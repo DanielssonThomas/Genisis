@@ -13,7 +13,8 @@ static int wood(const Storm& s){
     int total=0;
     for(auto& tree:s.trees) total+=tree.stock;
     for(auto& p:s.people){
-        total+=p.load+p.wood+p.sticks+p.rack.sticks;
+        // A fishing rod keeps its original stick in the owner's pack.
+        total+=p.load+p.wood+p.sticks+p.rack.sticks+int(p.rod);
         // A fitting reserves its materials until installation. Cancellation
         // puts those same boards back in the pack.
         if(p.job.type>=100) total+=s.kit[p.job.type-100].wood;

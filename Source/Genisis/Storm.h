@@ -198,6 +198,7 @@ struct Storm : Watershed, CampCouncil {
         p.load=0;
     }
     #include "Environment/Plants.inl"
+    #include "Environment/Fishing.inl"
     void generateWoodland(){
         for(auto& tree:trees) tree.pos={roll()*240-120,roll()*240-120};
     }
@@ -410,7 +411,7 @@ struct Storm : Watershed, CampCouncil {
     }
     static constexpr double sightRange=26;
     bool seesThreat(const Person& p,const Beast& beast) const {
-        return !beast.prey() && beast.awayUntil<=time && p.pos.distance(beast.pos)<=8 && sees(p,beast.pos);
+        return !beast.prey() && !nursing(beast) && beast.awayUntil<=time && p.pos.distance(beast.pos)<=8 && sees(p,beast.pos);
     }
     void observe(Person& p){
         if(!adult(p.id-1)) return;
@@ -482,7 +483,8 @@ struct Storm : Watershed, CampCouncil {
     void plan(int i){
         if(!adult(i)) return;
         auto& p=people[i];
-        if(fireside && (!controlled[i] || fallback[i]) && !p.load && (!p.known[0] || !p.known[1] || nearestWood(i)<0)){
+        if(fireside && (!controlled[i] || fallback[i]) && !p.load &&
+           (!p.known[0] || !p.known[1] || nearestWood(i)<0) && !(p.hunger>=.35 && fishingSite(p)>=0)){
             facing[i]=std::remainder(facing[i]+2.0943951,6.2831853);
             observe(p);
         }
@@ -509,8 +511,10 @@ struct Storm : Watershed, CampCouncil {
         if((!fireside || p.thirst>=.35) && (p.known[0] || p.water)) score(Drink,p.thirst*2-p.pos.distance(resources[0])*.005);
         if(!fireside || p.hunger>=.35){
             int stand=nearbyFruit(p);
-            if(p.known[1] || p.provisions || stand>=0){
+            int bank=fishingSite(p);
+            if(p.known[1] || p.provisions || stand>=0 || bank>=0){
                 double distance=p.pos.distance(stand>=0?trees[stand].pos:resources[1]);
+                if(bank>=0) distance=p.pos.distance(fishingBank(bank));
                 if(regionalYields && p.provisions) distance=0;
                 score(Eat,p.taste+p.hunger*2-distance*.005);
             }
@@ -643,6 +647,8 @@ struct Storm : Watershed, CampCouncil {
         }
         if(fireside) for(int i=0;i<size();++i) if(member(i)) inspectStructure(i);
         growPlants();
+        renewFish();
+        if(fireside && discussion) reviewWildlife();
         for(int i=0;i<size();i++) {
             if(!member(i)){
                 if(!people[i].granary.empty()) ageRack(people[i]);
@@ -697,7 +703,7 @@ struct Storm : Watershed, CampCouncil {
             for(auto& talk:nameTalks) if(talk.child) discussNames(*fact(talk.home),talk.child);
         }
         if(fireside && !discussion){
-            wildlifeStep();
+            wildlifeStep(&recovering);
             if(!localTurn && tactical()){
                 resolveStockStrain();
                 return;
@@ -740,7 +746,10 @@ struct Storm : Watershed, CampCouncil {
                 } else plan(i);
                 if(p.job.type<0) switch(p.task){
                     case Drink: p.reason="Thirst / nearest spring"; break;
-                    case Eat: p.reason=nearbyFruit(p)>=0?"Hunger / ripe fruit":"Hunger / berries"; break;
+                    case Eat:
+                        if(fishingSite(p)>=0) p.reason="Hunger / shore fishing";
+                        else p.reason=nearbyFruit(p)>=0?"Hunger / ripe fruit":"Hunger / berries";
+                        break;
                     case Sleep: if(!warming(p)) p.reason="Recover under roof"; break;
                     case Study: break;
                     case Build: p.reason=p.guest>=0?"Finish promised bed":"Finish dry place"; break;
@@ -783,9 +792,12 @@ struct Storm : Watershed, CampCouncil {
             case Eat:
                 if(trackSupplies()) ++p.supplies.work;
                 if(p.provisions){
+                    bool old=p.stale(time);
                     p.eatStored(time);
                     p.task=Think;
-                    note(i,p.stale(time)?"ate stale food / half nourishment":"ate stored food");
+                    note(i,(p.historicalMeals?p.stale(time):old)?"ate stale food / half nourishment":"ate stored food");
+                } else if(int bank=fishingSite(p);bank>=0){
+                    if(arrive(fishingBank(bank))) castLine(i,bank);
                 } else if(int stand=nearbyFruit(p);stand>=0){
                     if(arrive(trees[stand].pos)) gatherNearby(i);
                 } else if(arrive(resources[1])){
@@ -807,7 +819,7 @@ struct Storm : Watershed, CampCouncil {
                             crop.units-=p.provisions-stored;
                         }
                     }else p.gatherFood(time,productSpecies(Berries));
-                    p.hunger=0;
+                    if(!trackSupplies() || p.historicalMeals) p.hunger=0;
                     p.task=Think;
                     note(i,"ate berries");
                 }

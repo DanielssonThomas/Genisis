@@ -12,6 +12,7 @@ int main(){
     assert(doe!=wild.beasts.end() && std::string(doe->threat())=="Flees");
     wild.beasts={*doe};
     wild.beasts.front().pos={101,0};
+    wild.seedWildlife();
     wild.people.front().pos={100,0};
     wild.people.front().skills[Snaring]=true;
     wild.people.front().fibre=wild.people.front().sticks=1;

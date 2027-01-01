@@ -276,10 +276,16 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         for(int k=0;k<4;k++) if(p.known[k] || sees(p,resources[k])) add("visit",k);
         for(int j=0;j<size();j++) if(adult(j) && i!=j && sees(p,people[j].pos)) add("meet",j+1);
     }
+    if(!historicalKeepers && controlled[i] && herd[i] && readyForHome(i)){
+        for(auto& b:beasts) if(herdVisit(i,b)){
+            if(mayFeedHerd(i,b)) add("feed-hare",b.id);
+            if(readyForHerd(b) && canHunt(p,b)) add("harvest-hare",b.id);
+        }
+    }
     add("decline");
     add("rest");
     if((!fireside || p.thirst>=.2) && (p.water || (p.known[0] && clearPath(resources[0])))) add("drink");
-    if((!fireside || p.hunger>=.2) && (p.provisions || (p.known[1] && clearPath(resources[1])) || nearbyFruit(p)>=0)) add("eat",1);
+    if((!fireside || p.hunger>=.2) && (p.provisions || (p.known[1] && clearPath(resources[1])) || nearbyFruit(p)>=0 || fishingSite(p)>=0)) add("eat",1);
     if(int home=place(i);home>=0 && clearPath(people[home].sleepSite(i))) add("sleep",home+1);
     if(canWork(i,Build) && extensionSide(i)) add("extend");
     if(canWork(i,Build) && canAlterProject(i) && ready(p) && clearPath(p.workSite())) add("build");
@@ -298,6 +304,7 @@ std::vector<Choice> menu(int i,bool preview=false) const {
         for(int k=Hut;k<ItemCount;k++) if(canUpgrade(i,k)) add("make-"+kit[k].id,k);
     if(p.bed>=0 && p.pos.distance(people[p.bed].pos)<=(fireside?3:12) && p.bed!=i && hosts(p.bed,i)) add("leave",p.bed+1);
     if(canCook(p)) add("cook");
+    if(canSeason(i)) add("season");
     for(int kind:{DressStone,FitMasonry})
         if(canMason(i,kind)) add(masonryAction(kind),kind);
     if(!replayBeforeBronze && metalWorker(i)){
@@ -538,8 +545,13 @@ std::string options(int i,bool preview=false) const {
          <<(p.metalworking?". Trained / 9 copper + 1 tin + 1 stick -> 10 bronze. 5 bronze + 1 stick -> axe.":
             ". Try alloy after fire and stone axe with both ores.");
     if(!replayBeforeBarter){
+        if(lists("feed-hare")) s<<" | feed-hare: spend one fresh fruit or root and one water for the named hare";
+        if(lists("harvest-hare")) s<<" | harvest-hare: slaughter the named hare for meat, hide and bone";
+        if(lists("season")) s<<" | season: use one yarrow for flavor in your next cooked meal instead of rest.";
         if(lists("barter-timber")) s<<" | barter-timber: pay 1 food for 1 carried stick";
         if(lists("repay-stick")) s<<" | repay-stick: give 1 carried stick to settle your late delivery";
+        if(lists("eat") && fishingSite(p)>=0)
+            s<<" | eat: fish from the visible bank. Making a rod costs one stick and one fibre. Casting takes practice.";
         if(lists("hire-wood")) s<<" | hire-wood: pay 1 food on delivery of 1 freshly cut stick";
     }
     auto& request=inbox[i];
@@ -648,6 +660,15 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
             return true;
         }
     }
+    if(verb=="feed-hare" || verb=="harvest-hare"){
+        // The freshly validated menu names the stable animal, never a roster index.
+        for(auto& b:beasts) if(b.id==k){
+            tendHerd(b,verb=="harvest-hare");
+            p.retry=time+1;
+            return true;
+        }
+        return false;
+    }
     if(verb=="first-aid"){
         if(mayOfferCare(i,k-1)) startCare(i,k-1);
         else giveAid(i,k-1);
@@ -678,6 +699,7 @@ bool commit(int i,const Choice& c,const std::string& snapshotText,std::string sp
     else if(verb=="extend"){if(!startExtension(i)) return false;}
     else if(verb=="build") p.task=Build;
     else if(auto recipe=preservationChoice(verb)) return startPreservation(i,*recipe);
+    else if(verb=="season") return gatherSeasoning(i);
     else if(verb=="cook"){if(!startMeal(p)) return false;}
     else if(verb=="store" || verb=="withdraw"){
         if(!moveStock(i,Good(k),verb=="store")) return false;

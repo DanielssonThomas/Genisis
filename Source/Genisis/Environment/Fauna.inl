@@ -3,13 +3,16 @@ struct Niche {
     double food,water,tire,pace,avoid;
     int peak;
     const char* diet;
+    // Product site, breeding quarters, gestation, litter, care, maturity,
+    // lifespan (simulation seconds) and additional places on good ground.
+    int forage,seasons,gestation,litter,care,maturity,lifespan,places;
 };
 static constexpr Niche niches[]={
-    {.003,.004,.009,.65,6,6,"Grass and herbs"},
-    {.004,.008,.006,.38,4,19,"Roots and fungi"},
-    {.006,.005,.005,.5,8,11,"Fruit and forage"},
-    {.0035,.006,.006,.62,9,7,"Leaves and grass"},
-    {.005,.003,.007,.73,10,22,"Small prey and fruit"}
+    {.003,.004,.009,.65,6,6,"Grass and herbs",Herbs,3,  360,3, 240, 2160, 34560,8},
+    {.004,.008,.006,.38,4,19,"Roots and fungi",Fungi,4,1080,4, 720, 4320, 69120,7},
+    {.006,.005,.005,.5,8,11,"Fruit and forage",Berries,2,2160,2,2160,17280,155520,3},
+    {.0035,.006,.006,.62,9,7,"Leaves and grass",Herbs,4,1800,1,1080,8640,103680,5},
+    {.005,.003,.007,.73,10,22,"Small prey and fruit",Berries,8,600,3,480,4320,51840,5}
 };
 static double affinity(int kind,const GroundAssessment& g){
     double edge=1-fabs(2*g.canopy-1);
@@ -64,7 +67,7 @@ Point browse(Beast& b,int index,bool hungry){
             for(auto& prey:beasts) if(prey.kind==Hare && !prey.awayUntil && prey.keeper<0 && prey.pos.distance(here)<8)
                 return prey.pos;
         }
-        int food=b.kind==Boar?Fungi:b.kind==Hare || b.kind==Deer?Herbs:Berries;
+        int food=niches[b.kind].forage;
         if(harvest[food].units && productSite(food).distance(here)<16) return productSite(food);
     }
     return b.rangeGoal;

@@ -156,6 +156,19 @@ void extract(Tree& tree,int count,Person& worker){
     }else if(!tree.ready) tree.ready=time+type.renew/type.yield;
     worker.tired=unit(worker.tired+.011*type.effort*count*(worker.tool?.55:1.));
 }
+bool canSeason(int i) const {
+    const auto& p=people[i];
+    return fireside && !p.historicalMeals && !p.seasoning && p.skills[Meal] &&
+        productSpecies(Herbs)==PlantSpecies::Yarrow && harvest[Herbs].units>0 &&
+        p.pos.distance(productSite(Herbs))<=1.8 && available(i) && canWork(i,Study);
+}
+bool gatherSeasoning(int i){
+    if(!canSeason(i) || !harvest[Herbs].take(time,productSpec(Herbs).interval)) return false;
+    people[i].seasoning=true;
+    ++stockRevision;
+    note(i,"picked yarrow for seasoning");
+    return true;
+}
 bool historicalTasting=false;
 void tasteWoodland(int i){
     auto& p=people[i];
@@ -215,9 +228,12 @@ void gatherNearby(int i){
         if(!harvest[k].take(time,productSpec(k).interval)) continue;
         if(productSpec(k).preparation==Preparation::Restorative) p.tired-=.14;
         else {
-            p.hunger-=.33;
+            if(!trackSupplies() || p.historicalMeals) p.hunger-=.33;
             if(trackSupplies()){
-                p.consumeFood(Inventory::FoodGroup::Fungi);
+                if(p.historicalMeals){
+                    p.intake.eat(Inventory::FoodGroup::Fungi);
+                    ++p.supplies.eaten;
+                }else p.consumeFood(Inventory::FoodGroup::Fungi,productSpec(k).preparation);
                 ++p.supplies.work;
             }
         }

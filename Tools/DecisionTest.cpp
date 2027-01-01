@@ -139,8 +139,9 @@ static void negotiatedPlan(){
     camp.time=later;
     camp.dispatchPlan();
     assert(thirsty.task==Drink);
-    camp.beginEncounter(2,0,-1);
     camp.beasts[0].kind=Storm::Bear;
+    camp.seedWildlife();
+    camp.beginEncounter(2,0,-1);
     camp.people[2].skills.reset(Defence);
     camp.beasts[0].resolve=1;
     camp.turnRound=4;

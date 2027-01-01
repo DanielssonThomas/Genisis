@@ -5,10 +5,12 @@ using namespace Clearing;
 static int checkpoint(bool historical){
     Storm world(44,false,8);
     world.replayBeforeEntrances=historical;
+    world.historicalWildlife=historical;
     world.replayInventory(historical?Storm::EntranceSchema-1:Storm::CurrentSchema);
     world.settle();
     for(int call=0;call<1600;++call) world.step();
     world.replayBeforeEntrances=false;
+    world.finishWildlifeReplay();
     world.replayInventory(Storm::CurrentSchema);
     auto raw=world.snapshot();
     Storm loaded;

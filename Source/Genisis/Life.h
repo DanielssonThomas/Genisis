@@ -176,7 +176,7 @@ struct Life : Identity, Inventory::Stock {
     int house=Lean,host=-1,proposal=-1,trip=0,nextTalk=0,finishedMeal=0;
     int obligation=0,roomTime=0,riverTrips=0,styleRoof=0,styleWall=0,styleFloor=0,styleTrim=0;
     bool pack=false,tool=false,consent=true,localRain=false;
-    bool metalworking=false;
+    bool metalworking=false,bronzePot=false;
     std::bitset<2> seams,outerSeams;
     bool knowsSeam(int k) const {return k<2?seams[k]:outerSeams[k-2];}
     void discoverSeam(int k){if(k<2) seams.set(k);else outerSeams.set(k-2);}
@@ -201,9 +201,25 @@ struct Life : Identity, Inventory::Stock {
     Inventory::FoodGroup cooking=Inventory::FoodGroup::Unknown;
     int harvestAt=0;
     Garden garden;
-    void consumeFood(Inventory::FoodGroup group){
-        intake.eat(group);
+    bool historicalMeals=false,seasoning=false,cookingStale=false;
+    Preparation cookingMethod=Preparation::Unknown;
+    bool simmering=false;
+    void consumeFood(Inventory::FoodGroup group,Preparation method=Preparation::Fresh,bool staleServing=false,bool hot=false){
         ++supplies.eaten;
+        if(historicalMeals){
+            intake.eat(group);
+            hunger=staleServing?hunger*.5:0;
+            if(hot) mood=std::min(1.,mood+.12);
+            return;
+        }
+        bool seasoned=seasoning && (hot || method==Preparation::FireCooked);
+        if(seasoned) seasoning=false;
+        const double priorMorale=intake.morale();
+        Inventory::MealRecord serving{group,method,staleServing,seasoned,hot};
+        intake.record(serving);
+        if(group==Inventory::FoodGroup::Unknown) hunger=staleServing?hunger*.5:0;
+        else hunger=std::max(staleServing?hunger*.5:0.,hunger-serving.relief());
+        mood=std::clamp(mood-priorMorale+intake.morale(),0.,1.);
     }
     void consumeWater(Inventory::WaterSource source){
         intake.drink(source);
@@ -256,14 +272,19 @@ struct Life : Identity, Inventory::Stock {
         if(kind==Good::Water) return skills[Bucket] && units<=2-carriedStock(kind);
         if(kind<Good::Food || kind>Good::BronzeAxe ||
            units>std::numeric_limits<int>::max()-carriedStock(kind)) return false;
-        return acceptExcess || occupiedSpace(hasBarrel(),kind,units)<=capacityLitres()+1e-9;
+        return acceptExcess || occupiedSpace(hasBarrel(),kind,units)+.3*hides+.1*bones<=capacityLitres()+1e-9;
     }
     bool canStoreFood() const {return canCarry(Good::Food,1);}
     bool stale(int now) const {return foodExpiry>0 && foodExpiry-now<=120;}
     void eatStored(int now){
-        bool old=stale(now);
-        consumeFood(takeStock(Good::Food,1).food.first());
-        hunger=old?hunger*.5:0;
+        eatFrom(*this,now);
+    }
+    void eatFrom(Life& donor,int now){
+        bool old=donor.stale(now);
+        auto batch=donor.takeStock(Good::Food,1);
+        if(!batch.units) return;
+        auto method=batch.lots.empty()?Preparation::Unknown:batch.lots.front().preparation;
+        consumeFood(batch.food.first(),method,old);
     }
     void tendStores(int now,bool home,bool current=false){
         if(int spoiled=spoiledUnits(now)){
@@ -297,6 +318,11 @@ struct Life : Identity, Inventory::Stock {
             remember(current?"Harvested garden servings":"Watered garden and gathered roots");
         }
     }
+    // Private field experience. Reports can influence restraint, never practice.
+    bool rod=false;
+    int casts=0;
+    int hides=0,bones=0,huntAttempts=0,huntCatches=0;
+    int poorHunts=0,lastHunt=-1;
     int nextStudy=0,slowUntil=0;
     bool divert=false;
     int bankSide=0;
@@ -324,13 +350,13 @@ struct Life : Identity, Inventory::Stock {
     }
     int hands() const {return load==3?2:load;}
     double mass(bool historical=false) const {
-        return 6.*load+pack*1.2+(historical?0.:basket*.6)+tool*1.4+carriedStock(Good::Stone)*1.5+(historical?0.:dressedStone*3.)+
+        return .7*rod+.3*hides+.1*bones+6.*load+pack*1.2+(historical?0.:basket*.6)+tool*1.4+carriedStock(Good::Stone)*1.5+(historical?0.:dressedStone*3.)+
                .2*(carriedStock(Good::Copper)+carriedStock(Good::Tin)+carriedStock(Good::Bronze))+1.55*carriedStock(Good::BronzeAxe)+
                carriedStock(Good::Fibre)*.15+carriedStock(Good::Stick)*.55+
                .25*carriedStock(Good::Food)+.5*carriedStock(Good::Water)+.4*skills[Bucket]+.8*hasBarrel();
     }
     double volume() const {
-        return occupiedSpace(hasBarrel());
+        return occupiedSpace(hasBarrel())+.9*rod+.3*hides+.1*bones;
     }
     double risk(int units,double slope,bool shared,bool historical=false) const {
         double demand=(mass(historical)-6*load+units*6)*(shared?.55:1.)+std::max(0.,slope)*5;

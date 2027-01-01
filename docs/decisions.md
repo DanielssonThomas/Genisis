@@ -2,6 +2,26 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2027-01-01 · Coastal food and demand
+
+[#127](https://github.com/DanielssonThomas/Genisis/issues/127) adds one finite shoal beside the eastern shelf on continental maps. Sea bass use the existing seasonal check, rod practice and food lot rules. Local sight and stock determine whether a hungry settler can fish. One bank per species bounds the renewal scan to three sites every five simulation seconds. The cost is limited coverage along a long coast. [Schema 68](saves.md#camp-compatibility) preserves depletion and species identity.
+
+[LivelihoodTest](../Tools/LivelihoodTest.cpp) measures ordinary offline choices in three openings and changes one input at a time in paired comparisons. A depleted shoal sends a hungry visitor to berries. An existing axe redirects the same serving toward timber. Keeping the decision in the food planner and the existing barter system lets a worker respond immediately to local need. [Reproduce the measurements](validation.md#livelihood-comparison).
+
+## 2027-01-01 · Shore fishing
+
+[#113](https://github.com/DanielssonThomas/Genisis/issues/113) uses [two inland stocks](../Source/Genisis/Environment/Fishing.inl) with the existing growth timer. A local meal decision can spend one stick and one fibre to make a rod. Each open-water cast builds private practice up to the hardest species threshold. A successful cast removes one unit and creates a single [named serving](../Source/Genisis/Inventory/Stock.h). This bounds renewal work to two sites every five simulation seconds. It gives the first lake and river different returns without tracking individual fish. [NutritionTest](../Tools/NutritionTest.cpp) checks both stocks, handling and [save compatibility](saves.md#camp-compatibility).
+
+## 2027-01-01 · Finite wildlife
+
+[#130](https://github.com/DanielssonThomas/Genisis/issues/130) adds [species calendars](../Source/Genisis/Environment/Fauna.inl) and [family events](../Source/Genisis/Environment/AnimalFamilies.inl) to the existing animals. Every 60 simulation seconds the camp checks breeding, births, care, dispersal and natural mortality. Habitat quality and nearby forage limit litters. Seasonal timings and litter sizes are gameplay values. Movement updates balances when an animal crosses a 64 m resource boundary. Only witnesses who can see both mother and young receive the family cue in decisions.
+
+The original opening has up to 80 animals. Breeding can use up to 128 slots to bound movement and predator searches. A birth can reuse a dead animal’s slot with a fresh ID. The inspector, parent links and sightings distinguish those IDs. [Schema 63](saves.md#camp-compatibility) preserves the balances, including depleted areas. [WildlifeTest](../Tools/WildlifeTest.cpp) follows hares and boars, compares restraint with harvest, and replays birth and care from checkpoints. [VillageTest](../Tools/VillageTest.cpp) retains the historical encounter sequence and checks household formation independently under the new population rules.
+
+## 2027-01-01 · Servings and seasoning
+
+[#106](https://github.com/DanielssonThomas/Genisis/issues/106) extends [daily intake](../Source/Genisis/Inventory/Stock.h) at the point of eating. The [protein and variety rule](../Evidence/Capabilities.md#food-portions) counts each group once toward diversity. Processing changes energy and fullness once. Cooks can spend one local yarrow harvest on enjoyment. The [Pack](../Source/Genisis/UI/Inspector.inl) reads the selected resident’s latest four servings. Keeping daily totals separately lets earlier portions contribute after their rows leave the inspector. [NutritionTest](../Tools/NutritionTest.cpp) compares equal servings, reload and historical replay.
+
 ## 2026-12-31 · Regional yields
 
 [New continental openings](https://github.com/DanielssonThomas/Genisis/commit/49fe643083c3c3b2ffd3ac9842d8676fd5a62720) place five fruit plants in ordinary stand slots. Each has a separate seasonal crop. Picking preserves the stand. Taking its last timber unit leaves a stump. The banana has no timber. Regional boars and hares use the existing wildlife roster. Tropical copper and tundra tin divide the original ore supply so the number of possible bronze batches stays fixed. [Schema 61](saves.md#camp-compatibility) preserves existing camps without moving their resources.
@@ -23,6 +43,8 @@ The owner selected the 4,096 m option in the [extent comparison](finite-world.md
 ## 2026-12-31 · Harvests and shared storage
 
 [Food lots](../Source/Genisis/Inventory/Stock.h) retain their original harvest, preparation and exposure through custody changes. A container tracks the accumulated heat and dampness shared by its lots. Only the earliest deadline needs a projection until food moves or expires. The [household check](../Tools/HouseholdTest.cpp) compares single servings with a million servings in one lot.
+
+The hearth uses the existing Cook action and the cook’s own bronzeworking discovery. A reusable pot binds one bronze in the same conservation check as axes. The two servings share heat and fuel, with each serving contributing half the roots and half the pulses to protein and variety. The earlier expiry governs both servings. A cook must stay at the personal hearth through completion. Interrupting work leaves the unconverted inputs available. Run the [Village check](../Tools/Integration/Gates.ps1) with `-Checks Village` on a fresh game and look for `Kitchen gate: PASS`. The [furnishing fixture](../Tools/FurnishingTest.cpp) covers the underlying recipe, interruptions and schema 66 replay.
 
 A furnished rack has six slots across building materials, household meals and [private deposits](../Source/Genisis/Furnishings/Granary.inl). A grant controls access while ownership stays with the depositor. Revocation can therefore stop a withdrawal without confiscating food. The [furnishing check](../Tools/FurnishingTest.cpp) follows the grant, refusal and replay. [Schema 59](saves.md) preserves the separate balances. See the [cold storage evaluation](../Evidence/ColdStorage.md) for the conditions that would justify an ice trial or powered cooling.
 
@@ -51,6 +73,12 @@ The [Plan panel](play.md#watch-a-timber-journey) reads the most recent trip. [Sc
 [1371514](https://github.com/DanielssonThomas/Genisis/commit/1371514ad012c5ce05a3f3140cd6e883a2162420) gives each arrival a permanent slot so a replacement cannot inherit earlier agreements. Count active residents separately from allocated slots. The player cap stayed at 30. See [roster compatibility and reproduction](../Evidence/Roster.md) and [integration results](https://github.com/DanielssonThomas/Genisis/issues/44#issuecomment-8153603408).
 
 If Genisis ever replaces permanent slots, retain this entry and append “Superseded by” with a link to the new dated heading. Link back from the replacement.
+
+## Hare keeping (#115)
+
+A live snare places the same animal in the keeper's care. A feeding uses the first fresh fruit or root at the front of the pack, one drink and a work tick at a safe household roof. Existing home duties protect personal reserves. Hunger, thirst and exposure advance on the wildlife review clock. The keeper can catch up between reviews. When the keeper leaves, a willing adult in the same household can inherit the animal and its feeding record. Otherwise the hare returns to the local wild population.
+
+Harvest uses the hunting ledger and ends the animal's life. A keeper with supplies can choose another feeding and delay slaughter. Identity and needs stay on the animal so a transfer never restarts its production clock. See the [matched fixture](validation.md#hare-care) and [save format](saves.md#camp-compatibility).
 
 ## Release review
 

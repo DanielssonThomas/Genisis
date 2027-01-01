@@ -59,6 +59,7 @@ int appendResident(bool surveyNow){
     resizeRoster(i+1);
     auto& p=people[i];
     p.randomize(seed,i,equal);
+    p.historicalMeals=i>0 && people[0].historicalMeals;
     p.intake.firstDay=time/720+(time%720!=0);
     // Keep the historical sex bit and mix slot. Reserve a new voice key
     // even if a migrated or re-rolled resident already used this mix.
@@ -102,7 +103,17 @@ void retireResident(int i){
         if(people[j].proposal==i || j==i) people[j].proposal=-1;
         if(people[j].host==i) people[j].host=-1;
     }
-    for(auto& b:beasts) if(b.keeper==i) b.keeper=-1;
+    int successor=-1;
+    if(herd[i] && !historicalKeepers && !historicalWildlife){
+        if(auto* home=household(i)){
+            int peer=home->from==i?home->to:home->from;
+            if(adult(peer) && people[peer].consent) successor=peer;
+        }
+    }
+    for(auto& b:beasts) if(b.keeper==i){
+        transferAnimal(b,successor);
+        if(successor>=0) note(successor,"Took over care of "+std::string(b.species())+" #"+std::to_string(b.id));
+    }
     herd[i]=0;
     for(int& vote:ballots) if(vote && (vote-1)%size()==i) vote=0;
     auto& board=councilFor(i);
@@ -124,6 +135,9 @@ void retireResident(int i){
     p.job={};
     if(p.cookingOutside()) p.discardCampInput();
     p.cooking=Inventory::FoodGroup::Unknown;
+    p.cookingMethod=Preparation::Unknown;
+    p.simmering=false;
+    p.cookingStale=false;
     withdrawPermission(p.id);
     p.departed=true;
     if(p.deathCause){

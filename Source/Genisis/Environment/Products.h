@@ -42,7 +42,7 @@ enum class PlantSpecies : int {
     CommonReed=5, Yarrow=6, Embercap=7, Pea=8, Turnip=9, Taro=10, Bean=11, Mossbell=12,
     Apple=13, Plum=14, Coconut=15, Banana=16, Mango=17, Count
 };
-enum class Preparation { Fresh, Fibre, Restorative, WoodlandFood, Unknown, FireCooked, Dried, Smoked };
+enum class Preparation { Fresh, Fibre, Restorative, WoodlandFood, Unknown, FireCooked, Dried, Smoked, Stewed };
 struct CropSpec {
     const char *name,*use;
     int capacity,interval,flush=1;
@@ -103,6 +103,19 @@ static_assert([]{
     }
     return true;
 }());
+// Stable lot IDs follow catalogue order. Append new waters to keep old IDs.
+struct FishSpec {
+    const char* name;
+    int capacity,interval,seasonMask,practice,shelfLife;
+};
+inline constexpr FishSpec fishKinds[]={
+    {"Lake perch",6,180,7,2,480},
+    {"Brown trout",4,240,5,4,420},
+    {"Sea bass",5,210,7,3,450}
+};
+inline constexpr int coastBank=2;
+inline constexpr int fishCount=int(std::size(fishKinds));
+inline constexpr int castingLimit=std::max(fishKinds[0].practice,fishKinds[1].practice);
 struct Growth {
     int units=0,ready=0;
     bool take(int now,int interval,int count=1){

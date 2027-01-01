@@ -4,13 +4,13 @@ static constexpr int CareLimit=4;
 
 // A duty is a current shortage, never a second inventory or a reservation.
 // Re-evaluate the volunteer when work, health, proximity or stock changes.
-bool readyForHome(int i) const {
+bool readyForHome(int i,bool gettingFood=false) const {
     auto& p=people[i];
-    return adult(i) && !p.offer.goods.units && p.task==Think && !scheduled(i) && !p.obligation &&
+    return adult(i) && !p.offer.goods.units && (p.task==Think || (gettingFood && p.task==Eat)) && !scheduled(i) && !p.obligation &&
         p.consent && available(i) && maySwitch(i);
 }
-bool freeForHome(int i) const {
-    return !controlled[i] && !waiting[i] && readyForHome(i) && !awaitingAnswer(i) &&
+bool freeForHome(int i,bool gettingFood=false) const {
+    return !controlled[i] && !waiting[i] && readyForHome(i,gettingFood) && !awaitingAnswer(i) &&
         (inbox[i].sender<0 || inbox[i].expires<time);
 }
 bool hasSurplus(int i,Good kind) const {
@@ -213,9 +213,7 @@ bool provideCare(int caregiver,int patient,DecisionFlags& recovering){
             ++stockRevision;
             logEvent(caregiver,Cooperation,"Brought a drink during collapse",patient);
         }else if(p.hunger>1.18 && canFeed(caregiver,patient)){
-            bool stale=q.stale(time);
-            p.consumeFood(q.takeStock(Good::Food,1).food.first());
-            p.hunger=stale?p.hunger*.5:0;
+            p.eatFrom(q,time);
             ++stockRevision;
             logEvent(caregiver,Cooperation,"Brought a meal during collapse",patient);
         }else if(wound[patient] && !p.dressed){

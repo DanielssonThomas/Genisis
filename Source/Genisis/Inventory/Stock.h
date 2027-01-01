@@ -1,5 +1,6 @@
 #pragma once
 #include "../Environment/Products.h"
+#include "../Environment/Game.h"
 #include <algorithm>
 #include <limits>
 #include <vector>
@@ -9,9 +10,65 @@ enum class Good { Food, Water, Stone, Fibre, Stick, Copper, Tin, Bronze, BronzeA
 
 // Count only positively identified servings. The difference between the
 // physical total and tracked batches is unidentified (including old saves).
-enum class FoodGroup { Fruit, Fungi, Roots, Pulses, Unknown };
+enum class FoodGroup { Fruit, Fungi, Roots, Pulses, Meat, Fish, Stew, Unknown };
 enum class WaterSource { Treated, Rain, Protected, Contaminated, Unknown };
-inline constexpr int proteinGrams[]={1,2,2,13,0};
+// Game values per serving, in the same order as FoodGroup. Protein follows
+// the #22 representative portions. Energy and fullness are simulation units.
+struct ServingValue {
+    const char* name;
+    int kcal;
+    double protein;
+    int fullness;
+};
+inline constexpr ServingValue rootServing{"Roots",116,2,130};
+inline constexpr ServingValue pulseServing{"Pulses",170,13,140};
+inline constexpr ServingValue portions[]={
+    {"Fruit",27,1,125},{"Fungi",12,2,33},rootServing,
+    pulseServing,{"Meat",160,20,150},{"Fish",120,18,135},
+    {"Root and pulse stew",(rootServing.kcal+pulseServing.kcal)/2,
+        (rootServing.protein+pulseServing.protein)/2,(rootServing.fullness+pulseServing.fullness)/2},
+    {"Unidentified",0,0,0}
+};
+inline constexpr bool stewIngredient(FoodGroup group){
+    return group==FoodGroup::Roots || group==FoodGroup::Pulses;
+}
+struct MealRecord {
+    FoodGroup group=FoodGroup::Unknown;
+    Preparation preparation=Preparation::Unknown;
+    bool stale=false,seasoned=false,hot=false;
+    bool valid() const {
+        if(group==FoodGroup::Stew || preparation==Preparation::Stewed)
+            return group==FoodGroup::Stew && preparation==Preparation::Stewed && (!seasoned || hot);
+        return group>=FoodGroup::Fruit && group<=FoodGroup::Unknown &&
+            (preparation==Preparation::Fresh || preparation==Preparation::Unknown ||
+             (preparation==Preparation::WoodlandFood && group==FoodGroup::Fungi) ||
+             (preparation==Preparation::FireCooked && (hot || group==FoodGroup::Fungi)) ||
+             ((preparation==Preparation::Dried || preparation==Preparation::Smoked) && group==FoodGroup::Fruit)) &&
+            (!seasoned || hot || preparation==Preparation::FireCooked);
+    }
+    int retained() const {
+        if(preparation==Preparation::Dried) return 90;
+        if(preparation==Preparation::Smoked) return 85;
+        if(preparation==Preparation::FireCooked || preparation==Preparation::Stewed) return 95;
+        return 100;
+    }
+    int energy() const {return (portions[int(group)].kcal*retained()+50)/100;}
+    double relief() const {
+        return portions[int(group)].fullness*retained()*(stale?.5:1.)/10000.;
+    }
+    int enjoyment() const {
+        bool cooked=preparation==Preparation::FireCooked || preparation==Preparation::Stewed;
+        int base=hot?12:cooked?6:0;
+        return base+(seasoned?5:0)-(stale?5:0);
+    }
+    const char* method() const {
+        if(preparation==Preparation::Dried) return "Dried";
+        if(preparation==Preparation::Smoked) return "Smoked";
+        if(preparation==Preparation::Stewed) return "Stewed";
+        if(preparation==Preparation::FireCooked) return "Cooked";
+        return "Plain";
+    }
+};
 
 template<class Kind> struct Portions {
     int count[int(Kind::Unknown)]{};
@@ -54,6 +111,7 @@ struct FoodLot {
     Preparation preparation=Preparation::Unknown;
 
     long long rot=0,mold=0;
+    int game=-1,fish=-1;
     int fraction() const {return int((rot+mold)%100);}
 
     bool before(const FoodLot& other) const {
@@ -61,8 +119,9 @@ struct FoodLot {
     }
     const char* name() const {
         if(plant!=PlantSpecies::Unknown) return plantSpec(plant).name;
-        constexpr const char* names[]={"Fruit","Fungi","Roots","Pulses","Unidentified"};
-        return names[int(group)];
+        if(game>=0 && game<int(std::size(gameProducts))) return gameProducts[game].meat;
+        if(fish>=0 && fish<int(std::size(fishKinds))) return fishKinds[fish].name;
+        return portions[int(group)].name;
     }
 };
 using Lots=std::vector<FoodLot>;
@@ -205,24 +264,55 @@ struct Intake {
     Portions<FoodGroup> consumed;
     int safeDrinks=0,firstDay=0;
     bool missed=false;
+    int kcal=0;
+    static constexpr unsigned historySize=4;
+    std::vector<MealRecord> recent;
     void eat(FoodGroup group){consumed.add(group);}
+    void record(MealRecord meal){
+        eat(meal.group);
+        kcal+=meal.energy();
+        if(recent.size()==historySize) recent.erase(recent.begin());
+        recent.push_back(meal);
+    }
+    double morale() const {return recent.empty()?0.:recent.back().enjoyment()/100.;}
+    bool validMeals() const {
+        if(kcal<0 || !consumed.valid(10000) || recent.size()>historySize) return false;
+        auto remaining=consumed;
+        int extra=kcal;
+        for(auto& meal:recent){
+            if(!meal.valid()) return false;
+            extra-=meal.energy();
+            if(meal.group!=FoodGroup::Unknown && --remaining.count[int(meal.group)]<0) return false;
+        }
+        // Older saves can have counts with no energy evidence.
+        int maximum=0;
+        for(int i=0;i<int(FoodGroup::Unknown);++i)
+            maximum+=remaining.count[i]*portions[i].kcal;
+        return extra>=0 && extra<=maximum;
+    }
     void drink(WaterSource source){
         if(source!=WaterSource::Contaminated && source!=WaterSource::Unknown) ++safeDrinks;
     }
-    int grams(FoodGroup group) const {
-        return group==FoodGroup::Unknown?0:consumed.count[int(group)]*proteinGrams[int(group)];
+    // A stew serving counts once for energy and half against each
+    // ingredient's daily protein target. Stew is not a third variety.
+    double grams(FoodGroup group) const {
+        if(group==FoodGroup::Unknown) return 0.;
+        double servings=consumed.count[int(group)];
+        if(stewIngredient(group)) servings+=.5*consumed.count[int(FoodGroup::Stew)];
+        return servings*portions[int(group)].protein;
     }
-    int protein() const {
-        int total=0;
-        for(int i=0;i<int(FoodGroup::Unknown);++i) total+=grams(FoodGroup(i));
+    double protein() const {
+        double total=0;
+        for(int i=0;i<int(FoodGroup::Stew);++i) total+=grams(FoodGroup(i));
         return total;
     }
     bool varied() const {
         int groups=0;
         bool substantial=false;
-        for(int i=0;i<int(FoodGroup::Unknown);++i){
-            if(consumed.count[i]) ++groups;
-            if(grams(FoodGroup(i))>=8) substantial=true;
+        for(int i=0;i<int(FoodGroup::Stew);++i){
+            double amount=grams(FoodGroup(i));
+            if(amount>0) ++groups;
+            if(amount>=8) substantial=true;
         }
         return groups>=2 && substantial;
     }

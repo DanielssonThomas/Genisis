@@ -44,6 +44,8 @@ void closeSupplyDay(){
         coverage.repeatedMiss|=eligible && !covered && today.missed;
         today.missed=eligible && !covered;
         today.consumed={};
+        today.kcal=0;
+        today.recent.clear();
         today.safeDrinks=0;
         auto& day=p.supplies;
         if(covered && day.grown>day.eaten && day.collected>day.drunk &&

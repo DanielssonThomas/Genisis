@@ -42,7 +42,7 @@ inline const TCHAR* task(const Clearing::Person& p){
     if(p.job.type==Clearing::Storm::FitMasonry) return TEXT("Fitting masonry");
     if(p.job.type==Clearing::Storm::MakeAxe) return TEXT("Making stone axe");
     if(auto recipe=Clearing::Storm::preservationJob(p.job.type)) return recipe->fuel?TEXT("Smoking fruit"):TEXT("Drying fruit");
-    if(p.job.type==80) return p.cookingOutside()?TEXT("Campfire meal"):TEXT("Cooking");
+    if(p.job.type==80) return p.simmering?TEXT("Root and pulse stew"):p.cookingOutside()?TEXT("Campfire meal"):TEXT("Cooking");
     if(p.job.type==79) return TEXT("Waiting");
     if(p.job.type>=0) return TEXT("Experimenting");
     const TCHAR* verbs[]={TEXT("Planning"),TEXT("Getting water"),TEXT("Foraging"),TEXT("Resting"),

@@ -196,7 +196,11 @@ cl /nologo /EHsc /std:c++20 /O2 /fp:precise Tools\VillageTest.cpp /Fo:Intermedia
 Intermediate\VillageTest.exe
 ```
 
-StormTest covers First Storm. CampTrial compares one, eight and thirty people with a mid-run checkpoint. DecisionTest covers personal context, stale choices and refusals. Use the full suite for construction, household, cohort, gestation, loss, pack ownership, disputes and currency cases. In a separate offline forest with eight adults and varied profiles, inspect seed 4 at simulation seconds 1,221, 1,245 and 1,568 for household #12 and food gift #11 on the Bonds page of the second resident, the first delivery and a shared roof. Use seed 97 for copper, tin and bronze. Check remaining work and materials through reload, then compare votes, metal backing, refusals and paid timber in Events and Payments.
+StormTest covers First Storm. CampTrial compares one, eight and thirty people with a mid-run checkpoint. DecisionTest covers personal context, stale choices and refusals. Use the full suite for construction, household, cohort, gestation, loss, pack ownership, disputes and currency cases. Use seed 97 for copper, tin and bronze. Check remaining work and materials through reload, then compare votes, metal backing, refusals and paid timber in Events and Payments.
+
+The [offline household fixture](../Source/Genisis/Households/CareReview.h) starts eight adults on forest terrain generation 2 with seed 2864. At simulation second 766 the second and third residents form household #2 after food gift #1. Check the first delivery at 920, reload and verify that they share the second resident’s roof at 953. [HouseholdTest](../Tools/HouseholdTest.cpp) also exercises seed 4 in historical playback. That household depended on harvested bears returning.
+
+[WildlifeTest](../Tools/WildlifeTest.cpp) checks how removing both local boars keeps a range empty through the next litter while an unharvested pair breeds. Follow the first arrivals into the depleted range and compare the next birth with the control. The fixture also runs each birth checkpoint through two offline replay readers and checks keeper ownership, visible young, food scarcity and caregiver loss.
 
 For entrances, substitute [FurnishingTest](../Tools/FurnishingTest.cpp) for VillageTest above. Expect `Furnishing checks passed`. The fixture loads a simulated older home with an open entrance, checks title and grant retention in schema 48, refusal, expired alteration rights and withdrawal of consent, and compares offline flap installation across reload and replay. It checks fitting times of 12 seconds for a flap and 20 seconds for a door (16 with a bronze axe), single refunds on cancellation and pooled salvage after repair.
 
@@ -327,3 +331,68 @@ After the editor build, run `./Tools/CarryingGear/Review.ps1 -Label Trip01` in P
 Review the rear silhouette, empty mouth, load height, body clearance and inspector in the images. Full and excess should differ by four centimetres. Compare Excess and Reload for the same gear and cargo. This paused scene does not measure continuous motion, frame costs, injury frequency or packaged performance.
 
 For fitted straps, add `-FitViews` and use a fresh label. Repeat with `-Woman` to see the necklace and narrower tunic. After the ordinary gameplay and save checks, the editor poses each carrier for front, side, rear, three Walk samples, winter front and three Reach samples. Inspect continuous leather over both shoulders, around each armhole and down to the lower shell. Check both seam heights, neck clearance, sleeves and belt. The optional `-Generated` switch with `-FitViews` replaces this second scene with the Classic procedural bodies. Its stride and reach slots are stationary unclothed and padded coat comparisons. The [Blender fit test](../Art/CarryingGear/README.md#fitted-runtime-shells) checks every Walk and Reach frame on the six approved bodies.
+
+## Hunting review
+
+After building the editor, run the game's offline review from the repository root in PowerShell.
+
+```powershell
+$engine = & ./Tools/Engine.ps1
+& "$engine/Binaries/Win64/UnrealEditor-Cmd.exe" "$PWD/Genisis.uproject" -game -NoLiveCoding -OfflineLock -NoSound -unattended -windowed -ForceRes -ResX=1920 -ResY=1080 -GroveReview -HuntingReview
+```
+
+Open `Saved/Screenshots/WindowsEditor/HuntingApproach.png`, `HuntingDecision.png`, `HuntingChoice.png` and `HuntingOutcome.png` in order. The hunter approaches deer #1, considers withdrawal or pursuit, chooses hunt and receives three meat servings, two hides and three bones. In the game log compare the four `Hunting review` lines. The scout walks during the four waiting ticks. The choice and its resolution both hold world time. This review uses the same opening, local wait and offline fallback as the portable wildlife fixture.
+
+Run `Tools/Check.ps1` for the portable checks. WildlifeTest compares seed 731 in two 64 m cells at breeding and delivery boundaries. It reports wild counts after two years, effort, arrivals and births. It also checks saved choices, stale turns, live custody, private observations and restraint. SchedulingTest exercises the shared deadline, dispatch allowance and failure paths. This fixture holds a turn without a network call.
+
+## Shore fishing
+
+Build the editor from the current checkout. From the repository root run the offline game review.
+
+```powershell
+$engine = & ./Tools/Engine.ps1
+& "$engine/Binaries/Win64/UnrealEditor-Cmd.exe" "$PWD/Genisis.uproject" -game -NoLiveCoding -OfflineLock -NoSound -unattended -windowed -ForceRes -ResX=1920 -ResY=1080 -GroveReview -FishingReview
+```
+
+Look for three `Fishing review PASS` lines in the game log. The lake should show five perch left and two practice casts. The river should show three trout left and four casts. The coast should show four sea bass left and three casts. Each settler starts without a berry location, chooses Eat, spends one stick and one fibre, practises and lands one fish. The review puts the serving down, reloads the camp and picks it up before capturing `LakeCatch.png`, `RiverCatch.png` and `CoastCatch.png` under `Saved/Screenshots/WindowsEditor`. Check the water behind the settler and the name in the catch label. Compare the activity and stock with [NutritionTest](../Tools/NutritionTest.cpp).
+
+During ordinary play, approach a visible lake, river or coastal bank where fish are rising. Open Pack and watch rod practice increase while other settlers keep their own knowledge. The lake and the coast close in winter. The river closes in summer and winter. Flooded or frozen water closes the affected bank. A missing fish returns after 180 seconds at the lake, 240 seconds at the river or 210 seconds on the coast, checked every five seconds while open. A closed season can delay the next return.
+
+## Livelihood comparison
+
+Run `./Tools/Check.ps1` from the repository root. [LivelihoodTest](../Tools/LivelihoodTest.cpp) observes the first adult in each settled opening for 2,159 offline steps. It samples each food group just before the 720-second daily reset. The direct work measures include making the rod, casting, resolving the game encounter, picking berries and working the plot. Each share uses all 2,159 steps, including travel and rest. Carried stock counts servings in the pack at the end of the observation.
+
+| Setting | Rod / game / berry / plot ticks | Direct share | Output | Servings eaten | Carried |
+| --- | --- | ---: | --- | --- | ---: |
+| Coast | 15 / 0 / 0 / 0 | 0.695% | 12 catches | 12 fish | 0 |
+| Woods | 0 / 3 / 4 / 0 | 0.324% | 1 deer in 1 attempt | 3 meat, 5 fruit, 1 fungi | 1 |
+| Field | 0 / 0 / 1 / 12 | 0.602% | 10 harvested servings | 6 fruit, 1 pulse | 4 |
+
+These starts vary equipment, terrain and opportunities together. The coastal visitor knows a nearby spring and berry patch and can make a rod. When a copy starts with the same shoal empty, the first hunger decision changes from shore fishing to berries. Within 18 ticks the visitor has eaten fruit and saved the rod materials. The forest tracker sees a resting deer within range and has a tool and prior practice. The marsh resident has a hut, clean water storage and farming knowledge, so the garden can mature between berry trips.
+
+The test moves the four harvested servings into the existing trade fixture at the same clock reading, 2,161 s. This stages access to a nearby buyer and maker. The grower’s journey is outside the measurement. Loose stone has run out. With the buyer missing an axe, the hungry maker takes a paid order. With the buyer already carrying an axe, the same pair swaps one serving for one stick. Both branches leave the buyer three servings and the worker one. The order branch saves during production and checks the final state against uninterrupted play and replay. The delivered portion keeps harvest time 2,106 s and expiry 3,906 s.
+
+## Hare care
+
+Run `./Tools/Check.ps1`. WildlifeTest follows the same hare through two offline care visits and a controlled choice, checks shelter, water and feed separately, plays both sides of the production cycle twice and imports a schema 65 camp. It also checks loss under prolonged thirst and release when the remaining adult declines care.
+
+After building GenisisEditor from this checkout, run `./Tools/Integration/Gates.ps1 -Checks Keeper -Label HareCare` from the repository root. Read `Saved/Validation/HareCare/Keeper.log` for `Keeper gate: PASS provider calls=0`. The match starts with the same seed, household and tame hare #1. At second 360, check that only the willing keeper spends a turnip and rainwater. Reload and branch to the consenting successor #3. At second 420, the hungry original keeper receives a single hare meat lot, one hide and one bone. Neglect yields nothing. The gate also reopens the harvested state and checks for a repeated award.
+
+## Local diets and population performance
+
+On 1 January 2027 the [local diets comparison](https://github.com/DanielssonThomas/Genisis/issues/97) used the [population route](../Tools/Route.ps1) from [#6](https://github.com/DanielssonThomas/Genisis/issues/6). Build GenisisEditor at each revision, then run `./Tools/Route.ps1 -Mode population -Label DietTrial -Policy offline -Speed 1` with a fresh label. These observations used 30 adults at 1080p on an i7-14700K and RTX 4070 SUPER. Each measured window advanced 180 world seconds in 180 wall seconds, with zero inference calls and zero seconds of queue age. The starting world second varied with warm-up.
+
+| Revision | Change | Frames/s | Peak RSS (MiB) | Peak device memory (MiB) |
+| --- | --- | ---: | ---: | ---: |
+| ba0bd75 | Baseline | 254.1 | 3144 | 3821 |
+| 5938375 | Meals | 240.7 | 3134 | 3843 |
+| e8f9cb1 | Wildlife families | 269.6 | 3178 | 3630 |
+| 3c81f81 | Hunting | 247.3 | 3184 | 8569 |
+| 54eb24f | Freshwater fishing | 264.4 | 3188 | 3672 |
+| b7c1bf3 | Keeper care | 252.3 | 3200 | 4119 |
+| c5b2e61 | Kitchens | 253.9 | 3182 | 4289 |
+| 5a19fb8 | Coastal fishing | 246.4 | 3160 | 4160 |
+
+Each row represents one run. Frame rate is the sample count divided by elapsed time. Device memory includes other applications. A reading with the game closed after the hunting run was 7,776 MiB. The measurements cannot isolate GPU allocation by the game or establish a sustained frame rate change.
+
+The final replay verifier matched all eight recordings. The final editor passed Storage, Keeper, Village, Decision and Desktop checks, including 18 historical migrations and the kitchen disk round trip. The scheduling test admitted one urgent request while a scout continued moving through eight simulated seconds. Live model load and queue latency remain unmeasured. These results do not change the supported population.
