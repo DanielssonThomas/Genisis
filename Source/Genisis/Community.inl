@@ -13,6 +13,7 @@ void closePromise(int i,int result){
     auto& a=*fact(p.obligation);
     a.finished=time;
     a.outcome=result;
+    if(result==1 && sameCamp(i,a.to)) civicDuty(campOf(i));
     logEvent(i,result==1?Cooperation:Refused,(result==1?"fulfilled #":result==-1?"failed #":"broken #")+std::to_string(a.id),a.to);
     p.obligation=0;
 }

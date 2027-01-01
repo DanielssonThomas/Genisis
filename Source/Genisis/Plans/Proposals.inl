@@ -28,12 +28,18 @@ void organizeSearch(int camp=0){
 }
 // Bind every choice to stable resident IDs. A stale response must never
 // substitute a new neighbour for somebody who has moved away.
+bool partyReady(int i) const {
+    return time>=councilFor(i).nextParty && available(i) && !urgent(people[i]) &&
+        !awaitingAnswer(i) && inbox[i].sender<0;
+}
 std::vector<int> workParty(int i) const {
-    if(replayBeforePlans || !authorizedPlanner(i) || time<councilFor(i).nextParty ||
-       planCovered(campOf(i)) || people[i].task!=Think ||
-       !available(i) || urgent(people[i]) || awaitingAnswer(i) || inbox[i].sender>=0) return {};
+    if(replayBeforePlans || !authorizedPlanner(i) || planCovered(campOf(i)) ||
+       people[i].task!=Think || !partyReady(i)) return {};
+    return nearbyCrew(i,5);
+}
+std::vector<int> nearbyCrew(int i,int limit) const {
     std::vector<int> crew{i};
-    for(int j=0;j<size() && crew.size()<5;++j){
+    for(int j=0;j<size() && int(crew.size())<limit;++j){
         if(!adult(j) || !sameCamp(i,j) || i==j || (!replayBeforeCare && people[j].collapse)) continue;
         if(people[i].pos.distance(people[j].pos)>6 || !sees(people[i],people[j].pos)) continue;
         crew.push_back(j);
@@ -61,14 +67,12 @@ std::vector<Choice> planChoices(int i) const {
     }
     return result;
 }
-bool commitPlan(int i,const Choice& choice){
-    if(!authorizedPlanner(i)) return false;
-    auto& board=councilFor(i);
+GroupPlan partyProposal(int i,const Choice& choice,const std::vector<int>& crew) const {
     GroupPlan proposal;
     proposal.planner=people[i].id;
     proposal.goal=choice.action.starts_with("party-wood-")?1:choice.action.starts_with("party-water-")?2:
         choice.action.starts_with("party-food-")?3:4;
-    for(int j:workParty(i)){
+    for(int j:crew){
         int kind=proposal.goal;
         int node=choice.target;
         if(kind==1 && j!=i){
@@ -91,6 +95,12 @@ bool commitPlan(int i,const Choice& choice){
         }
         proposal.members.push_back({people[j].id,kind,node,time,2});
     }
+    return proposal;
+}
+bool commitPlan(int i,const Choice& choice){
+    if(!authorizedPlanner(i)) return false;
+    auto& board=councilFor(i);
+    auto proposal=partyProposal(i,choice,workParty(i));
     int goal=proposal.goal;
     if(!proposePlan(i,std::move(proposal))) return false;
     board.nextParty=time+60;

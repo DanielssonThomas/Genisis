@@ -117,13 +117,18 @@ void retireResident(int i){
     herd[i]=0;
     for(int& vote:ballots) if(vote && (vote-1)%size()==i) vote=0;
     auto& board=councilFor(i);
+    if(board.groupPlan.civic && board.groupPlan.planner==p.id) closeSurvey(campOf(i));
     if(board.leader==i){
         board.leader=-1;
         board.government.clear();
-        board.groupPlan={};
-    } else {
+        if(!board.groupPlan.civic) board.groupPlan={};
+    }
+    if(!board.groupPlan.members.empty()){
         std::erase_if(board.groupPlan.members,[&](auto& a){return a.actor==p.id;});
-        if(board.groupPlan.members.empty()) board.groupPlan={};
+        if(board.groupPlan.members.empty()){
+            if(board.groupPlan.civic) closeSurvey(campOf(i));
+            else board.groupPlan={};
+        }
     }
     controlled[i]=waiting[i]=fallback[i]=false;
     visitors.remove(i);
@@ -139,7 +144,9 @@ void retireResident(int i){
     p.simmering=false;
     p.cookingStale=false;
     withdrawPermission(p.id);
+    leaveOffice(i);
     p.departed=true;
+    refreshSurvey(campOf(i));
     if(p.deathCause){
         for(auto& home:agreements){
             if(home.kind==TimberDispute && !home.outcome && (home.from==i || home.to==i)){

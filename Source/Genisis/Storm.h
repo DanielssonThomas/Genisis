@@ -71,6 +71,7 @@ struct Person : Life {
     auto& boards(){return extending()?project.extension.deliveries:deliveries;}
     double wet=0,cold=0;
     Task task=Think;
+    int gameReport=-1;
     int helped=-1,helpedAt=0;
     int wood=0,source=-1,partner=-1,bed=-1,until=0,retry=0,memory=0,work=0;
     bool seen=false;
@@ -334,6 +335,9 @@ struct Storm : Watershed, CampCouncil {
     #include "Furnishings/Entrances.inl"
     #include "Construction/Title.inl"
     #include "Construction/TitleRecord.inl"
+    #include "Civilization/Dissent.inl"
+    #include "Civilization/Charter.inl"
+    #include "Civilization/Survey.inl"
     #include "Community.inl"
     #include "Construction/Hauling.inl"
     #include "Construction/Transport.inl"
@@ -630,6 +634,7 @@ struct Storm : Watershed, CampCouncil {
         phaseIndex=0;
         for(int k=0;k<size();k++) tickStart[k]=people[k].pos;
         advanceWeather();
+        for(int c=0;c<campCount();++c) expireGrants(c);
         if(!replayBeforeMortality){
             for(int i=0;i<size();++i) if(member(i) && naturalDeath(i)) die(i,Person::OldAge);
             for(int i=0;i<size();++i) if(people[i].deathCause && time%5==0) shareLosses(i);

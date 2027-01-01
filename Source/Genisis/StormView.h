@@ -231,6 +231,9 @@ class AStormView : public AHUD
     UPROPERTY() TObjectPtr<class ACameraActor> Eye;
     virtual void BeginPlay() override;
     Clearing::Point Focus;
+    int CivicMotion=1,CivicRules=0;
+    unsigned RecallIndex=0;
+    int SurveyLimit=4;
     int Selected=0;
     int CheckFrame=0,Helper=-1,RateStart=0;
     virtual void DrawHUD() override;

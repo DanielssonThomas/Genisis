@@ -68,6 +68,42 @@ void AStormView::Details(float w,float h){
         auto& board=s.councilFor(Selected);
         if(s.campCount()>1 && trip.started<0) note(TEXT("Camp ")+FString::FromInt(s.campOf(Selected)+1),Gold);
         if(Selected==board.leader) note(str(board.government),Gold);
+        auto& law=board.charter;
+        field(TEXT("Shared duties"),number(law.duties)+TEXT(" / 2"),Gold);
+        if(s.heardGame(Selected)) note(TEXT("Poor hunting returns reported"),Gold);
+        if(CivicMotion==Charter::HuntLimit) field(TEXT("J  /  rest"),number(CivicRules&1?s.reportLife/2:s.reportLife)+TEXT(" s"));
+        if(board.gameLimit.voters) field(TEXT("Snare support"),number(board.gameLimit.yes)+TEXT(" / ")+number(board.gameLimit.voters));
+        if(s.limitActive(Selected)) field(TEXT("Rest snares"),number(board.gameLimit.until-s.time)+TEXT(" s"));
+        if(CivicMotion==Charter::GameReport || s.charterReady(s.campOf(Selected))){
+            field(TEXT("Charter"),str(Charter::label(law.form)),Mint);
+            field(TEXT("G  /  V to ask"),str(Charter::label(CivicMotion)),Gold);
+            int rules=law.form?int(law.unanimous)+2*int(law.pause):CivicRules;
+            field(law.form?TEXT("Rules"):TEXT("J  /  rules"),FString(rules&1?TEXT("All"):TEXT("Majority"))+
+                (rules&2?TEXT(" / pause"):TEXT(" / continue")));
+            if(law.question) field(str(Charter::label(law.question)),number(law.yes)+TEXT(" yes of ")+number(law.enrolled));
+            if(CivicMotion==Charter::Recall) field(TEXT("J  /  recall"),resident(law.recallCandidate(RecallIndex)));
+            if(law.target>=0) field(TEXT("Under review"),resident(law.target));
+            if(CivicMotion==Charter::Pledge) field(TEXT("J  /  planner"),resident(s.markerPlanner(Selected,RecallIndex)));
+            if(CivicMotion==Charter::SurveyVote) field(TEXT("J  /  crew cap"),number(SurveyLimit));
+            if(p.offer.marker) note(p.offer.claimant?TEXT("Marker held"):TEXT("Marker offered"),Gold);
+            auto& book=board.trailSurvey;
+            if(book.voters){
+                field(TEXT("Survey support"),number(book.yes)+TEXT(" of ")+number(book.voters));
+                field(TEXT("Stock support"),number(book.stockYes)+TEXT(" of ")+number(book.voters));
+                field(TEXT("Markers used"),number(book.used)+TEXT(" / ")+number(book.allowance));
+                field(TEXT("All markers"),number(book.installed));
+                if(board.groupPlan.civic){
+                    field(TEXT("Survey leader"),resident(board.groupPlan.planner-1));
+                    if(book.reserved) field(TEXT("Pledged by"),resident(book.reserved-1));
+                    field(TEXT("Volunteers"),number(int(board.groupPlan.members.size()))+TEXT(" / ")+number(book.limit));
+                    field(TEXT("Authority left"),number(book.until-s.time)+TEXT(" s"));
+                }
+            }
+            if(law.seated(Selected)) note(TEXT("Confirmed officer"),Mint);
+            if(law.work) field(TEXT("Work grant"),number(law.workUntil-s.time)+TEXT(" s"),Mint);
+            if(law.stock) field(TEXT("Stock grant"),number(law.stockUntil-s.time)+TEXT(" s"),Mint);
+            if(law.dispute) field(TEXT("Challenged"),str(Charter::label(law.dispute)),Gold);
+        }
         if(!p.goal.empty()) field(TEXT("Goal"),str(p.goal),Mint);
         if(p.task==Clearing::Walk){
             auto point=s.destination[Selected];

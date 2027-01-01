@@ -228,6 +228,90 @@ public:
            restored.personalProfile[0]!=b.personalProfile[0]) return false;
         return eraseWorld(y);
     }
+    static bool charterCheckpoint(){
+        auto probe=MakeUnique<Storm>(731,false,6);
+        probe->settle();
+        for(int tick=0;probe->talking() && tick<200;++tick) probe->step();
+        for(auto& actor:probe->people){
+            actor.social=actor.giving=actor.trust=1;
+            actor.consent=true;
+        }
+        probe->civicDuty(0);
+        for(int tick=0;tick<600 && (probe->time<60 || probe->talking());++tick) probe->step();
+        probe->civicDuty(0);
+        if(!probe->convene(0,Charter::Council,3) || !probe->convene(0,Charter::Appoint) ||
+           !probe->convene(0,Charter::Work) || !probe->convene(0,Charter::Stock) ||
+           !probe->convene(1,Charter::ContestWork) || save(*probe)!=TEXT("Camp saved")) return false;
+        FString key=UTF8_TO_TCHAR(probe->profileId.c_str());
+        auto resumed=MakeUnique<Storm>();
+        bool ok=load(*resumed,false,key)==TEXT("Camp restored") && resumed->snapshot()==probe->snapshot() &&
+            resumed->charter.unanimous && resumed->charter.pause &&
+            !resumed->civicPower(0,Charter::Work) && resumed->civicPower(0,Charter::Stock);
+        if(!eraseWorld(key) || !ok) return false;
+        if(!resumed->convene(1,Charter::Resolve)) return false;
+        resumed->profileId.clear();
+        for(int i=0;i<resumed->size();++i){
+            resumed->release(i);
+            resumed->workPlan[i]=0;
+            auto& actor=resumed->people[i];
+            actor.task=Think;
+            actor.social=actor.giving=actor.trust=1;
+            actor.consent=true;
+            actor.pos={};
+            actor.hunger=actor.thirst=actor.tired=0;
+        }
+        resumed->nextParty=resumed->time;
+        resumed->groupPlan={};
+        auto& donor=resumed->people[3];
+        donor.sticks=2;
+        donor.packWood={};
+        donor.packWood.add(Oak,2);
+        resumed->people[1].poorHunts=2;
+        if(!resumed->convene(1,Charter::GameReport) || !resumed->convene(0,Charter::HuntLimit,1) ||
+           !resumed->limitActive(0) || !resumed->spareHare(1)) return false;
+        auto dissent=MakeUnique<Storm>(*resumed);
+        auto& hunter=dissent->people[4];
+        hunter.hunger=.8;
+        hunter.pos={25,0};
+        hunter.lastHunt=-1;
+        hunter.skills[Snaring]=true;
+        hunter.sticks=hunter.fibre=1;
+        dissent->controlled[4]=false;
+        dissent->beasts={{hunter.pos,Storm::Hare}};
+        dissent->beasts[0].activity="Resting";
+        dissent->wildlifeStep();
+        if(dissent->spareHare(4) || hunter.last.find("hungry")==std::string::npos ||
+           dissent->beasts[0].keeper!=4 || hunter.fibre) return false;
+        auto carer=MakeUnique<Storm>(*resumed);
+        carer->people[5].collapse=4;
+        carer->startCare(1,5);
+        if(!carer->convene(0,Charter::SurveyVote,4) || carer->scheduled(1) ||
+           carer->people[1].last.find("urgent care")==std::string::npos) return false;
+        if(!resumed->pledgeMarker(3,0) || !resumed->approveSurvey(0,4) ||
+           !resumed->trailSurvey.reserved || save(*resumed)!=TEXT("Camp saved")) return false;
+        FString surveyKey=UTF8_TO_TCHAR(resumed->profileId.c_str());
+        ok=load(*probe,false,surveyKey)==TEXT("Camp restored") && probe->snapshot()==resumed->snapshot();
+        if(ok){
+            for(int step=0;step<40 && !probe->trailSurvey.used;++step){
+                resumed->step();
+                probe->step();
+            }
+            ok=probe->trailSurvey.used==1 && resumed->snapshot()==probe->snapshot() && !probe->modelDecisions;
+        }
+        if(ok){
+            probe->people[5].pos={20,0};
+            auto distant=probe->people[5].ties[0].trust;
+            probe->people[1].pos=probe->people[2].pos={};
+            probe->people[2].ties[0].trust=0;
+            ok=probe->convene(1,Charter::Recall,0,0) && probe->charter.dispute==Charter::Appoint &&
+                !probe->civicPower(0,Charter::Work) && probe->people[2].ties[0].trust==0;
+            for(auto& actor:probe->people) actor.trust=0;
+            ok=ok && probe->convene(1,Charter::Resolve) && !probe->charter.seated(0) &&
+                probe->people[2].ties[0].trust<0 && probe->people[5].ties[0].trust==distant &&
+                !probe->groupPlan.civic && !probe->modelDecisions;
+        }
+        return eraseWorld(surveyKey) && ok;
+    }
     static bool personalNameCheckpoint(){
         Storm rules;
         if(!Households::careOpening(rules) || !rules.household(0)) return false;

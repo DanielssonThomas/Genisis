@@ -253,7 +253,7 @@ struct Offer {
     Batch goods;
     std::vector<int> permitted;
     int claimant=0,deadline=0;
-    bool awaitingReply=false,priced=false;
+    bool awaitingReply=false,priced=false,marker=false;
     bool permits(int actor) const {
         return std::find(permitted.begin(),permitted.end(),actor)!=permitted.end();
     }
