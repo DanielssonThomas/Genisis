@@ -28,6 +28,8 @@ bool interact(int i,int j,int kind){
     if(kind==Gift && !giveFood(q,p)) return false;
     if(kind==Invite && !holdsTitle(j,j)) return false;
     if(kind==Chat){
+        introduce(i,j);
+        introduce(j,i);
         if(gameRules() && q.poorHunts>=2 && p.poorHunts<2 && sees(p,q.pos) && sees(q,p.pos)){
             const bool hungry=p.hunger>=.75;
             const bool agrees=!hungry && link.trust>=.4;
@@ -88,21 +90,23 @@ bool interact(int i,int j,int kind){
     link.trust=std::clamp(link.trust,-.5,.5);
     if(trustPoints(link.trust)!=previousTrust)
         recordReflection(i,"Agreement #"+std::to_string(event),"",j,trustPoints(link.trust)-previousTrust,
-            q.name+(kind==Kept?" kept a promise.":kind==Broken?" broke a promise.":" apologised."));
+            knownAs(i,j)+(kind==Kept?" kept a promise.":kind==Broken?" broke a promise.":" apologised."));
     link.thanks=std::min(.4,link.thanks);
     link.anger=std::min(.6,link.anger);
     if(link.evidence.size()>=4) link.evidence.erase(link.evidence.begin());
     link.evidence.push_back(event);
+    noteConduct(i,j,kind);
     if(kind==Broken || kind==Kept || kind==Sorry) signalDecision(i);
     if(fireside && (kind==Broken || kind==Kept)){
         for(int observer=0;observer<size();observer++){
             auto& witness=people[observer];
             if(!member(observer) || observer==i || observer==j || !sees(witness,p.pos) || !sees(witness,q.pos)) continue;
-            witness.remember("Saw "+q.name+(kind==Broken?" break a promise to ":" keep a promise to ")+p.name);
+            noteConduct(observer,j,kind);
+            witness.remember("Saw "+knownAs(observer,j)+(kind==Broken?" break a promise to ":" keep a promise to ")+knownAs(observer,i));
             signalDecision(observer);
         }
     }
-    if(kind!=Chat) p.remember(q.name+" / "+std::to_string(event)+(kind==Kept?" kept word":kind==Broken?" broke promise":kind==Sorry?" apologised":" spoke"));
+    if(kind!=Chat) p.remember(knownAs(i,j)+" / "+std::to_string(event)+(kind==Kept?" kept word":kind==Broken?" broke promise":kind==Sorry?" apologised":" spoke"));
     logEvent(j,record.outcome<0?Refused:Cooperation,"interaction #"+std::to_string(event),i);
     return true;
 }
@@ -333,6 +337,7 @@ bool advanceJob(int i){
     if(job.type==MakeAxe) return advanceAxe(i);
     if(masonryJob(job.type)) return advanceMasonry(i);
     if(metalJob(job.type)) return advanceMetal(i);
+    if(job.type==MineSilver) return advanceSilver(i);
     if(job.other>=0){
         auto& q=people[job.other];
         if(p.pos.distance(q.pos)>3 || !q.consent || !p.consent ||

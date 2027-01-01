@@ -173,6 +173,23 @@ void AStormView::ShelterTitleCheck(){
                     s.people[0].sticks==before+1 && s.incidents.empty(),TEXT("settled once after two restores"));
         UE_LOG(LogTemp,Display,TEXT("Territory testimony and one payment after two disk restores"));
     }
+    if(frame==117){
+        if(!expectTitle(Plans::splitOpening(s),TEXT("offline village survey and voluntary split"))) return;
+        const auto start=s.people[2].pos;
+        const auto name=s.villageName(2);
+        const auto home=s.household(2)->id;
+        const auto population=s.population();
+        if(!checkpoint(1)) return;
+        s.controlled.fill(false);
+        for(int tick=0;tick<120;++tick) s.step();
+        if(!expectTitle(s.people[2].pos.distance(start)>3 && s.people[2].work>0 &&
+            s.people[2].wood>0 && s.people[0].bed<0 && !s.people[0].consent &&
+            s.household(2) && s.household(2)->id==home && s.population()==population &&
+            s.villageName(2)==name && s.campCount()==1 && s.separateHome(2),
+            TEXT("separate lot and physical construction after reload")) || !checkpoint(0)) return;
+        UE_LOG(LogTemp,Display,TEXT("Satellite offline split after two disk restores: population=%d work=%d wood=%d"),
+            s.population(),s.people[2].work,s.people[2].wood);
+    }
     if(frame%20==0 && frame<=100){
         expectTitle(TitlePanelFrame==frame-1,TEXT("Home panel drawn"));
         UE_LOG(LogTemp,Display,TEXT("Shelter title frame=%d t=%d rights=%d,%d,%d,%d guest=%d"),

@@ -14,7 +14,7 @@ static Storm opening(){
     assert(world.snapshot(48).starts_with("Genisis 2 48 0 0 "));
     assert(world.snapshot(49).starts_with("Genisis 2 49 0 0 "));
     assert(world.snapshot(50).starts_with("Genisis 2 50 0 0 "));
-    assert(world.snapshot().starts_with("Genisis 2 73 0 0 "));
+    assert(world.snapshot().starts_with("Genisis 2 77 0 0 "));
     Storm migrated;
     assert(migrated.restore(world.snapshot(35)));
     for(auto& id:world.plantIds) id=PlantSpecies::Unknown;

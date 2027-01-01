@@ -2,6 +2,30 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2027-01-01 · Optional shared authority
+
+[#91](https://github.com/DanielssonThomas/Genisis/issues/91) limits [delegation](../Source/Genisis/Civilization/Association.inl) to calling trail survey votes. Two delegates who confirmed each other can ask their own councils to cooperate once, federate or accept a common chair. Only named signers take shared citizenship in a federation or union. Existing village and camp identities remain separate so each council can reject a survey, withhold stock or lose a work grant. Successors need their own authority and cannot use a previous delegate's signature.
+
+A willing host's occupied home represents one previously acknowledged cell. Checking its current residents, holders and the visitor's signature keeps the hall from expanding a claim. This check runs on request and inspection. The agreement ledger retains active receipts. [AssociationTest](../Tools/AssociationTest.cpp) exercises three independently governed towns, refusal and replay. The [offline gate](validation.md#shared-authority) checks disk restore and the resident view.
+
+## 2027-01-01 · Silver passage and work
+
+[#90](https://github.com/DanielssonThomas/Genisis/issues/90) uses named [camp parties and terms](../Source/Genisis/Civilization/Treaties.inl). Each representative needs personal corroboration and local charter authority. A site holder can grant the other delegate passage for one term. It binds only the people who met. Extraction needs a second signature from each party with stock authority. A shift opens a promise in the existing agreement ledger and pays a physical share in [Silver](../Source/Genisis/Civilization/Silver.inl). The finite pocket shares a surveyed seam location so travel, terrain and private discovery remain consistent. It has its own reserve and job. Regional copper and tin keep their paired indices.
+
+The holder and worker must meet at the mine to settle. This limits unattended work and avoids debt collection across the map. A completed shift authorizes just that extraction at the signing site. Other occupied sites in the cell keep their own claims. Witnesses use ordinary work incidents and the existing voluntary stick settlement. Offline choices consult current job, consent and local trust. For the [portable and editor checks](validation.md#silver-treaties), the four residents begin at a meeting beside an occupied home. [TreatyTest](../Tools/TreatyTest.cpp) also checks an ordinary survey in the remote claim cell. One seed with no visible timber at the seam required the builder to survey from a nearby stand.
+
+## 2027-01-01 · First contact
+
+[#89](https://github.com/DanielssonThomas/Genisis/issues/89) keeps [visitor accounts](../Source/Genisis/Civilization/Contact.inl) with the listener. A claim, a local response and a corroborating witness have different meanings. Settlers use existing distance, availability and consent rules during introductions. The charter affects the greeting alone. No contact changes camp assignment or site rights. A private conversation passes one account at a time, so two neighbours can retain conflicting versions. The tradeoff is one record per informed observer and visitor pair. Same-camp play needs no such records.
+
+Local numbers connect a speaker’s prompt and menu to a captured set of choices. The decision layer restores the stable target before validation and replay. [FirstContactTest](../Tools/FirstContactTest.cpp) checks anonymous first sight, local ballots, correction and reload. The [offline gate](validation.md#first-contact) follows a natural meeting through a manual disk slot.
+
+## 2027-01-01 · Work sites and separate homes
+
+[#87](https://github.com/DanielssonThomas/Genisis/issues/87) gives [residence planning](../Source/Genisis/Plans/Residence.inl) to the individual worker. A worker at a visible seam estimates up to nine copper trips or one tin trip against the last known household roof. The route estimator assumes walking. The worker compares the cost of the return trips a permanent move could save with six local log hauls and the full 180 seconds of construction through inspection. A quoted time describes that comparison under current conditions. Weather, real navigation and resource changes can interrupt the work.
+
+[Construction](../Source/Genisis/Construction/Sites.inl) releases a guest bed only after accepting the new lot. The housing agreement and each person’s original council stay intact. The founder’s permanent ID identifies the named village. Its neighbours can organize an extraction shift using the [voluntary plan review](../Source/Genisis/Plans/Assignments.inl). Their own jobs still govern stock, travel and extraction. [SatelliteTest](../Tools/SatelliteTest.cpp) compares two home locations on the same terrain with the same seam. See the [offline reload check](validation.md#separate-homes).
+
 ## 2027-01-01 · Coastal food and demand
 
 [#127](https://github.com/DanielssonThomas/Genisis/issues/127) adds one finite shoal beside the eastern shelf on continental maps. Sea bass use the existing seasonal check, rod practice and food lot rules. Local sight and stock determine whether a hungry settler can fish. One bank per species bounds the renewal scan to three sites every five simulation seconds. The cost is limited coverage along a long coast. [Schema 68](saves.md#camp-compatibility) preserves depletion and species identity.

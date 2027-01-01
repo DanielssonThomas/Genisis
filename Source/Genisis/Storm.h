@@ -341,6 +341,8 @@ struct Storm : Watershed, CampCouncil {
     #include "Community.inl"
     #include "Construction/Hauling.inl"
     #include "Construction/Transport.inl"
+    #include "Civilization/Contact.inl"
+    #include "Plans/Residence.inl"
     #include "Choices.inl"
     #include "Exchange.inl"
     #include "SpeechFacts.inl"
@@ -350,6 +352,7 @@ struct Storm : Watershed, CampCouncil {
     #include "Wildlife.inl"
     #include "Environment/ResourceRegions.inl"
     #include "Construction/Territory.inl"
+    #include "Civilization/Association.inl"
     #include "Construction/Incidents.inl"
     #include "Construction/IncidentRecord.inl"
     #include "Construction/TerritoryRecord.inl"
@@ -500,9 +503,10 @@ struct Storm : Watershed, CampCouncil {
         if(p.load){p.task=Deliver;return;}
         if(p.offer.priced && !p.offer.awaitingReply && p.offer.claimant && !urgent(p) &&
            people[p.offer.claimant-1].job.type==MakeAxe) return;
-        if(tryOfflineUse(i) || tryOfflineRepayment(i) || tryUnitTrade(i) || tryAxeOrder(i) || tryOfflineTrade(i)) return;
+        if(tryOfflineTreaty(i) || tryOfflineContact(i) || tryOfflineUse(i) || tryOfflineRepayment(i) || tryUnitTrade(i) || tryAxeOrder(i) || tryOfflineTrade(i)) return;
         if(seekCover(i)) return;
-        if(canWork(i,Build) && fireside && p.work<180 && place(i)<0 && !urgent(p)) chooseSite(i);
+        if(planResidence(i)) return;
+        if(canWork(i,Build) && fireside && p.work<180 && place(i)<0 && !urgent(p) && !waitingForBay(i)) chooseSite(i);
         if(canWork(i,Build) && canAlterProject(i) && p.patching() && !urgent(p)){
             if(ready(p)){p.task=Build;return;}
             if(study(i,4,nearestWood(i))) return;
@@ -638,6 +642,7 @@ struct Storm : Watershed, CampCouncil {
         phaseIndex=0;
         for(int k=0;k<size();k++) tickStart[k]=people[k].pos;
         advanceWeather();
+        if(!treaties.empty()) reviewShifts();
         for(int c=0;c<campCount();++c) expireGrants(c);
         if(!replayBeforeMortality){
             for(int i=0;i<size();++i) if(member(i) && naturalDeath(i)) die(i,Person::OldAge);
@@ -763,7 +768,7 @@ struct Storm : Watershed, CampCouncil {
                     case Study: break;
                     case Build: p.reason=p.guest>=0?"Finish promised bed":"Finish dry place"; break;
                     case Rest: if(!warming(p)) p.reason="Fatigue"; break;
-                    case Walk: p.reason="Searching for timber"; break;
+                    case Walk: if(!returningWithOre(i)) p.reason="Searching for timber"; break;
                     default: p.reason="Need cover / collect wood"; break;
                 }
                 decision(i,fallback[i]?"Fallback":controlled[i]?"Emergency":"Rules",p.reason);
@@ -773,7 +778,9 @@ struct Storm : Watershed, CampCouncil {
             auto arrive=[&](Point goal){return navigate(p,goal,speed);};
             switch(p.task){
             case Walk:
-                if(flooded(destination[i]) || arrive(destination[i])) p.task=Think;
+                if(flooded(destination[i]) || arrive(destination[i]) ||
+                   (!historicalTreaties && p.knowsSeam(silverSeam()) && destination[i].distance(silverSite())<.01 &&
+                    p.pos.distance(silverSite())<=SilverReach)) p.task=Think;
                 break;
             case Drink:
                 if(trackSupplies()){

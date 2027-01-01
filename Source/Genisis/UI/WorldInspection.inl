@@ -130,6 +130,9 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         for(auto [signer,party]:claim.signatures)
             field(TEXT("Camp ")+number(s.campOf(signer)+1)+TEXT(" #")+number(signer+1),
                   TEXT("Recognizes camp ")+number(party+1));
+        for(auto& pact:s.associations)
+            if(pact.region==Storm::Cell{east,north} && s.hallRecognized(pact))
+                field(TEXT("Shared hall #")+number(pact.hall+1),TEXT("Agreement #")+number(pact.agreement));
         field(TEXT("Biome"),str(plot->biomeName()));
         field(TEXT("Soil"),str(g.soil()));
         field(TEXT("Elevation"),FString::Printf(TEXT("%.1f m"),g.elevation));
@@ -146,6 +149,8 @@ void AStormView::ObjectDetails(CampUI::Sheet& ui,float x,float y){
         field(TEXT("Preparation"),str(g.prepare()));
         field(TEXT("Surface clues"),str(g.geology()));
         field(TEXT("Deposits"),plot->ore<0?FString(TEXT("Unconfirmed")):number(plot->ore)+TEXT(" ore"));
+        if(!s.historicalTreaties && s.member(Selected) && s.silverSite().distance(ObjectSpot)<=2 &&
+           s.knowsSeam(s.people[Selected],s.silverSeam())) field(TEXT("Silver ore"),number(s.silverLeft));
         break;
     }
     case Subject::Patch:

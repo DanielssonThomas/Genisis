@@ -16,7 +16,7 @@ enum Climate { Fair, Shower, Gale, Frost };
 enum class Outfit { Summer, Winter, Unclothed };
 enum Technique { Branches, Rope, Pack, Masonry, Timber, Fire, Meal, StoneAxe, Bucket, Barrel, Farming, Snaring, Defence, Footings, TechniqueCount };
 enum Item { Lean, Hut, Cabin, Hearth, Roll, Rack, Mat, Post, Pot, Hanging, Screen, Privy, WovenFlap, PivotDoor, ItemCount };
-enum Meeting { Kept, Broken, Gift, Sorry, Invite, Camp, Chat, Ask, Depart, Design, Lesson, SharedHome, TimberDispute, PaidTimber };
+enum Meeting { Kept, Broken, Gift, Sorry, Invite, Camp, Chat, Ask, Depart, Design, Lesson, SharedHome, TimberDispute, PaidTimber, SilverShift, PoliticalPact };
 struct Definition {
     std::string id;
     int wood,stone,fibre,capacity;
@@ -270,7 +270,7 @@ struct Life : Identity, Inventory::Stock {
     bool canCarry(Good kind,int units,bool acceptExcess=false) const {
         if(units<=0) return false;
         if(kind==Good::Water) return skills[Bucket] && units<=2-carriedStock(kind);
-        if(kind<Good::Food || kind>Good::BronzeAxe ||
+        if(kind<Good::Food || kind>Good::Silver ||
            units>std::numeric_limits<int>::max()-carriedStock(kind)) return false;
         return acceptExcess || occupiedSpace(hasBarrel(),kind,units)+.3*hides+.1*bones<=capacityLitres()+1e-9;
     }
@@ -351,7 +351,7 @@ struct Life : Identity, Inventory::Stock {
     int hands() const {return load==3?2:load;}
     double mass(bool historical=false) const {
         return .7*rod+.3*hides+.1*bones+6.*load+pack*1.2+(historical?0.:basket*.6)+tool*1.4+carriedStock(Good::Stone)*1.5+(historical?0.:dressedStone*3.)+
-               .2*(carriedStock(Good::Copper)+carriedStock(Good::Tin)+carriedStock(Good::Bronze))+1.55*carriedStock(Good::BronzeAxe)+
+               .2*(carriedStock(Good::Copper)+carriedStock(Good::Tin)+carriedStock(Good::Bronze)+carriedStock(Good::Silver))+1.55*carriedStock(Good::BronzeAxe)+
                carriedStock(Good::Fibre)*.15+carriedStock(Good::Stick)*.55+
                .25*carriedStock(Good::Food)+.5*carriedStock(Good::Water)+.4*skills[Bucket]+.8*hasBarrel();
     }

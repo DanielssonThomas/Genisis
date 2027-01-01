@@ -28,11 +28,17 @@ The **Territory** layer labels explored 64 m resource cells by camp. Shift-click
 
 **Passage** allows crossing. Workers can still build, mine and cut where they lack the required terms. Campmates treat local work as informal until the household records terms for that site. Visitors from other camps need explicit permission. Builders who transfer title follow the same terms as other workers. A settler who sees the work and worker in an occupied home's cell can use **report-use** near a holder. A holder who saw or heard about it can meet the worker and choose **tolerate-use** for that incident alone or **challenge-use** to request a stick and lower trust. Choose **make-amends** beside the challenger with one stick in the pack to settle once and recover some trust. Future work needs its own permission.
 
+Select a confirmed delegate on **Plan**. Use **G** to choose **Cooperate once**, **Federate** or **Unite under chair**, **J** to select a nearby delegate and **V** to ask both councils. Check **Memory** for the [shared authority and hall](docs/play.md#shared-authority). Use **Joint survey** to ask each town for volunteers. A shared hall gives visitors no access to the building or its stores.
+
+At the western tin seam on compact maps or the tropical copper seam on continental maps, look for a twelve-unit [silver pocket](docs/play.md#silver-treaties). Select a delegate and open **Memory** to check passage and the agreed split. After a successful shift, the holder and visitor each carry one silver ore in **Pack**.
+
 In a settled camp, Shift-click revealed ground to compare air temperature, rain, wind and soil moisture. Each season lasts three days. Summer dries well-drained patches, autumn showers speed reed and mushroom renewal, and winter frost slows the spring’s refill and pauses tender growth. Click a patch to see its current regrowth rate.
 
 In **New clearing**, press **K** to choose two camps. Click a settler and press **F** to follow. Switch to a local builder while the traveller is away, then follow the traveller again. Distant plants drop out of view while both camps keep working. Open **Plan** to compare estimated and actual trip times and see how much wood arrived. **Space** pauses or resumes play. Press **.** while paused to advance one step. **K** opens the Chronicle. **F5** saves your camp and **F9** restores a manual checkpoint. Open the Pack page for a selected settler to compare the visible basket or pack with its contents, capacity and fatigue.
 
 Switching camps leaves each settler’s decisions and discoveries private. [The return journey](Evidence/Population.md#distant-work-across-camps--80) checks that the same timber reaches the same camp after you look away and reload.
+
+Open **Memory** on a selected settler after a [first encounter](docs/play.md#meeting-visitors). Check the visitor’s own account against what a companion confirmed. Switch to a neighbour to see whether the news has reached them.
 
 ### Food and storage
 
@@ -67,6 +73,8 @@ A completed shelter with a rack can serve as a granary. Use **grant-use** to let
 During setup, open **F8 → Activity** to share 124 model calls per world day across camps in continuous play. The limit starts off. After the last call, settlers use their own rules until the next day. [Model controls](docs/play.md#daily-calls) include other limits and camp totals.
 
 Select an adult and scroll down **Plan** after two shared duties. Press **G** to cycle civic questions, **J** to compare charter rules and **V** to request a vote. Settlers can decline and continue voluntary work. After granting work, select a coordinator and request **Survey trails**. A separate stock vote can fund a trail marker from a volunteer's pledge. Choose **Pledge marker** in that volunteer's Plan page before scheduling the party. A volunteer can explain a refusal while caring for someone. Use **Report poor hunting returns** to share a warning after witnessing two misses or accepting an account from a witness, then **Rest hare snares** to debate a short hunting limit. See [dissent and game reports](docs/play.md#dissent-and-game-reports), [settlement charters](docs/play.md#settlement-charters) and [trail surveys](docs/play.md#trail-surveys).
+
+A household miner can weigh an extra bed, commuting and a temporary camp against building near a distant vein. On **Plan** inspect the choice, estimated commute, timber and supplies. Founders can choose **name-for-family** or **name-for-copper** at the village. [Follow the split household](docs/play.md#work-away-from-home).
 
 ## Gameplay gallery
 

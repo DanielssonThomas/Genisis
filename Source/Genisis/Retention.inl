@@ -16,6 +16,7 @@ void countReport(int at,int topic,int count=1){
 }
 void retireFacts(int pendingCare=0){
     std::set<int> keep{pendingCare};
+    for(auto& pact:associations) keep.insert(pact.agreement);
     for(auto& home:agreements) if(home.kind==SharedHome){
         keep.insert(home.id);
         keep.insert(home.care);

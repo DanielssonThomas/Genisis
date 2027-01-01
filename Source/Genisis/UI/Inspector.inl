@@ -43,6 +43,12 @@ void AStormView::Details(float w,float h){
     int techniqueRow[TechniqueCount]{};
     if(Page==0){
         field(TEXT("Current task"),task(p),Mint);
+        if(auto* plan=s.residence(Selected)){
+            field(TEXT("Household choice"),str(plan->label()),Gold);
+            field(TEXT("Travel and supplies"),str(plan->comparison()));
+            if(plan->founder) field(TEXT("Village #")+FString::FromInt(plan->founder),str(s.villageName(Selected)),Mint);
+            if(plan->building()) field(TEXT("Original home"),who(s.people[plan->origin]));
+        }
         const auto& trip=p.journey;
         if(trip.started>=0){
             const bool done=trip.finished>=0;
@@ -81,6 +87,12 @@ void AStormView::Details(float w,float h){
             field(law.form?TEXT("Rules"):TEXT("J  /  rules"),FString(rules&1?TEXT("All"):TEXT("Majority"))+
                 (rules&2?TEXT(" / pause"):TEXT(" / continue")));
             if(law.question) field(str(Charter::label(law.question)),number(law.yes)+TEXT(" yes of ")+number(law.enrolled));
+            if(CivicMotion>=Charter::Cooperate){
+                int peer=s.associationPartner(Selected,RecallIndex);
+                field(TEXT("J  /  delegate"),peer<0?FString(TEXT("None nearby")):str(s.knownAs(Selected,peer)));
+                if(CivicMotion==Charter::Unite) note(TEXT("Selected chair calls joint surveys"),Gold);
+                if(CivicMotion==Charter::Federate) note(TEXT("Either delegate calls joint surveys"),Gold);
+            }
             if(CivicMotion==Charter::Recall) field(TEXT("J  /  recall"),resident(law.recallCandidate(RecallIndex)));
             if(law.target>=0) field(TEXT("Under review"),resident(law.target));
             if(CivicMotion==Charter::Pledge) field(TEXT("J  /  planner"),resident(s.markerPlanner(Selected,RecallIndex)));
@@ -235,6 +247,7 @@ void AStormView::Details(float w,float h){
         }
         if(p.metalworking || p.carriedStock(Good::Bronze)) supply(TEXT("Bronze"),Good::Bronze);
         if(p.carriedStock(Good::BronzeAxe)) supply(TEXT("Bronze axe"),Good::BronzeAxe);
+        if(p.carriedStock(Good::Silver)) supply(TEXT("Silver ore"),Good::Silver);
         supply(TEXT("Sticks"),Good::Stick);
         supply(TEXT("Stone"),Good::Stone);
         supply(TEXT("Fibre"),Good::Fibre);
@@ -390,6 +403,8 @@ void AStormView::Details(float w,float h){
             }
             auto& link=p.ties[Partner];
             field(TEXT("Next bond   Y"),resident(Partner),Mint);
+            if(s.treatyOffer(Selected,Partner,false)) note(TEXT("May offer passage only at this mine"),Gold);
+            if(s.treatyOffer(Selected,Partner,true)) note(TEXT("May offer one shift / one silver each"),Mint);
             if(auto* home=s.household(Selected)){
                 field(TEXT("Household #")+number(home->id),resident(home->from==Selected?home->to:home->from),Mint);
                 field(TEXT("Shared food"),TEXT("Gift #")+number(home->care));
@@ -430,6 +445,11 @@ void AStormView::Details(float w,float h){
             field(TEXT("Trust"),number(bond(link.trust+.5)));field(TEXT("Gratitude"),number(bond(link.thanks)));
             field(TEXT("Anger"),number(bond(link.anger)));
             for(auto id:link.evidence) if(auto* fact=s.fact(id)){
+                if(fact->kind==SilverShift){
+                    field(TEXT("#")+number(id)+TEXT("   Silver shift"),fact->outcome==1?TEXT("Paid one each"):
+                          fact->outcome?TEXT("Cancelled"):TEXT("One each due"));
+                    continue;
+                }
                 if(fact->kind==PaidTimber){
                     field(TEXT("#")+number(id)+TEXT("   Timber for currency"),fact->outcome==1?TEXT("Paid"):TEXT("Declined"));
                     continue;
@@ -442,6 +462,21 @@ void AStormView::Details(float w,float h){
             }
         }
     } else if(Page==4){
+        for(auto& pact:s.associations) if(pact.signedBy(Selected)){
+            field(TEXT("Agreement #")+number(pact.agreement),str(Charter::label(pact.terms)),Mint);
+            field(TEXT("Chair"),str(s.settlementName(pact.chair.delegate)),Gold);
+            field(TEXT("Partner"),str(s.settlementName(pact.partner.delegate)),Gold);
+            note(str(pact.jurisdiction()));
+            note(pact.citizen(Selected)?TEXT("Citizenship / signers only"):TEXT("No shared citizenship"));
+            if(pact.hall>=0){
+                field(TEXT("Hall #")+number(pact.hall+1),s.hallRecognized(pact)?TEXT("Recognized"):TEXT("Inactive"),Gold);
+                field(TEXT("Claim cell"),number(pact.region.first)+TEXT(", ")+number(pact.region.second));
+            }
+        }
+        if(auto count=s.silverShiftsPaid(Selected);count) field(TEXT("Silver delivered"),number(count)+TEXT(" each"),Mint);
+        if(auto terms=s.treatyText(Selected);!terms.empty()) note(str(terms),Gold);
+        for(auto& row:s.introductions) if(row.observer==Selected)
+            note(str(s.accountText(row)),row.verified()?Mint:Gold);
         for(auto& memory:p.landmarks) note(str(memory),Mint);
         for(auto it=p.story.rbegin();it!=p.story.rend();it++) note(str(*it));
         if(rows.IsEmpty()) note(TEXT("No memories yet."),Muted);

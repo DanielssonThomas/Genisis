@@ -175,6 +175,22 @@ try {
     if($LASTEXITCODE){throw 'TerritoryTest compile failed'}
     & ./Intermediate/TerritoryTest.exe
     if($LASTEXITCODE){throw 'TerritoryTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/FirstContactTest.cpp /Fo:Intermediate/FirstContactTest.obj /Fe:Intermediate/FirstContactTest.exe
+    if($LASTEXITCODE){throw 'FirstContactTest compile failed'}
+    & ./Intermediate/FirstContactTest.exe
+    if($LASTEXITCODE){throw 'FirstContactTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/SatelliteTest.cpp /Fo:Intermediate/SatelliteTest.obj /Fe:Intermediate/SatelliteTest.exe
+    if($LASTEXITCODE){throw 'SatelliteTest compile failed'}
+    & ./Intermediate/SatelliteTest.exe
+    if($LASTEXITCODE){throw 'SatelliteTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/TreatyTest.cpp /Fo:Intermediate/TreatyTest.obj /Fe:Intermediate/TreatyTest.exe
+    if($LASTEXITCODE){throw 'TreatyTest compile failed'}
+    & ./Intermediate/TreatyTest.exe
+    if($LASTEXITCODE){throw 'TreatyTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/AssociationTest.cpp /Fo:Intermediate/AssociationTest.obj /Fe:Intermediate/AssociationTest.exe
+    if($LASTEXITCODE){throw 'AssociationTest compile failed'}
+    & ./Intermediate/AssociationTest.exe
+    if($LASTEXITCODE){throw 'AssociationTest failed'}
 } finally {
     Pop-Location
 }

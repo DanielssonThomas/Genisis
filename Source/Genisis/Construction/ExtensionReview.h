@@ -2,16 +2,10 @@
 #include "../Storm.h"
 
 namespace Clearing::Construction {
-// Opening state for the offline acceptance run. The hut and its bedding
-// already exist. All stands, weather, routes and extension supplies are live.
-inline bool fullHousehold(Storm& s){
-    auto kit=s.kit;
-    s=Storm(166,false,4);
-    s.kit=kit;
-    s.settle();
-    s.turns=0;
-    auto& p=s.people[0];
+inline bool completedHut(Storm& s,int builder,Point centre){
+    auto& p=s.people[builder];
     auto& a=p.project;
+    if(centre.distance({})>0) p.pos=centre;
     p.skills[Branches]=p.skills[Timber]=p.skills[Rope]=true;
     p.tired=p.hunger=p.thirst=0;
     p.sticks=s.kit[Hut].wood;
@@ -21,7 +15,7 @@ inline bool fullHousehold(Storm& s){
     p.social=1;
     p.task=Think;
     s.observe(p);
-    auto lot=s.survey(0);
+    auto lot=s.survey(builder);
     if(!lot.project.claimed()) return false;
     p.site=lot.location;
     a=lot.project;
@@ -30,7 +24,20 @@ inline bool fullHousehold(Storm& s){
     p.work=180;p.wood=6;p.house=Hut;
     p.furniture[Roll]=true;
     p.pos=a.entry(p.site);
-    s.facing[0]=0;
+    s.facing[builder]=0;
+    return true;
+}
+
+// Opening state for the offline acceptance run. The hut and its bedding
+// already exist. All stands, weather, routes and extension supplies are live.
+inline bool fullHousehold(Storm& s,Point centre={}){
+    auto kit=s.kit;
+    s=Storm(166,false,4);
+    s.kit=kit;
+    s.settle();
+    s.turns=0;
+    if(!completedHut(s,0,centre)) return false;
+    auto& p=s.people[0];
     // Both residents agree to the original invitation before offline handoff.
     s.controlled.fill(true);
     for(int i=1;i<s.size();++i){

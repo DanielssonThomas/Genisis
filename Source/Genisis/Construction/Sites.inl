@@ -100,13 +100,13 @@ int preferred(int i,double risk) const {
     }
     return p.cold>.52 || p.stamina+p.strength<40 || (p.social<.42 && risk<.25)?Bough:Byre;
 }
-Lot survey(int i,bool preview=false,const Point* exact=nullptr) const {
+Lot survey(int i,bool preview=false,const Point* exact=nullptr,bool leaving=false) const {
     auto& p=people[i];
     Lot best;
     // An opening marker is a visible clearing to investigate, never a reservation.
     double outlook=-1;
     int stand=nearestWood(i);
-    if(!preview && (stand<0 || !p.skills[Branches] || p.bed>=0 || urgent(p))) return best;
+    if(!preview && (stand<0 || !p.skills[Branches] || (p.bed>=0 && !leaving) || urgent(p))) return best;
     // The observer and neighbouring sites stay fixed while this survey scores lots.
     std::vector<int> visibleNeighbours;
     for(int j=0;j<size();++j){
@@ -163,13 +163,14 @@ Lot survey(int i,bool preview=false,const Point* exact=nullptr) const {
     }
     return best;
 }
-bool claim(int i,const Lot& lot){
+bool claim(int i,const Lot& lot,bool leaving=false){
     auto& p=people[i];
     auto ground=assessGround(lot.location);
     if(p.project.claimed() || p.work || p.wood || !fits(i,lot.location,lot.project) ||
-        !sees(p,lot.location) || p.bed>=0 || urgent(p) || nearestWood(i)<0 ||
+        !sees(p,lot.location) || (p.bed>=0 && (!leaving || !p.consent || !hosts(p.bed,i))) || urgent(p) || nearestWood(i)<0 ||
         !p.skills[Branches] || !ground.supports(lot.project.prepare) ||
         lot.project.design!=preferred(i,ground.hazard())) return false;
+    if(p.bed>=0) leaveBed(i);
     auto next=lot.project;
     next.risk=ground.hazard();
     next.practice=p.project.practice;

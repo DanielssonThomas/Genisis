@@ -110,11 +110,12 @@ std::string viewData(int i) const {
         data<<(p.triedWoodland?" (observed bitter raw)":" (untested)");
     }
     auto seen=visiblePeople(i);
+    auto labelsForPeople=addresses(i);
     data<<" | Visible people, nearest first (only those marked beside you are adjacent):";
     if(seen.empty()) data<<" none";
     for(auto [distance,j]:seen){
         auto& q=people[j];
-        data<<" person#"<<j+1<<" "<<q.name<<" "<<distance<<"m";
+        data<<" person#"<<labelsForPeople[j]<<" "<<knownAs(i,j)<<" "<<distance<<"m";
         if(distance<=2. && distance<=seen.front().first+.05) data<<" [beside you]";
         data<<" dx,dy";at(q.pos);
         if(q.load) data<<" carrying logs";
