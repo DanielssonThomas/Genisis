@@ -187,6 +187,10 @@ try {
     if($LASTEXITCODE){throw 'TreatyTest compile failed'}
     & ./Intermediate/TreatyTest.exe
     if($LASTEXITCODE){throw 'TreatyTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/AssociationTest.cpp /Fo:Intermediate/AssociationTest.obj /Fe:Intermediate/AssociationTest.exe
+    if($LASTEXITCODE){throw 'AssociationTest compile failed'}
+    & ./Intermediate/AssociationTest.exe
+    if($LASTEXITCODE){throw 'AssociationTest failed'}
 } finally {
     Pop-Location
 }
