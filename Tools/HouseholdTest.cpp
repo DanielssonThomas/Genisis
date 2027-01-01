@@ -52,6 +52,30 @@ static void offlineHousing(int schema){
         offline.household(1)->id,offline.seed,delivery,offline.time);
 }
 
+static void newHousing(){
+    using Home=Households::NewHome;
+    constexpr int a=Home::host,b=Home::guest;
+    auto world=Home::opening();
+    for(int tick=0;tick<2700 && world.time<Home::formed-1;++tick) world.step();
+    assert(world.time==Home::formed-1 && !world.household(a) && !world.household(b));
+    assert(world.people[a].task==Think && world.people[b].task==Think);
+    world.step();
+    auto* home=world.household(a);
+    assert(world.time==Home::formed && home && home==world.household(b));
+    assert(world.fact(home->care) && Storm::sharedCare(*world.fact(home->care),a,b));
+    world.step();
+    assert(world.time==Home::delivered && world.household(a) && world.household(a)->deliveriesMade==1);
+    assert(world.place(a)==a && world.place(b)==b && world.people[a].project.spacious);
+    Storm resumed;
+    auto saved=world.snapshot();
+    assert(resumed.restore(saved) && resumed.snapshot()==saved);
+    world.step();
+    resumed.step();
+    assert(resumed.time==Home::shared && resumed.place(a)==a && resumed.place(b)==a);
+    assert(resumed.household(a) && resumed.household(a)->deliveriesMade==1);
+    assert(resumed.snapshot()==world.snapshot() && !resumed.modelDecisions);
+}
+
 static void storageExposure(){
     using namespace Inventory;
     for(int count:{1,1000000}){
@@ -92,6 +116,7 @@ int main(){
     offlineHousing(51);
     offlineHousing(62);
     offlineHousing(Storm::CurrentSchema);
+    newHousing();
     Storm s;
     assert(Construction::fullHousehold(s));
     auto& owner=s.people[0];

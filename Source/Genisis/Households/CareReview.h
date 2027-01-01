@@ -7,6 +7,7 @@ namespace Clearing::Households {
 // natural formation, handoff and disk checks. No resident is scripted.
 struct OfflineHome {
     static constexpr int seed=2864,formed=766,delivered=920,shared=953;
+    static constexpr int host=1,guest=2;
     static Storm opening(){
         Storm camp(seed,false,8,Forest,false,2);
         camp.historicalRooms=true;
@@ -20,6 +21,16 @@ struct OfflineHome {
         Storm migrated;
         if(!migrated.restore(replay.snapshot(73)) || migrated.historicalRooms) return Storm{};
         return migrated;
+    }
+};
+// Fresh-world counterpart. Both residents start in separate new homes.
+struct NewHome {
+    static constexpr int seed=3879,formed=1781,delivered=1782,shared=1783;
+    static constexpr int host=0,guest=6;
+    static Storm opening(){
+        Storm camp(seed,false,8,Forest,false,2);
+        camp.settle();
+        return camp;
     }
 };
 // Reproducible offline opening for both the disk gate and portable check.

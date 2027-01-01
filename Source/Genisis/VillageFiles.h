@@ -374,33 +374,33 @@ public:
         UE_LOG(LogTemp,Display,TEXT("Care gate: PASS offline household / disk reload after one second / recovered with injury 8"));
         return true;
     }
-    static bool householdCheckpoint(){
-        using Home=Households::OfflineHome;
+    template<class Home> static bool householdCheckpoint(){
+        constexpr int a=Home::host,b=Home::guest;
         auto rules=Home::opening();
         for(int tick=0;tick<2700 && rules.time<Home::formed;tick++) rules.step();
-        auto* home=rules.household(1);
+        auto* home=rules.household(a);
         auto failed=[](const TCHAR* check,int time){
             UE_LOG(LogTemp,Error,TEXT("Household gate: FAIL offline seed %d time %d / %s"),Home::seed,time,check);
             return false;
         };
         if(rules.time!=Home::formed) return failed(TEXT("formation time"),rules.time);
         if(!home) return failed(TEXT("formation missing"),rules.time);
-        if(home!=rules.household(2)) return failed(TEXT("formation partner"),rules.time);
+        if(home!=rules.household(b)) return failed(TEXT("formation partner"),rules.time);
         for(int tick=0;tick<300 && rules.time<Home::delivered;tick++) rules.step();
         if(rules.time!=Home::delivered) return failed(TEXT("delivery time"),rules.time);
-        home=rules.household(1);
+        home=rules.household(a);
         if(!home) return failed(TEXT("delivery household missing"),rules.time);
         if(home->deliveriesMade!=1) return failed(TEXT("delivery count"),rules.time);
         auto* gift=rules.fact(home->care);
         if(!gift) return failed(TEXT("care fact missing"),rules.time);
-        if(!Storm::sharedCare(*gift,1,2)) return failed(TEXT("shared care"),rules.time);
+        if(!Storm::sharedCare(*gift,a,b)) return failed(TEXT("shared care"),rules.time);
         if(save(rules)!=TEXT("Camp saved")) return failed(TEXT("disk save"),rules.time);
         Storm copy;
         if(load(copy)!=TEXT("Camp restored")) return failed(TEXT("disk restore"),copy.time);
         if(copy.snapshot()!=rules.snapshot()) return failed(TEXT("restore snapshot"),copy.time);
-        auto* restored=copy.household(1);
+        auto* restored=copy.household(a);
         if(!restored) return failed(TEXT("restored household missing"),copy.time);
-        if(restored!=copy.household(2)) return failed(TEXT("restored partner"),copy.time);
+        if(restored!=copy.household(b)) return failed(TEXT("restored partner"),copy.time);
         if(restored->id!=home->id) return failed(TEXT("restored household id"),copy.time);
         if(restored->care!=gift->id) return failed(TEXT("restored care id"),copy.time);
         int giftId=gift->id;
@@ -408,15 +408,15 @@ public:
             copy.step();
             rules.step();
         }
-        restored=copy.household(1);
+        restored=copy.household(a);
         if(!restored) return failed(TEXT("continued household missing"),copy.time);
         if(restored->deliveriesMade!=1) return failed(TEXT("continued delivery count"),copy.time);
         if(copy.snapshot()!=rules.snapshot()) return failed(TEXT("continued snapshot"),copy.time);
         if(copy.time!=Home::shared) return failed(TEXT("residence time"),copy.time);
-        if(copy.place(1)!=1) return failed(TEXT("first residence"),copy.time);
-        if(copy.place(2)!=1) return failed(TEXT("second residence"),copy.time);
+        if(copy.place(a)!=a) return failed(TEXT("first residence"),copy.time);
+        if(copy.place(b)!=a) return failed(TEXT("second residence"),copy.time);
         UE_LOG(LogTemp,Display,TEXT("Household gate: PASS offline seed %d time %d / %s and %s / household #%d / gift #%d / disk reload / one delivery / shared roof"),
-               Home::seed,copy.time,UTF8_TO_TCHAR(copy.people[1].name.c_str()),UTF8_TO_TCHAR(copy.people[2].name.c_str()),
+               Home::seed,copy.time,UTF8_TO_TCHAR(copy.people[a].name.c_str()),UTF8_TO_TCHAR(copy.people[b].name.c_str()),
                restored->id,giftId);
         return true;
     }
@@ -992,7 +992,8 @@ public:
                checked(!restored.people[0].skills[Masonry],TEXT("!restored.people[0].skills[Masonry]")) &&
                checked(!restored.people[1].skills[Timber],TEXT("!restored.people[1].skills[Timber]")) &&
                checked(!restored.people[2].skills[Footings],TEXT("!restored.people[2].skills[Footings]")) &&
-               checked(householdCheckpoint(),TEXT("householdCheckpoint")) &&
+               checked(householdCheckpoint<Households::OfflineHome>(),TEXT("householdCheckpoint")) &&
+               checked(householdCheckpoint<Households::NewHome>(),TEXT("newHouseholdCheckpoint")) &&
                checked(namesCheckpoint(),TEXT("namesCheckpoint")) &&
                checked(personalNameCheckpoint(),TEXT("personalNameCheckpoint")) &&
                checked(careCheckpoint(),TEXT("careCheckpoint")) &&
