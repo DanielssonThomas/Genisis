@@ -1,12 +1,17 @@
 #pragma once
 #include "../Storm.h"
+#include "Layout.h"
 
 // Presentation address. A bay has its own floor and roof, but shares an owner.
 struct FHomeRoom {
-    int Owner=INDEX_NONE;
+    int Owner=-1;
     bool Bay=false;
     bool operator==(const FHomeRoom&) const = default;
-    explicit operator bool() const {return Owner!=INDEX_NONE;}
+    explicit operator bool() const {return Owner!=-1;}
+    Clearing::Interiors::Layout layout() const {return {Bay};}
+    bool spacious(const Clearing::Person& host) const {
+        return Bay?host.project.extension.spacious:host.project.spacious;
+    }
     bool complete(const Clearing::Storm& world) const {
         if(Owner<0 || Owner>=world.size()) return false;
         const auto& host=world.people[Owner];
@@ -23,6 +28,10 @@ struct FHomeRoom {
     }
     double deck(const Clearing::Person& host) const {
         if(!host.project.claimed()) return host.house==Clearing::Cabin?55.:0.;
+        if(spacious(host)){
+            using Plan=Clearing::Interiors::Layout;
+            return Plan::floorTop+(host.project.design==Clearing::Construction::Stilt?Plan::raised:0);
+        }
         // The Workshop floorboards have 11 cm radii about a 21 cm centre.
         return 33.+(host.project.design==Clearing::Construction::Stilt?46.:0.);
     }
@@ -30,7 +39,8 @@ struct FHomeRoom {
         return Bay?int(world.kit[Clearing::Roll].capacity>0):world.plannedBeds(Owner);
     }
     double bedSide(const Clearing::Storm& world,int slot) const {
-        return (slot+.5)*244/FMath::Max(1,places(world))-122;
+        if(spacious(world.people[Owner])) return layout().bed(slot).center.y;
+        return (slot+.5)*244/std::max(1,places(world))-122;
     }
     // Navigation parks a sleeper at the door. Only treat that position as
     // indoors when Grove also presents the sleeper in the assigned bed.
@@ -49,12 +59,12 @@ struct FHomeRoom {
         return room;
     }
     bool encloses(const Clearing::Storm& world,Clearing::Point at) const {
-        using Lot=Clearing::Construction::Project;
         auto site=center(world);
-        auto out=world.people[Owner].project.out();
+        const auto& lot=world.people[Owner].project;
+        auto out=lot.out(), stakes=lot.stake(Bay);
         double x=at.x-site.x,y=at.y-site.y;
-        return std::abs(x*out.x+y*out.y)<Lot::stakeForward &&
-            std::abs(x*out.y-y*out.x)<Lot::stakeSide;
+        return std::abs(x*out.x+y*out.y)<stakes.x &&
+            std::abs(x*out.y-y*out.x)<stakes.y;
     }
     static FHomeRoom containing(const Clearing::Storm& world,int resident){
         if(resident<0 || resident>=world.size() || world.people[resident].departed) return {};

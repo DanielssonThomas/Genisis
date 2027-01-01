@@ -664,6 +664,24 @@ static void extension(){
     assert(s.executeOffer(0,2,"invite") && !s.executeOffer(0,3,"invite"));
     Storm saved;
     assert(saved.restore(s.snapshot()) && saved.place(2)==0 && saved.shelter(0).occupants==3);
+    assert(!saved.people[0].project.spacious && saved.people[0].project.extension.spacious);
+    // Both rooms in an occupied pre-change save must keep their sites and stock,
+    // even if the new foundation would now fail a clearance check.
+    {
+        Storm original=s;
+        auto& owner=original.people[0];
+        owner.project.extension.spacious=false;
+        owner.furniture[Rack]=true;
+        owner.rack.sticks=2;
+        owner.rack.packWood.add(Oak,2);
+        owner.rack.fibre=owner.rack.stone=2;
+        original.trees[1].pos=owner.project.local(owner.site,-1.95,2.50);
+        auto legacy=original.snapshot(73);
+        Storm migrated;
+        assert(migrated.restore(legacy) && migrated.snapshot(73)==legacy);
+        assert(migrated.snapshot()==original.snapshot() && migrated.place(1)==0 && migrated.place(2)==0);
+        assert(migrated.shelter(0).occupants==3 && !migrated.historicalRooms);
+    }
     saved.people[2].pos=saved.people[0].project.entry(saved.people[0].sleepSite(2));
     assert(saved.covered(2));
     saved.leaveBed(1);

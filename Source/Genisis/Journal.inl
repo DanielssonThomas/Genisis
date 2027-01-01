@@ -23,7 +23,8 @@ static constexpr int SurveySchema=70;
 static constexpr int DissentSchema=71;
 static constexpr int TerritorySchema=72;
 static constexpr int IncidentSchema=73;
-static constexpr int CurrentSchema=IncidentSchema;
+static constexpr int RoomSchema=74;
+static constexpr int CurrentSchema=RoomSchema;
 static int fishWidth(int schema){return schema<CoastSchema?coastBank:fishCount;}
 // Historical count vectors end just before the old Unknown sentinel.
 static int foodWidth(int schema){
@@ -722,6 +723,10 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
     }
     if(schema>=TerritorySchema && r.data) archiveTerritory(r);
     if(schema>=IncidentSchema && r.data) archiveIncidents(r);
+    if(schema>=RoomSchema && r.data) for(auto& actor:people){
+        auto& project=actor.project;
+        r(project.spacious,project.extension.spacious);
+    }
 }
 std::string snapshot(int schema=CurrentSchema){
     if((regionalYields && schema<YieldSchema) || (continental() && schema<59) || (schema<46 && campCount()>1)) return {};
@@ -866,6 +871,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     next.historicalKeepers=tape && schema<KeeperSchema;
     next.historicalFishing=tape && schema<FishingSchema;
     next.historicalIncidents=tape && schema<IncidentSchema;
+    next.historicalRooms=tape && schema<RoomSchema;
     next.historicalTerritory=tape && schema<TerritorySchema;
     next.historicalCoast=tape && schema<CoastSchema;
     next.historicalHunting=tape && schema<HuntingSchema;
@@ -1005,6 +1011,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         if(!next.validJourney(p)) return false;
         auto& a=p.project;
         auto& bay=a.extension;
+        if((a.spacious && !a.claimed()) || (bay.spacious && !bay.side)) return false;
         if(!valid(bay.guest) || bay.side< -1 || bay.side>1 || bay.work<0 || bay.work>180 ||
            bay.wood<0 || bay.wood>6) return false;
         if(schema>=28 && !a.validRepair(p.work)) return false;

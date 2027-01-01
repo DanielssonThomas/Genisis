@@ -50,6 +50,7 @@ static void stalledWitness(){
     schedule.dispatched(0);
     world.waiting[0]=true;
     previousReplay(world,20);
+    previousReplay(world,73);
     previousReplay(world,Storm::CurrentSchema);
     Storm::DeferredWitnesses deferred{};
     deferred[1]=schedule.deferred(world,1);
@@ -499,7 +500,8 @@ static void savedAllowance(){
     regional.replace(std::string("Genisis 2 ").size(),2,"61");
     const auto current=loaded.snapshot();
     Storm resumed;
-    assert(current.starts_with("Genisis 2 73 0 0 ") && resumed.restore(current) && resumed.snapshot()==current);
+    assert(loaded.snapshot(73).starts_with("Genisis 2 73 0 0 "));
+    assert(current.starts_with("Genisis 2 74 0 0 ") && resumed.restore(current) && resumed.snapshot()==current);
     auto unchanged=[&](){
         return loaded.snapshot()==current && loaded.snapshot(61)==regional &&
             loaded.snapshot(60)==limited && loaded.snapshot(59)==legacy;

@@ -48,7 +48,8 @@ static void test(const std::string& name){
     assert(s.snapshot(70).starts_with("Genisis 2 70 0 0 "));
     assert(s.snapshot(71).starts_with("Genisis 2 71 0 0 "));
     assert(s.snapshot(72).starts_with("Genisis 2 72 0 0 "));
-    assert(migrated.starts_with("Genisis 2 73 0 0 "));
+    assert(s.snapshot(73).starts_with("Genisis 2 73 0 0 "));
+    assert(migrated.starts_with("Genisis 2 74 0 0 "));
     Record previous;
     previous.data<<"Genisis 2 19 0 0 ";
     s.archive(previous,19);
@@ -78,6 +79,7 @@ static void test(const std::string& name){
     assert(old.restore(s.snapshot(47)) && old.snapshot()==migrated);
     assert(old.restore(s.snapshot(48)) && old.snapshot()==migrated);
     assert(old.restore(s.snapshot(49)) && old.snapshot()==migrated);
+    assert(old.restore(s.snapshot(73)) && old.snapshot()==migrated);
     Storm reload;
     assert(reload.restore(migrated) && reload.snapshot()==migrated);
     rejected(reload,raw.substr(0,raw.size()-36)+" EndOfCamp");
