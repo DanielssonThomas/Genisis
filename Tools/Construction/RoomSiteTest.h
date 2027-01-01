@@ -42,7 +42,10 @@ static void roomSites(){
     nearMiss.putTimber(plot.local(site,2.18,-1.43),1,Oak);
     assert(nearMiss.fits(0,site,plot,true));
     auto stack=cleared();
-    stack.putTimber(plot.local(site,2.18,1.71),2,Oak);
+    // At orientation 3 the third piece is offset toward the landing
+    // from the side opposite the delivery pile.
+    plot.orientation=3;
+    stack.putTimber(plot.local(site,2.18,-1.17),2,Oak);
     assert(stack.fits(0,site,plot,true));
     stack.trees.back().stock=3;
     assert(!stack.fits(0,site,plot,true));

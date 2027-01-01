@@ -42,7 +42,8 @@ bool timberClear(Point center,const Construction::Project& lot,double depth,doub
             if(bucket==cells.end()) continue;
             for(int id:bucket->second){
                 const auto& stand=trees[id];
-                if(id<90 || stand.stock<=0 || stand.bearsFruit()) continue;
+                // Grove draws timber at original stands as well as drops.
+                if(stand.stock<=0 || stand.bearsFruit()) continue;
                 Point delta{stand.pos.x-center.x,stand.pos.y-center.y};
                 if(fabs(delta.x)>dx || fabs(delta.y)>dy) continue;
                 for(int j=0;j<stand.stock;++j)
