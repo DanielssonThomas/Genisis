@@ -25,6 +25,10 @@ struct Bed {
 struct Layout {
     bool bay;
     static constexpr int wall=25, doorWidth=120, doorHeight=210, landing=120, floorTop=26, raised=46;
+    static constexpr int postInset=12, stakeInset=18;
+    constexpr int postX() const {return depth()/2+postInset;}
+    constexpr int postY() const {return width()/2+postInset;}
+    static constexpr int jamb=doorWidth/2+postInset;
     constexpr int depth() const {return bay?240:300;}
     constexpr int width() const {return bay?240:400;}
     constexpr int outerDepth() const {return depth()+2*wall;}

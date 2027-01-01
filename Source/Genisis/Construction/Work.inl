@@ -39,8 +39,9 @@ Construction::Anchor constructionAnchor(int i) const {
     bool spacious=extra?a.extension.spacious:a.spacious;
     auto stake=a.stake(extra);
     // The front jamb is within the working reach of the entrance.
-    double jamb=Interiors::Layout::doorWidth*.005+.12;
-    if(spacious) joint=a.local(p.workSite(),stake.x+.02,jamb);
+    Interiors::Layout layout{extra};
+    double jamb=layout.jamb*.01;
+    if(spacious) joint=a.local(p.workSite(),(layout.postX()+8)*.01,jamb);
     if(upgrade){
         const auto& item=kit[p.job.type-100];
         double effort=item.fittingSeconds();

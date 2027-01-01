@@ -108,9 +108,9 @@ void AGrove::Interior(const Storm& s,bool refresh){
     const bool roomy=OpenRoom.spacious(p);
     const auto plan=OpenRoom.layout();
     if(a.claimed()){
-        const double xPost=roomy?plan.depth()*.5+12:99.;
-        const double yPost=roomy?plan.width()*.5+12:126.;
-        const double jamb=roomy?plan.doorWidth*.5+12:57.;
+        const double xPost=roomy?plan.postX():99.;
+        const double yPost=roomy?plan.postY():126.;
+        const double jamb=roomy?plan.jamb:57.;
         const double end=roomy?xPost:100.;
         for(int x:{-1,1}) for(int y:{-1,1})
             inside.Beam({x*xPost,y*yPost,-15},{x*xPost,y*yPost,97},11,Bark);

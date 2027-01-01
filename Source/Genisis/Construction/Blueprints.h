@@ -171,7 +171,7 @@ struct Project : RoomStructure {
     Point stake(bool extra) const {
         if(!(extra?extension.spacious:spacious)) return {stakeForward,stakeSide};
         Interiors::Layout layout{extra};
-        return {layout.depth()*.005+.18,layout.width()*.005+.18};
+        return {(layout.depth()/2+layout.stakeInset)*.01,(layout.width()/2+layout.stakeInset)*.01};
     }
     Point entry(Point site) const {return local(site,plan().door);}
     Point pile(Point site) const {return local(site,plan().staging,plan().side);}
