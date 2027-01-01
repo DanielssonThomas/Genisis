@@ -233,6 +233,19 @@ bool travelRoute(Person& p,Point goal,double speed){
         return false;
     };
     const bool rescueTrip=supplyTrip && urgent(p);
+    // Near a corner a blocked approach can alternate up and down the same wall.
+    // Within one stride of the end of the facade, favour rounding that corner.
+    if(supplyTrip && !replayBeforeSupplyDetours && !walls.empty() && survivalTrip(p)!=Think){
+        Point direct=p.pos;
+        direct.walk(goal,speed);
+        for(auto& wall:walls) if(!wall.clears(p.pos,direct)){
+            double cross=(goal.x-p.pos.x)*(wall.site.y-p.pos.y)-(goal.y-p.pos.y)*(wall.site.x-p.pos.x);
+            side=cross>0?-1:1;
+            auto local=wall.relative(p.pos);
+            if(fabs(local.x)>wall.front && fabs(local.y)>wall.side-speed) angle+=side*(4*.245);
+            break;
+        }
+    }
     if((crowd.blocked==3 || (rescueTrip && crowd.best+.15<distance)) && !passing &&
        !obstacles.empty() && detour()) return progress();
     for(double fraction:{1.,.52,.24}){
