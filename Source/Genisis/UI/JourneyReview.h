@@ -6,7 +6,7 @@ namespace CampUI {
 // disqualifies a camp even if a newer receipt has replaced that journey.
 struct JourneyReview {
     // On seed 3 with larger sites the second camp also travels for timber
-    // before the carrier returns. Retain the original journey in the disk test.
+    // before the carrier returns. Keep that opening in the portable migration test.
     static constexpr int seed=1, originalSeed=3;
     int traveller=-1,local=-1;
 

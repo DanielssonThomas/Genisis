@@ -208,9 +208,23 @@ without `-Spacious`.
         ./Tools/Construction/Rooms.ps1
         Build-Editor
         foreach($tier in 0..3){
-            ./Tools/Construction/Dwelling.ps1 -Spacious -Fidelity $tier -Label "Rooms220Tier$tier"
+            ./Tools/Construction/Dwelling.ps1 -Spacious -CheckedSites -Fidelity $tier -Label "Rooms220Tier$tier"
         }
+        ./Tools/Construction/Dwelling.ps1 -Spacious -Label Rooms220Obstructed
+        ./Tools/Construction/Dwelling.ps1 -Label Rooms220Legacy
     }
+
+The checked survey uses four fixed test plots on seed 47. In orientation
+order they are (−2, 4), (1, −4), (2, −4) and (2, −4) in separate worlds.
+The run stops if the main footprint, a required bay or either approach
+fails its site check. Each `timber.csv` records the projected bounds of
+nearby world stock from the submitted meshes. No piece may overlap a
+foundation, landing or tread, including below a raised deck. These are
+furnished test scenes, separate from the offline construction runs.
+
+The fixed seed 731 survey deliberately bypasses placement. Its Lodge bay
+at (−5, −4) must show timber intrusion. This is a negative control for
+stock detection. Keep its original coordinates and the legacy comparison.
 
 [RoomCheck.py](RoomCheck.py) compares submitted decks and both sides of
 the entrance with the clearances above, matches visible boards to portable
