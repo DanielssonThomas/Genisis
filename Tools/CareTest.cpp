@@ -112,13 +112,17 @@ static void earlierTape(){
     input('S');
     tape<<Replay::mask(camp.waiting)<<" "<<Replay::mask(camp.fallback)<<" 0\n";
     camp.replayBeforeCare=true;
+    // Generate the schema-28 recording under the same site rules as the
+    // player of the historical tape, including any new claims in this step.
+    camp.replayInventory(28);
     camp.step();
+    camp.replayInventory(Storm::CurrentSchema);
     camp.replayBeforeCare=false;
     input('E');
     tape<<std::quoted(camp.snapshot(28));
     Storm replayed;
     assert(Replay::play(tape,replayed));
-    assert(!replayed.replayBeforeCare && replayed.people[0].collapse==18);
+    assert(!replayed.replayBeforeCare && !replayed.historicalRooms && replayed.people[0].collapse==18);
 }
 
 static void interruptedTreatment(){
