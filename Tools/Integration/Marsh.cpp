@@ -8,6 +8,14 @@ namespace C=Clearing::Construction;
 int main(){
     Storm s(731,false,8);
     s.settle();
+    C::Project lot;
+    lot.design=C::Byre;
+    lot.orientation=1;
+    lot.spacious=lot.prepare=true;
+    Point wet{26.9708,4.12989};
+    assert(s.fits(3,wet,lot));
+    lot.prepare=false;
+    assert(!s.fits(3,wet,lot));
     int roofs=0,prepared=0,draining=0;
     for(int tick=0;tick<6400;++tick){
         s.step();
