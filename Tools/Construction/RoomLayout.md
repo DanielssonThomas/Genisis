@@ -195,6 +195,56 @@ Do not treat the second row as permission to move the first household
 or to clear a neighbouring lot. A forced move would require a separate
 owner decision.
 
+### Wet-ground foundation for review only
+
+**Proposed price for a new main room** — 6 timber and **198 base work
+units** plus the existing kit. The extra 18 units buy a second pass of
+drainage and compaction before footings. This doubles the effort in
+the current 18-unit preparation stage. The ordinary main room and
+sleeping bay each stay at 6 timber and 180 base work units. No new
+resource, skill, bed, privilege or weather protection is included.
+
+The [wet basin test](../Integration/Marsh.cpp) starts eight residents
+on forest seed 731. A 10 cm grid in the square extending 36 m either
+side of the origin found 1,310 position and orientation combinations
+where the centre and four outside corners could support a prepared
+main room. Every centre fell within 2.75 m of stand 73 at (28.99, 0.75).
+Keep the stand. On the old parcel at (26.971, 4.130), the centre
+scored 0.341. Three corners of a new room there scored 0.330, 0.331
+and 0.294 against the 0.34 requirement.
+
+The proposed rule would keep the centre at 0.34 or above and require
+the existing preparation step. For marginal corners only, test a
+maximum improvement of 0.05 after the extra work. Require the current
+preparation limits at each marginal corner, including slope ≤ 0.12,
+flood < 0.62, stability > 0.10, drainage > 0.20 and moisture < 0.95.
+Reject any corner below 0.29 even with preparation. Keep every other
+clearance check. Existing homes, ongoing builds and bays are excluded.
+These scores are game balance assumptions.
+
+In the grid study, 818 combinations cleared the ground, stock, approach
+and trail screens with this allowance. Adjacent samples overlap. These
+are potential placements, not a count of buildable homes.
+
+An isolated comparison at `da7fb35` ran the same eight-person opening
+for 6,400 offline steps. The trial modelled the extra work by halving
+progress during preparation on the affected plot. It left the live
+simulation and the wet basin test unchanged.
+
+| Placement rules | First roof at simulation second | Peak roofs | Active drainage ticks across camp | Survivors |
+| --- | ---: | ---: | ---: | ---: |
+| Historical rooms | 1,295 | 2 | 108 | 1 of 8 |
+| Approved rooms with strict checks | None | 0 | 0 | 0 of 8 |
+| Proposed second pass | 1,735 | 1 | 132 | 0 of 8 |
+
+Every recorded death was from starvation. The additional work allowed
+construction on this seed and did not improve survival. One run cannot
+establish the effect on other settlements. Keep the stricter checks in
+force. Before adoption, investigate food access, compare other wet
+openings and verify interruption, saved progress, withdrawal, stock
+conservation and replay. Changing the price or the ground rule needs
+separate owner approval.
+
 ## Reproduce the room checks
 
 Use the [single machine lock](Dwelling.md) from a fresh worktree. Run
@@ -240,13 +290,16 @@ Keep the original adverse controls for the occupied trials in #224.
 
 ### Observations from the admitted plots
 
-`Rooms220D` used the room and survey code at `cc925fb`. The six seed 47
+`Rooms220E` used the integrated code at `da7fb35`. The six seed 47
 scenes on each of tiers 0–3 passed the entrance and fitting sweeps.
 All 24 matched the selected sleeper's assigned room, board position and
 paused body bounds across restore. The furnished approach measured
 120 × 213.1 cm or more. No nearby stock overlapped the reserved floor or
 steps. The same check found ten overlapping pieces in the fixed Lodge
-bay on seed 731. This counts pieces, not separate piles.
+bay and three in the fixed Stilt bay on seed 731. This counts pieces,
+not separate piles. All 24 checked scenes showed the walkers exchange
+sides. Both seed 731 controls failed to show that exchange at the
+Bough and Lodge main entrances.
 
 | Survey | Entry, frame 84 | Sleep, 165 | Exit, 208 | Passing, 251 | Carry, 309 | Staged axe, 337 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
