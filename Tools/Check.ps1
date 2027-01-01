@@ -183,6 +183,10 @@ try {
     if($LASTEXITCODE){throw 'SatelliteTest compile failed'}
     & ./Intermediate/SatelliteTest.exe
     if($LASTEXITCODE){throw 'SatelliteTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/TreatyTest.cpp /Fo:Intermediate/TreatyTest.obj /Fe:Intermediate/TreatyTest.exe
+    if($LASTEXITCODE){throw 'TreatyTest compile failed'}
+    & ./Intermediate/TreatyTest.exe
+    if($LASTEXITCODE){throw 'TreatyTest failed'}
 } finally {
     Pop-Location
 }
