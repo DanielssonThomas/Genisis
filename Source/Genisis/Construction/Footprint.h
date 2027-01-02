@@ -24,6 +24,14 @@ struct DroppedLog {
         return false;
     }
 };
+// Paid latch-side extension of the ordinary landing. Measurements are
+// metres in the same forward/right frame as the project and the operator.
+struct DoorDeck {
+    static constexpr double forward=2.25,right=1.20,depth=.80,width=1.20;
+    static Point center(Point site,const Project& lot){return lot.local(site,forward,right);}
+    static double clearance(){return std::hypot(depth*.5,width*.5)+.01;}
+};
+inline constexpr double pileClearance=1.05;
 struct Footprint {
     Point site;
     const Project& project;

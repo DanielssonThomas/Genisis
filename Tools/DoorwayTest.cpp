@@ -306,7 +306,7 @@ static void platform(){
     host.task=Think;
     auto options=world.options(0);
     auto& neighbour=world.people[1];
-    neighbour.site=host.project.local(host.site,2.25,1.20);
+    neighbour.site=Construction::DoorDeck::center(host.site,host.project);
     neighbour.project.design=Construction::Lodge;
     const auto stock=host.packWood;
     assert(!world.commit(0,{"make-door",PivotDoor},options));
@@ -326,7 +326,7 @@ static void platform(){
         assert(restored.restore(save) && restored.snapshot()==save);
         assert(world.doorPlatform(0)==(item==PivotDoor));
         assert(restored.doorPlatform(0)==world.doorPlatform(0));
-        restored.people[1].pos=restored.people[0].project.local(restored.people[0].site,2.25,1.20);
+        restored.people[1].pos=Construction::DoorDeck::center(restored.people[0].site,restored.people[0].project);
         assert(restored.doorPlatform(0)==world.doorPlatform(0));
         assert(legacy.restore(world.snapshot(Storm::FamilySpaceSchema)));
         assert(!legacy.doorPlatform(0));
