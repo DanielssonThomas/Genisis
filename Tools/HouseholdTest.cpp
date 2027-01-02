@@ -119,6 +119,42 @@ template<class Home> static void liveHousing(){
            loaded.seed,a,b,home->id,home->care,Home::formed,Home::delivered,Home::shared);
 }
 
+// Both residents accepted the same roof before their first household
+// transfer. Follow the independent care receipt through the saved image.
+static void careUnderOneRoof(){
+    using Home=Households::Fresh<3328,Storm::CurrentSchema>;
+    auto world=Home::opening();
+    constexpr int a=2,b=7;
+    for(int tick=0;tick<1274;++tick) world.step();
+    assert(!world.household(a) && !world.household(b));
+    assert(world.people[a].task==Think && world.people[b].task==Think);
+    world.step();
+    auto* home=world.household(a);
+    assert(world.time==1217 && home && home==world.household(b) && home->id==9 && home->care==8);
+    assert(world.place(a)==b && world.place(b)==b && world.people[b].project.spacious);
+    assert(world.fact(8) && Storm::sharedCare(*world.fact(8),a,b));
+    assert(world.people[a].consent && world.people[b].consent);
+    for(int tick=0;tick<4;++tick){
+        assert(world.household(a) && !world.household(a)->deliveriesMade);
+        world.step();
+    }
+    home=world.household(a);
+    assert(world.time==1221 && home && home==world.household(b) && home->deliveriesMade==1);
+    assert(world.place(a)==b && world.place(b)==b);
+    Storm loaded;
+    auto saved=world.snapshot();
+    assert(loaded.restore(saved) && loaded.snapshot()==saved);
+    for(int tick=0;tick<120;++tick){
+        world.step();
+        loaded.step();
+    }
+    assert(world.snapshot()==loaded.snapshot() && loaded.population()==8 && !loaded.modelDecisions);
+    home=loaded.household(a);
+    assert(home && home==loaded.household(b) && home->id==9 && home->care==8);
+    printf("Live seed %u / residents %d,%d / household #%d / gift #%d / shared before handoff / 120 more turns offline\n",
+           loaded.seed,a,b,home->id,home->care);
+}
+
 static void newHousing(){
     using Home=Households::NewHome;
     constexpr int a=Home::host,b=Home::guest;
@@ -359,6 +395,8 @@ int main(){
     offlineHousing(Households::OfflineHome::schema);
     newHousing();
     liveHousing<Households::LiveMigration>();
+    liveHousing<Households::LiveFoundation>();
+    careUnderOneRoof();
     currentOpening<Households::OfflineHome>(594);
     currentOpening<Households::NewHome>(623);
     Storm s;

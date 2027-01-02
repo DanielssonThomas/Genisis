@@ -222,6 +222,8 @@ On schema 80, another resident operates a fitted entrance before either couple m
 For the live histories, keep the same eight residents, environment and decision rules. Follow every willing pair through the first care handoff with separate beds and a later shared place. Pin the observed steps when testing. The same second can contain several turns.
 
 - Seed 1014 migrates at second 30. Residents 7 and 3 form household #9 after gift #8 at second 1,887, make one delivery at 2,041 and share home 7 at 2,118. Check steps 1,933, 2,087 and 2,177 after the opening. Step 2,176 still has separate assignments at 7 and 3. Count residents from zero.
+- Fresh seed 2630 forms household #9 from gift #8 between residents 7 and 1 at second 1,322. The first handoff at 1,341 leaves them in separate rooms. Both runs share home 7 at 3,412 after 3,518 steps. At step 3,517 the guest still has home 1. Repeat offline with the ordinary disk restore after step 1,412.
+- In the extra portable check for seed 3328, residents 2 and 7 share a home when they form their household at second 1,217. Their first handoff occurs four steps later. Reload through 120 further steps and compare both states.
 
 HouseholdTest also exercises seed 4 in historical playback. That household depended on harvested bears returning.
 

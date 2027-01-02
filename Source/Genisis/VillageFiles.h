@@ -1073,6 +1073,7 @@ public:
                checked(householdCheckpoint<Households::OfflineHome>(),TEXT("householdCheckpoint")) &&
                checked(householdCheckpoint<Households::NewHome>(),TEXT("newHouseholdCheckpoint")) &&
                checked(householdCheckpoint<Households::LiveMigration>(),TEXT("liveMigratedHouseholdCheckpoint")) &&
+               checked(householdCheckpoint<Households::LiveFoundation>(),TEXT("liveFreshHouseholdCheckpoint")) &&
                checked(namesCheckpoint(),TEXT("namesCheckpoint")) &&
                checked(personalNameCheckpoint(),TEXT("personalNameCheckpoint")) &&
                checked(careCheckpoint(),TEXT("careCheckpoint")) &&

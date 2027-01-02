@@ -96,6 +96,17 @@ static void checkHouseholds(){
     naturalHome(offline,Households::OfflineHome::formed-1,1,2);
     auto active=Households::LiveMigration::opening();
     naturalHome(active,Households::LiveMigration::formed-1,7,3);
+    // At the new live site the second participant is returning from a
+    // drink on the last independent turn. Neither actor is controlled.
+    using Current=Households::LiveFoundation;
+    auto today=Current::opening();
+    for(int tick=1;tick<Current::formationSteps;++tick) today.step();
+    assert(!today.household(7) && !today.household(1));
+    assert(today.people[7].task==Think && today.people[1].task==Drink);
+    today.step();
+    assert(today.time==Current::formed && today.household(7) && today.household(7)==today.household(1));
+    assert(today.household(7)->id==9 && today.household(7)->care==8);
+    assert(today.fact(8) && Storm::sharedCare(*today.fact(8),7,1));
 
     Storm models=camp;
     models.controlled.fill(true);
