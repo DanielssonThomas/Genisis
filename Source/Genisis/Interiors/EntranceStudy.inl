@@ -39,6 +39,15 @@ bool entranceStudy(UWorld& world,AStormMode& mode,APlayerController& player){
         }
         if(frame>20 && (overhead || reverse) && player.GetViewTarget()!=exterior.Get()) return false;
         const auto& d=s.doorway(0);
+        // A pending sleep request is not a sleeping pose. The adult waiting
+        // on the apron must remain upright while the host passes outward.
+        if(frame==330 || frame==390){
+            auto* guest=it->ReviewBody(1);
+            if(!guest || !guest->IsVisible()) return false;
+            const double height=guest->GetSocketLocation(TEXT("Head")).Z-it->Character(1).Z+85;
+            UE_LOG(LogTemp,Display,TEXT("Waiting guest head above root %.2f cm"),height);
+            if(height<100.) return false;
+        }
         if(s.doorPlatform(0) && d.actor>=0 && !s.insideDoor(d.actor) &&
            (frame==60 || frame==98 || frame==420 || frame==540)){
             auto* body=it->ReviewBody(d.actor);
