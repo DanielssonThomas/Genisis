@@ -16,7 +16,9 @@ inline bool opening(Storm& world,int item,bool spacious=true,bool checkedPlot=fa
     p.skills.set(Branches);
     p.skills.set(Rope);
     p.skills.set(Timber);
-    p.site={8,8};
+    // Seed 97 passes the house and landing surveys here. The old (8,8)
+    // demonstration point placed the pivot stop on a timber stand.
+    p.site={9,24};
     p.project.design=Construction::Lodge;
     p.project.spacious=spacious;
     if(checkedPlot){

@@ -420,6 +420,7 @@ bool advanceJob(int i){
     } else if(job.type>=100){
         int item=job.type-100;
         p.furniture.set(item);
+        if(item==PivotDoor && !historicalDoors && p.project.spacious) doorDecks.push_back(i);
         if(entranceItem(item)) admitPriorSleepers(i);
         if(p.project.claimed()){
             p.project.stone+=kit[item].stone;
