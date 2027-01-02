@@ -54,6 +54,7 @@ struct FHomeRoom {
         if(p.task!=Clearing::Sleep) return {};
         auto room=sheltered(world,resident);
         if(!room) return {};
+        if(world.usesDoor(resident,room.Owner) && (world.threshold(resident)>=0 || !world.insideDoor(resident))) return {};
         const auto& host=world.people[room.Owner];
         if(host.project.claimed() && p.pos.distance(host.project.entry(room.center(world)))>=.32) return {};
         return room;

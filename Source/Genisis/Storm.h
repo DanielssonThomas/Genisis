@@ -333,6 +333,7 @@ struct Storm : Watershed, CampCouncil {
     #include "Households/Duties.inl"
     #include "Furnishings/Services.inl"
     #include "Furnishings/Entrances.inl"
+    #include "Furnishings/Passage.inl"
     #include "Construction/Title.inl"
     #include "Construction/TitleRecord.inl"
     #include "Civilization/Dissent.inl"
@@ -696,6 +697,7 @@ struct Storm : Watershed, CampCouncil {
             if(reserved[i] || (people[i].partner>=0 && reserved[people[i].partner]))
                 recovering[i]=true;
         }
+        advanceDoors(recovering);
         if(!replayBeforeFire) for(int i=0;i<size();++i)
             if((member(i) || people[i].deathCause) && people[i].project.fire.active()) fireResponse(i,recovering);
         for(int i=0;i<size();++i){
@@ -847,7 +849,8 @@ struct Storm : Watershed, CampCouncil {
                     p.task=Think;
                     break;
                 }
-                if(auto& room=people[place(i)]; arrive(room.project.claimed()?room.project.entry(room.sleepSite(i)):room.site)){
+                if(auto& room=people[place(i)]; usesDoor(i,place(i))?approachingDoor(i,place(i),speed):
+                   arrive(room.project.claimed()?room.project.entry(room.sleepSite(i)):room.site)){
                     p.tired=std::max(0.,p.tired-sleepRecovery(i,place(i)));
                     if(p.tired<.16) p.sleptWell=true;
                 }

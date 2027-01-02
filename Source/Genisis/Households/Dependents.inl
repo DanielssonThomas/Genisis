@@ -174,9 +174,12 @@ void reviewDependent(int i,DecisionFlags& busy){
             }
             if(!p.collapse && !busy[volunteer] && guestPlace(i)>=0 && !covered(i)){
                 auto bed=people[p.bed].sleepSite(i);
-                navigate(p,bed,1.);
+                if(usesDoor(i,p.bed)){
+                    p.task=Sleep;
+                    if(!insideDoor(i)) approachingDoor(i,p.bed,1.);
+                }else navigate(p,bed,1.);
                 busy[volunteer]=true;
-                navigate(q,bed,1.);
+                if(!usesDoor(i,p.bed)) navigate(q,bed,1.);
             }else if(!p.collapse && guestPlace(i)>=0 && covered(i)){
                 p.task=Sleep;
             }else if(!busy[volunteer] && needs.needsHome && freeForHome(volunteer) && q.work==180 && !q.extending()){

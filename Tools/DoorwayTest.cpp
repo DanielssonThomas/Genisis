@@ -1,7 +1,207 @@
 #include "Construction/Doorway.h"
 #include "../Source/Genisis/Storage/Replay.h"
+#include "../Source/Genisis/Interiors/Room.h"
 #include <cassert>
 using namespace Clearing;
+
+static void sample(Storm& world,int item,bool spacious){
+    assert(DoorTrial::opening(world,item,spacious));
+    auto& host=world.people[0];
+    const auto standing=host.project.entry(host.site);
+    assert(!world.insideDoor(0) && !FHomeRoom::sleeping(world,0));
+    const auto old=world.snapshot(Storm::RoomSchema);
+    Storm migrated;
+    assert(migrated.restore(old) && migrated.snapshot(Storm::RoomSchema)==old);
+    assert(migrated.doorway(0).phase==Storm::Doorway::Idle);
+    for(bool leaving:{false,true}){
+        if(leaving){
+            host.task=Walk;
+            world.destination[0]=host.project.local(host.site,6.);
+        }
+        Replay tape;
+        tape.begin(L"Intermediate/Passage.txt",world);
+        Storm loaded;
+        for(int tick=0;tick<6;++tick){
+            tape.step(world);
+            world.step();
+            if(tick>0){
+                loaded.step();
+                assert(loaded.snapshot()==world.snapshot());
+            }
+            const auto leaf=world.doorway(0);
+            assert(leaf.item==item && leaf.actor==0 && leaf.leaving==leaving);
+            assert(leaf.phase==(tick<2?Storm::Doorway::Opening:tick<4?Storm::Doorway::Crossing:Storm::Doorway::Closing));
+            assert(leaf.level==std::min({tick,6-tick,2}));
+            assert(leaf.step==std::clamp(tick-2,0,2));
+            assert(world.threshold(0)==0 && !FHomeRoom::sleeping(world,0));
+            assert(world.insideDoor(0)==(leaving?(tick<4):(tick>=4)));
+            assert(host.pos.distance(standing)<.01);
+            if(tick==3) assert(world.doorPosition(0).distance(host.project.local(host.site,spacious?1.85:1.2))<.001);
+            auto before=world.snapshot();
+            assert(world.snapshot(Storm::RoomSchema).empty());
+            assert(loaded.restore(before) && loaded.snapshot()==before);
+            loaded.controlled.fill(true);
+            assert(world.snapshot()==before);
+        }
+        tape.step(world);
+        world.step();
+        loaded.step();
+        assert(world.snapshot()==loaded.snapshot());
+        assert(world.doorway(0).phase==Storm::Doorway::Idle);
+        assert(world.threshold(0)==-1 && world.insideDoor(0)!=leaving);
+        assert(bool(FHomeRoom::sleeping(world,0))!=leaving);
+        assert(tape.finish(world));
+        Storm played;
+        std::ifstream input("Intermediate/Passage.txt");
+        assert(Replay::play(input,played) && played.snapshot()==world.snapshot());
+        if(!leaving) assert(host.tired<.65);
+    }
+    puts("Doorway both approaches and mid-turn replay passed");
+}
+
+static void hazards(){
+    Storm world;
+    assert(DoorTrial::opening(world,PivotDoor));
+    auto& host=world.people[0];
+    auto& witness=world.people[1];
+    const auto lot=host.project;
+    witness.pos=lot.local(host.site,2.77,-.56);  // inside the arc, off the sill
+    witness.task=Think;
+    world.step();
+    assert(world.doorway(0).blocked && world.doorway(0).level==0 && !world.insideDoor(0));
+    witness.pos=lot.local(host.site,4.,1.);
+    world.step();
+    assert(world.doorway(0).actor==0);
+    world.step();
+    host.task=Walk;
+    world.destination[0]=lot.local(host.site,4.7);
+    world.step();
+    assert(!world.insideDoor(0));
+    assert(world.doorway(0).phase==Storm::Doorway::Closing);
+    world.step();
+    assert(world.threshold(0)<0 && !world.insideDoor(0));
+    puts("Doorway swing clearance and cancellation passed");
+
+    assert(DoorTrial::opening(world,PivotDoor));
+    for(int tick=0;tick<5;++tick) world.step();
+    auto& blocked=world.people[1];
+    blocked.task=Think;
+    blocked.pos=lot.local(world.people[0].site,2.8,-.4);
+    for(int tick=0;tick<4;++tick){
+        world.step();
+        assert(world.doorway(0).blocked && world.doorway(0).level==2);
+    }
+    blocked.pos=lot.local(world.people[0].site,4.2,-1.);
+    world.step();
+    assert(world.doorway(0).level==1);
+    world.step();
+    assert(world.insideDoor(0) && world.doorway(0).level==0);
+    puts("Closing obstruction cleared without sweeping the blocker");
+
+    Storm injured=world;
+    injured.people[0].task=Walk;
+    injured.step();
+    injured.people[0].collapse=2;
+    injured.people[0].task=Rest;
+    injured.people[0].injury=14;
+    injured.step();
+    assert(injured.threshold(0)<0 && injured.people[0].collapse==1);
+    auto& owner=world.people[0];
+    owner.project.condition=.1;
+    auto bill=owner.project.fitted;
+    auto before=owner.pos.distance(owner.site);
+    world.step();
+    assert(world.doorway(0).damaged && world.doorway(0).level==2);
+    assert(!world.insideDoor(0) && owner.task!=Sleep && owner.pos.distance(owner.site)>before);
+    assert(owner.project.fitted==bill && owner.furniture[PivotDoor] && owner.project.condition<=.1);
+    puts("Emergency exit and injured operator passed");
+}
+static void opposing(){
+    Storm world;
+    assert(DoorTrial::opening(world,WovenFlap));
+    auto& host=world.people[0];
+    auto& guest=world.people[1];
+    host.guest=1;guest.bed=0;
+    for(int t=0;t<=6;++t) world.step();
+    assert(world.insideDoor(0));
+    guest.pos=host.project.local(host.site,3.8,1.);
+    guest.task=Sleep;
+    guest.tired=.7;
+    guest.thirst=guest.hunger=0;
+    assert(world.place(1)==0);
+    host.task=Walk;
+    world.destination[0]=host.project.local(host.site,6.,-1.);
+    bool leaving=false,arriving=false;
+    for(int t=0;t<27 && !world.insideDoor(1);++t){
+        world.step();
+        auto leaf=world.doorway(0);
+        if(leaf.actor==0) leaving=true;
+        if(leaf.actor==1){assert(leaving && world.threshold(0)<0);arriving=true;}
+        assert(world.threshold(0)<0 || world.threshold(1)<0);
+        assert(world.threshold(1)>=0 || world.insideDoor(0) || host.pos.distance(guest.pos)>=Storm::spacing);
+    }
+    assert(arriving && world.insideDoor(1) && !world.insideDoor(0));
+    puts("Opposite approaches yielded and passed");
+}
+
+static void malformedAndRemoved(){
+    Storm world;
+    assert(DoorTrial::opening(world,PivotDoor));
+    world.step();
+    world.step();
+    auto before=world.snapshot();
+    assert(world.threshold(0)==0);
+    for(int defect=0;defect<7;++defect){
+        Storm bad=world;
+        auto& move=bad.passages.front();
+        switch(defect){
+        case 0:move.actor=bad.size();break;
+        case 1:move.owner=-1;break;
+        case 2:move.beat=Storm::Doorway::total+1;break;
+        case 3:bad.people[0].pos={-4.,-4.};break;
+        case 4:move.beat=Storm::Doorway::total;move.leaving=true;break;
+        case 5:bad.passages.push_back(Storm::Passage(move));break;
+        case 6:bad.people[0].furniture.reset(PivotDoor);break;
+        }
+        const auto invalid=bad.snapshot();
+        assert(!invalid.empty() && !world.restore(invalid) && world.snapshot()==before);
+    }
+    auto departed=world;
+    assert(departed.leave(0) && departed.threshold(0)<0);
+    auto salvaged=world;
+    salvaged.retireSite(0,false);
+    assert(salvaged.threshold(0)<0 && !Storm::hasEntrance(salvaged.people[0]));
+    assert(salvaged.doorway(0).item<0);
+    salvaged.step();
+    assert(!Storm::hasEntrance(salvaged.people[0]));
+    puts("Invalid ownership, departure and teardown passed");
+}
+
+static void historical(){
+    Storm source;
+    assert(DoorTrial::opening(source,PivotDoor));
+    auto previous=source.snapshot(Storm::RoomSchema);
+    std::stringstream tape;
+    tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(previous)<<'\n';
+    auto mark=[&](char verb){
+        tape<<verb<<' '<<source.time<<' '<<source.start<<' '<<source.end<<' '<<int(source.weather)
+            <<' '<<source.intensity<<' '<<source.phaseIndex<<' '<<Replay::mask(source.controlled)<<' ';
+    };
+    mark('S');
+    tape<<Replay::mask(source.waiting)<<' '<<Replay::mask(source.fallback)<<" 0\n";
+    source.replayInventory(Storm::RoomSchema);
+    source.step();
+    assert(source.people[0].tired<.65 && source.passages.empty());
+    mark('E');
+    tape<<std::quoted(source.snapshot(Storm::RoomSchema));
+    Storm migrated;
+    assert(Replay::play(tape,migrated) && !migrated.historicalDoors);
+    assert(migrated.snapshot(Storm::RoomSchema)==source.snapshot(Storm::RoomSchema));
+    Storm oldSleeper;
+    assert(oldSleeper.restore(source.snapshot(Storm::RoomSchema)));
+    assert(oldSleeper.insideDoor(0) && FHomeRoom::sleeping(oldSleeper,0));
+    puts("Schema 78 recorded trip and ordinary sleeper migration passed");
+}
 
 int main(){
     Storm world;
@@ -15,5 +215,10 @@ int main(){
         world.step();
         // The unlatched leaf has yet to clear the entrance.
         assert(world.people[0].tired>=.65);
+        for(bool spacious:{true,false}) sample(world,item,spacious);
     }
+    hazards();
+    opposing();
+    malformedAndRemoved();
+    historical();
 }

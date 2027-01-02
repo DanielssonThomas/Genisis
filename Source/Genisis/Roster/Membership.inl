@@ -149,6 +149,7 @@ void retireResident(int i){
     p.cookingStale=false;
     withdrawPermission(p.id);
     leaveOffice(i);
+    std::erase_if(passages,[i](const Passage& d){return d.owner==i || d.actor==i;});
     p.departed=true;
     refreshSurvey(campOf(i));
     if(p.deathCause){

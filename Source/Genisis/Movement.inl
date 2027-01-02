@@ -170,8 +170,11 @@ bool travelRoute(Person& p,Point goal,double speed){
         if(!reachable(endpoint) || (flooded(endpoint) && !flooded(p.pos))) return false;
         for(auto& [center,r]:obstacles) if(!misses(p.pos,endpoint,center,r)) return false;
         for(auto& wall:walls) if(!wall.clears(p.pos,endpoint)) return false;
+        if(!passages.empty() && doorReserved(index,p.pos,endpoint)) return false;
         for(int j=0;j<size();j++){
             if(j==index || !member(j)) continue;
+            // A sleeping resident's outdoor marker cannot occupy the queue.
+            if(!passages.empty() && insideDoor(j)) continue;
             Point from=tickStart[j],to=people[j].pos;
             if(to.distance(p.pos)>speed+spacing+2) continue;
             if(passing){
