@@ -4,8 +4,8 @@
 // The same paid installation and ordinary sleep request drive portable
 // checks and the follow camera. The second bed is available for contention.
 namespace Clearing::DoorTrial {
-inline bool opening(Storm& world,int item,bool spacious=true){
-    world=Storm(97,false,2);
+inline bool opening(Storm& world,int item,bool spacious=true,bool checkedPlot=false){
+    world=Storm(checkedPlot?47:97,false,2);
     world.settle();
     world.turns=0;
     world.beasts.clear();
@@ -21,6 +21,12 @@ inline bool opening(Storm& world,int item,bool spacious=true){
     p.site={9,24};
     p.project.design=Construction::Lodge;
     p.project.spacious=spacious;
+    if(checkedPlot){
+        p.site={2,-4};
+        p.project.prepare=true;
+        p.project.orientation=Construction::Lodge;
+        if(!world.assessGround(p.site).supports(true) || !world.fits(0,p.site,p.project)) return false;
+    }
     p.pos=p.project.entry(p.site);
     p.sticks=world.kit[Hut].wood;
     p.packWood.add(Oak,p.sticks);
