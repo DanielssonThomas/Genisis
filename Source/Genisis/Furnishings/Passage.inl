@@ -51,7 +51,12 @@ Point doorPosition(int owner) const {
     const int progress=std::clamp(active->beat-Doorway::turn,0,Doorway::stride);
     const int at=active->leaving?Doorway::stride-progress:progress;
     if(!at) return doorStance(owner);
-    if(at==Doorway::stride) return lot.local(host.site,lot.spacious?1.12:.72,lot.spacious?.20:.13);
+    if(at==Doorway::stride){
+        // Keep 40 cm body clearance inside the jamb. The hanging lift
+        // cord projects another 10 cm towards the resident.
+        if(host.furniture[PivotDoor]) return lot.local(host.site,lot.spacious?1.41:.79,lot.spacious?.25:.17);
+        return lot.local(host.site,lot.spacious?1.34:.69,lot.spacious?.30:.20);
+    }
     return lot.local(host.site,lot.spacious?1.85:1.20);
 }
 bool inDoorSweep(int owner,Point at) const {
