@@ -44,6 +44,8 @@ Select a finished home and press **Enter** to lift its roof. Choose **Bay** to i
 
 Newly claimed homes have [4 × 3 m of clear floor](Tools/Construction/RoomLayout.md), two beds along the sides and a central entrance. A new Lodge sleeping bay has one bed across the back of a 2.4 × 2.4 m room. Each build takes six delivered timbers and 180 base work units. A new main room on marginal wet ground needs another 18 work units for drainage and compaction. The existing kit and furnishing costs still apply. A cramped site can rule out a plan. Homes and projects already in your save keep their original layout.
 
+Select a household member and inspect **Housing**. A full Lodge can add one sleeping bay for a visible partner or a child who needs a bed. Both partners must still agree when planning a shared room. The builder checks alteration rights, timber skill, bedding, a known timber source and a clear site. Choose **extend** to reserve that site. Timber arrives in stages. The new place opens after the sixth timber and the final joint check. A household can keep its existing beds or follow its current work and travel plan.
+
 Open **Memory** on a selected settler after a [first encounter](docs/play.md#meeting-visitors). Check the visitor’s own account against what a companion confirmed. Switch to a neighbour to see whether the news has reached them.
 
 ### Food and storage

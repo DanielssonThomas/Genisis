@@ -180,7 +180,7 @@ void reviewDependent(int i,DecisionFlags& busy){
             }else if(!p.collapse && guestPlace(i)>=0 && covered(i)){
                 p.task=Sleep;
             }else if(!busy[volunteer] && needs.needsHome && freeForHome(volunteer) && q.work==180 && !q.extending()){
-                startExtension(volunteer);
+                startExtension(volunteer,i);
             }
         }
     }

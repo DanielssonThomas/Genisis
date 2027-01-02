@@ -2,6 +2,12 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2027-01-02 · Household consent before extending a home
+
+For [#221](https://github.com/DanielssonThomas/Genisis/issues/221), schema 79 uses the [bay survey](../Source/Genisis/Construction/Sites.inl) at reservation. When a household plans for a partner or child, the survey checks that person's need for a bed. A partner who declines to share cannot trigger the same work through the general construction menu. The existing six-log delivery, 180 work units, site rights and bed assignments still apply.
+
+The [household tests](../Tools/HouseholdTest.cpp) exercise refusal, controlled family growth and interrupted work. The [Village check](../Source/Genisis/VillageFiles.h) repeats the request with a refreshed menu and compares construction across a disk reload. Older recordings retain the original decision rules during playback.
+
 ## 2027-01-01 · Room dimensions on new claims
 
 For [#220](https://github.com/DanielssonThomas/Genisis/issues/220) the owner approved a clear 4 × 3 m two-place main room and a clear 2.4 × 2.4 m sleeping bay on sites that can accommodate them. The [comparison](../Tools/Construction/RoomLayout.md) records why the smaller plans fail and why some sites must be declined. Each project keeps the existing six timber, 180 work units and kit rules. Larger family layouts remain proposals.
