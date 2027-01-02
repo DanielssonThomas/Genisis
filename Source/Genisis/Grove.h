@@ -37,6 +37,13 @@ class AGrove : public AActor
         int Slot=0;
     };
     std::vector<BedPassage> Passages;
+    struct EntrancePose {
+        int Item=-1,First=0;
+        double Start=0.,Opening=0.,Target=0.,Contact=-1.;
+        FVector Grip=FVector::ZeroVector;
+    };
+    std::vector<EntrancePose> Entrances;
+    void AnimateEntrances(const Clearing::Storm& World,bool Rebuilt);
     bool WalkToBed(const Clearing::Storm& World,int Index,FVector Goal,double Alpha,bool Entering);
     struct AnimalPose {
         FVector Origin=FVector::ZeroVector,Position=FVector::ZeroVector;
@@ -171,6 +178,8 @@ public:
     void CarrierClip(FName clip,double phase){ReviewClip=clip;ReviewPhase=phase;}
     bool ReviewCarrier(const Clearing::Person& Who) const;
     double ReviewHeading(int i) const {return Heading[i];}
+    double ReviewOpening(int i) const {return Entrances[i].Opening;}
+    double ReviewContact(int i) const {return Entrances[i].Contact;}
     FVector ReviewHand(int i,bool right) const;
     bool ReviewHandBlend(int i) const {return !Movement[i].lastHands.IsEmpty() && Clock-Movement[i].handChange<.16;}
     bool ReviewTending(int i) const {return Movement[i].clip==TEXT("Tend");}
