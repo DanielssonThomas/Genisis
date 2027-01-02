@@ -41,11 +41,14 @@ bool platformClear(int owner) const {
     auto& lot=host.project;
     // The 80 cm legacy opening retains its original straight approach.
     if(!lot.spacious) return true;
-    const auto center=lot.local(host.site,2.25,1.20);
-    const double radius=std::hypot(.40,.60)+.01;
-    if(!accessClear(center,radius) || !timberClear(center,lot,.40,.60)) return false;
-    for(double x:{1.85,2.65}) for(double y:{.60,1.80})
-        if(!assessGround(lot.local(host.site,x,y)).supports(lot.prepare)) return false;
+    using Deck=Construction::DoorDeck;
+    const auto center=Deck::center(host.site,lot);
+    const double radius=Deck::clearance();
+    if(!accessClear(center,radius) || !timberClear(center,lot,Deck::depth*.5,Deck::width*.5)) return false;
+    for(int x:{-1,1}) for(int y:{-1,1}){
+        const auto corner=lot.local(center,x*Deck::depth*.5,y*Deck::width*.5);
+        if(!assessGround(corner).supports(lot.prepare)) return false;
+    }
     for(int j=0;j<size();++j){
         auto& next=people[j];
         const auto& project=next.project;
@@ -55,7 +58,7 @@ bool platformClear(int owner) const {
             if(!project.claimed()) return false;
             Construction::Footprint room{site,project,bay};
             return room.distance(center)<radius || room.onLanding(center,radius) ||
-                   project.pile(site).distance(center)<radius+1.05;
+                   project.pile(site).distance(center)<radius+Construction::pileClearance;
         };
         if(j!=owner && conflict(next.site,false)) return false;
         if(project.extension.side && conflict(project.bay(next.site),true)) return false;

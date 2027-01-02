@@ -96,17 +96,19 @@ bool roomClear(int i,Point at,const Construction::Project& lot,bool bay) const {
         auto& neighbour=people[j];
         // The builder can claim at their own feet and walk out of the survey.
         if(member(j) && (j!=i || bay) && room.contains(neighbour.pos,.08)) return false;
+        if(doorPlatform(j)){
+            // A sleeping bay can belong to the same builder as the deck.
+            const auto platform=DoorDeck::center(neighbour.site,neighbour.project);
+            const double radius=DoorDeck::clearance();
+            if(room.distance(platform)<radius || room.onLanding(platform,radius) ||
+               lot.pile(at).distance(platform)<radius+pileClearance) return false;
+        }
         if(j==i || (!neighbour.project.claimed() && !neighbour.work && !neighbour.wood)) continue;
         auto blocked=[&](Point site,bool extra){
             // Legacy sites and bays retain their historical working circle.
             if(room.distance(site)<houseRadius+1) return true;
             if(!neighbour.project.claimed()) return false;
             auto& other=neighbour.project;
-            if(!extra && doorPlatform(j)){
-                const auto platform=other.local(site,2.25,1.20);
-                if(room.distance(platform)<.74 || room.onLanding(platform,.74) ||
-                   lot.pile(at).distance(platform)<1.79) return true;
-            }
             auto stops=[](Point center,const Project& project,bool services){
                 std::vector<Point> result{project.entry(center),project.pile(center),project.local(center,3.8)};
                 if(services){
@@ -135,7 +137,7 @@ bool fits(int i,Point at,const Construction::Project& lot,bool bay=false) const 
     if(!lot.claimed() || lot.design>=Construction::Designs || lot.orientation<0 || lot.orientation>3) return false;
     auto door=lot.entry(at),pile=lot.pile(at),approach=lot.local(at,3.8);
     if(!accessClear(at,std::max(2.,kit[lot.plan().room].footprint*.5)) ||
-       !accessClear(door,.65) || !accessClear(approach,.78) || !accessClear(pile,1.05)) return false;
+       !accessClear(door,.65) || !accessClear(approach,.78) || !accessClear(pile,Construction::pileClearance)) return false;
     for(int j=0;j<size();++j){
         if(i==j) continue;
         auto& q=people[j];
