@@ -75,25 +75,25 @@ static void checkHouseholds(){
     assert(camp.interact(1,0,Gift));
     int care=camp.lastAgreement;
     assert(!camp.household(0));
-    auto naturalHome=[](Storm& offline,int before){
+    auto naturalHome=[](Storm& offline,int before,int a,int b){
         for(int tick=0;tick<2700 && offline.time<before;tick++) offline.step();
         assert(offline.time==before);
-        assert(!offline.household(1) && !offline.household(2));
-        assert(offline.people[1].task==Think && offline.people[2].task==Think);
+        assert(!offline.household(a) && !offline.household(b));
+        assert(offline.people[a].task==Think && offline.people[b].task==Think);
         offline.step();
         assert(offline.time==before+1);
-        auto* natural=offline.household(1);
-        assert(natural && natural==offline.household(2));
-        assert(offline.fact(natural->care) && Storm::sharedCare(*offline.fact(natural->care),1,2));
+        auto* natural=offline.household(a);
+        assert(natural && natural==offline.household(b));
+        assert(offline.fact(natural->care) && Storm::sharedCare(*offline.fact(natural->care),a,b));
     };
     // Seed 4 depends on two harvested bears returning and injuring Hugo.
     // Preserve that exact historical sequence alongside a finite-population run.
     Storm opening(4,false,8,Forest,false,2),historical;
     opening.settle();
     assert(historical.loadRoster(opening.snapshot(62),nullptr,PublicPopulation,true));
-    naturalHome(historical,1220);
+    naturalHome(historical,1220,1,2);
     auto offline=Households::OfflineHome::opening();
-    naturalHome(offline,Households::OfflineHome::formed-1);
+    naturalHome(offline,Households::OfflineHome::formed-1,1,2);
 
     Storm models=camp;
     models.controlled.fill(true);

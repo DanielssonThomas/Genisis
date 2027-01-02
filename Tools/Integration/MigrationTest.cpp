@@ -1,6 +1,8 @@
 // Read actual pinned writers. Compare every field by projecting back onto that
 // exact legacy layout before advancing the migrated camp.
 #include "Storm.h"
+#include "Storage/Replay.h"
+#include "Households/CareReview.h"
 #include <cassert>
 #include <fstream>
 #include <iostream>
@@ -114,7 +116,19 @@ static void test(const std::string& name){
     std::cout<<"Migrated "<<name<<" t="<<t<<" through "<<s.time<<" without field loss or drift\n";
 }
 
+template<class Home> static void householdTape(const char* name){
+    std::ifstream input(std::string("Intermediate/Legacy/m79-")+name+".txt",std::ios::binary);
+    Storm world;
+    assert(Replay::play(input,world));
+    assert(world.seed==Home::seed && world.time==Home::shared && !world.historicalDoors);
+    assert(world.place(Home::host)==Home::host && world.place(Home::guest)==Home::host);
+    assert(world.household(Home::host) && world.household(Home::host)->deliveriesMade==1);
+    std::cout<<"Schema 79 household tape / seed "<<world.seed<<" through "<<world.time
+             <<" / historical writer matched exactly"<<std::endl;
+}
 int main(){
+    householdTape<Households::OfflineHome>("migrated");
+    householdTape<Households::NewHome>("fresh");
     for(std::string key:{"m32","m31","m4","m5"})
         for(std::string phase:{"opening","developed","crowded"}) test(key+"-"+phase);
     for(std::string key:{"m4-transit","m4-partial","m4-active","m4-damaged","m5-terrain1","m5-rain"}) test(key);

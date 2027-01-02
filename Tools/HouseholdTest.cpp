@@ -3,6 +3,28 @@
 #include <cassert>
 using namespace Clearing;
 
+// Exercise the same residents from the old openings under today's rules
+// too. A saved first crossing must preserve the whole offline trajectory.
+template<class Home> static void currentOpening(int first){
+    auto world=Home::opening();
+    Storm live,resumed;
+    assert(live.restore(world.snapshot(Home::schema)) && !live.historicalDoors);
+    int crossing=-1;
+    for(int tick=0;tick<4300 && live.time<Home::shared;++tick){
+        live.step();
+        if(crossing>=0) resumed.step();
+        else if(!live.passages.empty()){
+            crossing=live.time;
+            assert(crossing==first && live.passages.front().moving());
+            assert(resumed.restore(live.snapshot()) && resumed.snapshot()==live.snapshot());
+        }
+    }
+    assert(crossing==first && live.time==Home::shared && live.population()==8);
+    assert(!live.modelDecisions && resumed.snapshot()==live.snapshot());
+    printf("Live seed %u / first crossing %d / %d residents at %d / resumed offline\n",
+           live.seed,crossing,live.population(),live.time);
+}
+
 // The historical combat ledger gave each new catch the oldest pack expiry.
 // With separate catch times, one meal at 1116 is fresh and the household's
 // reciprocal invitations resolve three seconds later on the same route.
@@ -23,7 +45,7 @@ static void offlineHousing(int schema){
     assert(offline.household(1) && offline.household(1)==offline.household(2));
     assert(offline.household(1)->deliveriesMade==1);
     Storm resumed;
-    assert(resumed.loadRoster(offline.snapshot(schema),nullptr,PublicPopulation,tape));
+    assert(resumed.loadRoster(offline.snapshot(schema),nullptr,PublicPopulation,true));
     resumed.replayInventory(schema);
     int before=tape?1568:Home::shared-1;
     for(int tick=0;tick<1200 && offline.time<before;++tick){
@@ -67,8 +89,8 @@ static void newHousing(){
     assert(world.time==Home::delivered && world.household(a) && world.household(a)->deliveriesMade==1);
     assert(world.place(a)==a && world.place(b)==b && world.people[a].project.spacious);
     Storm resumed;
-    auto saved=world.snapshot();
-    assert(resumed.restore(saved) && resumed.snapshot()==saved);
+    auto saved=world.snapshot(Home::schema);
+    assert(resumed.loadRoster(saved,nullptr,PublicPopulation,true) && resumed.snapshot(Home::schema)==saved);
     world.step();
     resumed.step();
     assert(resumed.time==Home::shared && resumed.place(a)==a && resumed.place(b)==a);
@@ -289,8 +311,10 @@ int main(){
     storageExposure();
     offlineHousing(51);
     offlineHousing(62);
-    offlineHousing(Storm::CurrentSchema);
+    offlineHousing(Households::OfflineHome::schema);
     newHousing();
+    currentOpening<Households::OfflineHome>(594);
+    currentOpening<Households::NewHome>(623);
     Storm s;
     assert(Construction::fullHousehold(s));
     auto& owner=s.people[0];
