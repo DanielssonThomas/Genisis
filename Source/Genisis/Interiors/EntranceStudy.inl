@@ -18,7 +18,9 @@ bool entranceStudy(UWorld& world,AStormMode& mode,APlayerController& player){
         return write(path/TEXT("motion.csv"),TEXT("frame,time,phase,level,step,leaving,root_x,root_y,root_z,opening,contact_cm,actor\n"));
     }
     mode.Seconds=0;
-    if(frame==12 || frame==13){
+    // Keep the full wall in the outside view. Follow and overhead expose
+    // the same moving parts with the actual resident cutaway.
+    if(!reverse && (frame==12 || frame==13)){
         auto* viewport=world.GetGameViewport()->Viewport;
         player.InputKey(FInputKeyEventArgs(viewport,FInputDeviceId::CreateFromInternalId(0),EKeys::F,
             frame==12?IE_Pressed:IE_Released,frame==12?1.f:0.f,false,FPlatformTime::Cycles64()));
