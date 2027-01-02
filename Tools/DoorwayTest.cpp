@@ -46,7 +46,9 @@ static void sample(Storm& world,int item,bool spacious){
                 assert(outside.distance(stance)<.001);
             }
             if(tick==3) assert(world.doorPosition(0).distance(host.project.local(host.site,spacious?1.85:1.2))<.001);
-            if(world.insideDoor(0)){
+            // An exit still belongs to the inside group at the sill
+            // (tick three), but the actor has already left the grip.
+            if((leaving && tick<=2) || (!leaving && tick>=4)){
                 const auto stop=world.doorPosition(0);
                 const auto expected=item==PivotDoor?host.project.local(host.site,spacious?1.41:.79,spacious?.25:.17):
                     host.project.local(host.site,spacious?1.34:.69,spacious?.30:.20);
@@ -170,7 +172,7 @@ static void malformedAndRemoved(){
     world.step();
     auto before=world.snapshot();
     assert(world.threshold(0)==0);
-    for(int defect=0;defect<7;++defect){
+    for(int defect=0;defect<9;++defect){
         Storm bad=world;
         auto& move=bad.passages.front();
         switch(defect){
@@ -181,6 +183,8 @@ static void malformedAndRemoved(){
         case 4:move.beat=Storm::Doorway::total;move.leaving=true;break;
         case 5:bad.passages.push_back(Storm::Passage(move));break;
         case 6:bad.people[0].furniture.reset(PivotDoor);break;
+        case 7:bad.doorDecks.push_back(bad.size());break;
+        case 8:bad.doorDecks.push_back(1);break;
         }
         const auto invalid=bad.snapshot();
         assert(!invalid.empty() && !world.restore(invalid) && world.snapshot()==before);
@@ -328,10 +332,14 @@ static void platform(){
         assert(restored.doorPlatform(0)==world.doorPlatform(0));
         restored.people[1].pos=Construction::DoorDeck::center(restored.people[0].site,restored.people[0].project);
         assert(restored.doorPlatform(0)==world.doorPlatform(0));
+        // An existing sleeper migrates already inside (covered below).
+        // Begin this check outside with a normal request on the older kit.
+        world.people[0].task=Think;
         assert(legacy.restore(world.snapshot(Storm::FamilySpaceSchema)));
         assert(!legacy.doorPlatform(0));
         assert(legacy.people[0].furniture[item] && legacy.people[0].project.spacious);
         if(item==PivotDoor){
+            assert(legacy.commit(0,{"sleep",1},legacy.options(0)));
             // Earlier paid doors keep their bill and can be worked on a
             // narrow site from beyond the swing in either direction.
             const auto& owner=legacy.people[0];

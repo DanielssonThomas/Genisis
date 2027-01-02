@@ -74,6 +74,51 @@ static void offlineHousing(int schema){
         offline.household(1)->id,offline.seed,delivery,offline.time);
 }
 
+// Use recorded step counts to check the frame immediately before each
+// transition. A simulation second may cover more than one decision turn.
+template<class Home> static void liveHousing(){
+    constexpr int a=Home::host,b=Home::guest;
+    auto world=Home::opening();
+    assert(world.population()==8 && !world.historicalDoors && !world.modelDecisions);
+    for(int tick=1;tick<Home::formationSteps;++tick) world.step();
+    assert(!world.household(a) && !world.household(b));
+    assert(world.people[a].task==Home::beforeHost && world.people[b].task==Home::beforeGuest);
+    world.step();
+    auto* home=world.household(a);
+    assert(world.time==Home::formed && home && home==world.household(b));
+    assert(home->id==Home::agreement && home->care==Home::gift);
+    assert(world.fact(home->care) && Storm::sharedCare(*world.fact(home->care),a,b));
+    assert(world.people[a].consent && world.people[b].consent && !home->deliveriesMade);
+    for(int tick=1;tick<Home::deliverySteps;++tick){
+        world.step();
+        assert(world.household(a) && !world.household(a)->deliveriesMade);
+    }
+    world.step();
+    home=world.household(a);
+    assert(world.time==Home::delivered && home && home==world.household(b));
+    assert(home->id==Home::agreement && home->care==Home::gift && home->deliveriesMade==1);
+    assert(world.place(a)==a && world.place(b)==b);
+    Storm loaded;
+    auto saved=world.snapshot();
+    assert(loaded.restore(saved) && loaded.snapshot()==saved);
+    for(int tick=1;tick<Home::residenceSteps;++tick){
+        loaded.step();
+        world.step();
+        assert(loaded.place(a)!=loaded.place(b) || loaded.place(a)<0);
+    }
+    assert(loaded.place(a)==Home::previousHost && loaded.place(b)==Home::previousGuest);
+    assert(loaded.snapshot()==world.snapshot());
+    loaded.step();
+    world.step();
+    assert(loaded.time==Home::shared && loaded.place(a)==a && loaded.place(b)==a);
+    home=loaded.household(a);
+    assert(home && home==loaded.household(b) && home->id==Home::agreement);
+    assert(home->care==Home::gift && home->deliveriesMade==1);
+    assert(loaded.snapshot()==world.snapshot() && loaded.population()==8 && !loaded.modelDecisions);
+    printf("Live seed %u / residents %d,%d / household #%d / gift #%d / formed %d / handoff %d / shared %d / resumed offline\n",
+           loaded.seed,a,b,home->id,home->care,Home::formed,Home::delivered,Home::shared);
+}
+
 static void newHousing(){
     using Home=Households::NewHome;
     constexpr int a=Home::host,b=Home::guest;
@@ -313,6 +358,7 @@ int main(){
     offlineHousing(62);
     offlineHousing(Households::OfflineHome::schema);
     newHousing();
+    liveHousing<Households::LiveMigration>();
     currentOpening<Households::OfflineHome>(594);
     currentOpening<Households::NewHome>(623);
     Storm s;

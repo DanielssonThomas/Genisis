@@ -46,6 +46,13 @@ struct NewHome : Fresh<3879,Storm::FamilySpaceSchema> {
     static constexpr int formed=1781,delivered=1782,shared=1783;
     static constexpr int host=0,guest=6;
 };
+struct LiveMigration : Migrated<1014,Storm::CurrentSchema> {
+    static constexpr int host=7,guest=3,agreement=9,gift=8;
+    static constexpr int formed=1887,delivered=2041,shared=2118;
+    static constexpr int formationSteps=1933,deliverySteps=154,residenceSteps=90;
+    static constexpr int previousHost=7,previousGuest=3;
+    static constexpr Task beforeHost=Think,beforeGuest=Think;
+};
 // Reproducible offline opening for both the disk gate and portable check.
 inline bool careOpening(Storm& camp,Point centre={}){
     if(!Construction::fullHousehold(camp,centre)) return false;

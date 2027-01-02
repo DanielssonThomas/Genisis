@@ -377,7 +377,9 @@ public:
     template<class Home> static bool householdCheckpoint(){
         constexpr int a=Home::host,b=Home::guest;
         auto rules=Home::opening();
-        for(int tick=0;tick<2700 && rules.time<Home::formed;tick++) rules.step();
+        if constexpr(Home::schema==Storm::CurrentSchema){
+            for(int tick=0;tick<Home::formationSteps;++tick) rules.step();
+        }else for(int tick=0;tick<2700 && rules.time<Home::formed;tick++) rules.step();
         auto* home=rules.household(a);
         auto failed=[](const TCHAR* check,int time){
             UE_LOG(LogTemp,Error,TEXT("Household gate: FAIL offline seed %d time %d / %s"),Home::seed,time,check);
@@ -387,7 +389,13 @@ public:
         if(!home) return failed(TEXT("formation missing"),rules.time);
         if(home!=rules.household(b)) return failed(TEXT("formation partner"),rules.time);
         const int homeId=home->id;
-        for(int tick=0;tick<300 && rules.time<Home::delivered;tick++) rules.step();
+        if constexpr(Home::schema==Storm::CurrentSchema){
+            if(homeId!=Home::agreement || home->care!=Home::gift || rules.population()!=8 || rules.modelDecisions)
+                return failed(TEXT("offline care history"),rules.time);
+        }
+        if constexpr(Home::schema==Storm::CurrentSchema){
+            for(int tick=0;tick<Home::deliverySteps;++tick) rules.step();
+        }else for(int tick=0;tick<300 && rules.time<Home::delivered;tick++) rules.step();
         if(rules.time!=Home::delivered) return failed(TEXT("delivery time"),rules.time);
         home=rules.household(a);
         if(!home) return failed(TEXT("delivery household missing"),rules.time);
@@ -410,7 +418,20 @@ public:
         if(restored->id!=home->id) return failed(TEXT("restored household id"),copy.time);
         if(restored->care!=gift->id) return failed(TEXT("restored care id"),copy.time);
         int giftId=gift->id;
-        for(int tick=0;tick<1200 && copy.time<Home::shared;tick++){
+        if constexpr(Home::schema==Storm::CurrentSchema){
+            if(copy.place(a)==copy.place(b) || copy.place(a)<0 || copy.place(b)<0)
+                return failed(TEXT("separate places"),copy.time);
+        }
+        constexpr int residenceSteps=[](){
+            if constexpr(Home::schema==Storm::CurrentSchema) return Home::residenceSteps;
+            return 1200;
+        }();
+        for(int tick=0;tick<residenceSteps;++tick){
+            if constexpr(Home::schema!=Storm::CurrentSchema){
+                if(copy.time>=Home::shared) break;
+            }else if(tick==residenceSteps-1 &&
+                     (copy.place(a)!=Home::previousHost || copy.place(b)!=Home::previousGuest))
+                return failed(TEXT("previous separate beds"),copy.time);
             copy.step();
             rules.step();
         }
@@ -1051,6 +1072,7 @@ public:
                checked(!restored.people[2].skills[Footings],TEXT("!restored.people[2].skills[Footings]")) &&
                checked(householdCheckpoint<Households::OfflineHome>(),TEXT("householdCheckpoint")) &&
                checked(householdCheckpoint<Households::NewHome>(),TEXT("newHouseholdCheckpoint")) &&
+               checked(householdCheckpoint<Households::LiveMigration>(),TEXT("liveMigratedHouseholdCheckpoint")) &&
                checked(namesCheckpoint(),TEXT("namesCheckpoint")) &&
                checked(personalNameCheckpoint(),TEXT("personalNameCheckpoint")) &&
                checked(careCheckpoint(),TEXT("careCheckpoint")) &&
