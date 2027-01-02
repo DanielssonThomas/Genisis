@@ -118,6 +118,24 @@ for x in (-7, 7):
     strand((x, 0, -6), (x, 0, 6), 3, blue)
 finish("EntryPull")
 
+# The deck datum runs across four squared stakes and two transverse rails.
+# The footprint also covers the ends of the rails and each compact lashing.
+for x in (-30, 30):
+    for y in (-49, 49):
+        strand((x, y, -114), (x, y, -11), 7, bark)
+        for z in (-22, -19):
+            strand((x, y, z), (x, y, z+2), 8, cord)
+    strand((x, -57, -13), (x, 57, -13), 7, bark)
+for j in range(6):
+    y = -50+j*20
+    strand((-40, y, -4), (40, y, -4), 4/cos(tau/16),
+           (0xc07e42, 0xbc723c, 0xb67542)[j%3], 10/cos(tau/16), 1)
+finish("EntryLanding")
+
+# One-centimetre axial unit. The live span follows the operator's grip.
+strand((0, 0, 0), (1, 0, 0), 1.15, cord, taper=1)
+finish("EntryLine")
+
 for obj in scene.objects:
     obj.hide_set(obj.name not in {'EntryPivot', 'EntryLeaf'})
 bpy.ops.object.select_all(action='DESELECT')
