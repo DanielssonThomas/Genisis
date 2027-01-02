@@ -6,7 +6,9 @@ double AGrove::EntryHeight(const Storm& world,int owner,V at) const {
     const V local=FRotator(0,room.yaw(home),0).UnrotateVector(at-deck);
     const double soil=Height(at.Y*.01,-at.X*.01);
     if(!home.project.spacious) return FMath::Lerp(soil,deck.Z,FMath::Clamp((local.X+206.)/86.,0.,1.));
-    if(Entrances[owner].Platform && local.X>=-265 && local.X<=-185 && local.Y>=60 && local.Y<=180)
+    using Board=Construction::DoorDeck;
+    if(Entrances[owner].Platform && FMath::Abs(local.X+Board::forward*100)<=Board::depth*50 &&
+       FMath::Abs(local.Y-Board::right*100)<=Board::width*50)
         return deck.Z;
     const auto plan=room.layout();
     const double edge=-plan.outerDepth()*.5-plan.landing;
@@ -56,7 +58,8 @@ void AGrove::AnimateEntrances(const Storm& world,bool rebuilt){
             submit(2,FTransform(catchRotation,spindle,scale));
             view.Grip=deck.TransformPosition(spindle+catchRotation.RotateVector(V((inside?9.:-9.)*k,(inside?0.:16.)*k,0)));
             if(view.Platform){
-                if(rebuilt) submit(3,FTransform(V(-225,120,0)));
+                using Board=Construction::DoorDeck;
+                if(rebuilt) submit(3,FTransform(V(-Board::forward*100,Board::right*100,0)));
             }else{
                 // A short tail hangs from the outer catch when the cord is
                 // released. Draw it taut only during the outside pull.
