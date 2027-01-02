@@ -1703,7 +1703,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             if(state.phase==Storm::Doorway::Opening || state.phase==Storm::Doorway::Closing){
                 reachWeight=state.item==PivotDoor?1.-FMath::SmoothStep(.015,.14,view.Opening):
                     1.-FMath::SmoothStep(.50,.90,view.Opening);
-                if(state.level==0) reachWeight*=FMath::SmoothStep(.44,.9,u);
+                if(state.level==0) reachWeight*=FMath::SmoothStep(.44,1.,u);
                 if(reachWeight>0){
                     const double turn=(view.Grip-Last[i]).Rotation().Yaw-18.;
                     Heading[i]+=reachWeight*FMath::FindDeltaAngleDegrees(Heading[i],turn);
