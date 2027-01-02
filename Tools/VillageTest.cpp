@@ -94,6 +94,8 @@ static void checkHouseholds(){
     naturalHome(historical,1220,1,2);
     auto offline=Households::OfflineHome::opening();
     naturalHome(offline,Households::OfflineHome::formed-1,1,2);
+    auto active=Households::LiveMigration::opening();
+    naturalHome(active,Households::LiveMigration::formed-1,7,3);
 
     Storm models=camp;
     models.controlled.fill(true);
