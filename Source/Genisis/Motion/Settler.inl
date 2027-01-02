@@ -60,7 +60,10 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     if(m.event!=Action::Idle) action=m.event;
     if(conversation && (action==Action::Teach || (speaker && Motion::stroke(action)))) action=Action::Idle;
     if(m.pickedStone && !conversation && action==Action::Idle) action=Action::Haul;
-    if(s.threshold(i)>=0 && action==Action::Sleep) action=Action::Idle;
+    if(action==Action::Sleep && !p.collapse){
+        const int room=s.place(i);
+        if(s.threshold(i)>=0 || (s.usesDoor(i,room) && !FHomeRoom::sleeping(s,i))) action=Action::Idle;
+    }
     const bool sleeping=action==Action::Sleep;
     int course=p.project.claimed() && (p.task==Build || p.job.type>=100)?
         (p.job.type>=100?p.job.type:int(Construction::stage(p.work))):-1;
