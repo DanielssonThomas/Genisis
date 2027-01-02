@@ -131,7 +131,10 @@ const char* homeStatus(int i,int peer) const {
     if(people[i].patching() || people[peer].patching()) return "Repair";
     if(place(i)>=0 && place(peer)>=0) return "Separate roofs";
     if(spareBed(i) || spareBed(peer)) return "Can invite";
-    if(place(i)>=0 || place(peer)>=0) return "Full / need bed";
+    if(place(i)>=0 || place(peer)>=0){
+        int host=place(i)>=0?i:peer;
+        return surveyBay(host,host==i?peer:i).reason;
+    }
     return "Need shelter";
 }
 
@@ -152,7 +155,7 @@ bool arrangeHousing(int host,int guest){
     }
     if(visitor.bed>=0 || owner.bed>=0) return false;
     if(canOffer(host,guest,"invite")) return executeOffer(host,guest,"invite");
-    if(place(guest)>=0 || owner.patching() || visitor.work>=180 || !startExtension(host)) return false;
+    if(place(guest)>=0 || owner.patching() || visitor.work>=180 || !startExtension(host,guest)) return false;
     recordLocalExpansion(guest,host);
     logEvent(host,Shelter,"Household agreed to build a sleeping bay",guest);
     return true;
