@@ -154,6 +154,9 @@ Point waypoint(int i,int k) const {
 }
 bool canChat(int i,int j) const {
     if(j<0 || j>=size()) return false;
+    // Either participant can be deciding what to do next while their
+    // hands are still on the fitting. Finish the turn before speaking.
+    if(!passages.empty() && (threshold(i)>=0 || threshold(j)>=0)) return false;
     auto& q=people[j];
     return adult(i) && adult(j) && fireside && trips[i].guide<0 && trips[j].guide<0 && i!=j && time>=cooldown[i] && time>=cooldown[j] &&
         people[i].consent && q.consent && !q.collapse && q.partner<0 && q.job.type<0 &&
