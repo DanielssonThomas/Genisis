@@ -590,6 +590,34 @@ public:
         UE_LOG(LogTemp,Display,TEXT("Inventory gate: PASS rules seed 731 food owner #1 %d recipient #2 %d / #3 refused / consumed 1 / two disk reloads"),owner,recipient);
         return true;
     }
+    static bool expansionCheckpoint(){
+        Storm world;
+        if(!Households::careOpening(world)) return false;
+        world.controlled.fill(true);
+        world.people[3].pos={29,15};
+        const auto menu=world.options(0);
+        if(menu.find("extend")==std::string::npos) return false;
+        world.people[2].consent=false;
+        const auto declined=world.snapshot();
+        if(world.commit(0,{"extend"},menu) || world.snapshot()!=declined) return false;
+        world.people[2].consent=true;
+        if(!world.commit(0,{"extend"},world.options(0))) return false;
+        world.controlled.fill(false);
+        const auto& bay=world.people[0].project.extension;
+        for(int tick=0;tick<1300 && !bay.work;++tick) world.step();
+        if(!bay.work || bay.work>=180 || world.place(1)!=0 || world.spareBed(0) ||
+           save(world)!=TEXT("Camp saved")) return false;
+        Storm resumed;
+        if(load(resumed)!=TEXT("Camp restored") || resumed.snapshot()!=world.snapshot()) return false;
+        for(int tick=0;tick<1300 && bay.work<180;++tick){
+            world.step();
+            resumed.step();
+        }
+        if(bay.work!=180 || bay.wood!=6 || world.shelter(0).capacity!=3 ||
+           world.place(1)!=0 || resumed.modelDecisions || resumed.snapshot()!=world.snapshot()) return false;
+        UE_LOG(LogTemp,Display,TEXT("Expansion gate: PASS seed 166 / refusal / disk resume / six logs / three beds"));
+        return true;
+    }
     static bool restorationCheckpoint(){
         Storm world;
         if(!Construction::fullHousehold(world)) return false;
@@ -1006,6 +1034,7 @@ public:
                checked(furnishingCheckpoint(),TEXT("furnishingCheckpoint")) &&
                checked(entranceCheckpoint(),TEXT("entranceCheckpoint")) &&
                checked(sanitationCheckpoint(),TEXT("sanitationCheckpoint")) &&
+               checked(expansionCheckpoint(),TEXT("expansionCheckpoint")) &&
                checked(restorationCheckpoint(),TEXT("restorationCheckpoint")) &&
                checked(fireCheckpoint(),TEXT("fireCheckpoint")) &&
                checked(cohortCheckpoint(),TEXT("cohortCheckpoint")) &&
