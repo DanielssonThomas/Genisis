@@ -71,6 +71,7 @@ V AGrove::Ground(Point p) const {return WorldPoint(p,Height(p.x,p.y));}
 #include "Environment/Surface.inl"
 #include "Environment/Vista.inl"
 #include "Construction/Architecture.inl"
+#include "Interiors/EntrancePose.inl"
 
 void AGrove::SurveyGround(){
     // The terrain and river have their own batches outside this registry.
@@ -658,6 +659,7 @@ void AGrove::Create(const Storm& S,Scenery Settings,int Features){
     BayPrepared.resize(S.size());
     BayOrigin.resize(S.size());
     Modules.resize(S.size());
+    Entrances.resize(S.size());
     Movement.resize(S.size());
     TRACE_CPUPROFILER_EVENT_SCOPE(CampCreation);
     if(S.fireside) PrepareWildlife(S);
@@ -1500,6 +1502,11 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             continue;
         }
         V pos=familyPoint(i);
+        const int doorway=S.threshold(i);
+        if(doorway>=0){
+            const auto& owner=S.people[doorway];
+            pos=WorldPoint(S.doorPosition(doorway),Ground(owner.site).Z+FHomeRoom{doorway,false}.deck(owner));
+        }
         auto bed=FHomeRoom::sleeping(S,i);
         const bool atHearth=!bed && indoorTalk && S.participant(i);
         double bedYaw=0;
@@ -1598,12 +1605,50 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         Last[i]=FMath::Lerp(From[i],pos,u);
         // A step can cross the entrance between samples. Test the displayed
         // position against the footprint and keep the exterior approach on soil.
-        if(!bed && OpenRoom && OpenRoom.encloses(S,{Last[i].Y*.01,-Last[i].X*.01}))
+        if(doorway>=0){
+            // Round the jamb on the landing before entering the clear opening.
+            const auto operation=S.doorway(doorway);
+            const auto& home=S.people[doorway];
+            const bool arrival=!operation.leaving && operation.step==1;
+            const bool departure=operation.leaving && operation.step==2;
+            if((arrival || departure) && !From[i].Equals(pos,.01)){
+                const double apron=home.project.spacious?2.36:1.86;
+                const V turn=WorldPoint(home.project.local(home.site,apron),pos.Z);
+                const double split=V::Dist2D(From[i],turn)/FMath::Max(.01,V::Dist2D(From[i],turn)+V::Dist2D(turn,pos));
+                if(split>.001 && split<.999) Last[i]=u<split?
+                    FMath::Lerp(From[i],turn,u/split):FMath::Lerp(turn,pos,(u-split)/(1.-split));
+                if(walking && !previous.Equals(Last[i],.01)) Heading[i]=(Last[i]-previous).Rotation().Yaw;
+            }else if(operation.leaving && !operation.step && passage.Room)
+                WalkToBed(S,i,pos,u,false);
+            Last[i].Z=EntryHeight(S,doorway,Last[i]);
+            if(!operation.step && !operation.leaving && From[i].Z<pos.Z-10){
+                // Lift the arriving foot over the side board instead of
+                // snapping the entire body vertically on the first deck frame.
+                const double stop=EntryHeight(S,doorway,pos);
+                Last[i].Z=FMath::Lerp(From[i].Z,stop,FMath::SmoothStep(0.,.75,u));
+            }else if(!operation.step && operation.leaving && From[i].Z>pos.Z)
+                Last[i].Z=FMath::Lerp(From[i].Z,pos.Z,FMath::SmoothStep(0.,.5,u));
+        }
+        else if(!bed && OpenRoom && OpenRoom.encloses(S,{Last[i].Y*.01,-Last[i].X*.01}))
             Last[i].Z=Ground(OpenRoom.center(S)).Z+OpenRoom.deck(S.people[OpenRoom.Owner]);
         else if(!bed && walking && Actors[i]) Last[i].Z=Height(Last[i].Y*.01,-Last[i].X*.01);
-        if((passage.Room || (!bed && p.task==Sleep)) && WalkToBed(S,i,pos,u,bool(bed)) &&
+        if(doorway<0 && (passage.Room || (!bed && p.task==Sleep)) && WalkToBed(S,i,pos,u,bool(bed)) &&
            walking && !previous.Equals(Last[i],.01))
             Heading[i]=(Last[i]-previous).Rotation().Yaw;
+        if(doorway<0 && !bed && S.fireside){
+            const int home=S.place(i);
+            if(home>=0 && Entrances[home].Item>=0){
+                const auto& house=S.people[home];
+                const auto& door=Entrances[home];
+                // The final half-turn and the return to the approach share
+                // this tick. Let the catch land before approaching the arc.
+                if(door.ReturnTime==S.time && door.Released==i && door.Item==PivotDoor)
+                    Last[i]=FMath::Lerp(From[i],pos,FMath::SmoothStep(.45,1.,Blend));
+                const V local=FRotator(0,90.*house.project.orientation,0).UnrotateVector(Last[i]-Ground(house.site));
+                if(local.X< -110 && local.X> -425 && FMath::Abs(local.Y)<186)
+                    Last[i].Z=EntryHeight(S,home,Last[i]);
+            }
+        }
         if(MeadowFloor && i<2) MeadowFloor->SetVectorParameterValue(i?TEXT("ResidentB"):TEXT("ResidentA"),
             FLinearColor(Last[i].X,Last[i].Y,0,1));
         bool speaking=S.hold && S.transcript.back().actor==i;
@@ -1672,7 +1717,23 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             motion.lastHands.Reset();
         }
         if(bed && !walking && !alert) Heading[i]=bedYaw;
+        double reachWeight=0;
+        if(doorway>=0){
+            auto& view=Entrances[doorway];
+            const auto state=S.doorway(doorway);
+            if(state.phase==Storm::Doorway::Opening || state.phase==Storm::Doorway::Closing){
+                reachWeight=state.item==PivotDoor?1.-FMath::SmoothStep(.015,.14,view.Opening):
+                    1.-FMath::SmoothStep(.50,.90,view.Opening);
+                if(state.level==0) reachWeight*=FMath::SmoothStep(.44,1.,u);
+                if(reachWeight>0){
+                    const double turn=(view.Grip-Last[i]).Rotation().Yaw-18.;
+                    Heading[i]+=reachWeight*FMath::FindDeltaAngleDegrees(Heading[i],turn);
+                }
+            }
+        }
         if(LakePerson(i,S,walking)){
+            if(reachWeight>0 && Actors[i]->IsVisible())
+                Entrances[doorway].Contact=CatchReach(Actors[i],Entrances[doorway].Grip,reachWeight);
 #if WITH_EDITOR
             if(IsolatedSubject==i && !ReviewClip.IsNone() && Actors[i]->IsVisible()){
                 LakeArt::Sample(Actors[i],Clips.FindRef(ReviewClip),ReviewPhase,Actors[i]->BoneSpaceTransforms);

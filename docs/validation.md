@@ -212,10 +212,18 @@ Intermediate\VillageTest.exe
 
 StormTest covers First Storm. CampTrial compares one, eight and thirty people with a mid-run checkpoint. DecisionTest covers personal context, stale choices and refusals. Use the full suite for construction, household, cohort, gestation, loss, pack ownership, disputes and currency cases. Use seed 97 for copper, tin and bronze. Check remaining work and materials through reload, then compare votes, metal backing, refusals and paid timber in Events and Payments.
 
-The [offline household fixtures](../Source/Genisis/Households/CareReview.h) start eight adults on forest terrain generation 2. Run both through the disk check and [HouseholdTest](../Tools/HouseholdTest.cpp).
+The [offline household fixtures](../Source/Genisis/Households/CareReview.h) start eight adults on forest terrain generation 2. The disk check and [HouseholdTest](../Tools/HouseholdTest.cpp) exercise both original schema 79 histories. [MigrationTest](../Tools/Integration/MigrationTest.cpp) also checks their complete tapes against the writer from [26fc70e](https://github.com/DanielssonThomas/Genisis/commit/26fc70eaf139614e70c5da20fdd3e2b28d6daaeb).
 
 - Seed 2864 replays the schema 73 opening through second 30. All eight claims precede the larger floor plans. After a normal restore, the second and third residents form household #2 at second 766 after food gift #1. Check the first delivery at 920, reload and verify that they share the second resident’s roof at 953.
-- Seed 3879 starts on current rules with no pre-existing claims. The first and seventh residents form a household at second 1,781. Save after their first delivery at 1,782, when they have separate homes. After reload they share the first resident’s new home at 1,783.
+- Seed 3879 starts on schema 79 with no pre-existing claims. The first and seventh residents form a household at second 1,781. Save after their first delivery at 1,782, when they have separate homes. After reload they share the first resident’s new home at 1,783.
+
+On schema 80, another resident operates a fitted entrance before either couple meets. Recovery starts on the inside at the fourth second. The first change to fatigue is at second 594 for seed 2864 and 623 for seed 3879. Both old openings also run on current rules with a save at that first crossing. Check all eight residents and exact resumed state through the former shared-roof times.
+
+For the live histories, keep the same eight residents, environment and decision rules. Follow every willing pair through the first care handoff with separate beds and a later shared place. Pin the observed steps when testing. The same second can contain several turns.
+
+- Seed 1014 migrates at second 30. Residents 7 and 3 form household #9 after gift #8 at second 1,887, make one delivery at 2,041 and share home 7 at 2,118. Check steps 1,933, 2,087 and 2,177 after the opening. Step 2,176 still has separate assignments at 7 and 3. Count residents from zero.
+- Fresh seed 2630 forms household #9 from gift #8 between residents 7 and 1 at second 1,322. The first handoff at 1,341 leaves them in separate rooms. Both runs share home 7 at 3,412 after 3,518 steps. At step 3,517 the guest still has home 1. Repeat offline with the ordinary disk restore after step 1,412.
+- In the extra portable check for seed 3328, residents 2 and 7 share a home when they form their household at second 1,217. Their first handoff occurs four steps later. Reload through 120 further steps and compare both states.
 
 HouseholdTest also exercises seed 4 in historical playback. That household depended on harvested bears returning.
 

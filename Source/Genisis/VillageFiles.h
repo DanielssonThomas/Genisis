@@ -377,7 +377,9 @@ public:
     template<class Home> static bool householdCheckpoint(){
         constexpr int a=Home::host,b=Home::guest;
         auto rules=Home::opening();
-        for(int tick=0;tick<2700 && rules.time<Home::formed;tick++) rules.step();
+        if constexpr(Home::schema==Storm::CurrentSchema){
+            for(int tick=0;tick<Home::formationSteps;++tick) rules.step();
+        }else for(int tick=0;tick<2700 && rules.time<Home::formed;tick++) rules.step();
         auto* home=rules.household(a);
         auto failed=[](const TCHAR* check,int time){
             UE_LOG(LogTemp,Error,TEXT("Household gate: FAIL offline seed %d time %d / %s"),Home::seed,time,check);
@@ -386,10 +388,18 @@ public:
         if(rules.time!=Home::formed) return failed(TEXT("formation time"),rules.time);
         if(!home) return failed(TEXT("formation missing"),rules.time);
         if(home!=rules.household(b)) return failed(TEXT("formation partner"),rules.time);
-        for(int tick=0;tick<300 && rules.time<Home::delivered;tick++) rules.step();
+        const int homeId=home->id;
+        if constexpr(Home::schema==Storm::CurrentSchema){
+            if(homeId!=Home::agreement || home->care!=Home::gift || rules.population()!=8 || rules.modelDecisions)
+                return failed(TEXT("offline care history"),rules.time);
+        }
+        if constexpr(Home::schema==Storm::CurrentSchema){
+            for(int tick=0;tick<Home::deliverySteps;++tick) rules.step();
+        }else for(int tick=0;tick<300 && rules.time<Home::delivered;tick++) rules.step();
         if(rules.time!=Home::delivered) return failed(TEXT("delivery time"),rules.time);
         home=rules.household(a);
         if(!home) return failed(TEXT("delivery household missing"),rules.time);
+        if(home->id!=homeId || home!=rules.household(b)) return failed(TEXT("delivery partner"),rules.time);
         if(home->deliveriesMade!=1) return failed(TEXT("delivery count"),rules.time);
         auto* gift=rules.fact(home->care);
         if(!gift) return failed(TEXT("care fact missing"),rules.time);
@@ -398,18 +408,37 @@ public:
         Storm copy;
         if(load(copy)!=TEXT("Camp restored")) return failed(TEXT("disk restore"),copy.time);
         if(copy.snapshot()!=rules.snapshot()) return failed(TEXT("restore snapshot"),copy.time);
+        // A normal load adopts the current rules. Only a historical check
+        // continues its recorded rule set after verifying the disk image.
+        if(copy.historicalDoors) return failed(TEXT("playback leaked into save"),copy.time);
+        if constexpr(Home::schema<Storm::CurrentSchema) copy.replayInventory(Home::schema);
         auto* restored=copy.household(a);
         if(!restored) return failed(TEXT("restored household missing"),copy.time);
         if(restored!=copy.household(b)) return failed(TEXT("restored partner"),copy.time);
         if(restored->id!=home->id) return failed(TEXT("restored household id"),copy.time);
         if(restored->care!=gift->id) return failed(TEXT("restored care id"),copy.time);
         int giftId=gift->id;
-        for(int tick=0;tick<1200 && copy.time<Home::shared;tick++){
+        if constexpr(Home::schema==Storm::CurrentSchema){
+            if(copy.place(a)==copy.place(b) || copy.place(a)<0 || copy.place(b)<0)
+                return failed(TEXT("separate places"),copy.time);
+        }
+        constexpr int residenceSteps=[](){
+            if constexpr(Home::schema==Storm::CurrentSchema) return Home::residenceSteps;
+            return 1200;
+        }();
+        for(int tick=0;tick<residenceSteps;++tick){
+            if constexpr(Home::schema!=Storm::CurrentSchema){
+                if(copy.time>=Home::shared) break;
+            }else if(tick==residenceSteps-1 &&
+                     (copy.place(a)!=Home::previousHost || copy.place(b)!=Home::previousGuest))
+                return failed(TEXT("previous separate beds"),copy.time);
             copy.step();
             rules.step();
         }
         restored=copy.household(a);
         if(!restored) return failed(TEXT("continued household missing"),copy.time);
+        if(restored->id!=homeId || restored!=copy.household(b) || restored->care!=giftId)
+            return failed(TEXT("continued household identity"),copy.time);
         if(restored->deliveriesMade!=1) return failed(TEXT("continued delivery count"),copy.time);
         if(copy.snapshot()!=rules.snapshot()) return failed(TEXT("continued snapshot"),copy.time);
         if(copy.time!=Home::shared) return failed(TEXT("residence time"),copy.time);
@@ -759,7 +788,27 @@ public:
            owner.project.fitted!=5 || owner.project.fittings.count[Willow]!=2 || owner.project.cord!=3 ||
            save(restored)!=TEXT("Camp saved") || load(restored)!=TEXT("Camp restored") ||
            restored.snapshot()!=world.snapshot()) return false;
-        UE_LOG(LogTemp,Display,TEXT("Entrance gate: PASS seed 97 / 19 of 20 seconds on disk / withdrawal refunded 2 willow and 1 fibre / 1 door reloaded with 5 boards and 3 ties"));
+        // Continue through the fitted entrance. A disk save halfway through
+        // opening must preserve the operator and the remaining travel time.
+        world.controlled.fill(true);
+        p.task=Think;
+        p.tired=.65;
+        if(!world.commit(0,{"sleep",1},world.options(0))) return false;
+        world.step();
+        world.step();
+        const auto half=world.doorway(0);
+        if(half.actor!=0 || half.phase!=Storm::Doorway::Opening || half.level!=1 ||
+           world.insideDoor(0) || save(world)!=TEXT("Camp saved") ||
+           load(restored)!=TEXT("Camp restored") || restored.snapshot()!=world.snapshot()) return false;
+        restored.controlled=world.controlled;
+        for(int tick=1;tick<Storm::Doorway::total;++tick){
+            world.step();
+            restored.step();
+            if(restored.snapshot()!=world.snapshot()) return false;
+        }
+        if(!restored.insideDoor(0) || restored.doorway(0).phase!=Storm::Doorway::Idle ||
+           restored.people[0].tired>=.65 || restored.modelDecisions) return false;
+        UE_LOG(LogTemp,Display,TEXT("Entrance gate: PASS seed 97 / 19 of 20 seconds on disk / withdrawal refunded 2 willow and 1 fibre / 1 door reloaded with 5 boards and 3 ties / mid-opening disk resume"));
         return true;
     }
     static bool sanitationCheckpoint(){
@@ -1023,6 +1072,8 @@ public:
                checked(!restored.people[2].skills[Footings],TEXT("!restored.people[2].skills[Footings]")) &&
                checked(householdCheckpoint<Households::OfflineHome>(),TEXT("householdCheckpoint")) &&
                checked(householdCheckpoint<Households::NewHome>(),TEXT("newHouseholdCheckpoint")) &&
+               checked(householdCheckpoint<Households::LiveMigration>(),TEXT("liveMigratedHouseholdCheckpoint")) &&
+               checked(householdCheckpoint<Households::LiveFoundation>(),TEXT("liveFreshHouseholdCheckpoint")) &&
                checked(namesCheckpoint(),TEXT("namesCheckpoint")) &&
                checked(personalNameCheckpoint(),TEXT("personalNameCheckpoint")) &&
                checked(careCheckpoint(),TEXT("careCheckpoint")) &&

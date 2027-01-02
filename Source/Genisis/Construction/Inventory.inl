@@ -61,6 +61,7 @@ void retireSite(int i,bool failed){
     auto& p=people[i];
     auto& a=p.project;
     if(!a.claimed()) return;
+    releaseDoor(i);
     titles.erase(i);
     if(p.job.type>=100 || masonryJob(p.job.type)) cancelJob(i);
     if(p.partner>=0) release(p.source>=0?i:p.partner);

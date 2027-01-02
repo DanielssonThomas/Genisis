@@ -29,6 +29,11 @@ static void earlyCamp(){
 static void issuerDissent(){
     Storm world;
     assert(currencyRefusal(world));
+    // The staged traders left their beds. The market checkpoint must be
+    // loadable even when the ore run ended with a trader sleeping indoors.
+    Storm market;
+    assert(market.restore(world.snapshot()) && market.snapshot()==world.snapshot());
+    for(int trader:{0,1}) assert(!market.insideDoor(trader) && market.threshold(trader)<0);
     int issuer=world.currency.issuer-1;
     int next=issuer+1;
     assert(issuer>=0 && next<world.size());

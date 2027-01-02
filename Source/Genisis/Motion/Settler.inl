@@ -60,6 +60,10 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
     if(m.event!=Action::Idle) action=m.event;
     if(conversation && (action==Action::Teach || (speaker && Motion::stroke(action)))) action=Action::Idle;
     if(m.pickedStone && !conversation && action==Action::Idle) action=Action::Haul;
+    if(action==Action::Sleep && !p.collapse){
+        const int room=s.place(i);
+        if(s.threshold(i)>=0 || (s.usesDoor(i,room) && !FHomeRoom::sleeping(s,i))) action=Action::Idle;
+    }
     const bool sleeping=action==Action::Sleep;
     int course=p.project.claimed() && (p.task==Build || p.job.type>=100)?
         (p.job.type>=100?p.job.type:int(Construction::stage(p.work))):-1;
@@ -197,8 +201,18 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
         Rotate(actor,pose,actor->GetBoneIndex(TEXT("Chest")),FRotator(-lean,m.shake*.22+turn*.35,alert*sin(time*1.15)*1.6).Quaternion());
         if(!moving && !conversation && action==Action::Idle) pose[actor->GetBoneIndex(TEXT("Hips"))].AddToTranslation(V(0,1.22*sin(time*1.21),0));
         if((moving || action==Action::Idle) && (range<2000 || Priority==Picking::Target{Picking::Subject::Resident,i})){
-            Plant(*this,actor,pose,actor->GetBoneIndex(TEXT("BootR")));
-            Plant(*this,actor,pose,actor->GetBoneIndex(TEXT("BootL")));
+            const int entrance=s.threshold(i);
+            for(auto boot:{TEXT("BootR"),TEXT("BootL")}){
+                const int joint=actor->GetBoneIndex(boot);
+                // A flat board supports the authored clip at the deck datum.
+                // Do not bend the knees towards the ground beneath a platform.
+                if(entrance>=0){
+                    const auto foot=actor->GetComponentTransform().TransformPosition(Chain(actor,pose,joint).GetLocation());
+                    const double surface=EntryHeight(s,entrance,foot);
+                    if(FMath::Abs(surface-Last[i].Z)<.1 || surface>Height(foot.Y*.01,-foot.X*.01)+.1) continue;
+                }
+                Plant(*this,actor,pose,joint);
+            }
         }
     }
     if(action==Action::Tend && look.patient>=0){

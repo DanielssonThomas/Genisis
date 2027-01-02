@@ -501,7 +501,9 @@ static void savedAllowance(){
     const auto current=loaded.snapshot();
     Storm resumed;
     assert(loaded.snapshot(73).starts_with("Genisis 2 73 0 0 "));
-    assert(current.starts_with("Genisis 2 79 0 0 ") && resumed.restore(current) && resumed.snapshot()==current);
+    assert(loaded.snapshot(78).starts_with("Genisis 2 78 0 0 "));
+    assert(loaded.snapshot(79).starts_with("Genisis 2 79 0 0 "));
+    assert(current.starts_with("Genisis 2 80 0 0 ") && resumed.restore(current) && resumed.snapshot()==current);
     auto unchanged=[&](){
         return loaded.snapshot()==current && loaded.snapshot(61)==regional &&
             loaded.snapshot(60)==limited && loaded.snapshot(59)==legacy;

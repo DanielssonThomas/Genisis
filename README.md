@@ -40,6 +40,10 @@ Switching camps leaves each settler’s decisions and discoveries private. [The 
 
 ### Inside a home
 
+A new pivot door on a spacious lodge includes an 80 × 120 cm side platform in its existing bill. A builder checks the footing and free space through the last work step. If the side is blocked, the woven flap still uses the narrow landing. Earlier fittings work by cord from the approach.
+
+A settler can choose **Sleep** for an assigned bed. At the main entrance a fitted woven flap or pivot door takes two seconds to open, two to cross and two to close. Residents take turns, wait if the entrance is obstructed and start recovering once inside. Emergency evacuation takes priority. An open doorway and the separate sleeping bay keep their ordinary travel time. Pause and step to inspect a crossing. Saving mid-turn preserves the operator and the position of the door.
+
 Select a finished home and press **Enter** to lift its roof. Choose **Bay** to inspect a completed sleeping bay. Select a resident and press **F** to follow them to bed. **Space** pauses play and **.** advances one step.
 
 Newly claimed homes have [4 × 3 m of clear floor](Tools/Construction/RoomLayout.md), two beds along the sides and a central entrance. A new Lodge sleeping bay has one bed across the back of a 2.4 × 2.4 m room. Each build takes six delivered timbers and 180 base work units. A new main room on marginal wet ground needs another 18 work units for drainage and compaction. The existing kit and furnishing costs still apply. A cramped site can rule out a plan. Homes and projects already in your save keep their original layout.

@@ -30,6 +30,41 @@ bool validEntrance(const Person& p) const {
     auto& bill=kit[p.furniture[PivotDoor]?PivotDoor:WovenFlap];
     return p.project.cord>=bill.fibre && p.project.fitted>=bill.wood;
 }
+// A completed fitting records the paid deck with the site. Subsequent
+// traffic, dropped goods and weather cannot move a resident mid-turn.
+std::vector<int> doorDecks;
+bool doorPlatform(int owner) const {
+    return std::find(doorDecks.begin(),doorDecks.end(),owner)!=doorDecks.end();
+}
+bool platformClear(int owner) const {
+    auto& host=people[owner];
+    auto& lot=host.project;
+    // The 80 cm legacy opening retains its original straight approach.
+    if(!lot.spacious) return true;
+    using Deck=Construction::DoorDeck;
+    const auto center=Deck::center(host.site,lot);
+    const double radius=Deck::clearance();
+    if(!accessClear(center,radius) || !timberClear(center,lot,Deck::depth*.5,Deck::width*.5)) return false;
+    for(int x:{-1,1}) for(int y:{-1,1}){
+        const auto corner=lot.local(center,x*Deck::depth*.5,y*Deck::width*.5);
+        if(!assessGround(corner).supports(lot.prepare)) return false;
+    }
+    for(int j=0;j<size();++j){
+        auto& next=people[j];
+        const auto& project=next.project;
+        if(!project.claimed() && !next.work && !next.wood) continue;
+        auto conflict=[&](Point site,bool bay){
+            if(center.distance(site)<houseRadius+radius) return true;
+            if(!project.claimed()) return false;
+            Construction::Footprint room{site,project,bay};
+            return room.distance(center)<radius || room.onLanding(center,radius) ||
+                   project.pile(site).distance(center)<radius+Construction::pileClearance;
+        };
+        if(j!=owner && conflict(next.site,false)) return false;
+        if(project.extension.side && conflict(project.bay(next.site),true)) return false;
+    }
+    return true;
+}
 // Shared by proposal, reservation and each work tick. After reservation the
 // bill is in the job, so the builder need not carry a second set of inputs.
 bool entranceReady(int i,int item) const {
@@ -38,6 +73,7 @@ bool entranceReady(int i,int item) const {
     if(replayBeforeEntrances || !entranceAgreement(i) || !permits(i,i,Alter) || !canWork(i,Build) || p.collapse ||
        !a.claimed() || p.work!=180 || hasEntrance(p) ||
        !knowsEntrance(p,item)) return false;
+    if(item==PivotDoor && !historicalDoors && !platformClear(i)) return false;
     Point entry=fittingSite(p);
     return a.safe() && !a.fire.active() && !flooded(p.site) && reachable(p.site) &&
            reachable(entry) && !flooded(entry) && dwellingOccupancy(i).owner==i;

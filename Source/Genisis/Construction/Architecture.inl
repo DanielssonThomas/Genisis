@@ -104,6 +104,14 @@ void AGrove::Architecture(const Storm& s){
         int key=a.claimed()?1+int(stage(p.work))+16*(a.design+4*a.orientation)+256*p.wood+
             2048*s.materials(i).loose+16384*(roomState(a)+64*a.masonry+16*a.reinforced+32*(a.fitted>0)):0;
         auto& bay=a.extension;
+        const int item=p.furniture[PivotDoor]?PivotDoor:p.furniture[WovenFlap]?WovenFlap:-1;
+        const bool platform=item==PivotDoor && s.doorPlatform(i);
+        if(item!=Entrances[i].Item || platform!=Entrances[i].Platform){
+            Entrances[i]={};
+            Entrances[i].Item=item;
+            Entrances[i].Platform=platform;
+            changed=true;
+        }
         bool cleared=bay.side && stage(bay.work)>=Drain;
         Point origin=a.bay(p.site);
         if(BayPrepared[i]!=cleared || BayOrigin[i].distance(origin)>.01){
@@ -133,7 +141,7 @@ void AGrove::Architecture(const Storm& s){
         LotState[i]=key;
         LotOrigin[i]=p.site;
     }
-    if(!changed) return;
+    if(!changed){AnimateEntrances(s,false);return;}
     if(!affected.IsEmpty()) ClearLots(s,affected);
     for(auto& batch:Parts) batch.Value->ClearInstances();
     // Isolate submission and shading in the frozen, offline camera study.
@@ -205,5 +213,14 @@ void AGrove::Architecture(const Storm& s){
             add(TEXT("Stock"),pile+FRotator(0,yaw,0).RotateVector(V(26*(j%3-1),0,12+24*(j/3))));
         if(k<Deck) for(int j=0;j<a.stone;++j) add(TEXT("Rock"),pile+FRotator(0,yaw,0).RotateVector(V(-60,0,11+21*j)));
         if(k<Frame) for(int j=0;j<a.fitted;++j) add(TEXT("Plank"),pile+FRotator(0,yaw,0).RotateVector(V(60,0,7+12*j)));
+        auto& entrance=Entrances[i];
+        entrance.First=Modules[i].Num();
+        if(entrance.Item==PivotDoor){
+            for(auto name:{TEXT("EntryPivot"),TEXT("EntryLeaf"),TEXT("EntryLatch")}) add(name,pile);
+            add(entrance.Platform?TEXT("EntryLanding"):TEXT("EntryLine"),pile);
+        }else if(entrance.Item==WovenFlap){
+            for(auto name:{TEXT("EntryWeave"),TEXT("EntryRoll"),TEXT("EntryPull")}) add(name,pile);
+        }
     }
+    AnimateEntrances(s,true);
 }

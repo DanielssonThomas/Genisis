@@ -191,6 +191,10 @@ try {
     if($LASTEXITCODE){throw 'AssociationTest compile failed'}
     & ./Intermediate/AssociationTest.exe
     if($LASTEXITCODE){throw 'AssociationTest failed'}
+    cl.exe /nologo /EHsc /std:c++20 /O2 /fp:precise Tools/DoorwayTest.cpp /Fo:Intermediate/DoorwayTest.obj /Fe:Intermediate/DoorwayTest.exe
+    if($LASTEXITCODE){throw 'DoorwayTest compile failed'}
+    & ./Intermediate/DoorwayTest.exe
+    if($LASTEXITCODE){throw 'DoorwayTest failed'}
 } finally {
     Pop-Location
 }
