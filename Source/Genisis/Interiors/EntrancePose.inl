@@ -104,10 +104,25 @@ static double CatchReach(UPoseableMeshComponent* actor,V target,double weight){
     int hand=actor->GetBoneIndex(TEXT("HandR"));
     if(arm<0 || elbow<0 || hand<0) return -1;
     auto at=[&](int joint){return Chain(actor,pose,joint).GetLocation();};
-    const V a=at(arm),b=at(elbow),c=at(hand);
+    const V shoulder=at(arm),elbowPoint=at(elbow);
+    const double upper=(elbowPoint-shoulder).Size(),lower=(at(hand)-elbowPoint).Size()+7./frame.GetScale3D().X;
+    const double reach=upper+lower-.01;
+    // A stride can leave the shoulder just behind the pull. Turn the chest
+    // enough to bring the grip into reach before solving the elbow.
+    const int chest=actor->GetBoneIndex(TEXT("Chest"));
+    if(chest>=0 && (goal-shoulder).Size()>reach){
+        const V pivot=at(chest),offset=shoulder-pivot,pull=goal-pivot;
+        const double span=offset.Size()*pull.Size();
+        const V turn=(offset^pull).GetSafeNormal();
+        if(span>UE_SMALL_NUMBER && !turn.IsZero()){
+            const double angle=acos(FMath::Clamp((offset|pull)/span,-1.,1.));
+            const double limit=acos(FMath::Clamp((offset.SizeSquared()+pull.SizeSquared()-reach*reach)/(2*span),-1.,1.));
+            Rotate(actor,pose,chest,FQuat(turn,weight*FMath::Clamp(angle-limit,0.,FMath::DegreesToRadians(12.))));
+        }
+    }
+    const V a=at(arm),b=at(elbow);
     const V axis=(goal-a).GetSafeNormal();
-    const double upper=(b-a).Size(),lower=(c-b).Size()+7./frame.GetScale3D().X;
-    const double distance=FMath::Clamp((goal-a).Size(),FMath::Abs(upper-lower)+.01,upper+lower-.01);
+    const double distance=FMath::Clamp((goal-a).Size(),FMath::Abs(upper-lower)+.01,reach);
     const double along=(upper*upper+distance*distance-lower*lower)/(2*distance);
     const V pole=V::VectorPlaneProject(frame.InverseTransformVectorNoScale(V(0,0,-1)),axis).GetSafeNormal();
     const V bend=a+axis*along+pole*sqrt(FMath::Max(0.,upper*upper-along*along));
