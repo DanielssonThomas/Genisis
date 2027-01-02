@@ -38,6 +38,8 @@ const Passage* operatingDoor(int owner) const {
 Point doorStance(int owner) const {
     auto& host=people[owner];
     const auto& a=host.project;
+    // Older constrained entrances use a pull cord from the approach.
+    if(host.furniture[PivotDoor] && !doorPlatform(owner)) return a.local(host.site,3.71);
     const double scale=a.spacious?1.:2./3.;
     // The operator stands clear of the latch tip throughout the turn.
     return a.local(host.site,a.spacious?2.25:1.86,
@@ -103,7 +105,7 @@ bool doorBlocked(int owner,int actor) const {
     for(int j=0;j<size();++j){
         if(!member(j) || j==actor || insideDoor(j)) continue;
         auto at=people[j].pos;
-        if(at.distance(entry)<spacing || inDoorSweep(owner,at)) return true;
+        if(at.distance(entry)<spacing || at.distance(doorStance(owner))<spacing || inDoorSweep(owner,at)) return true;
     }
     return false;
 }
@@ -170,6 +172,7 @@ bool approachingDoor(int actor,int owner,double speed){
     return false;
 }
 void releaseDoor(int owner){
+    std::erase(doorDecks,owner);
     std::erase_if(passages,[owner](const Passage& d){return d.owner==owner;});
 }
 // Only an actual threshold operator can reserve a passage. Keep the

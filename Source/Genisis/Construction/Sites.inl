@@ -102,6 +102,11 @@ bool roomClear(int i,Point at,const Construction::Project& lot,bool bay) const {
             if(room.distance(site)<houseRadius+1) return true;
             if(!neighbour.project.claimed()) return false;
             auto& other=neighbour.project;
+            if(!extra && doorPlatform(j)){
+                const auto platform=other.local(site,2.25,1.20);
+                if(room.distance(platform)<.74 || room.onLanding(platform,.74) ||
+                   lot.pile(at).distance(platform)<1.79) return true;
+            }
             auto stops=[](Point center,const Project& project,bool services){
                 std::vector<Point> result{project.entry(center),project.pile(center),project.local(center,3.8)};
                 if(services){

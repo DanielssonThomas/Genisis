@@ -90,6 +90,10 @@ void resolveStockStrain(){
     stockExposure.clear();
 }
 bool travelRoute(Person& p,Point goal,double speed){
+    // A replacement plan can be selected on the same tick as indoor
+    // recovery. The outdoor marker belongs to the exit until it completes.
+    // Emergency release removes the passage before evacuation routes run.
+    if(!passages.empty() && (insideDoor(p.id-1) || threshold(p.id-1)>=0)) return false;
     const double loadFactor=!replayBeforeGear && p.overloaded()?.48:1.;
     if(continental() && !validPlacement(goal)) return false;
     if(!fireside) return p.pos.walk(goal,speed*loadFactor);

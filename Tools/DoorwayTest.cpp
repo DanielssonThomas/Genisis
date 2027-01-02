@@ -6,6 +6,7 @@ using namespace Clearing;
 
 static void sample(Storm& world,int item,bool spacious){
     assert(DoorTrial::opening(world,item,spacious));
+    assert(world.doorPlatform(0)==(item==PivotDoor && spacious));
     auto& host=world.people[0];
     const auto standing=host.project.entry(host.site);
     assert(!world.insideDoor(0) && !FHomeRoom::sleeping(world,0));
@@ -38,6 +39,12 @@ static void sample(Storm& world,int item,bool spacious){
             assert(world.threshold(0)==0 && !FHomeRoom::sleeping(world,0));
             assert(world.insideDoor(0)==(leaving?(tick<4):(tick>=4)));
             assert(host.pos.distance(standing)<.01);
+            if((leaving?tick==5:tick==1) && item==PivotDoor){
+                const auto outside=world.doorPosition(0);
+                assert(!world.inDoorSweep(0,outside));
+                const auto stance=spacious?host.project.local(host.site,2.25,1.12):host.project.local(host.site,3.71);
+                assert(outside.distance(stance)<.001);
+            }
             if(tick==3) assert(world.doorPosition(0).distance(host.project.local(host.site,spacious?1.85:1.2))<.001);
             if(world.insideDoor(0)){
                 const auto stop=world.doorPosition(0);
@@ -182,6 +189,7 @@ static void malformedAndRemoved(){
     assert(departed.leave(0) && departed.threshold(0)<0);
     auto salvaged=world;
     salvaged.retireSite(0,false);
+    assert(!salvaged.doorPlatform(0));
     assert(salvaged.threshold(0)<0 && !Storm::hasEntrance(salvaged.people[0]));
     assert(salvaged.doorway(0).item<0);
     salvaged.step();
@@ -278,7 +286,73 @@ static void historical(){
     puts("Schema 78 recorded trip and ordinary sleeper migration passed");
 }
 
+static void reservedExit(){
+    Storm world;
+    assert(DoorTrial::opening(world,PivotDoor));
+    for(int tick=0;tick<=6;++tick) world.step();
+    assert(world.insideDoor(0) && world.threshold(0)<0);
+    auto& host=world.people[0];
+    auto marker=host.pos;
+    host.task=Walk;
+    auto goal=host.project.local(host.site,7.);
+    assert(!world.navigate(host,goal,1.1) && host.pos.distance(marker)<.001);
+    Storm resumed;
+    assert(resumed.restore(world.snapshot()));
+}
+static void platform(){
+    Storm world;
+    assert(DoorTrial::opening(world,-1));
+    auto& host=world.people[0];
+    host.task=Think;
+    auto options=world.options(0);
+    auto& neighbour=world.people[1];
+    neighbour.site=host.project.local(host.site,2.25,1.20);
+    neighbour.project.design=Construction::Lodge;
+    const auto stock=host.packWood;
+    assert(!world.commit(0,{"make-door",PivotDoor},options));
+    assert(host.sticks==2 && host.fibre==1 && host.packWood.count[Willow]==stock.count[Willow]);
+    assert(!world.entranceReady(0,PivotDoor) && world.entranceReady(0,WovenFlap));
+    neighbour.project={};
+    assert(world.commit(0,{"make-door",PivotDoor},world.options(0)));
+    for(int tick=0;tick<19;++tick) world.advanceJob(0);
+    assert(host.job.remaining==1);
+    neighbour.project.design=Construction::Lodge;
+    world.advanceJob(0);
+    assert(!host.furniture[PivotDoor] && host.sticks==2 && host.fibre==1 && host.packWood.count[Willow]==2);
+    for(int item:{WovenFlap,PivotDoor}){
+        assert(DoorTrial::opening(world,item));
+        Storm restored,legacy;
+        const auto save=world.snapshot();
+        assert(restored.restore(save) && restored.snapshot()==save);
+        assert(world.doorPlatform(0)==(item==PivotDoor));
+        assert(restored.doorPlatform(0)==world.doorPlatform(0));
+        restored.people[1].pos=restored.people[0].project.local(restored.people[0].site,2.25,1.20);
+        assert(restored.doorPlatform(0)==world.doorPlatform(0));
+        assert(legacy.restore(world.snapshot(Storm::FamilySpaceSchema)));
+        assert(!legacy.doorPlatform(0));
+        assert(legacy.people[0].furniture[item] && legacy.people[0].project.spacious);
+        if(item==PivotDoor){
+            // Earlier paid doors keep their bill and can be worked on a
+            // narrow site from beyond the swing in either direction.
+            const auto& owner=legacy.people[0];
+            const auto stop=owner.project.local(owner.site,3.71);
+            assert(!legacy.inDoorSweep(0,stop));
+            for(bool leaving:{false,true}){
+                if(leaving) legacy.people[0].task=Think;
+                legacy.step();
+                assert(legacy.threshold(0)==0);
+                for(int beat=1;beat<=6;++beat){
+                    if(beat==(leaving?5:1)) assert(legacy.doorPosition(0).distance(stop)<.001);
+                    legacy.step();
+                }
+                assert(legacy.insideDoor(0)!=leaving && legacy.threshold(0)<0);
+            }
+        }
+    }
+}
 int main(){
+    reservedExit();
+    platform();
     Storm world;
     assert(DoorTrial::opening(world,-1));
     world.step();
