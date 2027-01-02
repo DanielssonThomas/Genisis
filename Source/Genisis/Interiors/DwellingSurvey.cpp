@@ -200,6 +200,7 @@ struct Session {
     bool spacious=false;
     bool checkedSites=false;
     bool entrants=false;
+    int lastOperator=0;
     FTransform approach;
     FString path;
     TWeakObjectPtr<ACameraActor> exterior;

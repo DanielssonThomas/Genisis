@@ -60,7 +60,8 @@ bool entranceStudy(UWorld& world,AStormMode& mode,APlayerController& player){
         const TCHAR* phase=d.phase==Storm::Doorway::Opening?TEXT("opening"):
             d.phase==Storm::Doorway::Crossing?TEXT("crossing"):
             d.phase==Storm::Doorway::Closing?TEXT("closing"):TEXT("idle");
-        const auto root=site.local(it->Character(FMath::Max(0,d.actor))-FVector(0,0,85));
+        if(d.actor>=0) lastOperator=d.actor;
+        const auto root=site.local(it->Character(lastOperator)-FVector(0,0,85));
         if(!write(path/TEXT("motion.csv"),FString::Printf(TEXT("%d,%d,%s,%d,%d,%d,%s,%.5f,%.4f,%d\n"),
             frame,s.time,phase,int(d.level),int(d.step),int(d.leaving),*coordinates(root),
             it->ReviewOpening(0),it->ReviewContact(0),d.actor),true)) return false;
