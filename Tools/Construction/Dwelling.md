@@ -283,3 +283,33 @@ contacts or GPU material displacement are measured. No inference, graphics,
 world speed, memory or storage benchmark is claimed. Raw captures are local
 diagnostics and receive no runtime role. Keep captured dimensions, actual
 findings and gaps together when handing the result to the next layout study.
+
+## Operating a fitted entrance · #223
+
+Run the following inside the same construction lock with a fresh label for
+each attempt. The game pays for the fixture on the seed 47 Lodge plot at
+(2, −4) and rechecks the site before occupation. The visitor waits on the
+approach while the host exits. Both use the same fitting.
+
+    Build-Editor
+    ./Tools/Construction/Entrances.ps1
+    foreach($tier in 0..3){
+        ./Tools/Construction/Dwelling.ps1 -EntranceStudy -Label "EntryFollow$tier" -Fidelity $tier
+        ./Tools/Construction/Dwelling.ps1 -EntranceStudy -Label "EntryOver$tier" -Fidelity $tier -Overhead
+    }
+    ./Tools/Construction/Dwelling.ps1 -EntranceStudy -Label EntryJamb -Reverse
+    ./Tools/Construction/Dwelling.ps1 -EntranceStudy -Label EntryCord -Reverse -LegacyEntrance
+
+Follow and overhead retain the resident cutaway. Reverse retains the exterior
+wall, starting at `a2906e5`. On `3bff839` all ten sessions used the cutaway.
+Those runs yielded 220 PNGs, motion traces and four landing samples per
+spacious pivot trial. Inspect the files under Saved/Validation for each label.
+Compare open, pause, reload, cross, leave, exit, yield and guest. The sleep
+image records the approach to the bed. Use the #217 study for settled poses.
+
+At `3bff839`, sampled palm errors during engagement reached 0.0000 cm at
+the pivot and 2.0281 cm at the woven flap, or 2.3677 cm under the legacy
+lintel. A negative reading means release. The landing kept the sampled
+low boot vertices at least 15.56 cm inside its edges. The waiting visitor’s
+head stayed 132.78 to 134.69 cm above the root at frames 330 and 390.
+These are sampled checks. Continuous body and tool contacts remain in #224.
