@@ -120,6 +120,7 @@ static void expansionConsent(){
     world.people[3].pos={29,15};
     auto menu=world.options(0);
     assert(menu.find("extend")!=std::string::npos);
+    assert(std::string(world.homeStatus(0,2))=="Full / sleeping bay fits");
     auto stale=[&](auto change){
         auto copy=world;
         change(copy);
@@ -150,7 +151,37 @@ static void expansionConsent(){
     assert(!refused.commit(0,{"extend"},menu));
     assert(!refused.startExtension(0) && refused.snapshot()==before);
     assert(!refused.commit(0,{"extend"},refused.options(0)));
+    assert(std::string(refused.homeStatus(0,2))=="Stay / sharing declined");
     assert(refused.place(1)==0 && refused.place(2)<0 && !refused.people[0].extending());
+
+    // A previous recording can contain a committed action based only on
+    // proximity. Its save opens with the current consent check in normal play.
+    auto opening=refused.snapshot(78);
+    Storm current;
+    assert(current.restore(opening) && current.snapshot(78)==opening);
+    current.controlled.fill(true);
+    assert(!current.startExtension(0));
+    Storm old;
+    assert(old.loadRoster(opening,nullptr,PublicPopulation,true));
+    old.controlled.fill(true);
+    std::stringstream tape;
+    tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(opening)<<"\n";
+    auto input=[&](char verb){
+        tape<<verb<<" "<<old.time<<" "<<old.start<<" "<<old.end<<" "<<int(old.weather)<<" "<<old.intensity
+            <<" "<<old.phaseIndex<<" "<<Replay::mask(old.controlled)<<" ";
+    };
+    input('C');
+    tape<<R"(0 "extend" 0 "Need bed" "" 0 0 0 "" "")"<<"\n";
+    old.observe(old.people[0]);
+    assert(old.commit(0,{"extend"},old.options(0)));
+    old.recordReflection(0,"extend","");
+    old.decision(0,"Local","Need bed");
+    input('E');
+    tape<<std::quoted(old.snapshot(78));
+    Storm replayed;
+    assert(Replay::play(tape,replayed) && replayed.snapshot()==old.snapshot());
+    assert(!replayed.historicalFamilySpace);
+
 }
 
 // Grow only this controlled family. A newborn needs care even when the
@@ -183,6 +214,7 @@ static void growingHousehold(){
     choose(world);
     assert(world.people[0].extending() && world.people[0].task==Build);
     assert(!world.people[0].project.extension.wood && !world.people[0].project.extension.work);
+    assert(world.support(child).needsHome && !world.controlledBirths);
     assert(world.size()==5 && !world.reservations());
 }
 
@@ -231,6 +263,15 @@ static void finishHouseholdBay(){
             assert(owner.project.extension.wood==delivered && owner.project.extension.work==bay.work);
             assert(owner.project.bay(owner.site).distance(site)==0 && owner.sleepSite(1).distance(main)==0);
             tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(save)<<"\n";
+            // The project remains bound to its original lot if the authority to
+            // alter it changes during the interruption.
+            auto revoked=resumed;
+            revoked.titles[0].holders={1};
+            auto& denied=revoked.people[0];
+            revoked.advanceBuild(0);
+            assert(denied.task==Think && !revoked.spareBed(0));
+            assert(denied.project.extension.work==bay.work && denied.project.fraction==plan.fraction);
+            assert(denied.project.extension.wood==delivered && denied.wood==host.wood);
             stopped=true;
         }
     }
