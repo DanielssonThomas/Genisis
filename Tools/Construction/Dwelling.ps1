@@ -55,6 +55,18 @@ if($EntranceStudy){
         }
         $frames=Import-Csv "$folder/$kind/motion.csv"
         if($frames.Count -lt 420){throw "Missing $kind frames"}
+        $previous=$null
+        foreach($sample in $frames){
+            if($kind -eq 'Pivot' -and !$LegacyEntrance -and $sample.actor -eq '-1' -and
+               [double]$sample.opening -gt 0 -and [double]$sample.root_x -lt -185 -and
+               [double]$sample.root_y -lt 111){throw "Operator returned during swing at $($sample.frame)"}
+            if($previous -and $previous.actor -eq $sample.actor -and $sample.actor -ne '-1' -and
+               [double]$sample.root_x -lt -185 -and
+               [Math]::Abs([double]$sample.root_z-[double]$previous.root_z) -gt 15){
+                throw "Abrupt landing transition at $($sample.frame)"
+            }
+            $previous=$sample
+        }
         foreach($action in 'open','pause','reload','cross','close','sleep','leave','exit','return','yield','guest'){
             if(!(Test-Path -LiteralPath "$folder/$kind/$action.png")){throw "Missing $kind $action"}
         }
