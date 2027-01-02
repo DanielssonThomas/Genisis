@@ -198,8 +198,18 @@ bool AGrove::LakePerson(int i,const Storm& s,bool walking){
         Rotate(actor,pose,actor->GetBoneIndex(TEXT("Chest")),FRotator(-lean,m.shake*.22+turn*.35,alert*sin(time*1.15)*1.6).Quaternion());
         if(!moving && !conversation && action==Action::Idle) pose[actor->GetBoneIndex(TEXT("Hips"))].AddToTranslation(V(0,1.22*sin(time*1.21),0));
         if((moving || action==Action::Idle) && (range<2000 || Priority==Picking::Target{Picking::Subject::Resident,i})){
-            Plant(*this,actor,pose,actor->GetBoneIndex(TEXT("BootR")));
-            Plant(*this,actor,pose,actor->GetBoneIndex(TEXT("BootL")));
+            const int entrance=s.threshold(i);
+            for(auto boot:{TEXT("BootR"),TEXT("BootL")}){
+                const int joint=actor->GetBoneIndex(boot);
+                // A flat board supports the authored clip at the deck datum.
+                // Do not bend the knees towards the ground beneath a platform.
+                if(entrance>=0){
+                    const auto foot=actor->GetComponentTransform().TransformPosition(Chain(actor,pose,joint).GetLocation());
+                    const double surface=EntryHeight(s,entrance,foot);
+                    if(FMath::Abs(surface-Last[i].Z)<.1 || surface>Height(foot.Y*.01,-foot.X*.01)+.1) continue;
+                }
+                Plant(*this,actor,pose,joint);
+            }
         }
     }
     if(action==Action::Tend && look.patient>=0){

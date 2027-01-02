@@ -105,9 +105,11 @@ void AGrove::Architecture(const Storm& s){
             2048*s.materials(i).loose+16384*(roomState(a)+64*a.masonry+16*a.reinforced+32*(a.fitted>0)):0;
         auto& bay=a.extension;
         const int item=p.furniture[PivotDoor]?PivotDoor:p.furniture[WovenFlap]?WovenFlap:-1;
-        if(item!=Entrances[i].Item){
+        const bool platform=item==PivotDoor && s.doorPlatform(i);
+        if(item!=Entrances[i].Item || platform!=Entrances[i].Platform){
             Entrances[i]={};
             Entrances[i].Item=item;
+            Entrances[i].Platform=platform;
             changed=true;
         }
         bool cleared=bay.side && stage(bay.work)>=Drain;
@@ -215,6 +217,7 @@ void AGrove::Architecture(const Storm& s){
         entrance.First=Modules[i].Num();
         if(entrance.Item==PivotDoor){
             for(auto name:{TEXT("EntryPivot"),TEXT("EntryLeaf"),TEXT("EntryLatch")}) add(name,pile);
+            add(entrance.Platform?TEXT("EntryLanding"):TEXT("EntryLine"),pile);
         }else if(entrance.Item==WovenFlap){
             for(auto name:{TEXT("EntryWeave"),TEXT("EntryRoll"),TEXT("EntryPull")}) add(name,pile);
         }

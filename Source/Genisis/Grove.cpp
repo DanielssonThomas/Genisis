@@ -1620,7 +1620,7 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
                 if(walking && !previous.Equals(Last[i],.01)) Heading[i]=(Last[i]-previous).Rotation().Yaw;
             }else if(operation.leaving && !operation.step && passage.Room)
                 WalkToBed(S,i,pos,u,false);
-            Last[i].Z=FMath::Lerp(From[i].Z,pos.Z,u);
+            Last[i].Z=EntryHeight(S,doorway,Last[i]);
         }
         else if(!bed && OpenRoom && OpenRoom.encloses(S,{Last[i].Y*.01,-Last[i].X*.01}))
             Last[i].Z=Ground(OpenRoom.center(S)).Z+OpenRoom.deck(S.people[OpenRoom.Owner]);
@@ -1628,6 +1628,15 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
         if(doorway<0 && (passage.Room || (!bed && p.task==Sleep)) && WalkToBed(S,i,pos,u,bool(bed)) &&
            walking && !previous.Equals(Last[i],.01))
             Heading[i]=(Last[i]-previous).Rotation().Yaw;
+        if(doorway<0 && !bed && S.fireside){
+            const int home=S.place(i);
+            if(home>=0 && Entrances[home].Item>=0){
+                const auto& house=S.people[home];
+                const V local=FRotator(0,90.*house.project.orientation,0).UnrotateVector(Last[i]-Ground(house.site));
+                if(local.X< -110 && local.X> -425 && FMath::Abs(local.Y)<186)
+                    Last[i].Z=EntryHeight(S,home,Last[i]);
+            }
+        }
         if(MeadowFloor && i<2) MeadowFloor->SetVectorParameterValue(i?TEXT("ResidentB"):TEXT("ResidentA"),
             FLinearColor(Last[i].X,Last[i].Y,0,1));
         bool speaking=S.hold && S.transcript.back().actor==i;

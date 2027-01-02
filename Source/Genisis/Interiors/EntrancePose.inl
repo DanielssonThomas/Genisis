@@ -1,3 +1,20 @@
+// Use the step run for the long pull, including on a raised platform.
+double AGrove::EntryHeight(const Storm& world,int owner,V at) const {
+    const auto& home=world.people[owner];
+    const FHomeRoom room{owner,false};
+    const V deck=Ground(home.site)+V(0,0,room.deck(home));
+    const V local=FRotator(0,room.yaw(home),0).UnrotateVector(at-deck);
+    const double soil=Height(at.Y*.01,-at.X*.01);
+    if(!home.project.spacious) return FMath::Lerp(soil,deck.Z,FMath::Clamp((local.X+206.)/86.,0.,1.));
+    if(Entrances[owner].Platform && local.X>=-265 && local.X<=-185 && local.Y>=60 && local.Y<=180)
+        return deck.Z;
+    const auto plan=room.layout();
+    const double edge=-plan.outerDepth()*.5-plan.landing;
+    const double run=plan.stairRun(home.project.design==Construction::Stilt);
+    if(FMath::Abs(local.Y)>64 && local.X< -plan.outerDepth()*.5) return soil;
+    return FMath::Lerp(soil,deck.Z,FMath::Clamp(1.+(local.X-edge)/(run+26.),0.,1.));
+}
+
 // Sample the same two simulation levels as the operator's stride. Only
 // moving fittings touch GPU transforms between architecture rebuilds.
 void AGrove::AnimateEntrances(const Storm& world,bool rebuilt){
@@ -28,6 +45,7 @@ void AGrove::AnimateEntrances(const Storm& world,bool rebuilt){
         };
         const bool inside=door.actor>=0 && world.insideDoor(door.actor);
         if(door.item==PivotDoor){
+            if(!Modules[owner].IsValidIndex(view.First+3)) continue;
             const V hinge(front,-72*k,0);
             const FRotator turn(0,90*progress,0);
             if(rebuilt) submit(0,FTransform(FQuat::Identity,hinge,scale));
@@ -37,6 +55,21 @@ void AGrove::AnimateEntrances(const Storm& world,bool rebuilt){
             const FQuat catchRotation=turn.Quaternion()*FRotator(0,0,-38*FMath::SmoothStep(0.,.07,progress)).Quaternion();
             submit(2,FTransform(catchRotation,spindle,scale));
             view.Grip=deck.TransformPosition(spindle+catchRotation.RotateVector(V((inside?9.:-9.)*k,(inside?0.:16.)*k,0)));
+            if(view.Platform){
+                if(rebuilt) submit(3,FTransform(V(-225,120,0)));
+            }else{
+                // A short tail hangs from the outer catch when the cord is
+                // released. Draw it taut only during the outside pull.
+                const V knot=spindle+catchRotation.RotateVector(V(-9*k,16*k,0));
+                const V apron=Ground(world.doorStance(owner));
+                const V stop=deck.InverseTransformPosition(V(apron.X,apron.Y,EntryHeight(world,owner,apron)));
+                const V grip=stop+V(40,20,110);
+                const double pull=!inside && door.phase==Storm::Doorway::Opening?
+                    1.-FMath::SmoothStep(.08,.70,progress):0.;
+                if(pull>0) view.Grip=deck.TransformPosition(grip);
+                const V delta=FMath::Lerp(V(0,0,-38),grip-knot,pull);
+                submit(3,FTransform(delta.Rotation(),knot,V(delta.Size(),1,1)));
+            }
         }else{
             const V header(front,0,216*scale.Z);
             const double length=FMath::Max(.002,1.-progress);
