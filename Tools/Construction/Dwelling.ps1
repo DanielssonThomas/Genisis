@@ -43,7 +43,7 @@ if($EntranceStudy){
     foreach($kind in 'Pivot','Flap'){
         $frames=Import-Csv "$folder/$kind/motion.csv"
         if($frames.Count -lt 420){throw "Missing $kind frames"}
-        foreach($action in 'open','pause','reload','cross','close','sleep','leave','exit','return'){
+        foreach($action in 'open','pause','reload','cross','close','sleep','leave','exit','return','yield','guest'){
             if(!(Test-Path -LiteralPath "$folder/$kind/$action.png")){throw "Missing $kind $action"}
         }
         foreach($leaving in '0','1'){
@@ -53,7 +53,13 @@ if($EntranceStudy){
             }
         }
         $reach=$frames | Where-Object { [double]$_.contact_cm -ge 0 }
-        if(!$reach){throw "No $kind engagement"}
+        # A palm must meet the 3 cm radius willow handle on both approaches.
+        foreach($side in '0','1'){
+            $grip=$reach | Where-Object { $_.leaving -eq $side -and $_.phase -eq 'opening' }
+            if(!$grip -or ($grip | Where-Object {[double]$_.contact_cm -gt 3})){
+                throw "$kind hand missed its grip from side $side"
+            }
+        }
         $reach | Measure-Object -Property contact_cm -Minimum -Maximum
     }
     return
