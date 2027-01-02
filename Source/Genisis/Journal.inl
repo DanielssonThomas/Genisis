@@ -29,7 +29,9 @@ static constexpr int TreatySchema=76;
 static constexpr int AssociationSchema=77;
 static constexpr int RoomSchema=78;
 static constexpr int FamilySpaceSchema=79;
-static constexpr int CurrentSchema=FamilySpaceSchema;
+static constexpr int DoorwaySchema=80;
+static constexpr int CurrentSchema=DoorwaySchema;
+#include "Storage/PassageRecord.inl"
 #include "Storage/AssociationRecord.inl"
 #include "Storage/TreatyRecord.inl"
 #include "Plans/ResidenceRecord.inl"
@@ -71,6 +73,7 @@ void replayInventory(int schema){
     historicalIncidents=schema<IncidentSchema;
     historicalRooms=schema<RoomSchema;
     historicalFamilySpace=schema<FamilySpaceSchema;
+    historicalDoors=schema<DoorwaySchema;
     historicalTerritory=schema<TerritorySchema;
     historicalCoast=schema<CoastSchema;
     historicalHunting=schema<HuntingSchema;
@@ -746,8 +749,10 @@ void archive(Record& r,int schema=CurrentSchema,Layout18 layout=Layout18::Ecolog
         auto& project=actor.project;
         r(project.spacious,project.extension.spacious);
     }
+    if(schema>=DoorwaySchema && r.data) archivePassages(r);
 }
 std::string snapshot(int schema=CurrentSchema){
+    if(schema<DoorwaySchema && std::any_of(passages.begin(),passages.end(),[](auto& d){return d.moving();})) return {};
     if(schema<AssociationSchema && (!associations.empty() ||
        std::any_of(agreements.begin(),agreements.end(),[](auto& a){return a.kind==PoliticalPact;}))) return {};
     if(schema<ContactSchema && !introductions.empty()) return {};
@@ -910,6 +915,8 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     next.historicalIncidents=tape && schema<IncidentSchema;
     next.historicalRooms=tape && schema<RoomSchema;
     next.historicalFamilySpace=tape && schema<FamilySpaceSchema;
+    next.historicalDoors=tape && schema<DoorwaySchema;
+    if(!tape && schema<DoorwaySchema) next.migrateSleepers();
     next.historicalTerritory=tape && schema<TerritorySchema;
     next.historicalCoast=tape && schema<CoastSchema;
     next.historicalHunting=tape && schema<HuntingSchema;
@@ -1150,6 +1157,7 @@ static bool readCamp(Record& in,Storm& next,int schema,Layout18 layout,int slotL
         auto* home=next.fact(owner.mealAgreement);
         if(!home || home->kind!=SharedHome || (home->from!=i && home->to!=i)) return false;
     }
+    if(!next.validPassages()) return false;
     for(int i=0;i<next.size();i++) if(!next.validWork(i,schema) || !validRack(next.people[i])) return false;
     return true;
 }

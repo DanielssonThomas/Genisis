@@ -386,10 +386,12 @@ public:
         if(rules.time!=Home::formed) return failed(TEXT("formation time"),rules.time);
         if(!home) return failed(TEXT("formation missing"),rules.time);
         if(home!=rules.household(b)) return failed(TEXT("formation partner"),rules.time);
+        const int homeId=home->id;
         for(int tick=0;tick<300 && rules.time<Home::delivered;tick++) rules.step();
         if(rules.time!=Home::delivered) return failed(TEXT("delivery time"),rules.time);
         home=rules.household(a);
         if(!home) return failed(TEXT("delivery household missing"),rules.time);
+        if(home->id!=homeId || home!=rules.household(b)) return failed(TEXT("delivery partner"),rules.time);
         if(home->deliveriesMade!=1) return failed(TEXT("delivery count"),rules.time);
         auto* gift=rules.fact(home->care);
         if(!gift) return failed(TEXT("care fact missing"),rules.time);
@@ -398,6 +400,10 @@ public:
         Storm copy;
         if(load(copy)!=TEXT("Camp restored")) return failed(TEXT("disk restore"),copy.time);
         if(copy.snapshot()!=rules.snapshot()) return failed(TEXT("restore snapshot"),copy.time);
+        // A normal load adopts the current rules. Only a historical check
+        // continues its recorded rule set after verifying the disk image.
+        if(copy.historicalDoors) return failed(TEXT("playback leaked into save"),copy.time);
+        if constexpr(Home::schema<Storm::CurrentSchema) copy.replayInventory(Home::schema);
         auto* restored=copy.household(a);
         if(!restored) return failed(TEXT("restored household missing"),copy.time);
         if(restored!=copy.household(b)) return failed(TEXT("restored partner"),copy.time);
@@ -410,6 +416,8 @@ public:
         }
         restored=copy.household(a);
         if(!restored) return failed(TEXT("continued household missing"),copy.time);
+        if(restored->id!=homeId || restored!=copy.household(b) || restored->care!=giftId)
+            return failed(TEXT("continued household identity"),copy.time);
         if(restored->deliveriesMade!=1) return failed(TEXT("continued delivery count"),copy.time);
         if(copy.snapshot()!=rules.snapshot()) return failed(TEXT("continued snapshot"),copy.time);
         if(copy.time!=Home::shared) return failed(TEXT("residence time"),copy.time);

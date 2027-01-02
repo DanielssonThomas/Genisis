@@ -2,6 +2,7 @@ param([Parameter(Mandatory)][string]$Root,[Parameter(Mandatory)][string]$Output)
 $ErrorActionPreference='Stop'
 # Generate fixtures using the historical writers, independently of the current reader.
 $origins=[ordered]@{
+    '79'='26fc70eaf139614e70c5da20fdd3e2b28d6daaeb'
     '32'='1a239b74135a5c5e3230f2f5f724262c824555c1'
     '31'='39beb136984b3d1c71dd9fc908335f489e1c5f22'
     '4'='8eadf62cf0e189bd911f372ae8d81755816c8fd3'

@@ -90,6 +90,10 @@ void resolveStockStrain(){
     stockExposure.clear();
 }
 bool travelRoute(Person& p,Point goal,double speed){
+    // A replacement plan can be selected on the same tick as indoor
+    // recovery. The outdoor marker belongs to the exit until it completes.
+    // Emergency release removes the passage before evacuation routes run.
+    if(!passages.empty() && (insideDoor(p.id-1) || threshold(p.id-1)>=0)) return false;
     const double loadFactor=!replayBeforeGear && p.overloaded()?.48:1.;
     if(continental() && !validPlacement(goal)) return false;
     if(!fireside) return p.pos.walk(goal,speed*loadFactor);
@@ -170,8 +174,11 @@ bool travelRoute(Person& p,Point goal,double speed){
         if(!reachable(endpoint) || (flooded(endpoint) && !flooded(p.pos))) return false;
         for(auto& [center,r]:obstacles) if(!misses(p.pos,endpoint,center,r)) return false;
         for(auto& wall:walls) if(!wall.clears(p.pos,endpoint)) return false;
+        if(!passages.empty() && doorReserved(index,p.pos,endpoint)) return false;
         for(int j=0;j<size();j++){
             if(j==index || !member(j)) continue;
+            // A sleeping resident's outdoor marker cannot occupy the queue.
+            if(!passages.empty() && insideDoor(j)) continue;
             Point from=tickStart[j],to=people[j].pos;
             if(to.distance(p.pos)>speed+spacing+2) continue;
             if(passing){

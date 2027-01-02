@@ -2,6 +2,12 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2027-01-02 · Residents operate their fitted entrance
+
+For [#223](https://github.com/DanielssonThomas/Genisis/issues/223) the owner approved six simulated seconds on a clear passage. A resident spends two seconds opening the fitting, two crossing the sill and two closing it. Recovery starts once inside. An unfitted opening keeps its original timing. An alarm or unsafe room uses the existing evacuation path immediately.
+
+The [portable passage](../Source/Genisis/Furnishings/Passage.inl) follows the existing bed assignment. One resident handles the fitting while another yields outside its travel. The [door checks](../Tools/DoorwayTest.cpp) exercise both sides and both materials through obstruction, interruption, save and replay. [Schema 80](saves.md#camp-compatibility) preserves the operator and the side reached. When the sweep is obstructed the operator holds position. Existing repairs determine when normal service can resume after evacuation.
+
 ## 2027-01-02 · Household consent before extending a home
 
 For [#221](https://github.com/DanielssonThomas/Genisis/issues/221), schema 79 uses the [bay survey](../Source/Genisis/Construction/Sites.inl) at reservation. When a household plans for a partner or child, the survey checks that person's need for a bed. A partner who declines to share cannot trigger the same work through the general construction menu. The existing six-log delivery, 180 work units, site rights and bed assignments still apply.

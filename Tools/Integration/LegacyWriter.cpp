@@ -5,6 +5,31 @@
 #include <cassert>
 using namespace Clearing;
 
+#if ORIGIN==79
+#include "Households/CareReview.h"
+#include "Storage/Replay.h"
+
+// Use the last pre-passage writer for both complete household histories.
+template<class Home> static void record(const std::wstring& path){
+    auto world=Home::opening();
+    Replay tape;
+    tape.begin(path.c_str(),world);
+    for(int tick=0;tick<4300 && world.time<Home::shared;++tick){
+        tape.step(world);
+        world.step();
+    }
+    assert(world.time==Home::shared && world.place(Home::host)==Home::host &&
+           world.place(Home::guest)==Home::host);
+    if(!tape.finish(world)) std::exit(2);
+}
+int wmain(int argc,wchar_t** argv){
+    if(argc!=2) return 1;
+    const std::wstring prefix=argv[1];
+    record<Households::OfflineHome>(prefix+L"migrated.txt");
+    record<Households::NewHome>(prefix+L"fresh.txt");
+    return 0;
+}
+#else
 static void save(Storm& s,const std::string& path){
     std::string raw=s.snapshot();
     Storm copy;
@@ -68,3 +93,4 @@ int main(int argc,char** argv){
     for(int k=0;k<610;++k) crowded.step();
     save(crowded,prefix+"crowded");
 }
+#endif

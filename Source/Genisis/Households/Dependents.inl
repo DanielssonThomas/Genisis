@@ -172,7 +172,16 @@ void reviewDependent(int i,DecisionFlags& busy){
                 careVisit(volunteer,i,needs);
                 busy[volunteer]=true;
             }
-            if(!p.collapse && !busy[volunteer] && guestPlace(i)>=0 && !covered(i)){
+            const bool fitted=guestPlace(i)>=0 && usesDoor(i,p.bed);
+            if(!p.collapse && !busy[volunteer] && fitted && !insideDoor(i)){
+                p.task=Sleep;
+                approachingDoor(i,p.bed,1.);
+                busy[volunteer]=true;
+                // Keep the escort nearby without occupying the child's swing.
+                auto& host=people[p.bed];
+                auto wait=host.project.local(host.site,3.8,1.);
+                if(q.pos.distance(wait)>spacing) navigate(q,wait,1.);
+            }else if(!p.collapse && !busy[volunteer] && guestPlace(i)>=0 && !covered(i)){
                 auto bed=people[p.bed].sleepSite(i);
                 navigate(p,bed,1.);
                 busy[volunteer]=true;
