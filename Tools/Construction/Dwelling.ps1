@@ -3,6 +3,7 @@ param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label,
     [switch]$Overhead,
     [switch]$Reverse,
     [switch]$EntranceStudy,
+    [switch]$LegacyEntrance,
     [switch]$Spacious,
     [switch]$CheckedSites,
     [ValidateRange(0,3)][int]$Fidelity=3)
@@ -23,6 +24,7 @@ $flags=@("`"$project`"",'-game','-NoLiveCoding','-NoSound','-NoSplash','-NoAnaly
     '-windowed','-ForceRes','-ResX=1920','-ResY=1080','-DwellingSurvey','-ExecCmds=Dwelling.Survey',
     "-DwellingOutput=`"$folder`"","-abslog=`"$log`"")
 if($EntranceStudy){$flags+='-EntranceStudy'}
+if($LegacyEntrance){$flags+='-LegacyEntrance'}
 if($Overhead){$flags+='-DwellingOverhead'}
 if($Reverse){$flags+='-DwellingReverse'}
 if($Spacious){$flags+='-SpaciousRooms'}
@@ -41,6 +43,16 @@ if($process.ExitCode -or !(Select-String -LiteralPath $log -SimpleMatch 'Dwellin
 }
 if($EntranceStudy){
     foreach($kind in 'Pivot','Flap'){
+        if($kind -eq 'Pivot' -and !$LegacyEntrance){
+            $feet=Import-Csv "$folder/$kind/feet.csv" -Header frame,actor,x0,y0,z0,x1,y1,z1
+            if($feet.Count -lt 3){throw 'Missing platform samples'}
+            foreach($foot in $feet){
+                if([double]$foot.x0 -lt -265 -or [double]$foot.x1 -gt -185 -or
+                   [double]$foot.y0 -lt 60 -or [double]$foot.y1 -gt 180){
+                    throw "Boot outside landing at $($foot.frame)"
+                }
+            }
+        }
         $frames=Import-Csv "$folder/$kind/motion.csv"
         if($frames.Count -lt 420){throw "Missing $kind frames"}
         foreach($action in 'open','pause','reload','cross','close','sleep','leave','exit','return','yield','guest'){

@@ -3,7 +3,8 @@
 bool entranceStudy(UWorld& world,AStormMode& mode,APlayerController& player){
     auto& s=mode.Sim;
     if(!frame){
-        if(!mode.Minds.ForcedOffline || !DoorTrial::opening(s,design?WovenFlap:PivotDoor,true,true)) return false;
+        const bool roomy=!FParse::Param(FCommandLine::Get(),TEXT("LegacyEntrance"));
+        if(!mode.Minds.ForcedOffline || !DoorTrial::opening(s,design?WovenFlap:PivotDoor,roomy,true)) return false;
         mode.Setup=false;
         mode.Rate=0;
         mode.Seconds=0;
@@ -37,6 +38,25 @@ bool entranceStudy(UWorld& world,AStormMode& mode,APlayerController& player){
         }
         if(frame>20 && (overhead || reverse) && player.GetViewTarget()!=exterior.Get()) return false;
         const auto& d=s.doorway(0);
+        if(s.doorPlatform(0) && d.actor>=0 && !s.insideDoor(d.actor) &&
+           (frame==60 || frame==98 || frame==420 || frame==540)){
+            auto* body=it->ReviewBody(d.actor);
+            if(!body || !body->IsVisible()) return false;
+            auto* data=body->GetSkeletalMeshRenderData();
+            auto* weights=body->GetSkinWeightBuffer(0);
+            if(!data || !data->LODRenderData.Num() || !weights) return false;
+            TArray<FMatrix44f> matrices;
+            TArray<FVector3f> vertices;
+            body->GetCurrentRefToLocalMatrices(matrices,0);
+            USkinnedMeshComponent::ComputeSkinnedPositions(body,vertices,matrices,data->LODRenderData[0],*weights);
+            FBox feet(ForceInit);
+            for(const auto& vertex:vertices){
+                const auto point=site.local(body->GetComponentTransform().TransformPosition(FVector(vertex)));
+                if(point.Z<10) feet+=point;
+            }
+            if(!feet.IsValid || !write(path/TEXT("feet.csv"),FString::Printf(TEXT("%d,%d,%s,%s\n"),
+                    frame,d.actor,*coordinates(feet.Min),*coordinates(feet.Max)),true)) return false;
+        }
         const TCHAR* phase=d.phase==Storm::Doorway::Opening?TEXT("opening"):
             d.phase==Storm::Doorway::Crossing?TEXT("crossing"):
             d.phase==Storm::Doorway::Closing?TEXT("closing"):TEXT("idle");
