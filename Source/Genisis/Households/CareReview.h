@@ -53,6 +53,13 @@ struct LiveMigration : Migrated<1014,Storm::CurrentSchema> {
     static constexpr int previousHost=7,previousGuest=3;
     static constexpr Task beforeHost=Think,beforeGuest=Think;
 };
+struct LiveFoundation : Fresh<2630,Storm::CurrentSchema> {
+    static constexpr int host=7,guest=1,agreement=9,gift=8;
+    static constexpr int formed=1322,delivered=1341,shared=3412;
+    static constexpr int formationSteps=1393,deliverySteps=19,residenceSteps=2106;
+    static constexpr int previousHost=7,previousGuest=1;
+    static constexpr Task beforeHost=Think,beforeGuest=Drink;
+};
 // Reproducible offline opening for both the disk gate and portable check.
 inline bool careOpening(Storm& camp,Point centre={}){
     if(!Construction::fullHousehold(camp,centre)) return false;
