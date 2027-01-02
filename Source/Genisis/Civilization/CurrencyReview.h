@@ -2,18 +2,26 @@
 #include "BronzeReview.h"
 
 namespace Clearing {
+// The controlled meeting relocates only its participants. A trader taken
+// from bed must leave the saved doorway too, without evicting other sleepers.
+inline void stageTrader(Storm& world,int i){
+    auto& p=world.people[i];
+    world.revokeStock(p.id);
+    world.cancelJob(i);
+    world.release(i);
+    std::erase_if(world.passages,[i](const Storm::Passage& d){return d.actor==i;});
+    p.pos={10,0};
+    p.hunger=p.thirst=p.tired=.2;
+    p.pack=true;
+}
+
 // Seed 97 supplies real ore, casting and axe work. Bring two adults together
 // with controlled packs and settle the ordinary stick-for-food exchange twice.
 inline bool currencyMarket(Storm& world){
     world.fireside=true;
     for(int i=0;i<2;++i){
         auto& p=world.people[i];
-        world.revokeStock(p.id);
-        world.cancelJob(i);
-        world.release(i);
-        p.hunger=p.thirst=p.tired=.2;
-        p.pos={10,0};
-        p.pack=true;
+        stageTrader(world,i);
         if(p.provisions) p.takeStock(Inventory::Good::Food,p.provisions);
     }
     auto& buyer=world.people[0];
@@ -57,12 +65,8 @@ inline bool paymentMarket(Storm& s){
     if(s.talking()) s.closeChat("Meeting at the timber market");
     for(int i:{issuer,seller,outsider}){
         auto& p=s.people[i];
-        s.revokeStock(p.id);
-        s.cancelJob(i);
-        s.release(i);
-        p.pos={10,0};
-        p.hunger=p.thirst=p.tired=.2;
-        p.consent=p.pack=true;
+        stageTrader(s,i);
+        p.consent=true;
         s.controlled[i]=true;
         if(i!=issuer){
             if(p.sticks) p.takeStock(Inventory::Good::Stick,p.sticks);
