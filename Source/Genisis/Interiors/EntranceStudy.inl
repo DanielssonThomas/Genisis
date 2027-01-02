@@ -9,6 +9,7 @@ bool entranceStudy(UWorld& world,AStormMode& mode,APlayerController& player){
         mode.Rate=0;
         mode.Seconds=0;
         mode.Voices=false;
+        lastOperator=0;
         s.explored.set();
         ++mode.Restores;
         path=directory/(design?TEXT("Flap"):TEXT("Pivot"));
