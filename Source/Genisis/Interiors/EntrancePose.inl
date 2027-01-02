@@ -5,7 +5,7 @@ double AGrove::EntryHeight(const Storm& world,int owner,V at) const {
     const V deck=Ground(home.site)+V(0,0,room.deck(home));
     const V local=FRotator(0,room.yaw(home),0).UnrotateVector(at-deck);
     const double soil=Height(at.Y*.01,-at.X*.01);
-    if(!home.project.spacious) return FMath::Lerp(soil,deck.Z,FMath::Clamp((local.X+206.)/86.,0.,1.));
+    if(!home.project.spacious) return FMath::Lerp(soil,deck.Z,FMath::Clamp((local.X+186.)/66.,0.,1.));
     using Board=Construction::DoorDeck;
     if(Entrances[owner].Platform && FMath::Abs(local.X+Board::forward*100)<=Board::depth*50 &&
        FMath::Abs(local.Y-Board::right*100)<=Board::width*50)
@@ -78,7 +78,9 @@ void AGrove::AnimateEntrances(const Storm& world,bool rebuilt){
             const double length=FMath::Max(.002,1.-progress);
             submit(0,FTransform(FQuat::Identity,header,V(k,k,scale.Z*length)));
             submit(1,FTransform(FRotator(0,0,progress*360),header-V(0,0,(206*length-1)*scale.Z),scale));
-            const V cord(front,66*k,(110-13*sin(PI*progress))*scale.Z);
+            // The low legacy lintel needs a shorter stroke. Keep the end of
+            // the pull within reach without moving the jamb or the resident.
+            const V cord(front,66*k,(110-(roomy?13.:6.)*sin(PI*progress))*scale.Z);
             submit(2,FTransform(FQuat::Identity,cord,V(k,k,(header.Z-cord.Z)/106.)));
             view.Grip=deck.TransformPosition(cord+V((inside?7.:-7.)*k,0,0));
         }
