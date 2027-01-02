@@ -117,7 +117,7 @@ static void test(const std::string& name){
 }
 
 template<class Home> static void householdTape(const char* name){
-    std::ifstream input(std::string("Intermediate/Legacy/m79-")+name+".txt",std::ios::binary);
+    std::ifstream input(std::string("Intermediate/Legacy/m79-")+name+".replay",std::ios::binary);
     Storm world;
     assert(Replay::play(input,world));
     assert(world.seed==Home::seed && world.time==Home::shared && !world.historicalDoors);

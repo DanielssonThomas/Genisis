@@ -25,8 +25,9 @@ template<class Home> static void record(const std::wstring& path){
 int wmain(int argc,wchar_t** argv){
     if(argc!=2) return 1;
     const std::wstring prefix=argv[1];
-    record<Households::OfflineHome>(prefix+L"migrated.txt");
-    record<Households::NewHome>(prefix+L"fresh.txt");
+    // The editor discovers raw saves by m*-*.txt. Keep tapes out of that set.
+    record<Households::OfflineHome>(prefix+L"migrated.replay");
+    record<Households::NewHome>(prefix+L"fresh.replay");
     return 0;
 }
 #else
