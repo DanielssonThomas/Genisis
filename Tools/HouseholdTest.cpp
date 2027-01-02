@@ -111,6 +111,139 @@ static void storageExposure(){
     assert(carrier.takeStock(Good::Food,1).lots.front().rot==105 && carrier.foodExpiry==120);
 }
 
+// A household member can change their answer after the builder inspects the site.
+// Keep the original bed promise even when another person needs shelter.
+static void expansionConsent(){
+    Storm world;
+    assert(Households::careOpening(world));
+    world.controlled.fill(true);
+    world.people[3].pos={29,15};
+    auto menu=world.options(0);
+    assert(menu.find("extend")!=std::string::npos);
+    auto stale=[&](auto change){
+        auto copy=world;
+        change(copy);
+        auto before=copy.snapshot();
+        assert(!copy.commit(0,{"extend"},menu));
+        assert(!copy.startExtension(0) && copy.snapshot()==before);
+        assert(copy.place(1)==0 && !copy.people[0].project.extension.side);
+    };
+    stale([](Storm& s){s.people[0].skills.reset(Timber);});
+    stale([](Storm& s){
+        for(auto& tree:s.trees) tree.stock=0;
+        assert(s.nearestWood(0)<0);
+    });
+    stale([](Storm& s){s.people[0].project.roof.condition=.5;});
+    stale([](Storm& s){s.titles[0].holders={1};});
+    stale([](Storm& s){
+        auto& host=s.people[0];
+        for(int side:{-1,1}){
+            auto centre=host.project.local(host.site,0,side*Construction::Extension::offset);
+            s.trees.push_back({centre,1,-1});
+            s.indexStand(int(s.trees.size())-1);
+        }
+    });
+
+    auto refused=world;
+    refused.people[2].consent=false;
+    auto before=refused.snapshot();
+    assert(!refused.commit(0,{"extend"},menu));
+    assert(!refused.startExtension(0) && refused.snapshot()==before);
+    assert(!refused.commit(0,{"extend"},refused.options(0)));
+    assert(refused.place(1)==0 && refused.place(2)<0 && !refused.people[0].extending());
+}
+
+// Grow only this controlled family. A newborn needs care even when the
+// parents keep their lodging unchanged. The two existing places stay assigned.
+static void growingHousehold(){
+    Storm world;
+    assert(Households::careOpening(world));
+    world.controlled.fill(true);
+    world.leaveBed(1);
+    world.people[1].pos=world.people[3].pos={29,15};
+    assert(world.executeOffer(0,2,"invite"));
+    int child=world.admitDependent(0,2);
+    assert(child==4 && !world.controlledBirths && world.support(child).needsHome);
+    auto choose=[&](Storm& s){
+        s.controlled.fill(true);
+        s.controlled[0]=false;
+        // A care visit and a decision each consume their own opportunity.
+        for(int review=0;review<2 && !s.people[0].extending();++review){
+            DecisionFlags busy(s.size());
+            s.reviewDependent(child,busy);
+        }
+        assert(s.place(0)==0 && s.place(2)==0 && s.place(child)<0);
+        assert(s.people[0].sleepSite(2).distance(s.people[0].site)==0);
+        assert(s.shelter(0).capacity==2 && !s.spareBed(0));
+    };
+    auto refused=world;
+    refused.people[0].consent=false;
+    choose(refused);
+    assert(!refused.people[0].extending() && refused.support(child).needsHome);
+    choose(world);
+    assert(world.people[0].extending() && world.people[0].task==Build);
+    assert(!world.people[0].project.extension.wood && !world.people[0].project.extension.work);
+    assert(world.size()==5 && !world.reservations());
+}
+
+// Follow a voluntary reservation through real loads. A partial room keeps
+// its exact course and position, and never displaces the original sleepers.
+static void finishHouseholdBay(){
+    Storm world;
+    assert(Households::careOpening(world));
+    world.controlled.fill(true);
+    world.people[3].pos={29,15};
+    assert(world.commit(0,{"extend"},world.options(0)));
+    world.controlled.fill(false);
+    const auto& host=world.people[0];
+    const auto& plan=host.project;
+    const auto& bay=plan.extension;
+    const auto main=host.sleepSite(1);
+    const auto site=plan.bay(host.site);
+    assert(bay.spacious && !bay.work && !bay.wood && world.place(2)<0);
+    assert(host.wood==6 && !world.spareBed(0));
+
+    Storm resumed;
+    std::stringstream tape;
+    bool stopped=false;
+    int delivered=0;
+    for(int tick=0;tick<1300 && bay.work<180;++tick){
+        assert(!world.spareBed(0) && world.shelter(0).capacity==2);
+        int load=host.load;
+        if(stopped){
+            tape<<"S "<<world.time<<" "<<world.start<<" "<<world.end<<" "<<int(world.weather)<<" "<<world.intensity
+                <<" "<<world.phaseIndex<<" "<<Replay::mask(world.controlled)<<" "<<Replay::mask(world.waiting)
+                <<" "<<Replay::mask(world.fallback)<<" 0\n";
+            resumed.step();
+        }
+        world.step();
+        if(bay.wood>delivered){
+            assert(bay.wood==delivered+load && !host.load);
+            delivered+=load;
+        }
+        assert(host.wood==6 && bay.wood==delivered && Construction::used(bay.work)<=delivered);
+        assert(world.place(0)==0 && world.place(1)==0 && host.sleepSite(1).distance(main)==0);
+        assert(plan.bay(host.site).distance(site)==0 && world.place(2)!=0);
+        if(!stopped && bay.wood && bay.work && bay.work<180){
+            auto save=world.snapshot();
+            assert(resumed.restore(save) && resumed.snapshot()==save);
+            auto& owner=resumed.people[0];
+            assert(owner.project.extension.wood==delivered && owner.project.extension.work==bay.work);
+            assert(owner.project.bay(owner.site).distance(site)==0 && owner.sleepSite(1).distance(main)==0);
+            tape<<std::setprecision(17)<<"ClearingReplay 8 "<<std::quoted(save)<<"\n";
+            stopped=true;
+        }
+    }
+    assert(stopped && bay.work==180 && delivered==6 && world.spareBed(0));
+    assert(world.shelter(0).capacity==3 && !world.modelDecisions);
+    assert(resumed.snapshot()==world.snapshot());
+    tape<<"E "<<world.time<<" "<<world.start<<" "<<world.end<<" "<<int(world.weather)<<" "<<world.intensity
+        <<" "<<world.phaseIndex<<" "<<Replay::mask(world.controlled)<<" "<<std::quoted(world.snapshot());
+    Storm replayed;
+    assert(Replay::play(tape,replayed) && replayed.snapshot()==world.snapshot());
+    assert(world.people[0].project.entry(site).distance(world.people[0].project.entry(host.site))>=2*Storm::houseRadius);
+}
+
 int main(){
     storageExposure();
     offlineHousing(51);
@@ -347,4 +480,7 @@ int main(){
     auto unsafe=movedIn;
     unsafe.people[0].project.condition=.1;
     assert(unsafe.place(2)<0 && !unsafe.spareBed(0));
+    growingHousehold();
+    finishHouseholdBay();
+    expansionConsent();
 }
