@@ -767,7 +767,27 @@ public:
            owner.project.fitted!=5 || owner.project.fittings.count[Willow]!=2 || owner.project.cord!=3 ||
            save(restored)!=TEXT("Camp saved") || load(restored)!=TEXT("Camp restored") ||
            restored.snapshot()!=world.snapshot()) return false;
-        UE_LOG(LogTemp,Display,TEXT("Entrance gate: PASS seed 97 / 19 of 20 seconds on disk / withdrawal refunded 2 willow and 1 fibre / 1 door reloaded with 5 boards and 3 ties"));
+        // Continue through the fitted entrance. A disk save halfway through
+        // opening must preserve the operator and the remaining travel time.
+        world.controlled.fill(true);
+        p.task=Think;
+        p.tired=.65;
+        if(!world.commit(0,{"sleep",1},world.options(0))) return false;
+        world.step();
+        world.step();
+        const auto half=world.doorway(0);
+        if(half.actor!=0 || half.phase!=Storm::Doorway::Opening || half.level!=1 ||
+           world.insideDoor(0) || save(world)!=TEXT("Camp saved") ||
+           load(restored)!=TEXT("Camp restored") || restored.snapshot()!=world.snapshot()) return false;
+        restored.controlled=world.controlled;
+        for(int tick=1;tick<Storm::Doorway::total;++tick){
+            world.step();
+            restored.step();
+            if(restored.snapshot()!=world.snapshot()) return false;
+        }
+        if(!restored.insideDoor(0) || restored.doorway(0).phase!=Storm::Doorway::Idle ||
+           restored.people[0].tired>=.65 || restored.modelDecisions) return false;
+        UE_LOG(LogTemp,Display,TEXT("Entrance gate: PASS seed 97 / 19 of 20 seconds on disk / withdrawal refunded 2 willow and 1 fibre / 1 door reloaded with 5 boards and 3 ties / mid-opening disk resume"));
         return true;
     }
     static bool sanitationCheckpoint(){
