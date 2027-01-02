@@ -8,6 +8,12 @@ For [#223](https://github.com/DanielssonThomas/Genisis/issues/223) the owner app
 
 The [portable passage](../Source/Genisis/Furnishings/Passage.inl) follows the existing bed assignment. One resident handles the fitting while another yields outside its travel. The [door checks](../Tools/DoorwayTest.cpp) exercise both sides and both materials through obstruction, interruption, save and replay. [Schema 80](saves.md#camp-compatibility) preserves the operator and the side reached. When the sweep is obstructed the operator holds position. Existing repairs determine when normal service can resume after evacuation.
 
+## 2027-01-02 · Household consent before extending a home
+
+For [#221](https://github.com/DanielssonThomas/Genisis/issues/221), schema 79 uses the [bay survey](../Source/Genisis/Construction/Sites.inl) at reservation. When a household plans for a partner or child, the survey checks that person's need for a bed. A partner who declines to share cannot trigger the same work through the general construction menu. The existing six-log delivery, 180 work units, site rights and bed assignments still apply.
+
+The [household tests](../Tools/HouseholdTest.cpp) exercise refusal, controlled family growth and interrupted work. The [Village check](../Source/Genisis/VillageFiles.h) repeats the request with a refreshed menu and compares construction across a disk reload. Older recordings retain the original decision rules during playback.
+
 ## 2027-01-01 · Room dimensions on new claims
 
 For [#220](https://github.com/DanielssonThomas/Genisis/issues/220) the owner approved a clear 4 × 3 m two-place main room and a clear 2.4 × 2.4 m sleeping bay on sites that can accommodate them. The [comparison](../Tools/Construction/RoomLayout.md) records why the smaller plans fail and why some sites must be declined. Each project keeps the existing six timber, 180 work units and kit rules. Larger family layouts remain proposals.

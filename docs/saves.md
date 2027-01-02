@@ -32,6 +32,8 @@ Schema 58 records a reserved serving’s group and preparation during drying or 
 
 Schema 80 stores one record per resident using or sleeping behind a fitted main entrance. Each record identifies the host and resident by stable roster slot and saves the direction and elapsed simulation seconds. Opening progress and side follow from those values. Reopening an older save keeps sleepers already parked at their assigned fitted entrance in bed. Older recordings retain their original immediate passage until playback ends.
 
+Schema 79 marks the sleeping bay decision at commitment. It adds no stored fields. Ordinary saves reopen with the current consent review. Recordings through schema 78 use the previous nearby bed check until playback ends. Existing reservations, deliveries, work and bed assignments retain their saved values.
+
 Schema 78 records the chosen floor plan separately for the main building and the sleeping bay. Through schema 77, existing claims, unfinished work and completed homes retain their old layout. After loading, only newly reserved projects use the larger footprint. Earlier recordings replay with their original site rules.
 
 Schema 77 appends [association terms](../Source/Genisis/Storage/AssociationRecord.inl) with the two delegates and their camps, agreement ID, agreed form, one-time survey use and any hall and claim cell. The form determines who may call surveys and whether the signers share citizenship. Reload checks the recorded signatures and personal introductions. Occupancy and title still determine whether the hall can represent the claim. Older saves start without associations. Earlier tapes cannot submit these motions.

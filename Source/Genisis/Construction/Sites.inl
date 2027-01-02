@@ -150,23 +150,46 @@ bool fits(int i,Point at,const Construction::Project& lot,bool bay=false) const 
     }
     return historicalRooms || roomClear(i,at,lot,bay);
 }
-int extensionSide(int i) const {
+// A survey is advisory. Recompute it at reservation, including the answer
+// and actual sleeping place of the particular partner or child being helped.
+bool historicalFamilySpace=false;
+struct BaySurvey {
+    int side;
+    const char* reason;
+};
+BaySurvey surveyBay(int i,int resident=-1) const {
     auto& p=people[i];
     auto& a=p.project;
-    if(!permits(i,i,Alter) || !canWork(i,Build) || replayBeforeBays || !fireside || !a.claimed() || a.extension.side || p.work!=180 || p.house!=Hut || a.design!=Construction::Lodge ||
-       p.guest<0 || p.bed>=0 || !p.consent || !p.skills[Timber] || !p.furniture[Roll] ||
-       p.patching() || !available(i) || urgent(p) || kit[Roll].capacity<1) return 0;
+    if(!fireside || replayBeforeBays || !a.claimed() || a.extension.side || p.work!=180 ||
+       p.house!=Hut || a.design!=Construction::Lodge || p.guest<0 || p.bed>=0)
+        return {0,"Full / need bed"};
     auto room=dwellingOccupancy(i);
-    if(room.owner!=i || room.guest<0 || room.occupants()!=room.capacity || nearestWood(i)<0) return 0;
-    bool need=false;
+    if(room.owner!=i || room.guest<0 || room.occupants()!=room.capacity || p.patching())
+        return {0,"Stay / check existing beds"};
+    if(!p.consent || !permits(i,i,Alter)) return {0,"Stay / alteration declined"};
+    if(!canWork(i,Build) || !available(i) || urgent(p)) return {0,"Stay / builder busy"};
+    if(!p.skills[Timber]) return {0,"Stay / need timber skill"};
+    if(!p.furniture[Roll] || kit[Roll].capacity<1) return {0,"Stay / need bedding"};
+
+    // Care and household reviews are about one person. A different passer-by
+    // must not stand in for someone who found a bed or declined to share.
+    auto* home=household(i);
+    bool need=false,declined=false;
     for(int j=0;j<size();++j){
+        if(!historicalFamilySpace && resident>=0 && j!=resident) continue;
         auto& q=people[j];
-        if(member(j) && i!=j && q.bed<0 && q.work<180 && p.pos.distance(q.pos)<=6 && sees(p,q.pos) && place(j)<0){
-            need=true;
-            break;
+        if(!member(j) || j==i || q.bed>=0 || q.work>=180 || p.pos.distance(q.pos)>6 ||
+           !sees(p,q.pos) || place(j)>=0) continue;
+        if(!historicalFamilySpace && home && (home->from==j || home->to==j) &&
+           (!willingToShare(i,j) || !willingToShare(j,i) || separateHome(i) || separateHome(j))){
+            declined=true;
+            continue;
         }
+        need=true;
+        break;
     }
-    if(!need) return 0;
+    if(!need) return {0,declined?"Stay / sharing declined":"Full / no nearby request"};
+    if(nearestWood(i)<0) return {0,"Stay / no timber route"};
     for(int side:{-1,1}){
         auto site=a.local(p.site,0,side*Construction::Extension::offset);
         auto ground=assessGround(site);
@@ -175,13 +198,14 @@ int extensionSide(int i) const {
         if(!sees(p,site) || site.distance(p.site)<2*houseRadius || site.distance(a.pile(p.site))<houseRadius+1 ||
            a.entry(site).distance(a.pile(p.site))<2.1 ||
            !accessClear(a.local(site,3.8,-side*Construction::Extension::offset/2),.78)) continue;
-        if(ground.supports(a.prepare) && fits(i,site,a,true)) return side;
+        if(ground.supports(a.prepare) && fits(i,site,a,true)) return {side,"Full / sleeping bay fits"};
     }
-    return 0;
+    return {0,"Stay / no clear bay site"};
 }
-bool startExtension(int i){
+int extensionSide(int i) const {return surveyBay(i).side;}
+bool startExtension(int i,int resident=-1){
     auto& p=people[i];
-    int side=extensionSide(i);
+    int side=surveyBay(i,resident).side;
     if(!side) return false;
     auto& a=p.project;
     a.extension.side=side;
@@ -190,7 +214,8 @@ bool startExtension(int i){
     if(replayBeforeSections) a.risk=std::max(a.risk,assessGround(a.bay(p.site)).hazard());
     explore(a.bay(p.site));
     p.task=Build;
-    logEvent(i,Shelter,"Sleeping bay / footprint reserved");
+    if(historicalFamilySpace || resident<0) logEvent(i,Shelter,"Sleeping bay / footprint reserved");
+    else logEvent(i,Shelter,"Sleeping bay / full home, one more bed needed",resident);
     return true;
 }
 int preferred(int i,double risk) const {

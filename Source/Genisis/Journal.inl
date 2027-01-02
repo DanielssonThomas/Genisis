@@ -28,6 +28,7 @@ static constexpr int ResidenceSchema=75;
 static constexpr int TreatySchema=76;
 static constexpr int AssociationSchema=77;
 static constexpr int RoomSchema=78;
+static constexpr int FamilySpaceSchema=79;
 static constexpr int DoorwaySchema=80;
 static constexpr int CurrentSchema=DoorwaySchema;
 #include "Storage/PassageRecord.inl"
@@ -71,6 +72,7 @@ void replayInventory(int schema){
     historicalTreaties=schema<TreatySchema;
     historicalIncidents=schema<IncidentSchema;
     historicalRooms=schema<RoomSchema;
+    historicalFamilySpace=schema<FamilySpaceSchema;
     historicalDoors=schema<DoorwaySchema;
     historicalTerritory=schema<TerritorySchema;
     historicalCoast=schema<CoastSchema;
@@ -912,6 +914,7 @@ bool loadRoster(const std::string& raw,int* savedSchema,int slotLimit,bool tape=
     next.historicalTreaties=tape && schema<TreatySchema;
     next.historicalIncidents=tape && schema<IncidentSchema;
     next.historicalRooms=tape && schema<RoomSchema;
+    next.historicalFamilySpace=tape && schema<FamilySpaceSchema;
     next.historicalDoors=tape && schema<DoorwaySchema;
     if(!tape && schema<DoorwaySchema) next.migrateSleepers();
     next.historicalTerritory=tape && schema<TerritorySchema;
