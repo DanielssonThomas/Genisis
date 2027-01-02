@@ -290,6 +290,39 @@ static void historical(){
     puts("Schema 78 recorded trip and ordinary sleeper migration passed");
 }
 
+static void workingHands(){
+    Storm world;
+    assert(DoorTrial::opening(world,PivotDoor));
+    auto& host=world.people[0];
+    auto& neighbour=world.people[1];
+    neighbour.task=Think;
+    neighbour.pos=host.project.local(host.site,3.8,1.);
+    for(auto& actor:world.people){
+        actor.consent=true;
+        actor.social=1;
+        actor.hunger=actor.thirst=actor.cold=0;
+    }
+    for(int tick=0;tick<=6;++tick) world.step();
+    assert(world.insideDoor(0) && world.threshold(0)<0);
+    host.task=Think;
+    world.step();
+    assert(world.threshold(0)==0 && world.doorway(0).leaving);
+    // Both would otherwise be eligible on the ordinary 37-second check.
+    // Keep the receiver controlled and exercise the offline offer too.
+    world.time=37;
+    world.controlled[1]=false;
+    assert(host.task==Think && neighbour.task==Think);
+    assert(!world.canChat(0,1) && !world.canChat(1,0));
+    assert(!world.chanceEncounter() && !world.talking());
+    world.controlled[1]=true;
+    for(int tick=0;tick<6;++tick) world.step();
+    assert(world.threshold(0)<0 && !world.insideDoor(0));
+    world.time=74;
+    world.controlled[1]=false;
+    assert(world.canChat(0,1) && world.canChat(1,0));
+    assert(world.chanceEncounter() && world.talking());
+}
+
 static void reservedExit(){
     Storm world;
     assert(DoorTrial::opening(world,PivotDoor));
@@ -359,6 +392,7 @@ static void platform(){
     }
 }
 int main(){
+    workingHands();
     reservedExit();
     platform();
     Storm world;
