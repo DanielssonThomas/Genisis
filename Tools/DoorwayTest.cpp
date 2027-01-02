@@ -39,6 +39,13 @@ static void sample(Storm& world,int item,bool spacious){
             assert(world.insideDoor(0)==(leaving?(tick<4):(tick>=4)));
             assert(host.pos.distance(standing)<.01);
             if(tick==3) assert(world.doorPosition(0).distance(host.project.local(host.site,spacious?1.85:1.2))<.001);
+            if(world.insideDoor(0)){
+                const auto stop=world.doorPosition(0);
+                const auto expected=item==PivotDoor?host.project.local(host.site,spacious?1.41:.79,spacious?.25:.17):
+                    host.project.local(host.site,spacious?1.34:.69,spacious?.30:.20);
+                assert(stop.distance(expected)<.001);
+                assert(!world.inDoorSweep(0,stop));
+            }
             auto before=world.snapshot();
             assert(world.snapshot(Storm::RoomSchema).empty());
             assert(loaded.restore(before) && loaded.snapshot()==before);
