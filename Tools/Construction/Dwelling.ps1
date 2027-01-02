@@ -2,6 +2,7 @@
 param([Parameter(Mandatory)][ValidatePattern('^[a-zA-Z0-9_-]+$')][string]$Label,
     [switch]$Overhead,
     [switch]$Reverse,
+    [switch]$EntranceStudy,
     [switch]$Spacious,
     [switch]$CheckedSites,
     [ValidateRange(0,3)][int]$Fidelity=3)
@@ -21,6 +22,7 @@ $flags=@("`"$project`"",'-game','-NoLiveCoding','-NoSound','-NoSplash','-NoAnaly
     '-OfflineLock','-UseFixedTimeStep','-fps=30',"-Fidelity=$Fidelity",'-RenderOffscreen',
     '-windowed','-ForceRes','-ResX=1920','-ResY=1080','-DwellingSurvey','-ExecCmds=Dwelling.Survey',
     "-DwellingOutput=`"$folder`"","-abslog=`"$log`"")
+if($EntranceStudy){$flags+='-EntranceStudy'}
 if($Overhead){$flags+='-DwellingOverhead'}
 if($Reverse){$flags+='-DwellingReverse'}
 if($Spacious){$flags+='-SpaciousRooms'}
@@ -36,6 +38,25 @@ if(!$process.WaitForExit(600000)){
 if($process.ExitCode -or !(Select-String -LiteralPath $log -SimpleMatch 'Dwelling survey complete:' -Quiet) -or
    (Find-UnrealLogError (Get-Content -Raw -LiteralPath $log) -AdditionalPattern 'Failed to compile Material')){
     throw "Missing or failed offline survey, see $log"
+}
+if($EntranceStudy){
+    foreach($kind in 'Pivot','Flap'){
+        $frames=Import-Csv "$folder/$kind/motion.csv"
+        if($frames.Count -lt 420){throw "Missing $kind frames"}
+        foreach($action in 'open','pause','reload','cross','close','sleep','leave','exit','return'){
+            if(!(Test-Path -LiteralPath "$folder/$kind/$action.png")){throw "Missing $kind $action"}
+        }
+        foreach($leaving in '0','1'){
+            $route=$frames | Where-Object leaving -EQ $leaving
+            foreach($phase in 'opening','crossing','closing'){
+                if(!($route | Where-Object phase -EQ $phase)){throw "Missing $kind $leaving $phase"}
+            }
+        }
+        $reach=$frames | Where-Object { [double]$_.contact_cm -ge 0 }
+        if(!$reach){throw "No $kind engagement"}
+        $reach | Measure-Object -Property contact_cm -Minimum -Maximum
+    }
+    return
 }
 if($Spacious){
     $options=if($CheckedSites){'--checked'}else{'--fixed'}

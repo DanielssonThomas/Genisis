@@ -1,6 +1,7 @@
 // Fresh editor-game observation only. The survey never participates in layout or collision.
 #if WITH_EDITOR
 #include "../StormView.h"
+#include "../../../Tools/Construction/Doorway.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
 #include "../Grove.h"
@@ -198,6 +199,7 @@ struct Session {
     bool reverse=false;
     bool spacious=false;
     bool checkedSites=false;
+    bool entrants=false;
     FTransform approach;
     FString path;
     TWeakObjectPtr<ACameraActor> exterior;
@@ -312,8 +314,13 @@ struct Session {
         return true;
     }
 
+    #include "EntranceStudy.inl"
     bool advance(UWorld& world,AStormMode& mode){
         if(design>=Construction::Designs) return true;
+        if(entrants){
+            auto* controller=world.GetFirstPlayerController();
+            return controller && world.GetGameViewport() && entranceStudy(world,mode,*controller);
+        }
         if(!frame){
             if(!mode.Minds.ForcedOffline) return false;
             if(!setup(mode)) return false;
@@ -492,6 +499,7 @@ static void begin(UWorld* world){
     run->reverse=FParse::Param(args,TEXT("DwellingReverse"));
     run->spacious=FParse::Param(args,TEXT("SpaciousRooms"));
     run->checkedSites=FParse::Param(args,TEXT("CheckedRoomSites"));
+    run->entrants=FParse::Param(args,TEXT("EntranceStudy"));
     if(run->reverse && run->overhead) return;
     FTimerHandle timer;
     world->GetTimerManager().SetTimer(timer,FTimerDelegate::CreateWeakLambda(world,[world,run](){
