@@ -40,6 +40,7 @@ class AGrove : public AActor
     struct EntrancePose {
         int Item=-1,First=0;
         bool Platform=false;
+        int Operator=-1,Released=-1,ReturnTime=-1;
         double Start=0.,Opening=0.,Target=0.,Contact=-1.;
         FVector Grip=FVector::ZeroVector;
     };

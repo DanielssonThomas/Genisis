@@ -1621,6 +1621,13 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             }else if(operation.leaving && !operation.step && passage.Room)
                 WalkToBed(S,i,pos,u,false);
             Last[i].Z=EntryHeight(S,doorway,Last[i]);
+            if(!operation.step && !operation.leaving && From[i].Z<pos.Z-10){
+                // Lift the arriving foot over the side board instead of
+                // snapping the entire body vertically on the first deck frame.
+                const double stop=EntryHeight(S,doorway,pos);
+                Last[i].Z=FMath::Lerp(From[i].Z,stop,FMath::SmoothStep(0.,.75,u));
+            }else if(!operation.step && operation.leaving && From[i].Z>pos.Z)
+                Last[i].Z=FMath::Lerp(From[i].Z,pos.Z,FMath::SmoothStep(0.,.5,u));
         }
         else if(!bed && OpenRoom && OpenRoom.encloses(S,{Last[i].Y*.01,-Last[i].X*.01}))
             Last[i].Z=Ground(OpenRoom.center(S)).Z+OpenRoom.deck(S.people[OpenRoom.Owner]);
@@ -1632,6 +1639,11 @@ void AGrove::Sync(const Storm& S,double delta,V target,int rate,FPresentationCos
             const int home=S.place(i);
             if(home>=0 && Entrances[home].Item>=0){
                 const auto& house=S.people[home];
+                const auto& door=Entrances[home];
+                // The final half-turn and the return to the approach share
+                // this tick. Let the catch land before approaching the arc.
+                if(door.ReturnTime==S.time && door.Released==i && door.Item==PivotDoor)
+                    Last[i]=FMath::Lerp(From[i],pos,FMath::SmoothStep(.45,1.,Blend));
                 const V local=FRotator(0,90.*house.project.orientation,0).UnrotateVector(Last[i]-Ground(house.site));
                 if(local.X< -110 && local.X> -425 && FMath::Abs(local.Y)<186)
                     Last[i].Z=EntryHeight(S,home,Last[i]);

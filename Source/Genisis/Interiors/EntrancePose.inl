@@ -29,8 +29,14 @@ void AGrove::AnimateEntrances(const Storm& world,bool rebuilt){
         if(target!=view.Target){
             view.Start=view.Opening;
             view.Target=target;
+            if(!target && door.actor<0){
+                view.Released=view.Operator;
+                view.ReturnTime=world.time;
+            }
         }
-        const double progress=FMath::Lerp(view.Start,target,FMath::SmoothStep(0.,1.,Blend));
+        view.Operator=door.actor;
+        const double duration=view.ReturnTime==world.time?.45:1.;
+        const double progress=FMath::Lerp(view.Start,target,FMath::SmoothStep(0.,duration,Blend));
         if(Blend>=1.) view.Start=target;
         if(!rebuilt && progress==view.Opening && door.actor<0) continue;
         view.Opening=progress;

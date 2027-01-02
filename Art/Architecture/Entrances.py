@@ -140,4 +140,3 @@ for obj in scene.objects:
     obj.hide_set(obj.name not in {'EntryPivot', 'EntryLeaf'})
 bpy.ops.object.select_all(action='DESELECT')
 bpy.ops.wm.save_as_mainfile(filepath=str(art / 'Entrances.blend'), compress=True)
-
