@@ -599,7 +599,8 @@ public:
         if(menu.find("extend")==std::string::npos) return false;
         world.people[2].consent=false;
         const auto declined=world.snapshot();
-        if(world.commit(0,{"extend"},menu) || world.snapshot()!=declined) return false;
+        if(world.commit(0,{"extend"},menu) || world.commit(0,{"extend"},world.options(0)) ||
+           world.snapshot()!=declined) return false;
         world.people[2].consent=true;
         if(!world.commit(0,{"extend"},world.options(0))) return false;
         world.controlled.fill(false);
