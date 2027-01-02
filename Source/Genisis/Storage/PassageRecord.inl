@@ -23,12 +23,5 @@ bool validPassages() const {
 // Before schema 80 a sleeper at the assigned entry was already shown
 // in bed. Preserve that side on an ordinary load. Tapes retain the old walk.
 void migrateSleepers(){
-    for(int i=0;i<size();++i){
-        auto& p=people[i];
-        if(!member(i) || p.task!=Sleep) continue;
-        int site=place(i);
-        if(usesDoor(i,site) && p.pos.distance(fittingSite(people[site]))<.32){
-            passages.push_back({site,i,Doorway::total,false});
-        }
-    }
+    for(int owner=0;owner<size();++owner) if(member(owner)) admitPriorSleepers(owner);
 }

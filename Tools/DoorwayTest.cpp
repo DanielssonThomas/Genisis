@@ -22,8 +22,10 @@ static void sample(Storm& world,int item,bool spacious){
         tape.begin(L"Intermediate/Passage.txt",world);
         Storm loaded;
         for(int tick=0;tick<6;++tick){
+            auto fatigue=host.tired;
             tape.step(world);
             world.step();
+            if(!leaving) assert((host.tired<fatigue)==(tick>=4));
             if(tick>0){
                 loaded.step();
                 assert(loaded.snapshot()==world.snapshot());
@@ -65,7 +67,7 @@ static void hazards(){
     auto& host=world.people[0];
     auto& witness=world.people[1];
     const auto lot=host.project;
-    witness.pos=lot.local(host.site,2.77,-.56);  // inside the arc, off the sill
+    witness.pos=lot.local(host.site,3.2,-.55);  // inside the arc, off the sill
     witness.task=Think;
     world.step();
     assert(world.doorway(0).blocked && world.doorway(0).level==0 && !world.insideDoor(0));
@@ -105,7 +107,10 @@ static void hazards(){
     injured.people[0].task=Rest;
     injured.people[0].injury=14;
     injured.step();
-    assert(injured.threshold(0)<0 && injured.people[0].collapse==1);
+    assert(injured.threshold(0)==0 && injured.people[0].collapse==1);
+    assert(injured.doorway(0).blocked && injured.doorway(0).level==0);
+    for(int tick=0;tick<10;++tick) injured.step();
+    assert(injured.threshold(0)<0 && !injured.insideDoor(0) && !injured.people[0].collapse);
     auto& owner=world.people[0];
     owner.project.condition=.1;
     auto bill=owner.project.fitted;
@@ -177,6 +182,69 @@ static void malformedAndRemoved(){
     puts("Invalid ownership, departure and teardown passed");
 }
 
+static void pairedAlarm(){
+    Storm world;
+    assert(DoorTrial::opening(world,PivotDoor));
+    world.start=world.time+180;
+    auto& owner=world.people[0];
+    auto& guest=world.people[1];
+    owner.guest=1;guest.bed=0;
+    for(int t=0;t<=6;++t) world.step();
+    assert(world.insideDoor(0) && !world.insideDoor(1));
+    guest.pos=owner.project.entry(owner.site);
+    guest.task=Sleep;
+    guest.tired=.65;
+    guest.thirst=guest.hunger=0;
+    for(int t=0;t<4;++t) world.step();
+    assert(world.threshold(1)==0 && world.doorway(0).step==1);
+    // Trigger the ordinary hazard on a paid stick while the guest is at
+    // the sill and the owner is in bed. Both need the existing escape ring.
+    owner.furniture.set(Hearth);
+    owner.furniture.set(Rack);
+    owner.rack.sticks=2;
+    owner.rack.packWood.add(Oak,2);
+    owner.project.walls.condition=.55;
+    owner.project.walls.moisture=0;
+    world.igniteRack(0,Storm::Blaze::Cooking);
+    assert(owner.project.fire.active() && owner.rack.sticks==1);
+    assert(world.doorway(0).level==2);
+    const auto lot=owner.project;
+    const auto before=owner.pos.distance(owner.site);
+    world.step();
+    assert(world.passages.empty() && owner.project.fire.active());
+    for(auto& actor:world.people){
+        assert(actor.reason.starts_with("Evacuating "));
+        assert(actor.pos.distance(owner.site)>before);
+        assert(actor.pos.distance(lot.entry(owner.site))<=1.2+.001);
+    }
+    assert(owner.rack.sticks==1 && owner.project.walls.condition<.55);
+    puts("A fire released the operator and the second sleeper in one turn");
+}
+
+static void traffic(){
+    Storm world;
+    assert(DoorTrial::opening(world,PivotDoor));
+    world.step();
+    auto& visitor=world.people[1];
+    auto& owner=world.people[0];
+    auto& a=owner.project;
+    const auto edge=a.local(owner.site,3.8,-.4);
+    visitor.pos=edge;
+    auto landing=a.local(owner.site,2.77,-.56);
+    assert(!world.doorReserved(0,edge,landing));
+    assert(world.doorReserved(1,edge,landing));
+    assert(world.doorReserved(1,edge,a.local(owner.site,1.9,-.6)));
+    // A bump cannot waive a reserved landing. A resident already inside
+    // can still step away from the swing.
+    world.crowds[1].pass=5;
+    world.tickStart[1]=edge;
+    assert(!world.navigate(visitor,landing,1.1));
+    assert(!world.inDoorSweep(0,visitor.pos));
+    assert(!world.doorReserved(1,landing,edge));
+    for(int tick=0;tick<6;++tick) world.step();
+    assert(!world.doorReserved(1,edge,landing));
+    puts("Crowd recovery respected the moving entrance");
+}
 static void historical(){
     Storm source;
     assert(DoorTrial::opening(source,PivotDoor));
@@ -208,6 +276,17 @@ int main(){
     assert(DoorTrial::opening(world,-1));
     world.step();
     assert(world.people[0].tired<.65);
+    auto& host=world.people[0];
+    auto& guest=world.people[1];
+    host.task=Think;
+    guest.task=Sleep;
+    host.guest=1;guest.bed=0;
+    guest.pos=host.project.entry(host.site);
+    assert(FHomeRoom::sleeping(world,1));
+    assert(world.upgrade(0,PivotDoor));
+    for(int tick=0;tick<20;++tick) world.advanceJob(0);
+    assert(world.insideDoor(1) && FHomeRoom::sleeping(world,1));
+    assert(host.furniture[PivotDoor] && world.doorway(0).phase==Storm::Doorway::Idle);
     for(int item:{WovenFlap,PivotDoor}){
         assert(DoorTrial::opening(world,item));
         Storm loaded;
@@ -218,6 +297,8 @@ int main(){
         for(bool spacious:{true,false}) sample(world,item,spacious);
     }
     hazards();
+    traffic();
+    pairedAlarm();
     opposing();
     malformedAndRemoved();
     historical();

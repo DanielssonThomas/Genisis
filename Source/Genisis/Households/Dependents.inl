@@ -172,14 +172,20 @@ void reviewDependent(int i,DecisionFlags& busy){
                 careVisit(volunteer,i,needs);
                 busy[volunteer]=true;
             }
-            if(!p.collapse && !busy[volunteer] && guestPlace(i)>=0 && !covered(i)){
-                auto bed=people[p.bed].sleepSite(i);
-                if(usesDoor(i,p.bed)){
-                    p.task=Sleep;
-                    if(!insideDoor(i)) approachingDoor(i,p.bed,1.);
-                }else navigate(p,bed,1.);
+            const bool fitted=guestPlace(i)>=0 && usesDoor(i,p.bed);
+            if(!p.collapse && !busy[volunteer] && fitted && !insideDoor(i)){
+                p.task=Sleep;
+                approachingDoor(i,p.bed,1.);
                 busy[volunteer]=true;
-                if(!usesDoor(i,p.bed)) navigate(q,bed,1.);
+                // Keep the escort nearby without occupying the child's swing.
+                auto& host=people[p.bed];
+                auto wait=host.project.local(host.site,3.8,1.);
+                if(q.pos.distance(wait)>spacing) navigate(q,wait,1.);
+            }else if(!p.collapse && !busy[volunteer] && guestPlace(i)>=0 && !covered(i)){
+                auto bed=people[p.bed].sleepSite(i);
+                navigate(p,bed,1.);
+                busy[volunteer]=true;
+                navigate(q,bed,1.);
             }else if(!p.collapse && guestPlace(i)>=0 && covered(i)){
                 p.task=Sleep;
             }else if(!busy[volunteer] && needs.needsHome && freeForHome(volunteer) && q.work==180 && !q.extending()){

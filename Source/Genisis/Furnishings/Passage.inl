@@ -11,8 +11,8 @@ struct Doorway {
 struct Passage {
     int owner=-1,actor=-1,beat=0;
     bool leaving=false;
-    bool moving() const {return beat<Doorway::total;}
-    bool inside() const {return leaving?beat<Doorway::clear:beat>=Doorway::clear;}
+    bool moving() const {return actor>=0 && beat<Doorway::total;}
+    bool inside() const {return actor>=0 && (leaving?beat<Doorway::clear:beat>=Doorway::clear);}
 };
 // One record per moving resident or admitted sleeper. An unused home
 // requires no queue. Stable roster slots also identify late arrivals.
@@ -39,7 +39,8 @@ Point doorStance(int owner) const {
     auto& host=people[owner];
     const auto& a=host.project;
     const double scale=a.spacious?1.:2./3.;
-    return a.local(host.site,a.spacious?2.25:1.2+.4*scale,
+    // The operator stands clear of the latch tip throughout the turn.
+    return a.local(host.site,a.spacious?2.25:1.86,
                    scale*(host.furniture[PivotDoor]?1.12:.35));
 }
 Point doorPosition(int owner) const {
@@ -108,7 +109,10 @@ bool unsafeDoor(int owner) const {
 Doorway doorway(int owner) const {
     Doorway view;
     auto& host=people[owner];
-    if(!hasEntrance(host)) return view;
+    if(!hasEntrance(host)){
+        view.level=Doorway::turn;
+        return view;
+    }
     view.item=host.furniture[PivotDoor]?PivotDoor:WovenFlap;
     auto& lot=host.project;
     view.damaged=!lot.safe();
@@ -117,7 +121,7 @@ Doorway doorway(int owner) const {
         return view;
     }
     auto* d=operatingDoor(owner);
-    view.blocked=doorBlocked(owner,d?d->actor:-1);
+    view.blocked=doorBlocked(owner,d?d->actor:-1) || (d && people[d->actor].collapse);
     if(!d) return view;
     view.actor=d->actor;
     view.leaving=d->leaving;
@@ -128,12 +132,23 @@ Doorway doorway(int owner) const {
     return view;
 }
 
-bool asleepIn(int actor,int owner) const {
+// Fitting an entrance leaves a guest already resting behind it in bed.
+// The same rule assigns sides on initial migration from a parked sleeper.
+void admitPriorSleepers(int owner){
+    if(historicalDoors || !hasEntrance(people[owner])) return;
+    for(int i=0;i<size();++i){
+        auto& p=people[i];
+        if(!member(i) || p.task!=Sleep || place(i)!=owner || !usesDoor(i,owner) ||
+           insideDoor(i) || threshold(i)>=0 || p.pos.distance(fittingSite(people[owner]))>=.32) continue;
+        passages.push_back({owner,i,Doorway::total,false});
+    }
+}
+bool usingRoom(int actor,int owner) const {
     return people[actor].task==Sleep && place(actor)==owner && usesDoor(actor,owner);
 }
 bool approachingDoor(int actor,int owner,double speed){
     if(insideDoor(actor)) return true;
-    if(unsafeDoor(owner)) return false;
+    if(unsafeDoor(owner) || threshold(actor)>=0) return false;
     auto& host=people[owner];
     auto& p=people[actor];
     const auto& lot=host.project;
@@ -160,14 +175,15 @@ void advanceDoors(DecisionFlags& busy){
     for(auto& d:passages){
         const int i=d.actor,home=d.owner;
         auto& p=people[i];
-        auto& host=people[home];
-        if(!member(i) || !member(home) || !hasEntrance(host) || unsafeDoor(home) || p.collapse ||
+        if(!member(i) || !member(home) || !hasEntrance(people[home]) || unsafeDoor(home) ||
            (urgent(p) && (p.task==Drink || p.task==Eat))){
             d={};
             continue;
         }
-        if(busy[i]) continue;
-        const bool sleeping=asleepIn(i,home);
+        // A collapsed operator holds the current aperture. Body clearance
+        // still protects the sill while care and rescue proceed as usual.
+        if(busy[i] || p.collapse) continue;
+        const bool sleeping=usingRoom(i,home);
         if(!d.moving()){
             if(sleeping) continue;
             busy[i]=true;
@@ -184,11 +200,11 @@ void advanceDoors(DecisionFlags& busy){
             d.leaving=true;
             continue;
         }
-        if(doorBlocked(home,i)) continue;
-        if(++d.beat==Doorway::total){
-            if(d.leaving) d={};
-            else busy[i]=!sleeping;
-        }
+        if(!doorBlocked(home,i)) ++d.beat;
+        // The inside stop is already past the sill before the closing
+        // turn. Recovery can run there while a blocker holds up the turn.
+        if(d.leaving && !d.moving()) d={};
+        else if(!d.leaving && sleeping && d.inside()) busy[i]=false;
     }
     std::erase_if(passages,[](const Passage& d){return d.actor<0;});
 }

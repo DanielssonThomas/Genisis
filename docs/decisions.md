@@ -2,6 +2,12 @@
 
 When a PR changes a lasting rule, interface or limit, the affected feature maintainer updates the guide and adds a dated entry here with the revision, decision, reason, evidence and impact. Before merge, the reviewer follows the links and checks the guidance against the change. Track progress on issues and PRs. A texture touch-up needs no entry.
 
+## 2027-01-02 · Residents operate their fitted entrance
+
+For [#223](https://github.com/DanielssonThomas/Genisis/issues/223) the owner approved six simulated seconds on a clear passage. A resident spends two seconds opening the fitting, two crossing the sill and two closing it. Recovery starts once inside. An unfitted opening keeps its original timing. An alarm or unsafe room uses the existing evacuation path immediately.
+
+The [portable passage](../Source/Genisis/Furnishings/Passage.inl) follows the existing bed assignment. One resident handles the fitting while another yields outside its travel. The [door checks](../Tools/DoorwayTest.cpp) exercise both sides and both materials through obstruction, interruption, save and replay. [Schema 80](saves.md#camp-compatibility) preserves the operator and the side reached. When the sweep is obstructed the operator holds position. Existing repairs determine when normal service can resume after evacuation.
+
 ## 2027-01-01 · Room dimensions on new claims
 
 For [#220](https://github.com/DanielssonThomas/Genisis/issues/220) the owner approved a clear 4 × 3 m two-place main room and a clear 2.4 × 2.4 m sleeping bay on sites that can accommodate them. The [comparison](../Tools/Construction/RoomLayout.md) records why the smaller plans fail and why some sites must be declined. Each project keeps the existing six timber, 180 work units and kit rules. Larger family layouts remain proposals.
